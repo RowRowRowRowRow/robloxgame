@@ -1,0 +1,204 @@
+--!strict
+-- Grey-box visual effects: simple neon shapes that pop and fade. Replace with real VFX later.
+-- Also drives the bomb's fuse billboard and blinking.
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local State = require(script.Parent.State)
+
+local Fx = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "ClientFx"
+folder.Parent = Workspace
+
+local function burst(position: Vector3, color: Color3, fromSize: number, toSize: number, duration: number, shape: Enum.PartType?)
+	local p = Instance.new("Part")
+	p.Shape = shape or Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0.2
+	p.Size = Vector3.one * fromSize
+	p.CFrame = CFrame.new(position)
+	p.Parent = folder
+	TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.one * toSize,
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, duration + 0.05)
+end
+
+local function floatingText(position: Vector3, text: string, color: Color3)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.CFrame = CFrame.new(position + Vector3.new(0, 4, 0))
+	anchor.Parent = folder
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 60)
+	gui.AlwaysOnTop = true
+	gui.Parent = anchor
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamBlack
+	t.TextScaled = true
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0
+	t.Text = text
+	t.Parent = gui
+	TweenService:Create(anchor, TweenInfo.new(0.8), { CFrame = anchor.CFrame + Vector3.new(0, 3, 0) }):Play()
+	TweenService:Create(t, TweenInfo.new(0.8), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(anchor, 0.85)
+end
+
+local function swingArc(position: Vector3, dir: Vector3)
+	local p = Instance.new("WedgePart")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 255, 255)
+	p.Transparency = 0.5
+	p.Size = Vector3.new(0.2, 2.5, 6)
+	p.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(0, 0, math.rad(90))
+	p.Parent = folder
+	TweenService:Create(p, TweenInfo.new(0.15), { Transparency = 1 }):Play()
+	Debris:AddItem(p, 0.2)
+end
+
+local handlers: { [string]: (Vector3, any) -> () } = {
+	swing = function(pos, dir)
+		if typeof(dir) == "Vector3" then
+			swingArc(pos, dir)
+		end
+	end,
+	hit = function(pos)
+		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
+	end,
+	parryStart = function(pos)
+		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
+	end,
+	parry = function(pos)
+		burst(pos, Color3.fromRGB(120, 210, 255), 2, 14, 0.4)
+		floatingText(pos, "PARRY!", Color3.fromRGB(120, 210, 255))
+	end,
+	dash = function(pos)
+		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)
+	end,
+	pickup = function(pos, color)
+		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
+	end,
+	drop = function(pos)
+		burst(pos, Color3.fromRGB(255, 200, 60), 2, 8, 0.3)
+		floatingText(pos, "FUMBLE!", Color3.fromRGB(255, 200, 60))
+	end,
+	explode = function(pos, radius)
+		local r = if typeof(radius) == "number" then radius else 12
+		burst(pos, Color3.fromRGB(255, 140, 30), 4, r * 2.2, 0.6)
+		burst(pos, Color3.fromRGB(255, 240, 150), 2, r * 1.2, 0.35)
+		floatingText(pos, "BOOM!", Color3.fromRGB(255, 140, 30))
+	end,
+	goal = function(pos, color)
+		local c = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 215, 0)
+		burst(pos, c, 4, 30, 0.8)
+		burst(pos, Color3.fromRGB(255, 215, 0), 2, 16, 0.5)
+		floatingText(pos, "GOAL!", Color3.fromRGB(255, 215, 0))
+	end,
+	respawn = function(pos)
+		burst(pos, Color3.fromRGB(255, 255, 255), 6, 1, 0.4)
+	end,
+}
+
+----------------------------------------------------------------------------
+-- Bomb fuse billboard + blink (client-side only, from Bomb_State timings)
+
+local bombGui: BillboardGui? = nil
+local bombLabel: TextLabel? = nil
+
+local function getBombPart(): BasePart?
+	local pitch = Workspace:FindFirstChild("Pitch")
+	return pitch and pitch:FindFirstChild("Bomb") :: BasePart?
+end
+
+local function ensureBombGui(bomb: BasePart)
+	if bombGui and bombGui.Adornee == bomb and bombGui.Parent then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "FuseGui"
+	gui.Size = UDim2.fromOffset(90, 40)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.AlwaysOnTop = true -- doubles as an "where is the bomb" indicator through walls
+	gui.Adornee = bomb
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	gui.Parent = folder
+	bombGui, bombLabel = gui, label
+end
+
+local function fuseLeft(): number?
+	local b = State.bomb
+	if not b then
+		return nil
+	end
+	if b.state == "Carried" and b.fuseEndsAt then
+		return math.max(0, b.fuseEndsAt - Workspace:GetServerTimeNow())
+	end
+	return b.fuseRemaining
+end
+
+local function updateBomb()
+	local bomb = getBombPart()
+	if not bomb then
+		return
+	end
+	ensureBombGui(bomb)
+	local b = State.bomb
+	local left = fuseLeft()
+	local visible = b ~= nil and (b.state == "Carried" or b.state == "Loose" or b.state == "AtCentre") and bomb.Transparency < 1
+	local gui, label = bombGui :: BillboardGui, bombLabel :: TextLabel
+	gui.Enabled = visible
+	if not visible or not left then
+		return
+	end
+	label.Text = ("%.1f"):format(left)
+	local danger = left < 4
+	label.TextColor3 = if danger then Color3.fromRGB(255, 80, 60) else Color3.new(1, 1, 1)
+	-- Blink faster as the fuse runs out (local colour change only).
+	local rate = if b and b.state == "Carried" then (if danger then 8 else 3) else 1
+	local on = math.floor(os.clock() * rate) % 2 == 0
+	bomb.Color = if on and b and b.state == "Carried" then Color3.fromRGB(200, 40, 30) else Color3.fromRGB(25, 25, 25)
+end
+
+function Fx.start()
+	Net.unreliable("Fx_Play").OnClientEvent:Connect(function(kind: string, position: Vector3, extra: any)
+		local h = handlers[kind]
+		if h and typeof(position) == "Vector3" then
+			h(position, extra)
+		end
+	end)
+	RunService.RenderStepped:Connect(updateBomb)
+end
+
+return Fx

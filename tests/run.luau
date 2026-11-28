@@ -1,0 +1,319 @@
+-- Runs the pure-logic test suites under Lune:  lune run tests/run
+-- Only Shared/Rules modules are covered: they have no Roblox dependencies.
+
+local BombRules = require("../src/shared/Rules/BombRules")
+local MatchRules = require("../src/shared/Rules/MatchRules")
+local CombatRules = require("../src/shared/Rules/CombatRules")
+local PositionHistory = require("../src/shared/Rules/PositionHistory")
+
+local passed, failed = 0, 0
+local currentSuite = ""
+
+local function suite(name: string)
+	currentSuite = name
+end
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+	else
+		failed += 1
+		print(("FAIL  %s > %s\n      %s"):format(currentSuite, name, tostring(err)))
+	end
+end
+
+local function eq(actual: any, expected: any, msg: string?)
+	if actual ~= expected then
+		error(("%sexpected %s, got %s"):format(if msg then msg .. ": " else "", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function near(actual: number, expected: number, eps: number?)
+	if math.abs(actual - expected) > (eps or 1e-6) then
+		error(("expected ~%s, got %s"):format(tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function v(x: number, y: number, z: number)
+	return { X = x, Y = y, Z = z }
+end
+
+----------------------------------------------------------------------------
+suite("BombRules")
+
+local bombCfg = { FuseDuration = 12, FuseResetsOnPickup = false, RepickupCooldown = 1, RespawnDelay = 2 }
+
+test("pick up from centre and fuse burns only while carried", function()
+	local b = BombRules.new(bombCfg)
+	eq(b.state, "AtCentre")
+	local ev = b:pickUp("A", 0)
+	eq(ev and ev.kind, "PickedUp")
+	near(b:fuseAt(5), 7)
+	b:drop(5)
+	eq(b.state, "Loose")
+	near(b:fuseAt(100), 7) -- loose bomb does not burn
+end)
+
+test("fuse persists across carriers when FuseResetsOnPickup=false", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	b:drop(4)
+	b:pickUp("B", 10)
+	near(b:fuseAt(12), 6)
+	eq(b:fuseEndsAt(12), 18)
+end)
+
+test("fuse resets on pickup when configured", function()
+	local cfg = table.clone(bombCfg)
+	cfg.FuseResetsOnPickup = true
+	local b = BombRules.new(cfg)
+	b:pickUp("A", 0)
+	b:drop(10)
+	b:pickUp("B", 11)
+	near(b:fuseAt(11), 12)
+end)
+
+test("the player who lost the bomb cannot instantly re-grab it", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	b:drop(3)
+	eq(b:canPickUp("A", 3.5), false)
+	eq(b:canPickUp("B", 3.5), true)
+	eq(b:canPickUp("A", 4.01), true)
+end)
+
+test("cannot pick up a carried bomb", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	eq(b:pickUp("B", 1), nil)
+	eq(b.carrier, "A")
+end)
+
+test("explodes when the fuse runs out, then respawns after the delay", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	eq(b:update(11.9), nil)
+	local ev = b:update(12)
+	eq(ev and ev.kind, "Exploded")
+	eq(ev and (ev :: any).carrier, "A")
+	eq(b.state, "Respawning")
+	eq(b:canPickUp("B", 12.5), false)
+	eq(b:update(13.9), nil)
+	local ev2 = b:update(14)
+	eq(ev2 and ev2.kind, "Respawned")
+	eq(b.state, "AtCentre")
+	near(b:fuseAt(14), 12) -- fresh fuse
+end)
+
+test("scoring resets the fuse and starts respawn", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	local ev = b:score(5)
+	eq(ev and ev.kind, "Scored")
+	eq(b.state, "Respawning")
+	near(b.fuseRemaining, 12)
+	eq(b:score(6), nil)
+end)
+
+test("drop when not carried is a no-op", function()
+	local b = BombRules.new(bombCfg)
+	eq(b:drop(1), nil)
+	eq(b.state, "AtCentre")
+end)
+
+----------------------------------------------------------------------------
+suite("MatchRules")
+
+local matchCfg = { GoalsToWin = 3, MatchDuration = 180, CountdownDuration = 3, GoalPauseDuration = 3, ResultsDuration = 6 }
+
+local function kinds(events: { any }): string
+	local out = {}
+	for _, e in events do
+		table.insert(out, e.kind)
+	end
+	return table.concat(out, ",")
+end
+
+test("countdown then live", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	eq(m.state, "Countdown")
+	eq(kinds(m:update(2.9)), "")
+	eq(kinds(m:update(3)), "LiveStarted")
+	eq(m.state, "Live")
+end)
+
+test("goal pauses the clock, then play resumes", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	m:update(3)
+	eq(kinds(m:goal("Red", 13)), "Goal")
+	eq(m.state, "GoalPause")
+	near(m:timeLeft(15), 170) -- frozen during pause
+	eq(kinds(m:update(16)), "PauseEnded")
+	near(m:timeLeft(26), 160)
+end)
+
+test("goals are ignored outside Live", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	eq(#m:goal("Red", 1), 0)
+	eq(m.scores.Red, 0)
+end)
+
+test("first to GoalsToWin wins", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	m:update(3)
+	local t = 3
+	for _ = 1, 2 do
+		t += 5
+		m:goal("Blue", t)
+		t += 3
+		m:update(t)
+	end
+	t += 5
+	eq(kinds(m:goal("Blue", t)), "Goal,MatchEnded")
+	eq(m.state, "Results")
+	eq(m.winner, "Blue")
+	eq(kinds(m:update(t + 6)), "ResultsEnded")
+	eq(m.state, "Idle")
+end)
+
+test("time up with a leader ends the match", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	m:update(3)
+	m:goal("Red", 10)
+	m:update(13)
+	local ev = m:update(3 + 180 + 3)
+	eq(kinds(ev), "MatchEnded")
+	eq(m.winner, "Red")
+end)
+
+test("time up while tied goes to sudden death; next goal wins", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	m:update(3)
+	eq(kinds(m:update(183)), "SuddenDeath")
+	eq(m.state, "Live")
+	eq(kinds(m:update(300)), "") -- no repeat events
+	eq(kinds(m:goal("Blue", 301)), "Goal,MatchEnded")
+	eq(m.winner, "Blue")
+end)
+
+test("FFA sides and leader detection", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "P1", "B1", "B2" }, 0)
+	m:update(3)
+	m:goal("B2", 5)
+	eq(m:leader(), "B2")
+	m:update(8)
+	m:goal("P1", 9)
+	eq(m:leader(), nil) -- tie
+end)
+
+test("forfeit ends an active match", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "Red", "Blue" }, 0)
+	m:update(3)
+	local ev = m:forfeit("Red", 10)
+	eq(ev and ev.kind, "MatchEnded")
+	eq(m.state, "Results")
+	eq(m:forfeit("Blue", 11), nil)
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules")
+
+local range, half = 7.5, math.rad(65)
+
+test("target straight ahead in range is hit", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -5), range, half), true)
+end)
+
+test("target behind is not hit", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, 5), range, half), false)
+end)
+
+test("target out of range is not hit", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -8), range, half), false)
+end)
+
+test("target at the cone edge", function()
+	local inside = v(math.sin(math.rad(60)) * 5, 3, -math.cos(math.rad(60)) * 5)
+	local outside = v(math.sin(math.rad(70)) * 5, 3, -math.cos(math.rad(70)) * 5)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), inside, range, half), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), outside, range, half), false)
+end)
+
+test("point-blank always hits, big height gap never does", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.5, 3, 0.5), range, half), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 20, -3), range, half), false)
+end)
+
+test("rewind and parry allowance are clamped", function()
+	near(CombatRules.rewindTime(0.1, 0.1, 0.3), 0.15)
+	near(CombatRules.rewindTime(2, 0.1, 0.3), 0.3)
+	near(CombatRules.parryAllowance(0.1, 0.1), 0.05)
+	near(CombatRules.parryAllowance(1, 0.1), 0.1)
+end)
+
+test("knockback pushes away from source", function()
+	local x, y, z = CombatRules.knockbackVector(v(0, 0, 0), v(3, 0, 4), 50, 20)
+	near(x, 30)
+	near(y, 20)
+	near(z, 40)
+	local x2, _, z2 = CombatRules.knockbackVector(v(1, 0, 1), v(1, 5, 1), 50, 20) -- same spot
+	near(math.sqrt(x2 * x2 + z2 * z2), 50)
+end)
+
+test("cooldowns gate and reset", function()
+	local cd = CombatRules.Cooldowns.new()
+	eq(cd:use("Parry", 0, 3), true)
+	eq(cd:use("Parry", 1, 3), false)
+	near(cd:remaining("Parry", 1), 2)
+	cd:reset("Parry")
+	eq(cd:use("Parry", 1.1, 3), true)
+	eq(cd:ready("Swing", 0), true)
+end)
+
+test("rate limiter allows bursts up to the limit then refills", function()
+	local rl = CombatRules.RateLimiter.new()
+	local allowedCount = 0
+	for _ = 1, 10 do
+		if rl:allow("k", 4, 0) then
+			allowedCount += 1
+		end
+	end
+	eq(allowedCount, 4)
+	eq(rl:allow("k", 4, 0.1), false)
+	eq(rl:allow("k", 4, 0.3), true) -- 0.3s * 4/s = 1.2 tokens
+end)
+
+----------------------------------------------------------------------------
+suite("PositionHistory")
+
+test("keeps a bounded window and finds the nearest sample", function()
+	local h = PositionHistory.new(1.0)
+	for i = 0, 30 do
+		h:push(i * 0.1, i)
+	end
+	-- samples older than t=2.0 are dropped (window 1s from t=3.0)
+	eq(h:at(0) ~= nil, true)
+	eq(h:at(0), 20) -- oldest kept
+	eq(h:at(2.52), 25)
+	eq(h:size() <= 12, true)
+end)
+
+test("empty history returns nil", function()
+	local h = PositionHistory.new(1.0)
+	eq(h:at(5), nil)
+end)
+
+----------------------------------------------------------------------------
+print(("\n%d passed, %d failed"):format(passed, failed))
+if failed > 0 then
+	error("tests failed")
+end

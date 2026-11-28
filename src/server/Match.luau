@@ -1,0 +1,708 @@
+--!strict
+-- One match on one pitch: owns combatants, the physical bomb, scoring and state broadcasts.
+-- Pure timing/scoring logic lives in Shared.Rules (MatchRules, BombRules); this file wires it to the world.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Teams = game:GetService("Teams")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local MatchRules = require(Shared.Rules.MatchRules)
+local BombRules = require(Shared.Rules.BombRules)
+local CombatRules = require(Shared.Rules.CombatRules)
+
+local World = require(script.Parent.World)
+local Combatant = require(script.Parent.Combatant)
+local Combat = require(script.Parent.Combat)
+local Bots = require(script.Parent.Bots)
+
+type Combatant = Combatant.Combatant
+
+local MatchStateRemote = Net.event("Match_State")
+local BombStateRemote = Net.event("Bomb_State")
+local NotifyRemote = Net.event("Notify")
+local FxRemote = Net.unreliable("Fx_Play")
+
+export type Mode = "Team" | "FFA"
+
+local FFA_COLORS = {
+	Color3.fromRGB(255, 170, 40),
+	Color3.fromRGB(80, 220, 120),
+	Color3.fromRGB(240, 90, 200),
+	Color3.fromRGB(80, 200, 240),
+	Color3.fromRGB(240, 230, 80),
+	Color3.fromRGB(170, 120, 255),
+}
+
+local Match = {}
+Match.__index = Match
+
+export type Match = typeof(setmetatable(
+	{} :: {
+		pitch: World.Pitch,
+		lobby: World.Lobby,
+		mode: Mode,
+		rules: MatchRules.Match,
+		bomb: BombRules.Bomb,
+		bombPart: Part,
+		bombWeld: WeldConstraint?,
+		roster: { Combatant },
+		byPlayer: { [Player]: Combatant },
+		returnPad: { [Player]: BasePart },
+		message: string?,
+		lastBroadcast: number,
+		acLast: { [Combatant]: { pos: Vector3, t: number, strikes: number } },
+		onFinished: (() -> ())?,
+		connections: { RBXScriptConnection },
+	},
+	Match
+))
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function getTeam(name: string): Team
+	local existing = Teams:FindFirstChild(name)
+	if existing then
+		return existing :: Team
+	end
+	local t = Instance.new("Team")
+	t.Name = name
+	t.TeamColor = BrickColor.new((Config.Teams :: any)[name].color)
+	t.AutoAssignable = false
+	t.Parent = Teams
+	return t
+end
+
+local function makeBombPart(parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Name = "Bomb"
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(2.6, 2.6, 2.6)
+	p.Color = Color3.fromRGB(25, 25, 25)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 120, 40)
+	light.Range = 12
+	light.Brightness = 2
+	light.Parent = p
+	p.Parent = parent
+	return p
+end
+
+function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
+	local self = setmetatable({
+		pitch = pitch,
+		lobby = lobby,
+		mode = "Team" :: Mode,
+		rules = MatchRules.new(Config.Match),
+		bomb = BombRules.new(Config.Bomb),
+		bombPart = makeBombPart(pitch.model),
+		bombWeld = nil :: WeldConstraint?,
+		roster = {},
+		byPlayer = {},
+		returnPad = {},
+		message = nil :: string?,
+		lastBroadcast = 0,
+		acLast = {},
+		onFinished = nil :: (() -> ())?,
+		connections = {},
+	}, Match)
+	self:_placeBombAtCentre()
+	return self
+end
+
+----------------------------------------------------------------------------
+-- MatchContext (used by Combat and Bots)
+
+function Match.isLive(self: Match): boolean
+	return self.rules.state == "Live"
+end
+
+function Match.isEnemy(_self: Match, a: Combatant, b: Combatant): boolean
+	return a.side ~= b.side
+end
+
+function Match.combatants(self: Match): { Combatant }
+	return self.roster
+end
+
+function Match.carrier(self: Match): Combatant?
+	local id = self.bomb.carrier
+	if not id then
+		return nil
+	end
+	for _, c in self.roster do
+		if c.id == id then
+			return c
+		end
+	end
+	return nil
+end
+
+function Match.isIdle(self: Match): boolean
+	return self.rules.state == "Idle"
+end
+
+function Match.combatantFor(self: Match, player: Player): Combatant?
+	return self.byPlayer[player]
+end
+
+----------------------------------------------------------------------------
+-- Bomb physical representation
+
+function Match._clearWeld(self: Match)
+	if self.bombWeld then
+		self.bombWeld:Destroy()
+		self.bombWeld = nil
+	end
+end
+
+function Match._placeBombAt(self: Match, position: Vector3)
+	self:_clearWeld()
+	local p = self.bombPart
+	p.Anchored = true
+	p.Transparency = 0
+	p.CFrame = CFrame.new(position)
+end
+
+function Match._placeBombAtCentre(self: Match)
+	self:_placeBombAt(self.pitch.centre)
+end
+
+function Match._hideBomb(self: Match)
+	self:_clearWeld()
+	self.bombPart.Anchored = true
+	self.bombPart.Transparency = 1
+	self.bombPart.CFrame = CFrame.new(self.pitch.centre + Vector3.new(0, -20, 0))
+end
+
+function Match._attachBombTo(self: Match, c: Combatant)
+	local root = c.root
+	if not root then
+		return
+	end
+	self:_clearWeld()
+	local p = self.bombPart
+	p.Transparency = 0
+	p.Anchored = false
+	p.CFrame = root.CFrame * CFrame.new(0, 4.2, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = p
+	weld.Parent = p
+	self.bombWeld = weld
+end
+
+function Match.dropBomb(self: Match, t: number)
+	local carrier = self:carrier()
+	local ev = self.bomb:drop(t)
+	if not ev then
+		return
+	end
+	local pos = if carrier then carrier:position() else nil
+	local drop = pos or self.pitch.centre
+	local halfL, halfW = self.pitch.halfLength - 2, self.pitch.halfWidth - 2
+	drop = Vector3.new(math.clamp(drop.X, -halfL, halfL), self.pitch.floorY + 1.5, math.clamp(drop.Z, -halfW, halfW))
+	self:_placeBombAt(drop)
+	FxRemote:FireAllClients("drop", drop)
+	self:_broadcastBomb(t)
+end
+
+----------------------------------------------------------------------------
+-- Setup / teardown
+
+function Match._addCombatant(self: Match, c: Combatant)
+	table.insert(self.roster, c)
+	if c.player then
+		self.byPlayer[c.player] = c
+	end
+end
+
+function Match._spawnPoint(self: Match, c: Combatant, index: number): (Vector3, Vector3)
+	if self.mode == "Team" then
+		local list = (self.pitch.teamSpawns :: any)[c.side] :: { Vector3 }
+		return list[((index - 1) % #list) + 1], self.pitch.centre
+	end
+	local list = self.pitch.ffaSpawns
+	return list[((index - 1) % #list) + 1], self.pitch.centre
+end
+
+function Match._respawnAll(self: Match, t: number)
+	local counters: { [string]: number } = {}
+	for i, c in self.roster do
+		local key = if self.mode == "Team" then c.side else "ffa"
+		counters[key] = (counters[key] or 0) + 1
+		local idx = if self.mode == "Team" then counters[key] else i
+		local pos, look = self:_spawnPoint(c, idx)
+		c:teleport(t, pos, look)
+		c.stunnedUntil = 0
+		c.parryUntil = 0
+		c.carrierHits = 0
+	end
+end
+
+-- players: humans who queued; pad: where to return them afterwards (auto-requeue).
+function Match.start(self: Match, mode: Mode, players: { Player }, pad: BasePart)
+	local t = now()
+	self.mode = mode
+	self.roster = {}
+	self.byPlayer = {}
+	self.acLast = {}
+	self.message = nil
+
+	local sides: { string } = {}
+	if mode == "Team" then
+		sides = { "Red", "Blue" }
+		local counts = { Red = 0, Blue = 0 }
+		for i, player in players do
+			local side = if i % 2 == 1 then "Red" else "Blue"
+			counts[side] += 1
+			local c = Combatant.new("P" .. player.UserId, player.DisplayName, player, side, (Config.Teams :: any)[side].color)
+			self:_addCombatant(c)
+			player.Team = getTeam(side)
+			player.Neutral = false
+		end
+		local size = Config.Modes.Team.teamSize
+		for _, side in sides do
+			for _ = counts[side :: any] + 1, size do
+				local c = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
+				self:_addCombatant(c)
+			end
+		end
+	else
+		local colorIndex = 0
+		local function nextColor(): Color3
+			colorIndex += 1
+			return FFA_COLORS[((colorIndex - 1) % #FFA_COLORS) + 1]
+		end
+		for _, player in players do
+			local id = "P" .. player.UserId
+			local c = Combatant.new(id, player.DisplayName, player, id, nextColor())
+			self:_addCombatant(c)
+			table.insert(sides, id)
+		end
+		for _ = #players + 1, Config.Modes.FFA.minCombatants do
+			local c = Bots.spawn(self.pitch.botFolder, "", nextColor())
+			c.side = c.id
+			self:_addCombatant(c)
+			table.insert(sides, c.id)
+		end
+	end
+
+	for _, c in self.roster do
+		local player = c.player
+		if player then
+			self.returnPad[player] = pad
+			if player.Character then
+				c:attach(player.Character)
+			end
+		end
+	end
+
+	self.bomb:reset()
+	self:_placeBombAtCentre()
+	self.rules:start(sides, t)
+	self:_respawnAll(t)
+	self:_broadcast(t)
+	self:_broadcastBomb(t)
+end
+
+function Match._returnPlayerToLobby(self: Match, player: Player)
+	local pad = self.returnPad[player]
+	local character = player.Character
+	if character then
+		local target = if pad then pad.Position + Vector3.new(0, 4, 0) else self.lobby.spawn
+		character:PivotTo(CFrame.new(target))
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = 16
+		end
+	end
+	player.Team = nil
+	player.Neutral = true
+	self.returnPad[player] = nil
+end
+
+function Match._cleanup(self: Match)
+	for _, c in self.roster do
+		local player = c.player
+		if player then
+			c:detachVisuals()
+			if player.Parent then
+				self:_returnPlayerToLobby(player)
+			end
+		else
+			Bots.despawn(c)
+		end
+	end
+	self.roster = {}
+	self.byPlayer = {}
+	self.acLast = {}
+	self.bomb:reset()
+	self:_placeBombAtCentre()
+	self.message = nil
+	self:_broadcast(now())
+	self:_broadcastBomb(now())
+	if self.onFinished then
+		self.onFinished()
+	end
+end
+
+function Match.removePlayer(self: Match, player: Player)
+	local c = self.byPlayer[player]
+	if not c then
+		return
+	end
+	local t = now()
+	if self:carrier() == c then
+		self:dropBomb(t)
+	end
+	c:detachVisuals()
+	self.byPlayer[player] = nil
+	self.returnPad[player] = nil
+	local idx = table.find(self.roster, c)
+	if idx then
+		table.remove(self.roster, idx)
+	end
+	-- No humans left: end immediately.
+	local humans = 0
+	for _, other in self.roster do
+		if other.player then
+			humans += 1
+		end
+	end
+	if humans == 0 and self.rules.state ~= "Idle" then
+		self.rules:forfeit(nil, t)
+		self.rules.state = "Idle"
+		self:_cleanup()
+	end
+end
+
+-- A player in this match respawned (e.g. reset): rebind and put them back on the pitch.
+function Match.onCharacterAdded(self: Match, player: Player, character: Model)
+	local c = self.byPlayer[player]
+	if not c then
+		return
+	end
+	if self:carrier() == c then
+		self:dropBomb(now())
+	end
+	c:attach(character)
+	local pos, look = self:_spawnPoint(c, math.random(1, 3))
+	task.defer(function()
+		c:teleport(now(), pos, look)
+	end)
+end
+
+----------------------------------------------------------------------------
+-- Per-frame update
+
+function Match._sideLabel(self: Match, side: string): string
+	if self.mode == "Team" then
+		return side
+	end
+	for _, c in self.roster do
+		if c.id == side then
+			return c.name
+		end
+	end
+	return side
+end
+
+function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: number)
+	for _, ev in events do
+		if ev.kind == "LiveStarted" then
+			self.message = "GO!"
+		elseif ev.kind == "PauseEnded" then
+			self.message = "GO!"
+			self.bomb:reset()
+			self:_placeBombAtCentre()
+			self:_broadcastBomb(t)
+		elseif ev.kind == "SuddenDeath" then
+			self.message = "SUDDEN DEATH - next goal wins!"
+		elseif ev.kind == "MatchEnded" then
+			local winner = (ev :: any).winner :: string?
+			self.message = if winner then (self:_sideLabel(winner) .. " WINS!") else "DRAW"
+			self:_hideBomb()
+			self.bomb:reset()
+			self:_broadcastBomb(t)
+		elseif ev.kind == "ResultsEnded" then
+			self:_cleanup()
+			return
+		end
+		self:_broadcast(t)
+	end
+end
+
+function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
+	self.bomb:score(t)
+	local pos = carrier:position() or self.pitch.centre
+	FxRemote:FireAllClients("goal", pos, carrier.color)
+	self:_hideBomb()
+	self:_broadcastBomb(t)
+	local events = self.rules:goal(carrier.side, t)
+	self.message = carrier.name .. " SCORES!"
+	self:_broadcast(t)
+	self:_handleRuleEvents(events, t)
+	if self.rules.state == "GoalPause" then
+		self:_respawnAll(t)
+	end
+end
+
+function Match._explode(self: Match, carrierId: string, t: number)
+	local carrier: Combatant? = nil
+	for _, c in self.roster do
+		if c.id == carrierId then
+			carrier = c
+		end
+	end
+	local center = (carrier and carrier:position()) or self.bombPart.Position
+	self:_hideBomb()
+	FxRemote:FireAllClients("explode", center, Config.Bomb.ExplosionRadius)
+	for _, c in self.roster do
+		local pos = c:position()
+		if pos and (pos - center).Magnitude <= Config.Bomb.ExplosionRadius then
+			local x, y, z = CombatRules.knockbackVector(center, pos, Config.Bomb.ExplosionKnockback * 0.6, 45)
+			if c == carrier then
+				x, y, z = 0, 60, 0
+				c:stun(t, Config.Bomb.ExplosionStun)
+			end
+			c:knockback(t, Vector3.new(x, y, z), Config.Combat.KnockbackDuration)
+		end
+	end
+	if carrier and carrier.player then
+		NotifyRemote:FireClient(carrier.player, "BOOM! The fuse ran out.")
+	end
+	self:_broadcastBomb(t)
+end
+
+local function insideEnemyGoal(self: Match, c: Combatant, pos: Vector3): boolean
+	local goals = self.pitch.goals
+	if self.mode == "Team" then
+		local target = if c.side == "Red" then goals.Blue else goals.Red
+		return World.inBox(target, pos)
+	end
+	return World.inBox(goals.Red, pos) or World.inBox(goals.Blue, pos)
+end
+
+function Match._antiCheat(self: Match, c: Combatant, t: number)
+	if not c.player then
+		return
+	end
+	local pos = c:position()
+	if not pos then
+		return
+	end
+	local rec = self.acLast[c]
+	if not rec then
+		self.acLast[c] = { pos = pos, t = t, strikes = 0 }
+		return
+	end
+	local dt = t - rec.t
+	if dt < Config.AntiCheat.SampleInterval then
+		return
+	end
+	local speed = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(rec.pos.X, 0, rec.pos.Z)).Magnitude / dt
+	if speed > Config.AntiCheat.MaxSpeed and t > c.movementExemptUntil then
+		rec.strikes += 1
+		if self:carrier() == c then
+			self:dropBomb(t) -- never let an impossible move score
+		end
+		if rec.strikes >= Config.AntiCheat.StrikesToFlag then
+			warn(("[AntiCheat] %s moving at %.0f studs/s (%d strikes)"):format(c.name, speed, rec.strikes))
+		end
+	end
+	rec.pos, rec.t = pos, t
+end
+
+function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
+	local state = self.rules.state
+	if state ~= "Live" or c:isStunned(t) then
+		return 0
+	end
+	if self:carrier() == c then
+		return Config.Movement.WalkSpeed * Config.Movement.CarrierSpeedMultiplier
+	end
+	return Config.Movement.WalkSpeed
+end
+
+function Match.update(self: Match, _dt: number)
+	if self.rules.state == "Idle" then
+		return
+	end
+	local t = now()
+
+	for _, c in self.roster do
+		if c:isValid() then
+			c:recordHistory(t)
+			c:setWalkSpeed(self:_desiredSpeed(c, t))
+			self:_antiCheat(c, t)
+			-- Fell out somehow: put them back.
+			local pos = c:position()
+			if pos and pos.Y < self.pitch.floorY - 25 then
+				if self:carrier() == c then
+					self:dropBomb(t)
+				end
+				local spawnPos, look = self:_spawnPoint(c, 1)
+				c:teleport(t, spawnPos, look)
+			end
+		end
+	end
+
+	self:_handleRuleEvents(self.rules:update(t), t)
+	if self.rules.state == "Idle" then
+		return
+	end
+
+	if self.rules.state == "Live" then
+		local bev = self.bomb:update(t)
+		if bev and bev.kind == "Exploded" then
+			self:_explode((bev :: any).carrier, t)
+		elseif bev and bev.kind == "Respawned" then
+			self:_placeBombAtCentre()
+			FxRemote:FireAllClients("respawn", self.pitch.centre)
+			self:_broadcastBomb(t)
+		end
+
+		local carrier = self:carrier()
+		if carrier then
+			local pos = carrier:position()
+			if not carrier:isValid() then
+				self:dropBomb(t)
+			elseif pos and insideEnemyGoal(self, carrier, pos) then
+				self:_scoreGoal(carrier, t)
+			end
+		elseif self.bomb.state == "AtCentre" or self.bomb.state == "Loose" then
+			-- Server-side proximity pickup (not Touched, which clients can spoof).
+			local bombPos = self.bombPart.Position
+			local best: Combatant? = nil
+			local bestDist = math.huge
+			local reach = Config.Bomb.PickupRadius + 2 -- the root sits ~2 studs above the bomb
+			for _, c in self.roster do
+				local pos = c:position()
+				if pos and c:isValid() and not c:isStunned(t) and self.bomb:canPickUp(c.id, t) then
+					local d = (pos - bombPos).Magnitude
+					if d <= reach and d < bestDist then
+						best, bestDist = c, d
+					end
+				end
+			end
+			if best then
+				self.bomb:pickUp(best.id, t)
+				best.carrierHits = 0
+				self:_attachBombTo(best)
+				FxRemote:FireAllClients("pickup", bombPos, best.color)
+				self:_broadcastBomb(t)
+			end
+		end
+	end
+
+	Bots.think(self, t)
+
+	if t - self.lastBroadcast > 1 then
+		self:_broadcast(t)
+	end
+end
+
+----------------------------------------------------------------------------
+-- Broadcasts
+
+function Match.snapshot(self: Match, t: number): { [string]: any }
+	local scores = {}
+	for _, side in self.rules.sides do
+		local color: Color3? = nil
+		if self.mode == "Team" then
+			color = (Config.Teams :: any)[side].color
+		else
+			for _, c in self.roster do
+				if c.id == side then
+					color = c.color
+				end
+			end
+		end
+		table.insert(scores, { side = side, label = self:_sideLabel(side), score = self.rules.scores[side], color = color })
+	end
+	local sidesByPlayer = {}
+	for player, c in self.byPlayer do
+		sidesByPlayer[tostring(player.UserId)] = c.side
+	end
+	local timeLeft = self.rules:timeLeft(t)
+	return {
+		state = self.rules.state,
+		mode = self.mode,
+		scores = scores,
+		timeLeft = timeLeft,
+		liveEndsAt = if self.rules.state == "Live" and not self.rules.suddenDeath then t + timeLeft else nil,
+		phaseEndsAt = self.rules.phaseEndsAt,
+		suddenDeath = self.rules.suddenDeath,
+		message = self.message,
+		sidesByPlayer = sidesByPlayer,
+		serverTime = t,
+	}
+end
+
+function Match._broadcast(self: Match, t: number)
+	self.lastBroadcast = t
+	MatchStateRemote:FireAllClients(self:snapshot(t))
+end
+
+function Match._broadcastBomb(self: Match, t: number)
+	local carrier = self:carrier()
+	BombStateRemote:FireAllClients({
+		state = self.bomb.state,
+		carrierName = if carrier then carrier.name else nil,
+		carrierUserId = if carrier and carrier.player then carrier.player.UserId else nil,
+		fuseEndsAt = self.bomb:fuseEndsAt(t),
+		fuseRemaining = self.bomb:fuseAt(t),
+		fuseDuration = Config.Bomb.FuseDuration,
+		serverTime = t,
+	})
+end
+
+-- Send current state to one player (late joiners).
+function Match.syncPlayer(self: Match, player: Player)
+	local t = now()
+	MatchStateRemote:FireClient(player, self:snapshot(t))
+	local carrier = self:carrier()
+	BombStateRemote:FireClient(player, {
+		state = self.bomb.state,
+		carrierName = if carrier then carrier.name else nil,
+		carrierUserId = if carrier and carrier.player then carrier.player.UserId else nil,
+		fuseEndsAt = self.bomb:fuseEndsAt(t),
+		fuseRemaining = self.bomb:fuseAt(t),
+		fuseDuration = Config.Bomb.FuseDuration,
+		serverTime = t,
+	})
+end
+
+-- Combat entry points for players (bots call Combat directly).
+function Match.playerSwing(self: Match, player: Player, lookDir: Vector3?)
+	local c = self.byPlayer[player]
+	if c then
+		Combat.swing(self :: any, c, lookDir, now())
+	end
+end
+
+function Match.playerParry(self: Match, player: Player)
+	local c = self.byPlayer[player]
+	if c then
+		Combat.parry(self :: any, c, now())
+	end
+end
+
+function Match.playerDash(self: Match, player: Player, moveDir: Vector3?)
+	local c = self.byPlayer[player]
+	if c then
+		Combat.dash(self :: any, c, moveDir, now())
+	end
+end
+
+return Match

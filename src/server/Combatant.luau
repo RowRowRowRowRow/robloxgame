@@ -1,0 +1,216 @@
+--!strict
+-- One interface over human players and bots so match/combat code never branches on "who".
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Knockback = require(Shared.Knockback)
+local CombatRules = require(Shared.Rules.CombatRules)
+local PositionHistory = require(Shared.Rules.PositionHistory)
+
+local KnockbackRemote = Net.event("Knockback")
+local CooldownRemote = Net.event("Cooldown")
+
+local Combatant = {}
+Combatant.__index = Combatant
+
+export type Combatant = typeof(setmetatable(
+	{} :: {
+		id: string,
+		name: string,
+		player: Player?,
+		model: Model?,
+		humanoid: Humanoid?,
+		root: BasePart?,
+		side: string,
+		color: Color3,
+		cooldowns: CombatRules.Cooldowns,
+		parryUntil: number,
+		stunnedUntil: number,
+		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
+		carrierHits: number,
+		lastHitAt: number,
+		history: PositionHistory.History,
+	},
+	Combatant
+))
+
+function Combatant.new(id: string, name: string, player: Player?, side: string, color: Color3): Combatant
+	return setmetatable({
+		id = id,
+		name = name,
+		player = player,
+		model = nil :: Model?,
+		humanoid = nil :: Humanoid?,
+		root = nil :: BasePart?,
+		side = side,
+		color = color,
+		cooldowns = CombatRules.Cooldowns.new(),
+		parryUntil = 0,
+		stunnedUntil = 0,
+		movementExemptUntil = 0,
+		carrierHits = 0,
+		lastHitAt = 0,
+		history = PositionHistory.new(Config.LagComp.HistorySeconds),
+	}, Combatant)
+end
+
+local function buildHammer(model: Model)
+	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm")
+	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
+		return
+	end
+	local hammer = Instance.new("Model")
+	hammer.Name = "Hammer"
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.35, 3.2, 0.35)
+	handle.Color = Color3.fromRGB(110, 75, 45)
+	handle.Massless = true
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Parent = hammer
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(1.3, 1.3, 2.2)
+	head.Color = Color3.fromRGB(70, 70, 75)
+	head.Material = Enum.Material.Metal
+	head.Massless = true
+	head.CanCollide = false
+	head.CanQuery = false
+	head.CanTouch = false
+	head.Parent = hammer
+	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
+	local w1 = Instance.new("WeldConstraint")
+	w1.Part0, w1.Part1 = handle, head
+	w1.Parent = head
+	handle.CFrame = (hand :: BasePart).CFrame * CFrame.new(0, -0.3, -0.6) * CFrame.Angles(math.rad(90), 0, 0)
+	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
+	local w2 = Instance.new("WeldConstraint")
+	w2.Part0, w2.Part1 = hand :: BasePart, handle
+	w2.Parent = handle
+	hammer.Parent = model
+end
+
+-- Bind (or re-bind after respawn) the physical character.
+function Combatant.attach(self: Combatant, model: Model)
+	self.model = model
+	self.humanoid = model:FindFirstChildOfClass("Humanoid")
+	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	buildHammer(model)
+
+	local hl = model:FindFirstChild("SideHighlight") :: Highlight?
+	if not hl then
+		local h = Instance.new("Highlight")
+		h.Name = "SideHighlight"
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = model
+		hl = h
+	end
+	local highlight = hl :: Highlight
+	highlight.FillColor = self.color
+	highlight.OutlineColor = self.color
+	highlight.FillTransparency = 0.75
+end
+
+function Combatant.detachVisuals(self: Combatant)
+	local model = self.model
+	if model then
+		local hl = model:FindFirstChild("SideHighlight")
+		if hl then
+			hl:Destroy()
+		end
+		local hammer = model:FindFirstChild("Hammer")
+		if hammer then
+			hammer:Destroy()
+		end
+	end
+end
+
+function Combatant.isValid(self: Combatant): boolean
+	local root, humanoid = self.root, self.humanoid
+	return root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
+end
+
+function Combatant.position(self: Combatant): Vector3?
+	return if self.root then self.root.Position else nil
+end
+
+function Combatant.isStunned(self: Combatant, now: number): boolean
+	return now < self.stunnedUntil
+end
+
+function Combatant.isParrying(self: Combatant, now: number): boolean
+	return now <= self.parryUntil
+end
+
+function Combatant.ping(self: Combatant): number
+	local player = self.player
+	if player then
+		local ok, value = pcall(function()
+			return player:GetNetworkPing()
+		end)
+		return if ok then value else 0.1
+	end
+	return 0
+end
+
+function Combatant.stun(self: Combatant, now: number, duration: number)
+	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
+end
+
+function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number)
+	local root = self.root
+	if not root then
+		return
+	end
+	self.movementExemptUntil = math.max(self.movementExemptUntil, now + duration + 1.0)
+	local player = self.player
+	if player then
+		-- Players own their character physics; the owning client applies it.
+		KnockbackRemote:FireClient(player, velocity, duration)
+	else
+		Knockback.apply(root, velocity, duration)
+	end
+end
+
+function Combatant.teleport(self: Combatant, now: number, position: Vector3, lookAt: Vector3?)
+	local model = self.model
+	if not model then
+		return
+	end
+	local target = lookAt or (position + Vector3.new(0, 0, -1))
+	model:PivotTo(CFrame.lookAt(position, Vector3.new(target.X, position.Y, target.Z)))
+	if self.root then
+		self.root.AssemblyLinearVelocity = Vector3.zero
+	end
+	self.movementExemptUntil = now + 1.5
+	self.history = PositionHistory.new(Config.LagComp.HistorySeconds)
+end
+
+function Combatant.setWalkSpeed(self: Combatant, speed: number)
+	local humanoid = self.humanoid
+	if humanoid and humanoid.WalkSpeed ~= speed then
+		humanoid.WalkSpeed = speed
+	end
+end
+
+-- Tell the owning client when an action is usable again (for HUD cooldown display).
+function Combatant.sendCooldown(self: Combatant, action: string, now: number)
+	local player = self.player
+	if player then
+		CooldownRemote:FireClient(player, action, now + self.cooldowns:remaining(action, now))
+	end
+end
+
+function Combatant.recordHistory(self: Combatant, now: number)
+	local root = self.root
+	if root then
+		self.history:push(now, root.Position)
+	end
+end
+
+return Combatant

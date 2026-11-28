@@ -1,0 +1,27 @@
+---
+base: lua51
+name: roblox_min
+lua_versions:
+  - luau
+globals:
+  game: {any: true}
+  workspace: {any: true}
+  script: {any: true}
+  Instance: {any: true}
+  Vector3: {any: true}
+  Vector2: {any: true}
+  CFrame: {any: true}
+  Color3: {any: true}
+  UDim2: {any: true}
+  UDim: {any: true}
+  Enum: {any: true}
+  TweenInfo: {any: true}
+  Random: {any: true}
+  BrickColor: {any: true}
+  task: {any: true}
+  typeof: {any: true}
+  warn: {any: true}
+  table.clone: {args: [{type: table}]}
+  table.find: {args: [{type: table}, {type: any}, {required: false, type: number}]}
+  table.move: {args: [{type: table}, {type: number}, {type: number}, {type: number}, {required: false, type: table}]}
+  math.clamp: {args: [{type: number}, {type: number}, {type: number}]}

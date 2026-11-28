@@ -1,0 +1,100 @@
+--!strict
+-- All gameplay tunables in one place. Grey-box values: expect heavy tuning in playtests.
+
+local Config = {}
+
+Config.Match = {
+	GoalsToWin = 3,
+	MatchDuration = 180, -- seconds of live play before time runs out
+	CountdownDuration = 3,
+	GoalPauseDuration = 3,
+	ResultsDuration = 6,
+}
+
+Config.Modes = {
+	Team = { teamSize = 3, maxPlayers = 6 },
+	FFA = { minCombatants = 4, maxPlayers = 6 },
+}
+
+Config.Queue = {
+	StartDelay = 5, -- seconds a pad must be occupied before a match starts
+	PollInterval = 0.25,
+}
+
+Config.Bomb = {
+	FuseDuration = 12, -- seconds of carry time before the bomb detonates
+	-- false: the fuse keeps burning across carriers (steal a nearly-burnt bomb at your peril).
+	-- It only resets after a goal or an explosion.
+	FuseResetsOnPickup = false,
+	PickupRadius = 4,
+	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
+	RespawnDelay = 2,
+	ExplosionRadius = 12,
+	ExplosionStun = 2.0,
+	ExplosionKnockback = 90,
+}
+
+Config.Movement = {
+	WalkSpeed = 18,
+	CarrierSpeedMultiplier = 0.9,
+}
+
+Config.Combat = {
+	SwingCooldown = 0.6,
+	SwingRange = 7.5,
+	SwingHalfAngle = math.rad(65), -- cone half-angle in front of the attacker
+	SwingKnockback = 55,
+	SwingKnockbackUp = 22,
+	CarrierHitsToDrop = 2,
+	CarrierHitMemory = 3.0, -- seconds before accumulated hits on a carrier reset
+
+	ParryWindow = 0.25,
+	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
+	ParryCooldown = 3.0,
+	ParryRefundOnSuccess = true, -- successful parry resets the parry cooldown (Blade Ball feel)
+	ParryStun = 1.0, -- stun applied to the attacker who got parried
+	ParryKnockback = 35,
+
+	DashCooldown = 4.0,
+	DashSpeed = 70,
+	DashDuration = 0.18,
+	CarrierCanDash = false,
+	CarrierCanSwing = false,
+
+	KnockbackDuration = 0.2,
+}
+
+Config.LagComp = {
+	HistorySeconds = 1.0,
+	InterpolationDelay = 0.1, -- approximate client render delay for remote characters
+	MaxRewind = 0.3,
+}
+
+Config.AntiCheat = {
+	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
+	SampleInterval = 0.25,
+	StrikesToFlag = 3,
+}
+
+Config.RateLimit = {
+	-- remote name -> max calls per second
+	Combat_Swing = 6,
+	Combat_Parry = 4,
+	Combat_Dash = 3,
+	Default = 10,
+}
+
+Config.Bots = {
+	ThinkInterval = 0.2,
+	ReactionTime = { 0.15, 0.35 },
+	ParryChance = 0.35, -- chance to parry when an enemy is about to swing nearby
+	SwingRange = 6.5,
+	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
+}
+
+Config.Teams = {
+	Red = { name = "Red", color = Color3.fromRGB(230, 70, 70) },
+	Blue = { name = "Blue", color = Color3.fromRGB(70, 130, 240) },
+}
+
+return Config

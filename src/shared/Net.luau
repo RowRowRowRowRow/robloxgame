@@ -1,0 +1,69 @@
+--!strict
+-- Single source of truth for every remote. The server creates them; clients wait for them.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Net = {}
+
+-- Client -> Server
+Net.ClientToServer = {
+	"Combat_Swing", -- ()
+	"Combat_Parry", -- ()
+	"Combat_Dash", -- (moveDir: Vector3)
+}
+
+-- Server -> Client
+Net.ServerToClient = {
+	"Match_State", -- (snapshot table, see MatchService.snapshot)
+	"Bomb_State", -- ({ state, carrierName, fuseEndsAt, fuseRemaining })
+	"Knockback", -- (velocity: Vector3, duration: number) sent only to the affected player
+	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
+	"Notify", -- (text: string)
+}
+
+-- Server -> Client, cosmetic only: may be dropped.
+Net.Unreliable = {
+	"Fx_Play", -- (kind: string, position: Vector3, extra: any?)
+}
+
+local FOLDER_NAME = "Net"
+
+local function getFolder(): Folder
+	if RunService:IsServer() then
+		local existing = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		if existing then
+			return existing :: Folder
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = FOLDER_NAME
+		for _, name in Net.ClientToServer do
+			local r = Instance.new("RemoteEvent")
+			r.Name = name
+			r.Parent = folder
+		end
+		for _, name in Net.ServerToClient do
+			local r = Instance.new("RemoteEvent")
+			r.Name = name
+			r.Parent = folder
+		end
+		for _, name in Net.Unreliable do
+			local r = Instance.new("UnreliableRemoteEvent")
+			r.Name = name
+			r.Parent = folder
+		end
+		folder.Parent = ReplicatedStorage
+		return folder
+	end
+	return ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+end
+
+function Net.event(name: string): RemoteEvent
+	return getFolder():WaitForChild(name) :: RemoteEvent
+end
+
+function Net.unreliable(name: string): UnreliableRemoteEvent
+	return getFolder():WaitForChild(name) :: UnreliableRemoteEvent
+end
+
+return Net

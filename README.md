@@ -1,0 +1,187 @@
+# Bomb Rush: grey-box prototype (M0)
+
+This is a melee "carry the bomb into the enemy goal" sport for Roblox. Its gameplay idea comes from Halo's Grifball community gametype, rebuilt around Blade Ball's structure: one object everyone watches, a one-button parry, short rounds. All names, art and code here are original.
+
+The research that led to this concept is in [`docs/research-report.md`](docs/research-report.md).
+
+This is **milestone M0**. Its purpose is a kill test: find out cheaply whether the core loop is fun before building anything else. All visuals are grey-box placeholders.
+
+## What's in M0
+
+- **Lobby with two queue pads**
+  - Pads: **Team 3v3** and **Free-for-all**.
+  - Stand on a pad for 5 seconds to start a match.
+  - Bots fill any empty slots, so one person can test alone.
+  - After a match you're put back on your pad, which acts as auto-requeue. Step off to stop.
+- **Pitch**
+  - A walled arena with a Red goal at one end and a Blue goal at the other.
+  - The bomb sits at the centre.
+- **Bomb**
+  - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
+  - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
+  - If the fuse hits 0, it explodes on the carrier: they're stunned, nearby players are blasted, and the bomb respawns.
+  - **Score** by carrying it into the enemy goal. In FFA, either goal counts.
+- **Combat**
+  - **Swing:** a 0.6s cooldown cone hit that knocks players back. Two hits on the carrier make them drop the bomb (fumble).
+  - **Parry:** a 0.25s window with a 3s cooldown. If someone swings into your parry, they're stunned and bounced back, and your parry cooldown refunds.
+  - **Dash:** a 4s cooldown burst in your move direction.
+- **Match**
+  - 3-second countdown.
+  - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
+  - 3-second pause after each goal, then a results screen.
+- **HUD**
+  - Score, timer and centre messages.
+  - Objective hint ("score in the BLUE goal").
+  - Fuse bar while you carry.
+  - Cooldown readouts.
+  - A fuse countdown floats over the bomb, visible through walls.
+- **Server-authoritative design**
+  - The server owns the bomb, scoring, pickups, and hit and parry checks.
+  - Hit checks are lag-compensated using recorded position history.
+  - Every remote is rate-limited.
+  - A light anti-cheat speed check makes the carrier drop the bomb on impossible movement.
+
+### Controls
+
+| Action | PC | Gamepad | Touch |
+|---|---|---|---|
+| Swing | Left click (aims at camera direction) | R2 | SWING button |
+| Parry | F | L2 | PARRY button |
+| Dash | Q | X | DASH button |
+
+### Not in M0 (by design)
+
+These come later:
+- saving data, coins and levels;
+- cosmetics and the shop;
+- abilities;
+- multiple pitches;
+- more maps;
+- real art, animations and sound;
+- the tutorial;
+- analytics.
+
+See the milestones in the research report.
+
+## Running it
+
+### Option A: open the built place file
+
+If `build/BombRush.rbxl` exists, open it in Roblox Studio.
+
+### Option B: Rojo (for live code sync while developing)
+
+1. Install the toolchain with [Rokit](https://github.com/rojo-rbx/rokit). Run this from this folder; it reads `rokit.toml`:
+
+   ```bash
+   rokit install
+   ```
+
+2. Install the Rojo Studio plugin. Run this once:
+
+   ```bash
+   rojo plugin install
+   ```
+
+3. Start the sync server:
+
+   ```bash
+   rojo serve
+   ```
+
+4. In Studio, open a new **Baseplate** place, delete the Baseplate part, then click **Connect** in the Rojo plugin.
+
+5. To build a place file instead, run:
+
+   ```bash
+   rojo build -o build/BombRush.rbxl
+   ```
+
+### Playtesting in Studio
+
+Everything (lobby, pitch, remotes) is built from code when the server starts. You don't need to place anything by hand.
+
+- **Solo:** press **Play**, walk onto a pad, and bots fill the match.
+- **Multiplayer:** Test tab → Clients and Servers → choose 2–4 players → Start.
+- **Lag test:** File → Studio Settings → Network → **Incoming Replication Lag**, set to 0.1–0.25 s. Combat should still feel fair at 200 ms.
+- **Mobile:** Test tab → Device emulator → pick a phone. The touch buttons appear bottom-right.
+
+## Tests and lint
+
+The pure game rules (bomb fuse, match flow, scoring, combat maths, cooldowns, rate limits, position history) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
+
+Run the tests (27 tests, all passing):
+
+```bash
+lune run tests/run
+```
+
+Run the linter (`roblox_min.yml` is a minimal globals file; swap to `std = "roblox"` once `selene generate-roblox-std` works on your machine):
+
+```bash
+selene src
+```
+
+## Tuning
+
+Every gameplay number lives in `src/shared/Config.luau`: fuse length, cooldowns, knockback, parry window, speeds and bot difficulty. Change values there; no other file hard-codes them.
+
+## Project layout
+
+```
+src/shared/            -> ReplicatedStorage.Shared
+  Config.luau          all tunables
+  Net.luau             every RemoteEvent, created by the server
+  Knockback.luau       forced-velocity helper (client for players, server for bots)
+  Rules/               pure, tested logic
+    BombRules.luau     bomb states + fuse
+    MatchRules.luau    countdown / live / goal pause / sudden death / results
+    CombatRules.luau   swing cone, lag-comp rewind, knockback, Cooldowns, RateLimiter
+    PositionHistory.luau
+src/server/            -> ServerScriptService.Server
+  init.server.luau     boot, remote validation + rate limiting, player lifecycle
+  World.luau           builds lobby + pitch in code
+  Queue.luau           lobby pads -> match start
+  Match.luau           one match on one pitch: roster, bomb, goals, broadcasts
+  Combat.luau          server-authoritative swing / parry / dash
+  Combatant.luau       one interface over players and bots
+  Bots.luau            simple bots to fill slots
+src/client/            -> StarterPlayer.StarterPlayerScripts.Client
+  init.client.luau     boot
+  State.luau           latest server snapshots
+  Input.luau           PC / gamepad / touch -> intents
+  KnockbackClient.luau applies server-ordered knockback to your own character
+  Fx.luau              grey-box effects + bomb fuse billboard
+  Hud.luau             HUD
+tests/run.luau         Lune test runner
+```
+
+### Remotes
+
+All are defined in `Net.luau`.
+
+| Direction | Remote | Payload |
+|---|---|---|
+| Client → server | `Combat_Swing` | `(lookDir)` |
+| Client → server | `Combat_Parry` | `()` |
+| Client → server | `Combat_Dash` | `(moveDir)` |
+| Server → client | `Match_State` | snapshot |
+| Server → client | `Bomb_State` | bomb state |
+| Server → client | `Knockback` | `(velocity, duration)` |
+| Server → client | `Cooldown` | `(action, readyAt)` |
+| Server → client | `Notify` | `(text)` |
+| Server → client (unreliable) | `Fx_Play` | `(kind, position, extra)` |
+
+## The kill test: what to look for
+
+Play at least 10 matches with 8 or more real people, ideally including the target age group. Watch them; don't coach. Then decide:
+
+- **Requeue:** do people stay on the pad for another match without being asked?
+- **Moments:** do people laugh, shout or replay something? The parry, the fumble, the last-second goal and the self-detonation are the moments to watch for.
+- **Readability:** can a new player say what the goal is after one match?
+- **Pacing:** is a match about 2–4 minutes? Does anyone stand around with nothing to do?
+- **Mobile:** can a phone player score and parry?
+
+**If the answers are mostly no:** try one round of tuning in `Config.luau`, for example fuse length, hits to fumble, or the parry window. If they're still no, stop and switch to the fallback concept in the report (Trap Rally).
+
+**If they're mostly yes:** move on to M1 (feel and lag tuning) and M2 (lobby flow and multiple pitches).

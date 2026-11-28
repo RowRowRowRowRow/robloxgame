@@ -1,0 +1,100 @@
+--!strict
+-- Maps PC / gamepad / touch input to combat intents. The server validates everything.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local State = require(script.Parent.State)
+
+local SwingRemote = Net.event("Combat_Swing")
+local ParryRemote = Net.event("Combat_Parry")
+local DashRemote = Net.event("Combat_Dash")
+
+local player = Players.LocalPlayer
+
+local Input = {}
+
+local function root(): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function flat(v: Vector3): Vector3?
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else nil
+end
+
+-- Aim where the camera looks on mouse/gamepad; where the character faces on touch.
+local function aimDirection(): Vector3?
+	local r = root()
+	if not r then
+		return nil
+	end
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return flat(r.CFrame.LookVector)
+	end
+	local camera = Workspace.CurrentCamera
+	return if camera then flat(camera.CFrame.LookVector) else flat(r.CFrame.LookVector)
+end
+
+local function faceDirection(dir: Vector3)
+	local r = root()
+	if r then
+		r.CFrame = CFrame.lookAt(r.Position, r.Position + dir)
+	end
+end
+
+local function onSwing(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	if inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if not State.inMatch() then
+		return Enum.ContextActionResult.Pass
+	end
+	local dir = aimDirection()
+	if dir then
+		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
+	end
+	SwingRemote:FireServer(dir)
+	return Enum.ContextActionResult.Sink
+end
+
+local function onParry(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
+		return Enum.ContextActionResult.Pass
+	end
+	ParryRemote:FireServer()
+	return Enum.ContextActionResult.Sink
+end
+
+local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
+		return Enum.ContextActionResult.Pass
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local moveDir = humanoid and flat(humanoid.MoveDirection)
+	DashRemote:FireServer(moveDir or aimDirection())
+	return Enum.ContextActionResult.Sink
+end
+
+function Input.start()
+	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
+	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
+
+	ContextActionService:SetTitle("BR_Swing", "SWING")
+	ContextActionService:SetTitle("BR_Parry", "PARRY")
+	ContextActionService:SetTitle("BR_Dash", "DASH")
+	-- Touch button layout (ignored on non-touch devices).
+	ContextActionService:SetPosition("BR_Swing", UDim2.new(1, -95, 1, -170))
+	ContextActionService:SetPosition("BR_Parry", UDim2.new(1, -170, 1, -100))
+	ContextActionService:SetPosition("BR_Dash", UDim2.new(1, -175, 1, -190))
+end
+
+return Input
