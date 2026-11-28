@@ -32,6 +32,7 @@ export type Combatant = typeof(setmetatable(
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
 		carrierHits: number,
 		lastHitAt: number,
+		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		history: PositionHistory.History,
 	},
 	Combatant
@@ -53,6 +54,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		movementExemptUntil = 0,
 		carrierHits = 0,
 		lastHitAt = 0,
+		carrying = false,
 		history = PositionHistory.new(Config.LagComp.HistorySeconds),
 	}, Combatant)
 end
@@ -102,18 +104,41 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	buildHammer(model)
 
-	local hl = model:FindFirstChild("SideHighlight") :: Highlight?
-	if not hl then
+	if not model:FindFirstChild("SideHighlight") then
 		local h = Instance.new("Highlight")
 		h.Name = "SideHighlight"
-		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Parent = model
-		hl = h
 	end
-	local highlight = hl :: Highlight
-	highlight.FillColor = self.color
-	highlight.OutlineColor = self.color
-	highlight.FillTransparency = 0.75
+	self:_styleHighlight()
+end
+
+-- Side colour normally; a bright see-through-walls glow while carrying the bomb.
+function Combatant._styleHighlight(self: Combatant)
+	local model = self.model
+	local highlight = model and model:FindFirstChild("SideHighlight") :: Highlight?
+	if not highlight then
+		return
+	end
+	if self.carrying then
+		highlight.FillColor = Config.Highlight.CarrierFill
+		highlight.OutlineColor = Config.Highlight.CarrierOutline
+		highlight.FillTransparency = Config.Highlight.CarrierFillTransparency
+		highlight.OutlineTransparency = 0
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	else
+		highlight.FillColor = self.color
+		highlight.OutlineColor = self.color
+		highlight.FillTransparency = 0.75
+		highlight.OutlineTransparency = 0
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
+end
+
+function Combatant.setCarrying(self: Combatant, carrying: boolean)
+	if self.carrying ~= carrying then
+		self.carrying = carrying
+		self:_styleHighlight()
+	end
 end
 
 function Combatant.detachVisuals(self: Combatant)

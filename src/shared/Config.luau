@@ -92,6 +92,14 @@ Config.Bots = {
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
+Config.Highlight = {
+	BombOutline = Color3.fromRGB(255, 220, 80),
+	-- The current carrier: drawn through walls so everyone can find the bomb holder.
+	CarrierFill = Color3.fromRGB(255, 150, 40),
+	CarrierFillTransparency = 0.45,
+	CarrierOutline = Color3.fromRGB(255, 240, 120),
+}
+
 Config.Teams = {
 	Red = { name = "Red", color = Color3.fromRGB(230, 70, 70) },
 	Blue = { name = "Blue", color = Color3.fromRGB(70, 130, 240) },

@@ -47,6 +47,7 @@ export type Match = typeof(setmetatable(
 		bomb: BombRules.Bomb,
 		bombPart: Part,
 		bombWeld: WeldConstraint?,
+		highlightedCarrier: Combatant?,
 		roster: { Combatant },
 		byPlayer: { [Player]: Combatant },
 		returnPad: { [Player]: BasePart },
@@ -93,6 +94,13 @@ local function makeBombPart(parent: Instance): Part
 	light.Range = 12
 	light.Brightness = 2
 	light.Parent = p
+	local outline = Instance.new("Highlight")
+	outline.Name = "Outline"
+	outline.FillTransparency = 1
+	outline.OutlineColor = Config.Highlight.BombOutline
+	outline.OutlineTransparency = 0
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Parent = p
 	p.Parent = parent
 	return p
 end
@@ -106,6 +114,7 @@ function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
 		bomb = BombRules.new(Config.Bomb),
 		bombPart = makeBombPart(pitch.model),
 		bombWeld = nil :: WeldConstraint?,
+		highlightedCarrier = nil :: Combatant?,
 		roster = {},
 		byPlayer = {},
 		returnPad = {},
@@ -654,7 +663,25 @@ function Match._broadcast(self: Match, t: number)
 	MatchStateRemote:FireAllClients(self:snapshot(t))
 end
 
+-- Move the carrier glow to whoever holds the bomb now (or remove it).
+function Match._syncCarrierHighlight(self: Match)
+	local carrier = self:carrier()
+	local previous = self.highlightedCarrier
+	if carrier == previous then
+		return
+	end
+	if previous then
+		previous:setCarrying(false)
+	end
+	if carrier then
+		carrier:setCarrying(true)
+	end
+	self.highlightedCarrier = carrier
+end
+
+-- Every bomb state change goes through here, so the carrier highlight stays in sync too.
 function Match._broadcastBomb(self: Match, t: number)
+	self:_syncCarrierHighlight()
 	local carrier = self:carrier()
 	BombStateRemote:FireAllClients({
 		state = self.bomb.state,
