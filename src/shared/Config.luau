@@ -93,7 +93,9 @@ Config.Bots = {
 }
 
 Config.Highlight = {
-	BombOutline = Color3.fromRGB(255, 220, 80),
+	BombOutline = Color3.fromRGB(255, 245, 120),
+	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
+	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
 	-- The current carrier: drawn through walls so everyone can find the bomb holder.
 	CarrierFill = Color3.fromRGB(255, 150, 40),
 	CarrierFillTransparency = 0.45,

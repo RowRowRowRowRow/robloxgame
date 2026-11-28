@@ -101,8 +101,43 @@ local function makeBombPart(parent: Instance): Part
 	outline.OutlineTransparency = 0
 	outline.DepthMode = Enum.HighlightDepthMode.Occluded
 	outline.Parent = p
+
+	-- Highlight outlines have a fixed hairline width, so the thick rim is a bright, unlit disc
+	-- slightly wider than the bomb, always facing the camera and centred on it. The bomb's
+	-- front half covers the middle, leaving a glowing ring around its edge that scales with distance.
+	local diameter = p.Size.X + Config.Highlight.BombOutlineThickness * 2
+	local ring = Instance.new("BillboardGui")
+	ring.Name = "OutlineRing"
+	ring.Size = UDim2.fromScale(diameter, diameter) -- scale units are studs
+	ring.AlwaysOnTop = false -- depth-tested, so the bomb itself hides the centre
+	ring.LightInfluence = 0
+	ring.Brightness = Config.Highlight.BombOutlineBrightness
+	ring.Adornee = p
+	local disc = Instance.new("Frame")
+	disc.Size = UDim2.fromScale(1, 1)
+	disc.BackgroundColor3 = Config.Highlight.BombOutline
+	disc.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = disc
+	disc.Parent = ring
+	ring.Parent = p
+
 	p.Parent = parent
 	return p
+end
+
+-- Show or hide the bomb together with its outline.
+local function setBombVisible(p: Part, visible: boolean)
+	p.Transparency = if visible then 0 else 1
+	local outline = p:FindFirstChild("Outline") :: Highlight?
+	if outline then
+		outline.Enabled = visible
+	end
+	local ring = p:FindFirstChild("OutlineRing") :: BillboardGui?
+	if ring then
+		ring.Enabled = visible
+	end
 end
 
 function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
@@ -178,7 +213,7 @@ function Match._placeBombAt(self: Match, position: Vector3)
 	self:_clearWeld()
 	local p = self.bombPart
 	p.Anchored = true
-	p.Transparency = 0
+	setBombVisible(p, true)
 	p.CFrame = CFrame.new(position)
 end
 
@@ -189,7 +224,7 @@ end
 function Match._hideBomb(self: Match)
 	self:_clearWeld()
 	self.bombPart.Anchored = true
-	self.bombPart.Transparency = 1
+	setBombVisible(self.bombPart, false)
 	self.bombPart.CFrame = CFrame.new(self.pitch.centre + Vector3.new(0, -20, 0))
 end
 
@@ -200,7 +235,7 @@ function Match._attachBombTo(self: Match, c: Combatant)
 	end
 	self:_clearWeld()
 	local p = self.bombPart
-	p.Transparency = 0
+	setBombVisible(p, true)
 	p.Anchored = false
 	p.CFrame = root.CFrame * CFrame.new(0, 4.2, 0)
 	local weld = Instance.new("WeldConstraint")
