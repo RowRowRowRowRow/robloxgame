@@ -30,6 +30,26 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 	return cosAngle >= math.cos(halfAngle)
 end
 
+export type SwingTarget = { parrying: boolean, distance: number }
+
+-- Decide what one swing does to the targets inside its cone. A swing is all-or-nothing:
+-- if anyone it would hit is parrying, the nearest parrier blocks it and nobody is hit
+-- (otherwise a parried attacker could still fumble the carrier standing next to the parrier,
+-- and two parriers would stun/bounce the attacker twice).
+-- Returns ("parried", index of the parrier) or ("hit", nil).
+function CombatRules.resolveSwing(targets: { SwingTarget }): ("parried" | "hit", number?)
+	local best: number? = nil
+	for i, t in targets do
+		if t.parrying and (best == nil or t.distance < targets[best].distance) then
+			best = i
+		end
+	end
+	if best then
+		return "parried", best
+	end
+	return "hit", nil
+end
+
 -- How far back in time to check a target's position for a hit claimed by an attacker with `ping` (round trip, seconds).
 function CombatRules.rewindTime(ping: number, interpolationDelay: number, maxRewind: number): number
 	return math.clamp(ping / 2 + interpolationDelay, 0, maxRewind)

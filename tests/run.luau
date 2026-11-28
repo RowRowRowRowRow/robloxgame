@@ -5,6 +5,7 @@ local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
 local PositionHistory = require("../src/shared/Rules/PositionHistory")
+local QueueRules = require("../src/shared/Rules/QueueRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -310,6 +311,63 @@ end)
 test("empty history returns nil", function()
 	local h = PositionHistory.new(1.0)
 	eq(h:at(5), nil)
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules.resolveSwing")
+
+test("no parrier: everyone in the cone is hit", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = false, distance = 3 },
+		{ parrying = false, distance = 5 },
+	})
+	eq(outcome, "hit")
+	eq(idx, nil)
+end)
+
+test("one parrier blocks the whole swing, even for targets beside it", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2 }, -- the carrier standing next to the parrier
+		{ parrying = true, distance = 4 },
+	})
+	eq(outcome, "parried")
+	eq(idx, 2)
+end)
+
+test("two parriers: only the nearest one is credited", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = true, distance = 6 },
+		{ parrying = true, distance = 3 },
+	})
+	eq(outcome, "parried")
+	eq(idx, 2)
+end)
+
+test("empty swing hits nobody", function()
+	local outcome = CombatRules.resolveSwing({})
+	eq(outcome, "hit")
+end)
+
+----------------------------------------------------------------------------
+suite("QueueRules")
+
+test("nothing starts before the delay", function()
+	eq(QueueRules.choosePad({ { mode = "Team", since = 0 }, { mode = "FFA", since = nil } }, 4.9, 5, nil), nil)
+end)
+
+test("a single ready pad starts", function()
+	eq(QueueRules.choosePad({ { mode = "Team", since = nil }, { mode = "FFA", since = 0 } }, 5, 5, nil), 2)
+end)
+
+test("the pad that has waited longest wins", function()
+	eq(QueueRules.choosePad({ { mode = "Team", since = 2 }, { mode = "FFA", since = 1 } }, 10, 5, "FFA"), 2)
+end)
+
+test("on a tie the mode that did not play last wins (no starvation)", function()
+	local pads = { { mode = "Team", since = 0 }, { mode = "FFA", since = 0 } }
+	eq(QueueRules.choosePad(pads, 5, 5, "Team"), 2)
+	eq(QueueRules.choosePad(pads, 5, 5, "FFA"), 1)
+	eq(QueueRules.choosePad(pads, 5, 5, nil), 1)
 end)
 
 ----------------------------------------------------------------------------

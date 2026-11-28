@@ -66,6 +66,9 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		then CombatRules.rewindTime(attacker:ping(), Config.LagComp.InterpolationDelay, Config.LagComp.MaxRewind)
 		else 0
 
+	-- Gather everyone the swing reaches first, then resolve it once (see CombatRules.resolveSwing).
+	local targets: { Combatant } = {}
+	local infos: { CombatRules.SwingTarget } = {}
 	for _, target in match:combatants() do
 		if target == attacker or not target:isValid() or not match:isEnemy(attacker, target) then
 			continue
@@ -74,35 +77,43 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		local past: Vector3? = if rewind > 0 then target.history:at(now - rewind) else nil
 		local hit = CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle)
 			or (past ~= nil and CombatRules.inSwingCone(origin, aim, past, CC.SwingRange, CC.SwingHalfAngle))
-		if not hit then
-			continue
+		if hit then
+			table.insert(targets, target)
+			table.insert(infos, { parrying = target:isParrying(now), distance = (current - origin).Magnitude })
 		end
+	end
 
-		if target:isParrying(now) then
-			-- Parried: the attacker is stunned and bounced back.
-			attacker:stun(now, CC.ParryStun)
-			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
-			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-			target.parryUntil = 0
-			if CC.ParryRefundOnSuccess then
-				target.cooldowns:reset("Parry")
-				target:sendCooldown("Parry", now)
+	local outcome, parrierIndex = CombatRules.resolveSwing(infos)
+	if outcome == "parried" then
+		-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
+		local parrier = targets[parrierIndex :: number]
+		local current = (parrier.root :: BasePart).Position
+		attacker:stun(now, CC.ParryStun)
+		local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
+		attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
+		parrier.parryUntil = 0
+		if CC.ParryRefundOnSuccess then
+			parrier.cooldowns:reset("Parry")
+			parrier:sendCooldown("Parry", now)
+		end
+		fx("parry", current, parrier.name)
+		return true
+	end
+
+	for _, target in targets do
+		local current = (target.root :: BasePart).Position
+		local x, y, z = CombatRules.knockbackVector(origin, current, CC.SwingKnockback, CC.SwingKnockbackUp)
+		target:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
+		fx("hit", current)
+		if match:carrier() == target then
+			if now - target.lastHitAt > CC.CarrierHitMemory then
+				target.carrierHits = 0
 			end
-			fx("parry", current, target.name)
-		else
-			local x, y, z = CombatRules.knockbackVector(origin, current, CC.SwingKnockback, CC.SwingKnockbackUp)
-			target:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-			fx("hit", current)
-			if match:carrier() == target then
-				if now - target.lastHitAt > CC.CarrierHitMemory then
-					target.carrierHits = 0
-				end
-				target.carrierHits += 1
-				target.lastHitAt = now
-				if target.carrierHits >= CC.CarrierHitsToDrop then
-					target.carrierHits = 0
-					match:dropBomb(now)
-				end
+			target.carrierHits += 1
+			target.lastHitAt = now
+			if target.carrierHits >= CC.CarrierHitsToDrop then
+				target.carrierHits = 0
+				match:dropBomb(now)
 			end
 		end
 	end

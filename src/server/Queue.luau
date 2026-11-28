@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local QueueRules = require(Shared.Rules.QueueRules)
 
 local World = require(script.Parent.World)
 local Match = require(script.Parent.Match)
@@ -45,13 +46,16 @@ function Queue.start(lobby: World.Lobby, match: Match.Match)
 	end
 
 	local titles = { Team = "TEAM 3v3", FFA = "FREE-FOR-ALL" }
+	local lastMode: string? = nil
 
 	task.spawn(function()
 		while true do
 			task.wait(Config.Queue.PollInterval)
 			local t = workspace:GetServerTimeNow()
-			for _, pad in pads do
+			local waitingByPad: { { Player } } = {}
+			for i, pad in pads do
 				local waiting = playersOnPad(pad.part, match)
+				waitingByPad[i] = waiting
 				local title = titles[pad.mode]
 				if not match:isIdle() then
 					pad.since = nil
@@ -69,14 +73,21 @@ function Queue.start(lobby: World.Lobby, match: Match.Match)
 					if pad.label then
 						pad.label.Text = ("%s\n%d waiting - starting in %d"):format(title, #waiting, math.max(0, math.ceil(left)))
 					end
-					if left <= 0 then
-						local cap = (Config.Modes :: any)[pad.mode].maxPlayers
-						local chosen = table.move(waiting, 1, math.min(cap, #waiting), 1, {})
-						pad.since = nil
-						match:start(pad.mode, chosen, pad.part)
-						break -- one pitch: the other pad waits for the next match
-					end
 				end
+			end
+
+			-- One pitch: when several pads are ready, pick fairly (see QueueRules.choosePad).
+			local index = if match:isIdle() then QueueRules.choosePad(pads :: any, t, Config.Queue.StartDelay, lastMode) else nil
+			if index then
+				local pad = pads[index]
+				local waiting = waitingByPad[index]
+				local cap = (Config.Modes :: any)[pad.mode].maxPlayers
+				local chosen = table.move(waiting, 1, math.min(cap, #waiting), 1, {})
+				for _, other in pads do
+					other.since = nil -- the other pad restarts its countdown after this match
+				end
+				lastMode = pad.mode
+				match:start(pad.mode, chosen, pad.part)
 			end
 		end
 	end)

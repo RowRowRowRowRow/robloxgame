@@ -108,9 +108,9 @@ Everything (lobby, pitch, remotes) is built from code when the server starts. Yo
 
 ## Tests and lint
 
-The pure game rules (bomb fuse, match flow, scoring, combat maths, cooldowns, rate limits, position history) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
+The pure game rules (bomb fuse, match flow, scoring, combat maths, swing resolution, cooldowns, rate limits, position history, queue fairness) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
 
-Run the tests (27 tests, all passing):
+Run the tests (35 tests, all passing):
 
 ```bash
 lune run tests/run
@@ -136,8 +136,9 @@ src/shared/            -> ReplicatedStorage.Shared
   Rules/               pure, tested logic
     BombRules.luau     bomb states + fuse
     MatchRules.luau    countdown / live / goal pause / sudden death / results
-    CombatRules.luau   swing cone, lag-comp rewind, knockback, Cooldowns, RateLimiter
+    CombatRules.luau   swing cone, swing/parry resolution, lag-comp rewind, knockback, Cooldowns, RateLimiter
     PositionHistory.luau
+    QueueRules.luau    which ready lobby pad gets the pitch next
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
   World.luau           builds lobby + pitch in code
