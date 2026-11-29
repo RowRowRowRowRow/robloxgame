@@ -5,7 +5,7 @@ local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
 local PositionHistory = require("../src/shared/Rules/PositionHistory")
-local QueueRules = require("../src/shared/Rules/QueueRules")
+local VoteRules = require("../src/shared/Rules/VoteRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -349,25 +349,37 @@ test("empty swing hits nobody", function()
 end)
 
 ----------------------------------------------------------------------------
-suite("QueueRules")
+suite("VoteRules")
 
-test("nothing starts before the delay", function()
-	eq(QueueRules.choosePad({ { mode = "Team", since = 0 }, { mode = "FFA", since = nil } }, 4.9, 5, nil), nil)
+local MODES = { "Team", "FFA" }
+
+test("tally counts votes per mode and ignores unknown modes", function()
+	local counts = VoteRules.tally({ a = "Team", b = "FFA", c = "FFA", d = "Bogus" }, MODES)
+	eq(counts.Team, 1)
+	eq(counts.FFA, 2)
+	eq(counts.Bogus, nil)
 end)
 
-test("a single ready pad starts", function()
-	eq(QueueRules.choosePad({ { mode = "Team", since = nil }, { mode = "FFA", since = 0 } }, 5, 5, nil), 2)
+test("tally of no votes is zero for every mode", function()
+	local counts = VoteRules.tally({}, MODES)
+	eq(counts.Team, 0)
+	eq(counts.FFA, 0)
 end)
 
-test("the pad that has waited longest wins", function()
-	eq(QueueRules.choosePad({ { mode = "Team", since = 2 }, { mode = "FFA", since = 1 } }, 10, 5, "FFA"), 2)
+test("the mode with the most votes wins, whatever played last", function()
+	eq(VoteRules.winner({ Team = 1, FFA = 3 }, MODES, "FFA"), "FFA")
+	eq(VoteRules.winner({ Team = 2, FFA = 0 }, MODES, "Team"), "Team")
 end)
 
-test("on a tie the mode that did not play last wins (no starvation)", function()
-	local pads = { { mode = "Team", since = 0 }, { mode = "FFA", since = 0 } }
-	eq(QueueRules.choosePad(pads, 5, 5, "Team"), 2)
-	eq(QueueRules.choosePad(pads, 5, 5, "FFA"), 1)
-	eq(QueueRules.choosePad(pads, 5, 5, nil), 1)
+test("a tie goes to the mode that did not play last (modes take turns)", function()
+	eq(VoteRules.winner({ Team = 1, FFA = 1 }, MODES, "Team"), "FFA")
+	eq(VoteRules.winner({ Team = 1, FFA = 1 }, MODES, "FFA"), "Team")
+end)
+
+test("nobody voting alternates modes; the very first match is Team", function()
+	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, nil), "Team")
+	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, "Team"), "FFA")
+	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, "FFA"), "Team")
 end)
 
 ----------------------------------------------------------------------------

@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local State = require(script.Parent.State)
 
 local player = Players.LocalPlayer
 
@@ -49,6 +50,7 @@ local function update()
 		and camera ~= nil
 		and humanoid.Health > 0
 		and not GuiService.MenuIsOpen
+		and not State.voteOpen -- free the mouse so you can click a vote button
 		and UserInputService:GetFocusedTextBox() == nil
 	if not active then
 		release(humanoid)

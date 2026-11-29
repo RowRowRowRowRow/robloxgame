@@ -10,6 +10,8 @@ local Net = require(Shared.Net)
 local State = {
 	match = nil :: { [string]: any }?,
 	bomb = nil :: { [string]: any }?,
+	vote = nil :: { [string]: any }?, -- latest lobby vote (see Vote.luau on the server)
+	voteOpen = false, -- the vote panel is on screen (shift lock steps aside so you can click)
 	cooldownReadyAt = {} :: { [string]: number },
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
@@ -46,6 +48,11 @@ end)
 Net.event("Cooldown").OnClientEvent:Connect(function(action: string, readyAt: number)
 	State.cooldownReadyAt[action] = readyAt
 	State.changed:Fire("cooldown")
+end)
+
+Net.event("Vote_State").OnClientEvent:Connect(function(vote)
+	State.vote = vote
+	State.changed:Fire("vote")
 end)
 
 Net.event("Notify").OnClientEvent:Connect(function(text: string)

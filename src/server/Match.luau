@@ -50,8 +50,6 @@ export type Match = typeof(setmetatable(
 		highlightedCarrier: Combatant?,
 		roster: { Combatant },
 		byPlayer: { [Player]: Combatant },
-		returnPad: { [Player]: BasePart },
-		padOnRespawn: { [Player]: BasePart }, -- dead when the match ended: put them on their pad when they respawn
 		message: string?,
 		lastBroadcast: number,
 		acLast: { [Combatant]: { pos: Vector3, t: number, strikes: number } },
@@ -153,8 +151,6 @@ function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
 		highlightedCarrier = nil :: Combatant?,
 		roster = {},
 		byPlayer = {},
-		returnPad = {},
-		padOnRespawn = {},
 		message = nil :: string?,
 		lastBroadcast = 0,
 		acLast = {},
@@ -295,8 +291,8 @@ function Match._respawnAll(self: Match, t: number)
 	end
 end
 
--- players: humans who queued; pad: where to return them afterwards (auto-requeue).
-function Match.start(self: Match, mode: Mode, players: { Player }, pad: BasePart)
+-- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
+function Match.start(self: Match, mode: Mode, players: { Player })
 	local t = now()
 	self.mode = mode
 	self.roster = {}
@@ -346,7 +342,6 @@ function Match.start(self: Match, mode: Mode, players: { Player }, pad: BasePart
 	for _, c in self.roster do
 		local player = c.player
 		if player then
-			self.returnPad[player] = pad
 			if player.Character then
 				c:attach(player.Character)
 			end
@@ -361,25 +356,18 @@ function Match.start(self: Match, mode: Mode, players: { Player }, pad: BasePart
 	self:_broadcastBomb(t)
 end
 
-local function padTarget(pad: BasePart): CFrame
-	return CFrame.new(pad.Position + Vector3.new(0, 4, 0))
-end
-
+-- Back to the lobby (spread out a little so a full match doesn't land in one heap). A player who
+-- is dead right now needs nothing: Roblox respawns them at the lobby spawn.
 function Match._returnPlayerToLobby(self: Match, player: Player)
-	local pad = self.returnPad[player]
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid and humanoid.Health > 0 then
-		character:PivotTo(if pad then padTarget(pad) else CFrame.new(self.lobby.spawn))
+		local offset = Vector3.new(math.random(-8, 8), 0, math.random(-4, 4))
+		character:PivotTo(CFrame.new(self.lobby.spawn + offset))
 		humanoid.WalkSpeed = 16
-	elseif pad then
-		-- Dead (e.g. blown up holding the bomb) as the match ended: Roblox will respawn them at
-		-- the lobby spawn, so move the new character onto their pad to keep auto-requeue working.
-		self.padOnRespawn[player] = pad
 	end
 	player.Team = nil
 	player.Neutral = true
-	self.returnPad[player] = nil
 end
 
 function Match._cleanup(self: Match)
@@ -408,7 +396,6 @@ function Match._cleanup(self: Match)
 end
 
 function Match.removePlayer(self: Match, player: Player)
-	self.padOnRespawn[player] = nil
 	local c = self.byPlayer[player]
 	if not c then
 		return
@@ -419,7 +406,6 @@ function Match.removePlayer(self: Match, player: Player)
 	end
 	c:detachVisuals()
 	self.byPlayer[player] = nil
-	self.returnPad[player] = nil
 	local idx = table.find(self.roster, c)
 	if idx then
 		table.remove(self.roster, idx)
@@ -438,20 +424,11 @@ function Match.removePlayer(self: Match, player: Player)
 	end
 end
 
--- A player respawned (e.g. after being blown up, or a reset). In a match: rebind and put them
--- back on the pitch. Died just as a match ended: put them back on their queue pad.
+-- A player in this match respawned (e.g. after being blown up, or a reset): rebind and put them
+-- back on the pitch.
 function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 	local c = self.byPlayer[player]
 	if not c then
-		local pad = self.padOnRespawn[player]
-		if pad then
-			self.padOnRespawn[player] = nil
-			task.defer(function()
-				if character.Parent then
-					character:PivotTo(padTarget(pad))
-				end
-			end)
-		end
 		return
 	end
 	if self:carrier() == c then

@@ -8,11 +8,11 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 
 ## What's in M0
 
-- **Lobby with two queue pads**
-  - Pads: **Team 3v3** and **Free-for-all**.
-  - Stand on a pad for 5 seconds to start a match.
-  - Bots fill any empty slots, so one person can test alone.
-  - After a match you're put back on your pad, which acts as auto-requeue. Step off to stop.
+- **Lobby vote**
+  - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote **Team 3v3** or **Free-for-all** in a panel at the top of the screen. You can change your vote until time runs out.
+  - The mode with the most votes wins. A tie (including nobody voting) goes to the mode that didn't play last, so the modes take turns.
+  - Everyone in the lobby plays (up to 6); bots fill any empty slots, so one person can test alone.
+  - After a match everyone returns to the lobby and the next vote opens.
 - **Pitch**
   - A walled arena with a Red goal at one end and a Blue goal at the other.
   - The bomb sits at the centre.
@@ -102,16 +102,16 @@ If `build/BombRush.rbxl` exists, open it in Roblox Studio.
 
 Everything (lobby, pitch, remotes) is built from code when the server starts. You don't need to place anything by hand.
 
-- **Solo:** press **Play**, walk onto a pad, and bots fill the match.
+- **Solo:** press **Play**, vote at the top of the screen (or let the 15 s run out), and bots fill the match.
 - **Multiplayer:** Test tab → Clients and Servers → choose 2–4 players → Start.
 - **Lag test:** File → Studio Settings → Network → **Incoming Replication Lag**, set to 0.1–0.25 s. Combat should still feel fair at 200 ms.
 - **Mobile:** Test tab → Device emulator → pick a phone. The touch buttons appear bottom-right.
 
 ## Tests and lint
 
-The pure game rules (bomb fuse, match flow, scoring, combat maths, swing resolution, cooldowns, rate limits, position history, queue fairness) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
+The pure game rules (bomb fuse, match flow, scoring, combat maths, swing resolution, cooldowns, rate limits, position history, lobby vote) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
 
-Run the tests (35 tests, all passing):
+Run the tests (36 tests, all passing):
 
 ```bash
 lune run tests/run
@@ -139,11 +139,11 @@ src/shared/            -> ReplicatedStorage.Shared
     MatchRules.luau    countdown / live / goal pause / sudden death / results
     CombatRules.luau   swing cone, swing/parry resolution, lag-comp rewind, knockback, Cooldowns, RateLimiter
     PositionHistory.luau
-    QueueRules.luau    which ready lobby pad gets the pitch next
+    VoteRules.luau     vote tally + winning mode (ties alternate)
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
   World.luau           builds lobby + pitch in code
-  Queue.luau           lobby pads -> match start
+  Vote.luau            lobby vote -> match start
   Match.luau           one match on one pitch: roster, bomb, goals, broadcasts
   Combat.luau          server-authoritative swing / parry / dash
   Combatant.luau       one interface over players and bots
@@ -157,6 +157,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   Hud.luau             HUD
   CameraController.luau shift lock on by default (Shift toggles)
   SwingAnim.luau       procedural hammer swing (no animation assets)
+  VoteUi.luau          lobby vote panel at the top of the screen
 tests/run.luau         Lune test runner
 ```
 
@@ -169,18 +170,20 @@ All are defined in `Net.luau`.
 | Client → server | `Combat_Swing` | `(lookDir)` |
 | Client → server | `Combat_Parry` | `()` |
 | Client → server | `Combat_Dash` | `(moveDir)` |
+| Client → server | `Lobby_Vote` | `(mode)` |
 | Server → client | `Match_State` | snapshot |
 | Server → client | `Bomb_State` | bomb state |
 | Server → client | `Knockback` | `(velocity, duration)` |
 | Server → client | `Cooldown` | `(action, readyAt)` |
 | Server → client | `Notify` | `(text)` |
+| Server → client | `Vote_State` | vote snapshot |
 | Server → client (unreliable) | `Fx_Play` | `(kind, position, extra)` |
 
 ## The kill test: what to look for
 
 Play at least 10 matches with 8 or more real people, ideally including the target age group. Watch them; don't coach. Then decide:
 
-- **Requeue:** do people stay on the pad for another match without being asked?
+- **Requeue:** do people stay for another match instead of leaving at the vote?
 - **Moments:** do people laugh, shout or replay something? The parry, the fumble, the last-second goal and the self-detonation are the moments to watch for.
 - **Readability:** can a new player say what the goal is after one match?
 - **Pacing:** is a match about 2–4 minutes? Does anyone stand around with nothing to do?

@@ -22,7 +22,6 @@ export type Pitch = {
 export type Lobby = {
 	model: Model,
 	spawn: Vector3,
-	pads: { Team: BasePart, FFA: BasePart },
 }
 
 local GREY = Color3.fromRGB(163, 162, 165)
@@ -45,27 +44,6 @@ local function part(parent: Instance, name: string, size: Vector3, cframe: CFram
 	end
 	p.Parent = parent
 	return p
-end
-
-local function label(adornee: BasePart, text: string, offsetY: number): TextLabel
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromOffset(260, 70)
-	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.AlwaysOnTop = true
-	gui.Adornee = adornee
-	local t = Instance.new("TextLabel")
-	t.Name = "Text"
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.TextScaled = true
-	t.Font = Enum.Font.GothamBlack
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.3
-	t.Text = text
-	t.Parent = gui
-	gui.Parent = adornee
-	return t
 end
 
 function World.buildPitch(teamColors: { Red: Color3, Blue: Color3 }): Pitch
@@ -167,15 +145,6 @@ function World.buildLobby(): Lobby
 	spawn.Duration = 0 -- no spawn forcefield
 	spawn.Parent = model
 
-	local teamPad = part(model, "TeamPad", Vector3.new(14, 1, 14), CFrame.new(origin + Vector3.new(-16, 0.5, 8)), Color3.fromRGB(60, 200, 120), {
-		Material = Enum.Material.Neon,
-	})
-	local ffaPad = part(model, "FFAPad", Vector3.new(14, 1, 14), CFrame.new(origin + Vector3.new(16, 0.5, 8)), Color3.fromRGB(170, 90, 230), {
-		Material = Enum.Material.Neon,
-	})
-	label(teamPad, "TEAM 3v3", 6)
-	label(ffaPad, "FREE-FOR-ALL", 6)
-
 	local sign = part(model, "HowTo", Vector3.new(30, 10, 1), CFrame.new(origin + Vector3.new(0, 6, 29)), DARK)
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
@@ -188,7 +157,7 @@ function World.buildLobby(): Lobby
 	t.TextColor3 = Color3.new(1, 1, 1)
 	t.Font = Enum.Font.GothamBold
 	t.Text = "BOMB RUSH\nGrab the bomb. Carry it into the enemy goal before the fuse runs out.\n"
-		.. "Swing: Click / R2   Parry: F / L2   Dash: Q / X\nStand on a pad to queue."
+		.. "Swing: Click / R2   Parry: F / L2   Dash: Q / X\nVote for the next match at the top of the screen."
 	t.Parent = sg
 	sg.Parent = sign -- Front face (-Z) points back toward the spawn
 
@@ -197,7 +166,6 @@ function World.buildLobby(): Lobby
 	return {
 		model = model,
 		spawn = spawn.Position + Vector3.new(0, 3, 0),
-		pads = { Team = teamPad, FFA = ffaPad },
 	}
 end
 

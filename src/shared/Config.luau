@@ -16,8 +16,8 @@ Config.Modes = {
 	FFA = { minCombatants = 4, maxPlayers = 6 },
 }
 
-Config.Queue = {
-	StartDelay = 5, -- seconds a pad must be occupied before a match starts
+Config.Vote = {
+	Duration = 15, -- seconds everyone in the lobby gets to vote for the next match's mode
 	PollInterval = 0.25,
 }
 
@@ -81,6 +81,7 @@ Config.RateLimit = {
 	Combat_Swing = 6,
 	Combat_Parry = 4,
 	Combat_Dash = 3,
+	Lobby_Vote = 4,
 	Default = 10,
 }
 
@@ -116,6 +117,7 @@ Config.Swing = {
 Config.Sounds = {
 	Goal = { id = "rbxassetid://9120974507", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 3, everywhere = true }, -- crowd cheer surge
 	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
+	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
 	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
 	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, maxDuration = 0.8 }, -- comic metal clang/clunk
 	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard

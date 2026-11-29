@@ -208,7 +208,7 @@ function Hud.start()
 				hint.Text = "Free-for-all: grab the bomb, score in EITHER goal"
 			end
 		elseif m and m.state ~= "Idle" then
-			hint.Text = "Match in progress - stand on a pad to queue for the next one"
+			hint.Text = "Match in progress - you'll be in the next one"
 		else
 			hint.Text = ""
 		end

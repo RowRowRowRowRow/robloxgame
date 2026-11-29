@@ -12,7 +12,7 @@ local CombatRules = require(Shared.Rules.CombatRules)
 
 local World = require(script.World)
 local Match = require(script.Match)
-local Queue = require(script.Queue)
+local Vote = require(script.Vote)
 
 -- The only way to die is holding the bomb when it explodes (or resetting); come back quickly.
 Players.RespawnTime = Config.Bomb.CarrierRespawnDelay
@@ -26,7 +26,7 @@ local pitch = World.buildPitch({ Red = Config.Teams.Red.color, Blue = Config.Tea
 local lobby = World.buildLobby()
 local match = Match.new(pitch, lobby)
 
-Queue.start(lobby, match)
+Vote.start(match)
 
 RunService.Heartbeat:Connect(function(dt)
 	match:update(dt)
@@ -71,6 +71,12 @@ Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
 	end
 end)
 
+Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
+	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
+		Vote.cast(player, mode)
+	end
+end)
+
 ----------------------------------------------------------------------------
 -- Player lifecycle
 
@@ -80,6 +86,7 @@ local function onPlayerAdded(player: Player)
 	end)
 	task.defer(function()
 		match:syncPlayer(player)
+		Vote.sync(player)
 	end)
 end
 
@@ -90,6 +97,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	match:removePlayer(player)
+	Vote.removePlayer(player)
 	for key in limiter.buckets do
 		if key:sub(1, #tostring(player.UserId) + 1) == tostring(player.UserId) .. ":" then
 			limiter.buckets[key] = nil
