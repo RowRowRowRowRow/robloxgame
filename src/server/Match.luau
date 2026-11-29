@@ -51,6 +51,7 @@ export type Match = typeof(setmetatable(
 		roster: { Combatant },
 		byPlayer: { [Player]: Combatant },
 		returnPad: { [Player]: BasePart },
+		padOnRespawn: { [Player]: BasePart }, -- dead when the match ended: put them on their pad when they respawn
 		message: string?,
 		lastBroadcast: number,
 		acLast: { [Combatant]: { pos: Vector3, t: number, strikes: number } },
@@ -153,6 +154,7 @@ function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
 		roster = {},
 		byPlayer = {},
 		returnPad = {},
+		padOnRespawn = {},
 		message = nil :: string?,
 		lastBroadcast = 0,
 		acLast = {},
@@ -359,16 +361,21 @@ function Match.start(self: Match, mode: Mode, players: { Player }, pad: BasePart
 	self:_broadcastBomb(t)
 end
 
+local function padTarget(pad: BasePart): CFrame
+	return CFrame.new(pad.Position + Vector3.new(0, 4, 0))
+end
+
 function Match._returnPlayerToLobby(self: Match, player: Player)
 	local pad = self.returnPad[player]
 	local character = player.Character
-	if character then
-		local target = if pad then pad.Position + Vector3.new(0, 4, 0) else self.lobby.spawn
-		character:PivotTo(CFrame.new(target))
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.WalkSpeed = 16
-		end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character and humanoid and humanoid.Health > 0 then
+		character:PivotTo(if pad then padTarget(pad) else CFrame.new(self.lobby.spawn))
+		humanoid.WalkSpeed = 16
+	elseif pad then
+		-- Dead (e.g. blown up holding the bomb) as the match ended: Roblox will respawn them at
+		-- the lobby spawn, so move the new character onto their pad to keep auto-requeue working.
+		self.padOnRespawn[player] = pad
 	end
 	player.Team = nil
 	player.Neutral = true
@@ -401,6 +408,7 @@ function Match._cleanup(self: Match)
 end
 
 function Match.removePlayer(self: Match, player: Player)
+	self.padOnRespawn[player] = nil
 	local c = self.byPlayer[player]
 	if not c then
 		return
@@ -430,10 +438,20 @@ function Match.removePlayer(self: Match, player: Player)
 	end
 end
 
--- A player in this match respawned (e.g. reset): rebind and put them back on the pitch.
+-- A player respawned (e.g. after being blown up, or a reset). In a match: rebind and put them
+-- back on the pitch. Died just as a match ended: put them back on their queue pad.
 function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 	local c = self.byPlayer[player]
 	if not c then
+		local pad = self.padOnRespawn[player]
+		if pad then
+			self.padOnRespawn[player] = nil
+			task.defer(function()
+				if character.Parent then
+					character:PivotTo(padTarget(pad))
+				end
+			end)
+		end
 		return
 	end
 	if self:carrier() == c then
