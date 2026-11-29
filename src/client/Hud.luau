@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 
 local player = Players.LocalPlayer
@@ -46,14 +47,25 @@ function Hud.start()
 	gui.IgnoreGuiInset = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Top: score row + timer.
+	-- Top block: score row, timer and objective hint, kept clear of the chat window.
+	local TOP_W = 600
+	local topBlock = Instance.new("Frame")
+	topBlock.Name = "TopBlock"
+	topBlock.AnchorPoint = Vector2.new(0.5, 0)
+	topBlock.Position = UDim2.new(0.5, 0, 0, 0)
+	topBlock.Size = UDim2.fromOffset(TOP_W, 112)
+	topBlock.BackgroundTransparency = 1
+	topBlock.Parent = gui
+	local topScale = Instance.new("UIScale")
+	topScale.Parent = topBlock
+
 	local top = Instance.new("Frame")
 	top.Name = "Top"
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.Position = UDim2.new(0.5, 0, 0, 8)
 	top.Size = UDim2.fromOffset(520, 44)
 	top.BackgroundTransparency = 1
-	top.Parent = gui
+	top.Parent = topBlock
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
 	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -61,8 +73,8 @@ function Hud.start()
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = top
 
-	local timer = label(gui, "Timer", UDim2.fromOffset(160, 30), UDim2.new(0.5, -80, 0, 54))
-	local hint = label(gui, "Hint", UDim2.fromOffset(600, 24), UDim2.new(0.5, -300, 0, 86))
+	local timer = label(topBlock, "Timer", UDim2.fromOffset(160, 30), UDim2.new(0.5, -80, 0, 54))
+	local hint = label(topBlock, "Hint", UDim2.fromOffset(600, 24), UDim2.new(0.5, -300, 0, 86))
 	hint.Font = Enum.Font.GothamBold
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
@@ -176,6 +188,7 @@ function Hud.start()
 		local m = State.match
 		local nowServer = Workspace:GetServerTimeNow()
 		local active = m ~= nil and m.state ~= "Idle"
+		ChatClear.place(gui, topBlock, topScale, TOP_W, 0)
 
 		-- Timer
 		if active and m then

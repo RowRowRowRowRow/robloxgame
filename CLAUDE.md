@@ -48,6 +48,7 @@ Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerS
 **Client gotchas:**
 - Characters use the avatar joint upgrade: joints are `AnimationConstraint`s, and `C0` is read-only. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`, layered over the Animator's pose.
 - Your own swing animates on input (prediction); the server echo is skipped.
+- Top-centred UI (the vote panel and the HUD's score/timer/hint block) moves aside for the chat window through `ChatClear.place`, so call it for any new top-of-screen UI.
 - Shift lock is a custom `CameraController` (Roblox's own option is disabled in `default.project.json`) that steps aside while `State.voteOpen` is true.
 
 ## Studio playtesting (Roblox Studio MCP)
