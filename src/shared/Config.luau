@@ -92,6 +92,27 @@ Config.Bots = {
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
+Config.Camera = {
+	ShiftLockByDefault = true, -- Shift toggles it; touch-only devices never use it
+	ShoulderOffset = Vector3.new(1.75, 0, 0), -- same over-the-shoulder offset as Roblox's own shift lock
+}
+
+Config.Swing = {
+	-- Cosmetic hammer swing (client-only). Times are seconds from the start of the swing.
+	WindupTime = 0.08, -- arm up and back
+	StrikeTime = 0.17, -- fast overhead smash lands here
+	RecoverTime = 0.45, -- back to rest
+	WindupAngle = math.rad(200), -- shoulder pitch at the top of the wind-up
+	StrikeAngle = math.rad(50), -- follow-through, hammer head below horizontal
+	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike
+}
+
+Config.Sounds = {
+	HammerHit = "rbxassetid://9113572282", -- "Boxing Hits 10", Pro Sound Effects (Roblox-licensed)
+	HammerHitVolume = 0.9,
+	HammerHitPitchJitter = 0.1, -- +/- random pitch so repeated hits don't sound identical
+}
+
 Config.Highlight = {
 	BombOutline = Color3.fromRGB(255, 245, 120),
 	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb

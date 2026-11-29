@@ -60,7 +60,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	local root = attacker.root :: BasePart
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	local origin = root.Position
-	fx("swing", origin + aim * 3, aim)
+	fx("swing", origin + aim * 3, { dir = aim, model = attacker.model })
 
 	local rewind = if attacker.player
 		then CombatRules.rewindTime(attacker:ping(), Config.LagComp.InterpolationDelay, Config.LagComp.MaxRewind)

@@ -18,6 +18,8 @@ globals:
   TweenInfo: {any: true}
   Random: {any: true}
   BrickColor: {any: true}
+  ColorSequence: {any: true}
+  NumberSequence: {any: true}
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}

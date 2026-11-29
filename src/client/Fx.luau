@@ -8,9 +8,21 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local SwingAnim = require(script.Parent.SwingAnim)
+
+local hitSound = Instance.new("Sound")
+hitSound.Name = "HammerHit"
+hitSound.SoundId = Config.Sounds.HammerHit
+hitSound.Volume = Config.Sounds.HammerHitVolume
+hitSound.RollOffMinDistance = 10
+hitSound.RollOffMaxDistance = 120
 
 local Fx = {}
 
@@ -73,7 +85,7 @@ local function swingArc(position: Vector3, dir: Vector3)
 	p.CanTouch = false
 	p.Material = Enum.Material.Neon
 	p.Color = Color3.fromRGB(255, 255, 255)
-	p.Transparency = 0.5
+	p.Transparency = 0.85 -- faint reach hint; the hammer animation and trail carry the swing now
 	p.Size = Vector3.new(0.2, 2.5, 6)
 	p.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(0, 0, math.rad(90))
 	p.Parent = folder
@@ -81,14 +93,45 @@ local function swingArc(position: Vector3, dir: Vector3)
 	Debris:AddItem(p, 0.2)
 end
 
+-- 3D hit sound at `position`, with a little random pitch so repeated hits don't sound identical.
+local function playHitSound(position: Vector3)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.CFrame = CFrame.new(position)
+	local s = hitSound:Clone()
+	local jitter = Config.Sounds.HammerHitPitchJitter
+	s.PlaybackSpeed = 1 + (math.random() * 2 - 1) * jitter
+	s.Parent = anchor
+	anchor.Parent = folder
+	s:Play()
+	Debris:AddItem(anchor, 2)
+end
+
 local handlers: { [string]: (Vector3, any) -> () } = {
-	swing = function(pos, dir)
+	swing = function(pos, extra)
+		local dir = if typeof(extra) == "table" then extra.dir else nil
+		local model = if typeof(extra) == "table" then extra.model else nil
 		if typeof(dir) == "Vector3" then
 			swingArc(pos, dir)
+		end
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			local mine = model == Players.LocalPlayer.Character
+			if mine and SwingAnim.startedRecently(model, 0.5) then
+				return -- already animated the moment we clicked (Input)
+			end
+			-- Remote swings were already resolved on the server: skip most of the wind-up so the
+			-- hammer comes down close to when the hit shows.
+			SwingAnim.play(model, if mine then 0 else Config.Swing.WindupTime * 0.75)
 		end
 	end,
 	hit = function(pos)
 		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
+		playHitSound(pos)
 	end,
 	parryStart = function(pos)
 		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
@@ -192,6 +235,9 @@ local function updateBomb()
 end
 
 function Fx.start()
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ hitSound }) -- so the first hit isn't silent
+	end)
 	Net.unreliable("Fx_Play").OnClientEvent:Connect(function(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]
 		if h and typeof(position) == "Vector3" then

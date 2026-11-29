@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local SwingAnim = require(script.Parent.SwingAnim)
 
 local SwingRemote = Net.event("Combat_Swing")
 local ParryRemote = Net.event("Combat_Parry")
@@ -59,6 +60,13 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	local dir = aimDirection()
 	if dir then
 		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
+	end
+	-- Animate our own swing immediately when the server will accept it (live play, not carrying,
+	-- off cooldown), so the hammer responds without waiting a round trip.
+	local m = State.match
+	local readyAt = State.cooldownReadyAt.Swing or 0
+	if m and m.state == "Live" and not State.amCarrier() and Workspace:GetServerTimeNow() >= readyAt then
+		SwingAnim.play(player.Character)
 	end
 	SwingRemote:FireServer(dir)
 	return Enum.ContextActionResult.Sink

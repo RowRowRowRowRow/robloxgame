@@ -24,7 +24,7 @@ Net.ServerToClient = {
 
 -- Server -> Client, cosmetic only: may be dropped.
 Net.Unreliable = {
-	"Fx_Play", -- (kind: string, position: Vector3, extra: any?)
+	"Fx_Play", -- (kind: string, position: Vector3, extra: any?); "swing" extra = { dir: Vector3, model: Model? }
 }
 
 local FOLDER_NAME = "Net"
