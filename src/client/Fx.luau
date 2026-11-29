@@ -24,6 +24,7 @@ type SoundDef = {
 	pitchJitter: number,
 	maxDuration: number,
 	hearDistance: number?,
+	everywhere: boolean?,
 }
 
 -- One template Sound per effect, cloned each time it plays.
@@ -107,28 +108,36 @@ local function swingArc(position: Vector3, dir: Vector3)
 	Debris:AddItem(p, 0.2)
 end
 
--- Play Config.Sounds[name] as a 3D sound at `position`: slightly random pitch so repeats don't
--- sound identical, faded out and stopped after its maxDuration.
+-- Play Config.Sounds[name]: from `position` in 3D, or at full volume for everyone if the sound is
+-- marked `everywhere`. Slightly random pitch so repeats don't sound identical; faded out and
+-- stopped after its maxDuration.
 local function playSound(name: string, position: Vector3)
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
 	if not template or not def then
 		return
 	end
-	local anchor = Instance.new("Part")
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.one * 0.2
-	anchor.CFrame = CFrame.new(position)
+	local anchor: Instance
+	if def.everywhere then
+		anchor = Instance.new("Folder") -- a Sound that isn't in a part or attachment plays non-positionally
+	else
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Transparency = 1
+		part.Size = Vector3.one * 0.2
+		part.CFrame = CFrame.new(position)
+		anchor = part
+	end
 	local s = template:Clone()
 	s.PlaybackSpeed = def.speed * (1 + (math.random() * 2 - 1) * def.pitchJitter)
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()
-	local fade = math.min(0.15, def.maxDuration / 3)
+	-- Short effects cut off crisply; long ones (crowds) fade out gently.
+	local fade = math.min(def.maxDuration / 3, if def.maxDuration >= 2 then 0.8 else 0.15)
 	task.delay(def.maxDuration - fade, function()
 		if s.Parent then
 			TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
@@ -190,6 +199,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, c, 4, 30, 0.8)
 		burst(pos, Color3.fromRGB(255, 215, 0), 2, 16, 0.5)
 		floatingText(pos, "GOAL!", Color3.fromRGB(255, 215, 0))
+		playSound("Goal", pos)
 	end,
 	respawn = function(pos)
 		burst(pos, Color3.fromRGB(255, 255, 255), 6, 1, 0.4)
