@@ -17,12 +17,19 @@ local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 
-local hitSound = Instance.new("Sound")
-hitSound.Name = "HammerHit"
-hitSound.SoundId = Config.Sounds.HammerHit
-hitSound.Volume = Config.Sounds.HammerHitVolume
-hitSound.RollOffMinDistance = 10
-hitSound.RollOffMaxDistance = 120
+type SoundDef = { id: string, volume: number, speed: number, pitchJitter: number, maxDuration: number }
+
+-- One template Sound per effect, cloned each time it plays.
+local soundTemplates: { [string]: Sound } = {}
+for name, def in Config.Sounds :: { [string]: SoundDef } do
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = def.id
+	s.Volume = def.volume
+	s.RollOffMinDistance = 10
+	s.RollOffMaxDistance = 120
+	soundTemplates[name] = s
+end
 
 local Fx = {}
 
@@ -93,8 +100,14 @@ local function swingArc(position: Vector3, dir: Vector3)
 	Debris:AddItem(p, 0.2)
 end
 
--- 3D hit sound at `position`, with a little random pitch so repeated hits don't sound identical.
-local function playHitSound(position: Vector3)
+-- Play Config.Sounds[name] as a 3D sound at `position`: slightly random pitch so repeats don't
+-- sound identical, faded out and stopped after its maxDuration.
+local function playSound(name: string, position: Vector3)
+	local template = soundTemplates[name]
+	local def = (Config.Sounds :: any)[name] :: SoundDef?
+	if not template or not def then
+		return
+	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -103,13 +116,18 @@ local function playHitSound(position: Vector3)
 	anchor.Transparency = 1
 	anchor.Size = Vector3.one * 0.2
 	anchor.CFrame = CFrame.new(position)
-	local s = hitSound:Clone()
-	local jitter = Config.Sounds.HammerHitPitchJitter
-	s.PlaybackSpeed = 1 + (math.random() * 2 - 1) * jitter
+	local s = template:Clone()
+	s.PlaybackSpeed = def.speed * (1 + (math.random() * 2 - 1) * def.pitchJitter)
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()
-	Debris:AddItem(anchor, 2)
+	local fade = math.min(0.15, def.maxDuration / 3)
+	task.delay(def.maxDuration - fade, function()
+		if s.Parent then
+			TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
+		end
+	end)
+	Debris:AddItem(anchor, def.maxDuration + 0.05)
 end
 
 local handlers: { [string]: (Vector3, any) -> () } = {
@@ -131,7 +149,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	hit = function(pos)
 		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
-		playHitSound(pos)
+		playSound("HammerHit", pos)
 	end,
 	parryStart = function(pos)
 		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
@@ -139,9 +157,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	parry = function(pos)
 		burst(pos, Color3.fromRGB(120, 210, 255), 2, 14, 0.4)
 		floatingText(pos, "PARRY!", Color3.fromRGB(120, 210, 255))
+		playSound("Parry", pos)
 	end,
 	dash = function(pos)
 		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)
+		playSound("Dash", pos)
 	end,
 	pickup = function(pos, color)
 		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
@@ -236,7 +256,11 @@ end
 
 function Fx.start()
 	task.spawn(function()
-		ContentProvider:PreloadAsync({ hitSound }) -- so the first hit isn't silent
+		local list = {}
+		for _, s in soundTemplates do
+			table.insert(list, s)
+		end
+		ContentProvider:PreloadAsync(list) -- so the first hit/parry/dash isn't silent
 	end)
 	Net.unreliable("Fx_Play").OnClientEvent:Connect(function(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]

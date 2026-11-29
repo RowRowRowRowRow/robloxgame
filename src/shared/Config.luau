@@ -107,10 +107,13 @@ Config.Swing = {
 	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike
 }
 
+-- Sound effects, all from Roblox's licensed Pro Sound Effects library (usable in any experience).
+-- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
+-- repeats don't sound identical; maxDuration: fade out and stop after this many seconds.
 Config.Sounds = {
-	HammerHit = "rbxassetid://9113572282", -- "Boxing Hits 10", Pro Sound Effects (Roblox-licensed)
-	HammerHitVolume = 0.9,
-	HammerHitPitchJitter = 0.1, -- +/- random pitch so repeated hits don't sound identical
+	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, maxDuration = 0.8 }, -- comic metal clang/clunk
+	Parry = { id = "rbxassetid://9116616884", volume = 0.9, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
+	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.05, maxDuration = 0.55 }, -- fast airy whoosh
 }
 
 Config.Highlight = {
