@@ -6,10 +6,13 @@
 -- Your pick is outlined in white; click another to change it. When the result is certain the
 -- vote locks: the winner stays bright, the others dim. Shown while a vote is open and you're not
 -- in a match.
+-- The panel keeps clear of the chat window (top-left): if they'd overlap, it moves right of the
+-- chat, shrinking to fit, or drops below it when even that won't fit.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -32,6 +35,32 @@ local BUTTON_W, BUTTON_H, SLANT = 168, 54, 16
 local STRIP = 2 -- strip height in px; the slant is built from these
 local OUTLINE = Color3.fromRGB(18, 22, 34)
 local SELECTED = Color3.new(1, 1, 1)
+local MARGIN = 8 -- gap kept between the panel and the chat window / screen edge
+local MIN_SCALE = 0.75 -- smallest the panel shrinks to fit beside the chat
+local TOP = 6
+
+-- Bottom-right corner of the visible chat window (legacy chat or TextChatService), in the
+-- coordinates of a ScreenGui with the default GUI inset, or nil when no chat is showing.
+local function chatCorner(playerGui: Instance): Vector2?
+	if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+		local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		if not window or not window.Enabled then
+			return nil
+		end
+		local corner = window.AbsolutePosition + window.AbsoluteSize
+		local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+		if bar and bar.Enabled then
+			corner = corner:Max(bar.AbsolutePosition + bar.AbsoluteSize)
+		end
+		return if corner.X > 0 and corner.Y > 0 then corner else nil
+	end
+	local chat = playerGui:FindFirstChild("Chat")
+	local frame = chat and chat:FindFirstChild("Frame")
+	if not chat or not chat:IsA("ScreenGui") or not chat.Enabled or not frame or not frame:IsA("GuiObject") or not frame.Visible then
+		return nil
+	end
+	return frame.AbsolutePosition + frame.AbsoluteSize
+end
 
 local function textStroke(label: TextLabel, thickness: number)
 	local s = Instance.new("UIStroke")
@@ -166,9 +195,30 @@ function VoteUi.start()
 	root.Name = "Root"
 	root.BackgroundTransparency = 1
 	root.AnchorPoint = Vector2.new(0.5, 0)
-	root.Position = UDim2.new(0.5, 0, 0, 6)
+	root.Position = UDim2.new(0.5, 0, 0, TOP)
 	root.Size = UDim2.fromOffset(width, 170)
 	root.Parent = gui
+	local rootScale = Instance.new("UIScale")
+	rootScale.Parent = root
+
+	-- Centred at the top unless that overlaps the chat window; see the header comment.
+	local function placeClearOfChat()
+		local screen = gui.AbsoluteSize
+		local chat = chatCorner(gui.Parent :: Instance)
+		local x, y, scale = screen.X / 2, TOP, 1
+		if chat and (screen.X - width) / 2 < chat.X + MARGIN then
+			local room = screen.X - chat.X - 2 * MARGIN
+			if room >= width * MIN_SCALE then
+				scale = math.min(1, room / width)
+				x = chat.X + MARGIN + width * scale / 2
+			else
+				y = chat.Y + MARGIN
+				scale = math.clamp((screen.X - 2 * MARGIN) / width, 0.5, 1)
+			end
+		end
+		root.Position = UDim2.fromOffset(x, y)
+		rootScale.Scale = scale
+	end
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
@@ -227,6 +277,7 @@ function VoteUi.start()
 		if not open or not v then
 			return
 		end
+		placeClearOfChat()
 		local left = math.max(0, math.ceil((v.endsAt or 0) - Workspace:GetServerTimeNow()))
 		title.Text = ("Game Starting in %d %s"):format(left, if left == 1 then "Second" else "Seconds")
 		local winner = if v.locked then v.winner else nil
