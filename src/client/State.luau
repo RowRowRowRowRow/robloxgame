@@ -12,6 +12,7 @@ local State = {
 	bomb = nil :: { [string]: any }?,
 	vote = nil :: { [string]: any }?, -- latest lobby vote (see Vote.luau on the server)
 	voteOpen = false, -- the vote panel is on screen (shift lock steps aside so you can click)
+	afkKickAt = nil :: number?, -- server time you'll be sent to the lobby for being AFK, if warned
 	cooldownReadyAt = {} :: { [string]: number },
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
@@ -53,6 +54,11 @@ end)
 Net.event("Vote_State").OnClientEvent:Connect(function(vote)
 	State.vote = vote
 	State.changed:Fire("vote")
+end)
+
+Net.event("Afk_Warning").OnClientEvent:Connect(function(kickAt: number?)
+	State.afkKickAt = if typeof(kickAt) == "number" then kickAt else nil
+	State.changed:Fire("afk")
 end)
 
 Net.event("Notify").OnClientEvent:Connect(function(text: string)

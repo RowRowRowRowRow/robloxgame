@@ -1,9 +1,9 @@
 --!strict
--- Lobby vote. Whenever the pitch is free and someone is in the lobby, everyone not in a match gets
--- Config.Vote.Duration seconds to vote TEAM 3v3 or FREE-FOR-ALL (they can change their vote until
--- time runs out). Then everyone in the lobby, up to the mode's player cap, starts a match of the
--- winning mode; bots fill the empty slots. When the match ends they're back in the lobby and the
--- next vote opens.
+-- Lobby vote. Whenever the pitch is free and someone is in the lobby, everyone there gets
+-- Config.Vote.Duration seconds to vote for the next mode (Free-for-all, 2 Teams or 4 Teams) and can
+-- change their vote until it locks. It locks early as soon as no remaining voter could change the
+-- result, then starts Config.Vote.LockedDelay later. Everyone in the lobby, up to the mode's cap,
+-- plays; bots fill the rest. Players sent back for being AFK sit out until they move or vote.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +15,8 @@ local VoteRules = require(Shared.Rules.VoteRules)
 
 local Match = require(script.Parent.Match)
 
-local MODES: { string } = { "Team", "FFA" }
+local MODES: { string } = Config.ModeOrder
+local AFK_CLEAR_DISTANCE = 4 -- studs an AFK-flagged player must walk in the lobby to rejoin matches
 
 local VoteStateRemote = Net.event("Vote_State")
 
@@ -23,15 +24,24 @@ local Vote = {}
 
 local match: Match.Match? = nil
 local active = false
+local locked = false
+local winner: string? = nil
 local endsAt = 0
 local votes: { [Player]: string } = {}
 local lastMode: string? = nil
+local afk: { [Player]: { pos: Vector3? } } = {} -- sent back for being AFK; sitting out matches
 
--- Everyone in the server who isn't playing in the current match.
-local function lobbyPlayers(): { Player }
+local function rootPosition(player: Player): Vector3?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root then root.Position else nil
+end
+
+-- Lobby players who'll play the next match: not in a match, not sitting out as AFK.
+local function eligiblePlayers(): { Player }
 	local list = {}
 	for _, player in Players:GetPlayers() do
-		if match and not match:combatantFor(player) then
+		if match and not match:combatantFor(player) and not afk[player] then
 			table.insert(list, player)
 		end
 	end
@@ -46,6 +56,8 @@ local function snapshot(): { [string]: any }
 	return {
 		active = active,
 		endsAt = endsAt,
+		locked = locked,
+		winner = winner,
 		counts = VoteRules.tally(votes, MODES),
 		votes = byUser,
 	}
@@ -57,15 +69,16 @@ end
 
 local function stop()
 	if active then
-		active = false
+		active, locked, winner = false, false, nil
 		votes = {}
 		broadcast()
 	end
 end
 
--- A player picked (or changed) their vote. Validated by the caller for type; checked here for state.
+-- A player picked (or changed) their vote. The caller checks the type; this checks the state.
 function Vote.cast(player: Player, mode: string)
-	if not active or not table.find(MODES, mode) then
+	afk[player] = nil -- voting proves they're back
+	if not active or locked or not table.find(MODES, mode) then
 		return
 	end
 	if match and match:combatantFor(player) then
@@ -78,45 +91,94 @@ function Vote.cast(player: Player, mode: string)
 	broadcast()
 end
 
+-- Sent back from a match for being AFK: skip them until they move or vote.
+function Vote.markAfk(player: Player)
+	afk[player] = { pos = nil }
+end
+
 -- Current vote state for a late joiner.
 function Vote.sync(player: Player)
 	VoteStateRemote:FireClient(player, snapshot())
 end
 
 function Vote.removePlayer(player: Player)
+	afk[player] = nil
 	if votes[player] then
 		votes[player] = nil
 		broadcast()
 	end
 end
 
+-- Clear the AFK flag of anyone who has walked a few studs since being sent back.
+local function updateAfk()
+	for player, rec in afk do
+		local pos = rootPosition(player)
+		if not pos then
+			continue
+		end
+		if not rec.pos then
+			rec.pos = pos
+		elseif Vector3.new(pos.X - rec.pos.X, 0, pos.Z - rec.pos.Z).Magnitude >= AFK_CLEAR_DISTANCE then
+			afk[player] = nil
+		end
+	end
+end
+
 function Vote.start(m: Match.Match)
 	match = m
+	m.onAfk = Vote.markAfk
 	task.spawn(function()
 		while true do
 			task.wait(Config.Vote.PollInterval)
+			updateAfk()
 			if not m:isIdle() then
 				stop()
 				continue
 			end
-			local lobby = lobbyPlayers()
-			if #lobby == 0 then
+			local eligible = eligiblePlayers()
+			if #eligible == 0 then
 				stop()
 				continue
 			end
 			local t = workspace:GetServerTimeNow()
 			if not active then
-				active = true
+				active, locked, winner = true, false, nil
 				endsAt = t + Config.Vote.Duration
 				votes = {}
 				broadcast()
 				continue
 			end
+
+			-- Only eligible players' votes count (someone may have gone AFK-flagged or left).
+			local changed = false
+			for player in votes do
+				if not table.find(eligible, player) then
+					votes[player] = nil
+					changed = true
+				end
+			end
+			local counts = VoteRules.tally(votes, MODES)
+			if not locked then
+				local cast = 0
+				for _ in votes do
+					cast += 1
+				end
+				if VoteRules.decided(counts, MODES, #eligible - cast, lastMode) then
+					locked = true
+					winner = VoteRules.winner(counts, MODES, lastMode)
+					endsAt = math.min(endsAt, t + Config.Vote.LockedDelay)
+					changed = true
+				end
+			end
+			if changed then
+				broadcast()
+			end
+
 			if t >= endsAt then
-				local mode = VoteRules.winner(VoteRules.tally(votes, MODES), MODES, lastMode)
+				local mode = winner or VoteRules.winner(counts, MODES, lastMode)
 				local cap = (Config.Modes :: any)[mode].maxPlayers
-				local chosen = table.move(lobby, 1, math.min(cap, #lobby), 1, {})
-				active = false
+				local chosen = table.move(eligible, 1, math.min(cap, #eligible), 1, {})
+				active, locked, winner = false, false, nil
 				votes = {}
 				broadcast()
 				lastMode = mode

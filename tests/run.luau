@@ -351,35 +351,77 @@ end)
 ----------------------------------------------------------------------------
 suite("VoteRules")
 
-local MODES = { "Team", "FFA" }
+local MODES = { "FFA", "Team2", "Team4" }
+local function pickFirst(_n: number): number
+	return 1
+end
+local function pickLast(n: number): number
+	return n
+end
 
 test("tally counts votes per mode and ignores unknown modes", function()
-	local counts = VoteRules.tally({ a = "Team", b = "FFA", c = "FFA", d = "Bogus" }, MODES)
-	eq(counts.Team, 1)
+	local counts = VoteRules.tally({ a = "Team2", b = "FFA", c = "FFA", d = "Bogus" }, MODES)
+	eq(counts.Team2, 1)
 	eq(counts.FFA, 2)
+	eq(counts.Team4, 0)
 	eq(counts.Bogus, nil)
 end)
 
-test("tally of no votes is zero for every mode", function()
-	local counts = VoteRules.tally({}, MODES)
-	eq(counts.Team, 0)
-	eq(counts.FFA, 0)
-end)
-
 test("the mode with the most votes wins, whatever played last", function()
-	eq(VoteRules.winner({ Team = 1, FFA = 3 }, MODES, "FFA"), "FFA")
-	eq(VoteRules.winner({ Team = 2, FFA = 0 }, MODES, "Team"), "Team")
+	eq(VoteRules.winner({ FFA = 1, Team2 = 3, Team4 = 0 }, MODES, "Team2", pickFirst), "Team2")
+	eq(VoteRules.winner({ FFA = 0, Team2 = 0, Team4 = 1 }, MODES, "Team4", pickFirst), "Team4")
 end)
 
-test("a tie goes to the mode that did not play last (modes take turns)", function()
-	eq(VoteRules.winner({ Team = 1, FFA = 1 }, MODES, "Team"), "FFA")
-	eq(VoteRules.winner({ Team = 1, FFA = 1 }, MODES, "FFA"), "Team")
+test("a two-way tie goes to the mode that was not played last", function()
+	eq(VoteRules.winner({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, "FFA", pickFirst), "Team2")
+	eq(VoteRules.winner({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, "Team2", pickLast), "FFA")
 end)
 
-test("nobody voting alternates modes; the very first match is Team", function()
-	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, nil), "Team")
-	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, "Team"), "FFA")
-	eq(VoteRules.winner({ Team = 0, FFA = 0 }, MODES, "FFA"), "Team")
+test("a tie not involving last game's mode is random between the tied modes", function()
+	eq(VoteRules.winner({ FFA = 2, Team2 = 2, Team4 = 0 }, MODES, "Team4", pickFirst), "FFA")
+	eq(VoteRules.winner({ FFA = 2, Team2 = 2, Team4 = 0 }, MODES, "Team4", pickLast), "Team2")
+end)
+
+test("nobody voting: last game's mode is out, random between the other two", function()
+	local none = { FFA = 0, Team2 = 0, Team4 = 0 }
+	eq(VoteRules.winner(none, MODES, "FFA", pickFirst), "Team2")
+	eq(VoteRules.winner(none, MODES, "FFA", pickLast), "Team4")
+end)
+
+test("first game tie is random between all tied modes", function()
+	local none = { FFA = 0, Team2 = 0, Team4 = 0 }
+	eq(VoteRules.winner(none, MODES, nil, pickFirst), "FFA")
+	eq(VoteRules.winner(none, MODES, nil, pickLast), "Team4")
+	eq(VoteRules.winner({ FFA = 0, Team2 = 1, Team4 = 1 }, MODES, nil, pickFirst), "Team2")
+end)
+
+test("decided: everyone has voted", function()
+	eq(VoteRules.decided({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, 0, nil), true)
+end)
+
+test("decided: a lead no rival can reach even with every remaining vote", function()
+	-- 5 players: 3 for Team2, 0 elsewhere, 2 left -> a rival could get at most 2
+	eq(VoteRules.decided({ FFA = 0, Team2 = 3, Team4 = 0 }, MODES, 2, nil), true)
+	-- 4 players: 2 for Team2, 2 left -> a rival could tie
+	eq(VoteRules.decided({ FFA = 0, Team2 = 2, Team4 = 0 }, MODES, 2, nil), false)
+	-- 3 players: 1 vote, 2 left -> wide open
+	eq(VoteRules.decided({ FFA = 0, Team2 = 1, Team4 = 0 }, MODES, 2, nil), false)
+end)
+
+test("decided: a rival that can only tie loses the tie only if it was played last", function()
+	-- Team2 leads 2-0; 2 voters left could make FFA 2 or Team4 2 (a tie).
+	-- Team4 could also reach 2 and wasn't played last, so it could still win that tie.
+	eq(VoteRules.decided({ FFA = 0, Team2 = 2, Team4 = 0 }, MODES, 2, "FFA"), false)
+	-- FFA can at best tie at 3, but it was played last so the tie goes to Team2; Team4 tops out at 2.
+	eq(VoteRules.decided({ FFA = 1, Team2 = 3, Team4 = 0 }, MODES, 2, "FFA"), true)
+end)
+
+test("decided: an open tie with voters left is never certain", function()
+	eq(VoteRules.decided({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, 1, "Team4"), false)
+end)
+
+test("decided: solo player voting ends it at once", function()
+	eq(VoteRules.decided({ FFA = 0, Team2 = 0, Team4 = 1 }, MODES, 0, nil), true)
 end)
 
 ----------------------------------------------------------------------------

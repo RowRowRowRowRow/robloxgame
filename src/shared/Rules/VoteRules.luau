@@ -1,7 +1,14 @@
 --!strict
--- Pure lobby-vote logic: which mode the next match plays.
+-- Pure lobby-vote logic: which mode the next match plays, and when the vote can stop early.
 
 local VoteRules = {}
+
+-- Random integer in [1, n]; injectable so tests are deterministic.
+export type Rand = (n: number) -> number
+
+local function defaultRand(n: number): number
+	return math.random(1, n)
+end
 
 -- Votes per mode. `votes` maps any voter key to a mode; votes for unknown modes are ignored.
 function VoteRules.tally(votes: { [any]: string }, modes: { string }): { [string]: number }
@@ -17,10 +24,8 @@ function VoteRules.tally(votes: { [any]: string }, modes: { string }): { [string
 	return counts
 end
 
--- The mode with the most votes. On a tie (including nobody voting) the mode that did NOT play
--- last wins, so the modes take turns instead of one starving the other; with no history, the
--- first tied mode in `modes` wins.
-function VoteRules.winner(counts: { [string]: number }, modes: { string }, lastMode: string?): string
+-- Modes sharing the highest count, in `modes` order.
+local function leaders(counts: { [string]: number }, modes: { string }): { string }
 	local best = -1
 	for _, mode in modes do
 		best = math.max(best, counts[mode] or 0)
@@ -31,12 +36,53 @@ function VoteRules.winner(counts: { [string]: number }, modes: { string }, lastM
 			table.insert(tied, mode)
 		end
 	end
+	return tied
+end
+
+-- The mode with the most votes. On a tie (including nobody voting) the mode that was played last
+-- is left out; if more than one mode is still tied (or it's the first game), pick at random.
+function VoteRules.winner(counts: { [string]: number }, modes: { string }, lastMode: string?, rand: Rand?): string
+	local tied = leaders(counts, modes)
+	if #tied == 1 then
+		return tied[1]
+	end
+	local pool: { string } = {}
 	for _, mode in tied do
 		if mode ~= lastMode then
-			return mode
+			table.insert(pool, mode)
 		end
 	end
-	return tied[1]
+	if #pool == 0 then
+		pool = tied
+	end
+	return pool[(rand or defaultRand)(#pool)]
+end
+
+-- Is the result already certain, whatever the `remaining` voters who haven't voted yet do?
+-- The worst case for the leader is every remaining vote going to one rival. If that rival could
+-- only tie, the tie-break settles it, so it's certain only if the tie-break is guaranteed to favour
+-- the leader (the rival was the mode played last). Everyone has voted (remaining 0): certain.
+function VoteRules.decided(counts: { [string]: number }, modes: { string }, remaining: number, lastMode: string?): boolean
+	if remaining <= 0 then
+		return true
+	end
+	local tied = leaders(counts, modes)
+	if #tied ~= 1 then
+		return false
+	end
+	local leader = tied[1]
+	local lead = counts[leader] or 0
+	for _, mode in modes do
+		if mode ~= leader then
+			local best = (counts[mode] or 0) + remaining
+			if best > lead then
+				return false
+			elseif best == lead and mode ~= lastMode then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 return VoteRules

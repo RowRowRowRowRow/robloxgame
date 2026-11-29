@@ -68,6 +68,10 @@ function Hud.start()
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
 	toast.Font = Enum.Font.GothamBold
 
+	-- AFK warning: move (or swing, parry, dash) to cancel it.
+	local afkLabel = label(gui, "Afk", UDim2.fromOffset(640, 56), UDim2.new(0.5, -320, 0.56, 0))
+	afkLabel.TextColor3 = Color3.fromRGB(255, 215, 60)
+
 	-- Respawn countdown while you're dead. The server sets Players.RespawnTime from the same Config value.
 	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 64), UDim2.new(0.5, -260, 0.45, 0))
 	respawn.TextColor3 = Color3.fromRGB(255, 120, 90)
@@ -138,12 +142,13 @@ function Hud.start()
 		if not m or m.state == "Idle" then
 			return
 		end
+		local wide = #m.scores <= 2 -- two sides get roomy labels; 4 teams / free-for-all get compact ones
 		for i, entry in m.scores do
-			local l = label(top, "Score" .. i, UDim2.fromOffset(if m.mode == "Team" then 140 else 100, 40), UDim2.new())
+			local l = label(top, "Score" .. i, UDim2.fromOffset(if wide then 140 else 100, 40), UDim2.new())
 			l.LayoutOrder = i
 			l.Text = ("%s  %d"):format(entry.label, entry.score)
 			l.TextColor3 = entry.color or Color3.new(1, 1, 1)
-			if m.mode ~= "Team" then
+			if not wide then
 				l.TextScaled = true
 			end
 			table.insert(scoreLabels, l)
@@ -201,9 +206,13 @@ function Hud.start()
 		if active and side and m then
 			if State.amCarrier() then
 				hint.Text = "YOU HAVE THE BOMB - run it into the enemy goal!"
-			elseif m.mode == "Team" then
-				local target = if side == "Red" then "BLUE" else "RED"
-				hint.Text = ("You are %s - score in the %s goal"):format(string.upper(side), target)
+			elseif m.mode ~= "FFA" then
+				if #m.scores == 2 then
+					local other = if m.scores[1].side == side then m.scores[2].side else m.scores[1].side
+					hint.Text = ("You are %s - score in the %s goal"):format(string.upper(side), string.upper(other))
+				else
+					hint.Text = ("You are %s - score in any other team's goal"):format(string.upper(side))
+				end
 			else
 				hint.Text = "Free-for-all: grab the bomb, score in EITHER goal"
 			end
@@ -238,6 +247,15 @@ function Hud.start()
 				l.Text = ("%s [%s]  READY"):format(string.upper(action), keys[action])
 				l.TextColor3 = Color3.fromRGB(140, 255, 140)
 			end
+		end
+
+		-- AFK warning
+		local kickAt = State.afkKickAt
+		if kickAt and State.inMatch() then
+			local left = math.max(0, math.ceil(kickAt - nowServer))
+			afkLabel.Text = ("ARE YOU AFK? Move or you'll be sent to the lobby in %d"):format(left)
+		else
+			afkLabel.Text = ""
 		end
 
 		-- Respawn countdown

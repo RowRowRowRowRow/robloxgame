@@ -95,13 +95,20 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- The nearest goal `c` can score in: any but their own team's (any at all in free-for-all).
 local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
-	local goals = match.pitch.goals
-	if match.mode == "Team" then
-		return (if c.side == "Red" then goals.Blue else goals.Red).center
+	local best: Vector3 = match.pitch.centre
+	local bestDist = math.huge
+	for owner, box in match.pitch.goals do
+		if match.mode ~= "FFA" and owner == c.side then
+			continue
+		end
+		local d = flat(box.center - pos).Magnitude
+		if d < bestDist then
+			best, bestDist = box.center, d
+		end
 	end
-	local red, blue = goals.Red.center, goals.Blue.center
-	return if (flat(red - pos)).Magnitude < (flat(blue - pos)).Magnitude then red else blue
+	return best
 end
 
 local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant?, number)

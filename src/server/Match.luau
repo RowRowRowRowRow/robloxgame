@@ -1,5 +1,6 @@
 --!strict
--- One match on one pitch: owns combatants, the physical bomb, scoring and state broadcasts.
+-- One match at a time, on the arena its mode uses: owns combatants, the physical bomb, scoring,
+-- AFK checks and state broadcasts.
 -- Pure timing/scoring logic lives in Shared.Rules (MatchRules, BombRules); this file wires it to the world.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,9 +23,14 @@ type Combatant = Combatant.Combatant
 local MatchStateRemote = Net.event("Match_State")
 local BombStateRemote = Net.event("Bomb_State")
 local NotifyRemote = Net.event("Notify")
+local AfkRemote = Net.event("Afk_Warning")
 local FxRemote = Net.unreliable("Fx_Play")
 
-export type Mode = "Team" | "FFA"
+export type Mode = "FFA" | "Team2" | "Team4"
+
+local function isTeamMode(mode: Mode): boolean
+	return mode ~= "FFA"
+end
 
 local FFA_COLORS = {
 	Color3.fromRGB(255, 170, 40),
@@ -40,7 +46,8 @@ Match.__index = Match
 
 export type Match = typeof(setmetatable(
 	{} :: {
-		pitch: World.Pitch,
+		pitch: World.Pitch, -- the arena of the current (or last) match
+		pitches: { [string]: World.Pitch },
 		lobby: World.Lobby,
 		mode: Mode,
 		rules: MatchRules.Match,
@@ -54,6 +61,7 @@ export type Match = typeof(setmetatable(
 		lastBroadcast: number,
 		acLast: { [Combatant]: { pos: Vector3, t: number, strikes: number } },
 		onFinished: (() -> ())?,
+		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
 		connections: { RBXScriptConnection },
 	},
 	Match
@@ -139,14 +147,16 @@ local function setBombVisible(p: Part, visible: boolean)
 	end
 end
 
-function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
+-- pitches: arenas by name ("Rect", "Plus"); each mode says which one it uses (Config.Modes).
+function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Match
 	local self = setmetatable({
-		pitch = pitch,
+		pitch = pitches.Rect,
+		pitches = pitches,
 		lobby = lobby,
-		mode = "Team" :: Mode,
+		mode = "Team2" :: Mode,
 		rules = MatchRules.new(Config.Match),
 		bomb = BombRules.new(Config.Bomb),
-		bombPart = makeBombPart(pitch.model),
+		bombPart = makeBombPart(workspace), -- not inside an arena: it moves to whichever is in use
 		bombWeld = nil :: WeldConstraint?,
 		highlightedCarrier = nil :: Combatant?,
 		roster = {},
@@ -155,6 +165,7 @@ function Match.new(pitch: World.Pitch, lobby: World.Lobby): Match
 		lastBroadcast = 0,
 		acLast = {},
 		onFinished = nil :: (() -> ())?,
+		onAfk = nil :: ((Player) -> ())?,
 		connections = {},
 	}, Match)
 	self:_placeBombAtCentre()
@@ -250,9 +261,8 @@ function Match.dropBomb(self: Match, t: number)
 		return
 	end
 	local pos = if carrier then carrier:position() else nil
-	local drop = pos or self.pitch.centre
-	local halfL, halfW = self.pitch.halfLength - 2, self.pitch.halfWidth - 2
-	drop = Vector3.new(math.clamp(drop.X, -halfL, halfL), self.pitch.floorY + 1.5, math.clamp(drop.Z, -halfW, halfW))
+	local drop = self.pitch.clamp(pos or self.pitch.centre)
+	drop = Vector3.new(drop.X, self.pitch.floorY + 1.5, drop.Z)
 	self:_placeBombAt(drop)
 	FxRemote:FireAllClients("drop", drop)
 	self:_broadcastBomb(t)
@@ -269,8 +279,8 @@ function Match._addCombatant(self: Match, c: Combatant)
 end
 
 function Match._spawnPoint(self: Match, c: Combatant, index: number): (Vector3, Vector3)
-	if self.mode == "Team" then
-		local list = (self.pitch.teamSpawns :: any)[c.side] :: { Vector3 }
+	if isTeamMode(self.mode) then
+		local list = self.pitch.teamSpawns[c.side]
 		return list[((index - 1) % #list) + 1], self.pitch.centre
 	end
 	local list = self.pitch.ffaSpawns
@@ -280,9 +290,9 @@ end
 function Match._respawnAll(self: Match, t: number)
 	local counters: { [string]: number } = {}
 	for i, c in self.roster do
-		local key = if self.mode == "Team" then c.side else "ffa"
+		local key = if isTeamMode(self.mode) then c.side else "ffa"
 		counters[key] = (counters[key] or 0) + 1
-		local idx = if self.mode == "Team" then counters[key] else i
+		local idx = if isTeamMode(self.mode) then counters[key] else i
 		local pos, look = self:_spawnPoint(c, idx)
 		c:teleport(t, pos, look)
 		c.stunnedUntil = 0
@@ -294,27 +304,32 @@ end
 -- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
 function Match.start(self: Match, mode: Mode, players: { Player })
 	local t = now()
+	local modeCfg = (Config.Modes :: any)[mode]
 	self.mode = mode
+	self.pitch = self.pitches[modeCfg.pitch]
 	self.roster = {}
 	self.byPlayer = {}
 	self.acLast = {}
 	self.message = nil
 
 	local sides: { string } = {}
-	if mode == "Team" then
-		sides = { "Red", "Blue" }
-		local counts = { Red = 0, Blue = 0 }
+	if isTeamMode(mode) then
+		-- Deal players round the teams, then fill every team up to its size with bots.
+		sides = table.clone(modeCfg.teams)
+		local counts: { [string]: number } = {}
+		for _, side in sides do
+			counts[side] = 0
+		end
 		for i, player in players do
-			local side = if i % 2 == 1 then "Red" else "Blue"
+			local side = sides[((i - 1) % #sides) + 1]
 			counts[side] += 1
 			local c = Combatant.new("P" .. player.UserId, player.DisplayName, player, side, (Config.Teams :: any)[side].color)
 			self:_addCombatant(c)
 			player.Team = getTeam(side)
 			player.Neutral = false
 		end
-		local size = Config.Modes.Team.teamSize
 		for _, side in sides do
-			for _ = counts[side :: any] + 1, size do
+			for _ = counts[side] + 1, modeCfg.teamSize do
 				local c = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
 				self:_addCombatant(c)
 			end
@@ -368,6 +383,7 @@ function Match._returnPlayerToLobby(self: Match, player: Player)
 	end
 	player.Team = nil
 	player.Neutral = true
+	AfkRemote:FireClient(player, nil) -- clear any AFK warning
 end
 
 function Match._cleanup(self: Match)
@@ -395,6 +411,7 @@ function Match._cleanup(self: Match)
 	end
 end
 
+-- Take a player out of the match (they left the server, or were sent to the lobby).
 function Match.removePlayer(self: Match, player: Player)
 	local c = self.byPlayer[player]
 	if not c then
@@ -424,6 +441,20 @@ function Match.removePlayer(self: Match, player: Player)
 	end
 end
 
+-- Send a player who's still in the server back to the lobby mid-match.
+function Match.sendToLobby(self: Match, player: Player, message: string?)
+	if not self.byPlayer[player] then
+		return
+	end
+	self:removePlayer(player)
+	if player.Parent then
+		self:_returnPlayerToLobby(player)
+		if message then
+			NotifyRemote:FireClient(player, message)
+		end
+	end
+end
+
 -- A player in this match respawned (e.g. after being blown up, or a reset): rebind and put them
 -- back on the pitch.
 function Match.onCharacterAdded(self: Match, player: Player, character: Model)
@@ -445,7 +476,7 @@ end
 -- Per-frame update
 
 function Match._sideLabel(self: Match, side: string): string
-	if self.mode == "Team" then
+	if isTeamMode(self.mode) then
 		return side
 	end
 	for _, c in self.roster do
@@ -543,13 +574,15 @@ function Match._killCarrier(self: Match, c: Combatant)
 	end)
 end
 
+-- Team modes: any goal but your own team's. Free-for-all: any goal.
 local function insideEnemyGoal(self: Match, c: Combatant, pos: Vector3): boolean
-	local goals = self.pitch.goals
-	if self.mode == "Team" then
-		local target = if c.side == "Red" then goals.Blue else goals.Red
-		return World.inBox(target, pos)
+	local team = isTeamMode(self.mode)
+	for owner, box in self.pitch.goals do
+		if not (team and owner == c.side) and World.inBox(box, pos) then
+			return true
+		end
 	end
-	return World.inBox(goals.Red, pos) or World.inBox(goals.Blue, pos)
+	return false
 end
 
 function Match._antiCheat(self: Match, c: Combatant, t: number)
@@ -582,6 +615,54 @@ function Match._antiCheat(self: Match, c: Combatant, t: number)
 	rec.pos, rec.t = pos, t
 end
 
+-- Reset a player's AFK clock (they moved or did something) and clear any warning.
+function Match._markActive(_self: Match, c: Combatant)
+	c.afkIdle = 0
+	if c.afkWarned then
+		c.afkWarned = false
+		if c.player then
+			AfkRemote:FireClient(c.player, nil)
+		end
+	end
+end
+
+-- Advance a player's AFK clock. Only live play counts, alive and not stunned; moving under their
+-- own power resets it, being knocked around (movementExemptUntil) doesn't. Returns true when
+-- they've been idle long enough to be sent to the lobby.
+function Match._trackAfk(self: Match, c: Combatant, t: number, dt: number): boolean
+	if not c.player then
+		return false
+	end
+	local pos = c:position()
+	local last = c.afkLastPos
+	c.afkLastPos = pos
+	if c.afkWarned then
+		-- The clock stops during pauses, so the kick time moves; keep the warning's countdown honest.
+		local kickAt = t + (Config.Afk.KickAfter - c.afkIdle)
+		if math.abs(kickAt - c.afkSentKickAt) > 0.25 then
+			c.afkSentKickAt = kickAt
+			AfkRemote:FireClient(c.player :: Player, kickAt)
+		end
+	end
+	if not pos or not last or self.rules.state ~= "Live" or not c:isValid() or c:isStunned(t) then
+		return false
+	end
+	local speed = Vector3.new(pos.X - last.X, 0, pos.Z - last.Z).Magnitude / math.max(dt, 1e-3)
+	if speed >= Config.Afk.MoveSpeed and t > c.movementExemptUntil then
+		self:_markActive(c)
+		return false
+	end
+	c.afkIdle += dt
+	if c.afkIdle >= Config.Afk.KickAfter then
+		return true
+	elseif c.afkIdle >= Config.Afk.WarnAfter and not c.afkWarned then
+		c.afkWarned = true
+		c.afkSentKickAt = t + (Config.Afk.KickAfter - c.afkIdle)
+		AfkRemote:FireClient(c.player :: Player, c.afkSentKickAt)
+	end
+	return false
+end
+
 function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	local state = self.rules.state
 	if state ~= "Live" or c:isStunned(t) then
@@ -593,13 +674,17 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	return Config.Movement.WalkSpeed
 end
 
-function Match.update(self: Match, _dt: number)
+function Match.update(self: Match, dt: number)
 	if self.rules.state == "Idle" then
 		return
 	end
 	local t = now()
 
+	local afk: { Player } = {}
 	for _, c in self.roster do
+		if self:_trackAfk(c, t, dt) then
+			table.insert(afk, c.player :: Player)
+		end
 		if c:isValid() then
 			c:recordHistory(t)
 			c:setWalkSpeed(self:_desiredSpeed(c, t))
@@ -614,6 +699,16 @@ function Match.update(self: Match, _dt: number)
 				c:teleport(t, spawnPos, look)
 			end
 		end
+	end
+
+	for _, player in afk do
+		self:sendToLobby(player, "You were sent back to the lobby for being AFK.")
+		if self.onAfk then
+			self.onAfk(player)
+		end
+	end
+	if self.rules.state == "Idle" then
+		return -- the last human went AFK and the match ended
 	end
 
 	self:_handleRuleEvents(self.rules:update(t), t)
@@ -678,7 +773,7 @@ function Match.snapshot(self: Match, t: number): { [string]: any }
 	local scores = {}
 	for _, side in self.rules.sides do
 		local color: Color3? = nil
-		if self.mode == "Team" then
+		if isTeamMode(self.mode) then
 			color = (Config.Teams :: any)[side].color
 		else
 			for _, c in self.roster do
@@ -764,6 +859,7 @@ end
 function Match.playerSwing(self: Match, player: Player, lookDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
+		self:_markActive(c)
 		Combat.swing(self :: any, c, lookDir, now())
 	end
 end
@@ -771,6 +867,7 @@ end
 function Match.playerParry(self: Match, player: Player)
 	local c = self.byPlayer[player]
 	if c then
+		self:_markActive(c)
 		Combat.parry(self :: any, c, now())
 	end
 end
@@ -778,6 +875,7 @@ end
 function Match.playerDash(self: Match, player: Player, moveDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
+		self:_markActive(c)
 		Combat.dash(self :: any, c, moveDir, now())
 	end
 end

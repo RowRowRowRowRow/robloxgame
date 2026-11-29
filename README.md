@@ -9,18 +9,23 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 ## What's in M0
 
 - **Lobby vote**
-  - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote **Team 3v3** or **Free-for-all** in a panel at the top of the screen. You can change your vote until time runs out.
-  - The mode with the most votes wins. A tie (including nobody voting) goes to the mode that didn't play last, so the modes take turns.
-  - Everyone in the lobby plays (up to 6); bots fill any empty slots, so one person can test alone.
+  - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote **Free-for-all**, **2 Teams** or **4 Teams** in a panel at the top of the screen ("Game Starting in N Seconds"). You can change your vote until it locks.
+  - The mode with the most votes wins. On a tie, the mode played last game is left out and the rest are picked at random (all tied modes on the first game).
+  - The vote locks early, and the match starts 1.5 s later, as soon as no remaining voter could change the result.
+  - Everyone in the lobby plays (up to the mode's cap); bots fill any empty slots, so one person can test alone.
   - After a match everyone returns to the lobby and the next vote opens.
-- **Pitch**
-  - A walled arena with a Red goal at one end and a Blue goal at the other.
+- **Modes and arenas**
+  - **Free-for-all** (up to 6): rectangular pitch; either goal counts.
+  - **2 Teams** (Red vs Blue, 3 each): rectangular pitch; score in the other team's goal.
+  - **4 Teams** (Red, Blue, Green, Yellow, 2 each): plus-shaped arena with a goal at the end of each arm; score in any goal but your own.
   - The bomb sits at the centre.
+- **AFK**
+  - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
   - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
-  - **Score** by carrying it into the enemy goal. In FFA, either goal counts.
+  - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
 - **Combat**
   - **Swing:** a 0.6s cooldown cone hit that knocks players back. Two hits on the carrier make them drop the bomb (fumble).
   - **Parry:** a 0.25s window with a 3s cooldown. If someone swings into your parry, they're stunned and bounced back, and your parry cooldown refunds.
@@ -102,7 +107,7 @@ If `build/BombRush.rbxl` exists, open it in Roblox Studio.
 
 Everything (lobby, pitch, remotes) is built from code when the server starts. You don't need to place anything by hand.
 
-- **Solo:** press **Play**, vote at the top of the screen (or let the 15 s run out), and bots fill the match.
+- **Solo:** press **Play** and vote at the top of the screen (the match starts 1.5 s after your vote, or when the 15 s run out); bots fill the match.
 - **Multiplayer:** Test tab → Clients and Servers → choose 2–4 players → Start.
 - **Lag test:** File → Studio Settings → Network → **Incoming Replication Lag**, set to 0.1–0.25 s. Combat should still feel fair at 200 ms.
 - **Mobile:** Test tab → Device emulator → pick a phone. The touch buttons appear bottom-right.
@@ -111,7 +116,7 @@ Everything (lobby, pitch, remotes) is built from code when the server starts. Yo
 
 The pure game rules (bomb fuse, match flow, scoring, combat maths, swing resolution, cooldowns, rate limits, position history, lobby vote) live in `src/shared/Rules`. They don't use any Roblox APIs, so they run outside Studio.
 
-Run the tests (36 tests, all passing):
+Run the tests (42 tests, all passing):
 
 ```bash
 lune run tests/run
@@ -139,12 +144,12 @@ src/shared/            -> ReplicatedStorage.Shared
     MatchRules.luau    countdown / live / goal pause / sudden death / results
     CombatRules.luau   swing cone, swing/parry resolution, lag-comp rewind, knockback, Cooldowns, RateLimiter
     PositionHistory.luau
-    VoteRules.luau     vote tally + winning mode (ties alternate)
+    VoteRules.luau     vote tally, winning mode (tie-breaks), early lock
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
-  World.luau           builds lobby + pitch in code
+  World.luau           builds the lobby and both arenas (rectangle, plus) in code
   Vote.luau            lobby vote -> match start
-  Match.luau           one match on one pitch: roster, bomb, goals, broadcasts
+  Match.luau           one match at a time: roster, bomb, goals, AFK, broadcasts
   Combat.luau          server-authoritative swing / parry / dash
   Combatant.luau       one interface over players and bots
   Bots.luau            simple bots to fill slots
@@ -177,6 +182,7 @@ All are defined in `Net.luau`.
 | Server → client | `Cooldown` | `(action, readyAt)` |
 | Server → client | `Notify` | `(text)` |
 | Server → client | `Vote_State` | vote snapshot |
+| Server → client | `Afk_Warning` | `(kickAt?)` |
 | Server → client (unreliable) | `Fx_Play` | `(kind, position, extra)` |
 
 ## The kill test: what to look for

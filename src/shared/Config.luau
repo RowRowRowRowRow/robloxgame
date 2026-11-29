@@ -11,14 +11,29 @@ Config.Match = {
 	ResultsDuration = 6,
 }
 
+-- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
+-- "Plus": four goals). Team modes: each team defends its own goal and scores in any other.
+Config.ModeOrder = { "FFA", "Team2", "Team4" }
 Config.Modes = {
-	Team = { teamSize = 3, maxPlayers = 6 },
-	FFA = { minCombatants = 4, maxPlayers = 6 },
+	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
+	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Red", "Blue" }, teamSize = 3, maxPlayers = 6 },
+	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Red", "Blue", "Green", "Yellow" }, teamSize = 2, maxPlayers = 8 },
 }
 
 Config.Vote = {
 	Duration = 15, -- seconds everyone in the lobby gets to vote for the next match's mode
+	-- Once no remaining voter can change the result, the vote locks and the match starts this soon.
+	LockedDelay = 1.5,
 	PollInterval = 0.25,
+}
+
+-- Idle players in a live match: warned after WarnAfter seconds without moving or acting, sent back
+-- to the lobby at KickAfter. Only live play counts (not countdowns, goal pauses, being dead or
+-- stunned), and being knocked around doesn't count as moving. MoveSpeed: studs/s that counts as moving.
+Config.Afk = {
+	WarnAfter = 10,
+	KickAfter = 15,
+	MoveSpeed = 2,
 }
 
 Config.Bomb = {
@@ -138,6 +153,8 @@ Config.Highlight = {
 Config.Teams = {
 	Red = { name = "Red", color = Color3.fromRGB(230, 70, 70) },
 	Blue = { name = "Blue", color = Color3.fromRGB(70, 130, 240) },
+	Green = { name = "Green", color = Color3.fromRGB(80, 200, 90) },
+	Yellow = { name = "Yellow", color = Color3.fromRGB(240, 200, 40) },
 }
 
 return Config

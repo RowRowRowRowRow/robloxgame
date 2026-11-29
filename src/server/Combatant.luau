@@ -33,6 +33,10 @@ export type Combatant = typeof(setmetatable(
 		carrierHits: number,
 		lastHitAt: number,
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
+		afkIdle: number, -- seconds of live play without moving or acting (players only)
+		afkLastPos: Vector3?,
+		afkWarned: boolean,
+		afkSentKickAt: number, -- last kick time sent with the warning (re-sent when pauses move it)
 		history: PositionHistory.History,
 	},
 	Combatant
@@ -55,6 +59,10 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		carrierHits = 0,
 		lastHitAt = 0,
 		carrying = false,
+		afkIdle = 0,
+		afkLastPos = nil,
+		afkWarned = false,
+		afkSentKickAt = 0,
 		history = PositionHistory.new(Config.LagComp.HistorySeconds),
 	}, Combatant)
 end

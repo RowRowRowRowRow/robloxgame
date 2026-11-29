@@ -213,8 +213,7 @@ local bombGui: BillboardGui? = nil
 local bombLabel: TextLabel? = nil
 
 local function getBombPart(): BasePart?
-	local pitch = Workspace:FindFirstChild("Pitch")
-	return pitch and pitch:FindFirstChild("Bomb") :: BasePart?
+	return Workspace:FindFirstChild("Bomb") :: BasePart?
 end
 
 local function ensureBombGui(bomb: BasePart)

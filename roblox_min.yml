@@ -27,3 +27,4 @@ globals:
   table.find: {args: [{type: table}, {type: any}, {required: false, type: number}]}
   table.move: {args: [{type: table}, {type: number}, {type: number}, {type: number}, {required: false, type: table}]}
   math.clamp: {args: [{type: number}, {type: number}, {type: number}]}
+  math.sign: {args: [{type: number}]}

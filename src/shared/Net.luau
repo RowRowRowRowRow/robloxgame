@@ -11,7 +11,7 @@ Net.ClientToServer = {
 	"Combat_Swing", -- ()
 	"Combat_Parry", -- ()
 	"Combat_Dash", -- (moveDir: Vector3)
-	"Lobby_Vote", -- (mode: "Team" | "FFA")
+	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 }
 
 -- Server -> Client
@@ -21,7 +21,8 @@ Net.ServerToClient = {
 	"Knockback", -- (velocity: Vector3, duration: number) sent only to the affected player
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
 	"Notify", -- (text: string)
-	"Vote_State", -- ({ active, endsAt, counts = { Team, FFA }, votes = { [userId]: mode } })
+	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
+	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
 }
 
 -- Server -> Client, cosmetic only: may be dropped.
