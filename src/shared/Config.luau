@@ -112,6 +112,7 @@ Config.Swing = {
 -- repeats don't sound identical; maxDuration: fade out and stop after this many seconds.
 Config.Sounds = {
 	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, maxDuration = 0.8 }, -- comic metal clang/clunk
+	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.5, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
 	Parry = { id = "rbxassetid://9116616884", volume = 0.9, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.05, maxDuration = 0.55 }, -- fast airy whoosh
 }

@@ -153,6 +153,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	parryStart = function(pos)
 		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
+		playSound("ParryRaise", pos)
 	end,
 	parry = function(pos)
 		burst(pos, Color3.fromRGB(120, 210, 255), 2, 14, 0.4)
