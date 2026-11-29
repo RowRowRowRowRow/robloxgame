@@ -22,28 +22,15 @@ rojo serve                          # live sync to Studio via the Rojo plugin
 
 ## Architecture
 
-Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` (`init.server.luau` is the Script), and `src/client` → `StarterPlayer.StarterPlayerScripts.Client` (`init.client.luau` is the LocalScript). **Everything in the world is built from code at server start:** `World.luau` builds the lobby and both arenas (rectangle at the origin, plus-shaped at x=400), so the place file contains only scripts.
+Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` (`init.server.luau` is the Script), and `src/client` → `StarterPlayer.StarterPlayerScripts.Client` (`init.client.luau` is the LocalScript). **Everything in the world is built from code at server start** (`World.luau`), so the place file contains only scripts.
 
-**Pure rules vs. Roblox wiring.** `src/shared/Rules/*` (BombRules, MatchRules, CombatRules, PositionHistory, VoteRules) are pure state machines and maths. They take time as an argument, use no Roblox APIs, and treat vectors as plain `{X,Y,Z}` tables. They're the only tested code, so new game logic that can be pure belongs here, with tests. Server modules wire them to instances.
+- **Pure rules vs. Roblox wiring.** `src/shared/Rules/*` are pure state machines and maths: time passed in, no Roblox APIs, vectors as plain `{X,Y,Z}`. They're the only tested code, so logic that can be pure belongs there, with tests. Server modules wire them to instances.
+- **Server-authoritative.** Every remote is declared in `src/shared/Net.luau`; client→server remotes are type-checked and rate-limited in `init.server.luau` (`Config.RateLimit`). Clients render from snapshots cached in `State.luau`.
+- **One interface for players and bots** (`Combatant.luau`): combat and match code never branch on player vs. bot.
+- **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). A combatant's `side` is its team name, or its own id in FFA.
+- **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects or built-in `rbxasset://` sounds, played through `Fx`.
 
-**Server flow:**
-- `Vote.luau` runs the lobby loop. When the match is idle and someone is in the lobby, it runs a timed vote and calls `Match:start(mode, players)`. It owns the AFK sit-out list and is wired to `Match.onAfk`.
-- `Match.luau` is the single match (one at a time). On each `Heartbeat` it advances MatchRules/BombRules, does server-side bomb pickup and goal checks, AFK tracking and anti-cheat, then broadcasts snapshots.
-- `Combatant.luau` gives players and bots one interface (knockback, stun, cooldowns, highlights), so combat and match code never branch on player vs. bot.
-- `Combat.luau` resolves swing, parry and dash authoritatively, with lag-compensated hits from position history. `Bots.luau` fills empty slots and thinks each frame.
-
-**Modes are config-driven.** `Config.ModeOrder` / `Config.Modes` define FFA, Team2 and Team4: label, which arena (`pitch = "Rect" | "Plus"`), team list, team size and player cap.
-- In team modes a combatant's `side` is a team name. In FFA, `side` is the combatant's own id.
-- Arenas key goals and team spawns by team name. The "enemy goal" is any goal not keyed by your side (any goal in FFA), and each arena has its own `clamp` for dropped bombs.
-- `Match.pitch` switches arena per match. The bomb part lives at `workspace.Bomb`, outside both arenas.
-
-**Networking.**
-- Every remote is declared once in `src/shared/Net.luau` and created by the server.
-- Client→server remotes are type-checked and rate-limited in `init.server.luau`, with limits in `Config.RateLimit`.
-- The server pushes `Match_State`, `Bomb_State` and `Vote_State` snapshots plus targeted events. Cosmetic FX go over the unreliable `Fx_Play`.
-- On the client, `State.luau` caches the snapshots and fires `State.changed`. `Hud`, `Fx`, `VoteUi` and `CameraController` render from it.
-
-**Tunables:** all gameplay numbers, sounds, vote timing, AFK timing and colors live in `src/shared/Config.luau`. Don't hard-code them elsewhere. Sounds are `Config.Sounds` entries played through `Fx`'s `playSound`, and are either Roblox-licensed Pro Sound Effects assets or built-in `rbxasset://` sounds.
+Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`.
 
 **Client gotchas:**
 - Characters use the avatar joint upgrade: joints are `AnimationConstraint`s, and `C0` is read-only. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`, layered over the Animator's pose.
@@ -54,9 +41,17 @@ Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerS
 ## Studio playtesting (Roblox Studio MCP)
 
 `.mcp.json` configures the `Roblox_Studio` MCP server. Notes from using it:
-- **The open place isn't synced automatically.** It's the untracked `BombRush.rbxl` at the repo root, not `build/`. After editing `src/`, push changes into Studio in Edit mode with `multi_edit`, or for many files: serve `src/` with `python -m http.server 8765 --bind 127.0.0.1 --directory src`, then from `execute_luau` (Edit) set each script's `Source` from `HttpService:GetAsync`, stripping `\r`. Stop the server afterwards.
-- **Confirm sync** by comparing each script's `#Source` with the file's byte count with CR removed.
+- **The open place isn't synced automatically.** It's the untracked `BombRush.rbxl` at the repo root, not `build/`, and Studio has no Rojo plugin. To sync, in Edit mode: run `python tools/studio_sync.py` in the background, then send the whole of `tools/studio_sync.luau` through `execute_luau` (Edit). It updates changed scripts, creates new modules, never deletes, and reports size mismatches and scripts missing from `src/`. The server exits after 2 idle minutes.
+- **Some properties can't be set from `execute_luau`** (e.g. `TextChatService.ChatVersion`): set them in `default.project.json` and, for the open place, by hand in Studio's Properties panel. Only the user saves the place file.
 - **Script edits need Edit mode.** Stop any running playtest first.
 - **`execute_luau` gets its own copy of modules.** Changing `Config` from the command bar doesn't affect the running game. To change tunables during a playtest, parent a new `Script` to `ServerScriptService` that requires `Config` and sets the values.
 - **Tool calls add several seconds of latency.** Time-sensitive checks (voting before a countdown ends, catching a swing) must run inside a single `execute_luau` call. Long blocking calls can time out and drop the client session.
 - **Quick, controlled tests:** anchor bots and pivot them aside (they still swing), and watch client remotes from `execute_luau` (Client) to verify behavior.
+
+## Team workflow
+
+The main session is the project manager; specialist subagents are in `.claude/agents/` (`gameplay-engineer`, `ui-engineer`, `qa-engineer`). **Main session: read `docs/TEAM_WORKFLOW.md` before delegating.** Rules every agent follows:
+- **Single writer per area.** `gameplay-engineer` owns `src/shared/**`, `src/server/**` and `tests/run.luau`; `ui-engineer` owns `src/client/**`; the manager owns docs, tooling, `build/`, git and PRs. QA is read-only.
+- **Stay inside the assignment.** Report anything out of scope instead of doing it.
+- **Studio is one shared instance.** Only one agent drives it at a time; stop playtests when done.
+- **Reports are short:** changed files, decisions, test/lint results, unresolved issues.

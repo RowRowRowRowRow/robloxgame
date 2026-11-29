@@ -1,0 +1,26 @@
+# UI
+
+**Files:** `client/Hud.luau`, `client/VoteUi.luau`, `client/ChatClear.luau`, `client/State.luau`, `client/Fx.luau` (sounds/effects), `client/CameraController.luau`. All UI is built in code at start.
+
+## Data flow
+
+`State` caches `Match_State`, `Bomb_State` and `Vote_State` snapshots plus cooldowns, notifications and the AFK warning, and fires `State.changed(kind)`. UI modules read from `State` every `RenderStepped`; they never call the server except `VoteUi` sending `Lobby_Vote`.
+
+## Layout
+
+- **Top centre** (only one is visible at a time):
+  - Vote panel (`BombRushVote`, DisplayOrder 5): shown while a vote is open and you're not in a match. Title, panel, three slanted mode buttons with count badges; your pick outlined white, losers dimmed once locked.
+  - HUD top block (`BombRushHud.TopBlock`): score chips (colour stripe, name sized to fit, score; your side outlined), timer pill, objective hint. Width follows the content.
+- **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown.
+- **Bottom:** fuse bar (only while you carry), cooldown list (bottom left, in a match).
+- **Chat:** TextChatService (set in `default.project.json`). `ChatClear.shrinkChat` makes the window 80% x 85% of default; `ChatClear.place` keeps a top block centred and scales it down (to at least 50%) so it fits between the chat and an equal right margin. Legacy chat is still handled in case a place uses it.
+
+## Conventions
+
+- ScreenGuis: `ResetOnSpawn = false`, `IgnoreGuiInset = false` (ChatClear's maths assumes it).
+- Shift lock is custom (`CameraController`) and steps aside while `State.voteOpen` is true, so the mouse is free to vote.
+- Check UI at Studio's narrow viewport (about 800-970 px wide) and at 1920 px; at narrow widths both top blocks scale to about 60%.
+
+## Untested
+
+Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI together).

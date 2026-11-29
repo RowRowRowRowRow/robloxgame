@@ -1,0 +1,81 @@
+# Architecture overview
+
+How the code fits together. Rules of the game are in `README.md`; conventions and commands are in `CLAUDE.md`; per-system details are in `docs/systems/`.
+
+## Layers
+
+| Layer | Where | Runs | Tested by |
+|---|---|---|---|
+| Pure rules | `src/shared/Rules/*` | server (and Lune) | `tests/run.luau` (Lune) |
+| Shared config/net | `src/shared/{Config,Net,Knockback}.luau` | both | - |
+| Server wiring | `src/server/*` | server | Studio playtests only |
+| Client | `src/client/*` | client | Studio playtests only |
+
+Only the pure rules have automated tests. Everything else is verified by playtesting in Studio, so keep logic pure where you can.
+
+## Module dependencies
+
+```
+server/init.server ─► World, Match, Vote, Net, Config, CombatRules (RateLimiter)
+Vote    ─► Match, VoteRules, Net, Config
+Match   ─► World, Combatant, Combat, Bots, MatchRules, BombRules, CombatRules, Net, Config
+Combat  ─► Combatant, CombatRules, Net, Config
+Bots    ─► Combatant, Combat, Config
+Combatant ─► Knockback, CombatRules (Cooldowns), PositionHistory, Net, Config
+
+client/init.client ─► ChatClear, KnockbackClient, Fx, Hud, SwingAnim, CameraController, VoteUi, Input
+State   ─► Net                      (snapshot cache; everything else reads it)
+Hud, VoteUi ─► State, ChatClear, Config (VoteUi also Net)
+Fx      ─► State, SwingAnim, Net, Config
+Input   ─► State, SwingAnim, Net
+CameraController ─► State, Config        SwingAnim ─► Config
+KnockbackClient  ─► Knockback, Net
+```
+
+`Match.luau` (~880 lines) is the hub: per-frame update, bomb pickup/scoring, AFK, anti-cheat and broadcasts all live there. Changes to it carry the most regression risk.
+
+## Server frame (`Match:update`, on Heartbeat)
+
+1. For each combatant: AFK tracking, position history (lag comp), walk speed, anti-cheat speed check, fall-out rescue.
+2. AFK players go back to the lobby (`Match.onAfk` tells `Vote`).
+3. `MatchRules:update` → state events (goal pause end, sudden death, match end).
+4. In `Live`: `BombRules:update` (fuse/respawn), goal check for the carrier, server-side proximity pickup.
+5. `Bots.think`, then a `Match_State` broadcast at least once a second (and on every change).
+
+`Vote.start` runs its own loop: when the match is idle and someone is in the lobby, it opens a vote and calls `Match:start(mode, players)`.
+
+## Remotes (`src/shared/Net.luau`)
+
+| Remote | Direction | Payload | Server validation |
+|---|---|---|---|
+| `Combat_Swing` | C→S | `lookDir: Vector3` | type + NaN/size check, rate limit 6/s |
+| `Combat_Parry` | C→S | - | rate limit 4/s |
+| `Combat_Dash` | C→S | `moveDir: Vector3` | type + NaN/size check, rate limit 3/s |
+| `Lobby_Vote` | C→S | `mode: string` | type check, rate limit 4/s, unknown modes ignored |
+| `Match_State` | S→C | snapshot (below) | - |
+| `Bomb_State` | S→C | `{ state, carrierName, fuseEndsAt, fuseRemaining }` | - |
+| `Vote_State` | S→C | `{ active, endsAt, locked, winner, counts, votes }` | - |
+| `Knockback` | S→one | `(velocity, duration)` | - |
+| `Cooldown` | S→one | `(action, readyAt)` | - |
+| `Notify` | S→C | `text` | - |
+| `Afk_Warning` | S→one | `kickAt?` | - |
+| `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only |
+
+`Match_State` snapshot: `{ state, mode, scores = {{side, label, score, color}}, timeLeft, liveEndsAt?, phaseEndsAt, suddenDeath, message, sidesByPlayer = {[userId]=side}, serverTime }`. Times are server time (`Workspace:GetServerTimeNow()`).
+
+## Authority
+
+| Decision | Who | Notes |
+|---|---|---|
+| Hits, parries, dashes, knockback | server | swing hits use position history rewound by ping (capped at `LagComp.MaxRewind`) |
+| Bomb pickup, drop, goal, explosion | server | proximity check, never `Touched` |
+| Movement | client (Roblox physics) | server samples speed; an impossible move drops the bomb and logs a strike (no kick) |
+| Vote, AFK | server | |
+| Swing animation, sounds, effects, UI | client | own swing animates on input; server echo skipped |
+
+## Adding things
+
+- New mechanic: rules in `src/shared/Rules` with tests, wiring in a server module, numbers in `Config`.
+- New client→server remote: declare in `Net`, validate and rate-limit in `init.server.luau`, add a `Config.RateLimit` entry.
+- New snapshot field: add it in `Match.snapshot` (or `Vote`'s snapshot) and read it through `State` on the client.
+- New top-of-screen UI: centre it and call `ChatClear.place`.

@@ -1,0 +1,28 @@
+# Project status
+
+_Last updated: 2026-11-29._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+
+## Milestone
+
+**M0 grey-box kill test** (see README): find out cheaply whether the core loop is fun. All of M0's planned features are in; it's waiting on playtests with real players.
+
+Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `main` (not merged).
+
+## Done in M0
+
+Bomb carry/fuse/explode/score, swing/parry/dash with lag compensation, bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, shift lock, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window.
+
+## Known issues and untested areas
+
+- Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency.
+- Not seen live: the AFK countdown freezing during a goal pause.
+- Untested input/devices: gamepad navigation of the vote buttons; phone screens.
+- Sounds were chosen by description (can't be listened to by the agents); the user should judge them.
+- Anti-cheat only drops the bomb and logs; no kick or server correction.
+- Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
+
+## Next steps
+
+No feature is queued. Candidate work, only when the user asks:
+- Run a multi-player playtest (Studio "Start" with 2-4 clients) for the vote and team modes.
+- Act on playtest feedback (tuning lives in `Config.luau`).
