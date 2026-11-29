@@ -42,28 +42,46 @@ local function buildModel(color: Color3): Model?
 	return model :: Model
 end
 
+-- Build a fresh body for `c` in `folder` and bind it.
+local function giveBody(c: Combatant, folder: Folder)
+	local model = buildModel(c.color)
+	if not model then
+		return
+	end
+	model.Name = c.name
+	model.Parent = folder
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+		humanoid.BreakJointsOnDeath = false
+	end
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root:SetNetworkOwner(nil) -- server simulates bots so it can apply knockback directly
+	end
+	c:attach(model)
+end
+
 function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	counter += 1
 	local names = Config.Bots.Names
 	local name = names[((counter - 1) % #names) + 1] .. " (bot)"
 	local c = Combatant.new("B" .. counter, name, nil, side, color)
-	local model = buildModel(color)
-	if model then
-		model.Name = name
-		model.Parent = folder
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-			humanoid.BreakJointsOnDeath = false
-		end
-		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then
-			root:SetNetworkOwner(nil) -- server simulates bots so it can apply knockback directly
-		end
-		c:attach(model)
-	end
+	giveBody(c, folder)
 	brains[c] = { nextThink = 0, targetId = nil, reactAt = 0 }
 	return c
+end
+
+-- Replace a dead bot's body with a new one (players are respawned by Roblox instead).
+function Bots.respawn(c: Combatant, folder: Folder)
+	if c.model then
+		c.model:Destroy()
+	end
+	giveBody(c, folder)
+	local brain = brains[c]
+	if brain then
+		brain.targetId = nil
+	end
 end
 
 function Bots.despawn(c: Combatant)

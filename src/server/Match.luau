@@ -517,15 +517,35 @@ function Match._explode(self: Match, carrierId: string, t: number)
 			local x, y, z = CombatRules.knockbackVector(center, pos, Config.Bomb.ExplosionKnockback * 0.6, 45)
 			if c == carrier then
 				x, y, z = 0, 60, 0
-				c:stun(t, Config.Bomb.ExplosionStun)
 			end
 			c:knockback(t, Vector3.new(x, y, z), Config.Combat.KnockbackDuration)
 		end
 	end
-	if carrier and carrier.player then
-		NotifyRemote:FireClient(carrier.player, "BOOM! The fuse ran out.")
+	if carrier then
+		self:_killCarrier(carrier)
 	end
 	self:_broadcastBomb(t)
+end
+
+-- Holding the bomb when it goes off kills you. Players come back through Roblox's own respawn
+-- (Players.RespawnTime is set to the same delay at boot, and onCharacterAdded puts them back on
+-- the pitch); bots get a new body here.
+function Match._killCarrier(self: Match, c: Combatant)
+	local delay = Config.Bomb.CarrierRespawnDelay
+	c:kill()
+	if c.player then
+		NotifyRemote:FireClient(c.player, ("BOOM! You were holding the bomb. Back in %ds."):format(delay))
+		return
+	end
+	task.delay(delay, function()
+		-- Skip if the match ended (or a new one started) while the bot was down.
+		if self.rules.state == "Idle" or not table.find(self.roster, c) then
+			return
+		end
+		Bots.respawn(c, self.pitch.botFolder)
+		local pos, look = self:_spawnPoint(c, math.random(1, 3))
+		c:teleport(now(), pos, look)
+	end)
 end
 
 local function insideEnemyGoal(self: Match, c: Combatant, pos: Vector3): boolean

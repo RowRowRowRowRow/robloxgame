@@ -19,7 +19,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 - **Bomb**
   - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
-  - If the fuse hits 0, it explodes on the carrier: they're stunned, nearby players are blasted, and the bomb respawns.
+  - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into the enemy goal. In FFA, either goal counts.
 - **Combat**
   - **Swing:** a 0.6s cooldown cone hit that knocks players back. Two hits on the carrier make them drop the bomb (fumble).

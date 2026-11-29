@@ -183,6 +183,13 @@ function Combatant.ping(self: Combatant): number
 	return 0
 end
 
+function Combatant.kill(self: Combatant)
+	local humanoid = self.humanoid
+	if humanoid and humanoid.Health > 0 then
+		humanoid.Health = 0
+	end
+end
+
 function Combatant.stun(self: Combatant, now: number, duration: number)
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
 end

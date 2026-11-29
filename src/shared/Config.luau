@@ -30,7 +30,7 @@ Config.Bomb = {
 	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
 	RespawnDelay = 2,
 	ExplosionRadius = 12,
-	ExplosionStun = 2.0,
+	CarrierRespawnDelay = 3, -- holding the bomb when it explodes kills you; you're back after this many seconds
 	ExplosionKnockback = 90,
 }
 
@@ -107,13 +107,16 @@ Config.Swing = {
 	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike
 }
 
--- Sound effects, all from Roblox's licensed Pro Sound Effects library (usable in any experience).
+-- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
+-- both usable in any experience.
 -- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
--- repeats don't sound identical; maxDuration: fade out and stop after this many seconds.
+-- repeats don't sound identical; maxDuration: fade out and stop after this many seconds;
+-- hearDistance (optional): studs until silent, default 120.
 Config.Sounds = {
+	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
 	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, maxDuration = 0.8 }, -- comic metal clang/clunk
-	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.5, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
-	Parry = { id = "rbxassetid://9116616884", volume = 0.9, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
+	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
+	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.05, maxDuration = 0.55 }, -- fast airy whoosh
 }
 

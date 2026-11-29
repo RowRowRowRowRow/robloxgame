@@ -14,6 +14,9 @@ local World = require(script.World)
 local Match = require(script.Match)
 local Queue = require(script.Queue)
 
+-- The only way to die is holding the bomb when it explodes (or resetting); come back quickly.
+Players.RespawnTime = Config.Bomb.CarrierRespawnDelay
+
 -- Create every remote before anything else touches them.
 for _, name in Net.ClientToServer do
 	Net.event(name)

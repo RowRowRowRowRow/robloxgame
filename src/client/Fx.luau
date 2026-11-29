@@ -17,7 +17,14 @@ local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 
-type SoundDef = { id: string, volume: number, speed: number, pitchJitter: number, maxDuration: number }
+type SoundDef = {
+	id: string,
+	volume: number,
+	speed: number,
+	pitchJitter: number,
+	maxDuration: number,
+	hearDistance: number?,
+}
 
 -- One template Sound per effect, cloned each time it plays.
 local soundTemplates: { [string]: Sound } = {}
@@ -27,7 +34,7 @@ for name, def in Config.Sounds :: { [string]: SoundDef } do
 	s.SoundId = def.id
 	s.Volume = def.volume
 	s.RollOffMinDistance = 10
-	s.RollOffMaxDistance = 120
+	s.RollOffMaxDistance = def.hearDistance or 120
 	soundTemplates[name] = s
 end
 
@@ -176,6 +183,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Color3.fromRGB(255, 140, 30), 4, r * 2.2, 0.6)
 		burst(pos, Color3.fromRGB(255, 240, 150), 2, r * 1.2, 0.35)
 		floatingText(pos, "BOOM!", Color3.fromRGB(255, 140, 30))
+		playSound("Explosion", pos)
 	end,
 	goal = function(pos, color)
 		local c = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 215, 0)
