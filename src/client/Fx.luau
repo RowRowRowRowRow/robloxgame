@@ -288,6 +288,19 @@ function Fx.start()
 		end
 	end)
 	RunService.RenderStepped:Connect(updateBomb)
+
+	-- Final whistle the moment a match ends (goals, time or forfeit all go to Results).
+	local lastState: string? = nil
+	State.changed.Event:Connect(function(kind: string)
+		if kind ~= "match" or not State.match then
+			return
+		end
+		local state = State.match.state
+		if state == "Results" and lastState ~= "Results" then
+			playSound("MatchEnd", Vector3.zero)
+		end
+		lastState = state
+	end)
 end
 
 return Fx
