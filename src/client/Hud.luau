@@ -1,10 +1,14 @@
 --!strict
--- Grey-box HUD built from code: score, timer, centre message, objective hint, fuse bar, cooldowns.
+-- Grey-box HUD built from code: score, timer, centre message, objective hint, fuse bar, cooldowns,
+-- respawn countdown.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local State = require(script.Parent.State)
 
 local player = Players.LocalPlayer
@@ -63,6 +67,26 @@ function Hud.start()
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
 	toast.Font = Enum.Font.GothamBold
+
+	-- Respawn countdown while you're dead. The server sets Players.RespawnTime from the same Config value.
+	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 64), UDim2.new(0.5, -260, 0.45, 0))
+	respawn.TextColor3 = Color3.fromRGB(255, 120, 90)
+	local deadAt: number? = nil
+	local function watchCharacter(character: Model)
+		deadAt = nil
+		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+		if humanoid then
+			humanoid.Died:Connect(function()
+				if player.Character == character then
+					deadAt = os.clock()
+				end
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(watchCharacter)
+	if player.Character then
+		task.spawn(watchCharacter, player.Character)
+	end
 
 	-- Fuse bar (only while you carry).
 	local fuseBack = Instance.new("Frame")
@@ -214,6 +238,14 @@ function Hud.start()
 				l.Text = ("%s [%s]  READY"):format(string.upper(action), keys[action])
 				l.TextColor3 = Color3.fromRGB(140, 255, 140)
 			end
+		end
+
+		-- Respawn countdown
+		if deadAt then
+			local left = Config.Bomb.CarrierRespawnDelay - (os.clock() - deadAt)
+			respawn.Text = if left > 0 then ("RESPAWNING IN %d"):format(math.ceil(left)) else "RESPAWNING..."
+		else
+			respawn.Text = ""
 		end
 
 		-- Toast fade
