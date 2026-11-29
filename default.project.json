@@ -27,6 +27,11 @@
         "StreamingEnabled": false
       }
     },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
     "Players": {
       "$properties": {
         "CharacterAutoLoads": true
