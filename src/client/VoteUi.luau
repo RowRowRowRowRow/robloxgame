@@ -6,7 +6,7 @@
 -- Your pick is outlined in white; click another to change it. When the result is certain the
 -- vote locks: the winner stays bright, the others dim. Shown while a vote is open and you're not
 -- in a match.
--- The panel keeps clear of the chat window (see ChatClear).
+-- The panel stays top-centre and scales down to clear the chat window (see ChatClear).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

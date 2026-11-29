@@ -1,6 +1,7 @@
 --!strict
 -- Bomb Rush grey-box client entry point.
 
+local ChatClear = require(script.ChatClear)
 local Input = require(script.Input)
 local KnockbackClient = require(script.KnockbackClient)
 local Fx = require(script.Fx)
@@ -9,6 +10,7 @@ local SwingAnim = require(script.SwingAnim)
 local CameraController = require(script.CameraController)
 local VoteUi = require(script.VoteUi)
 
+ChatClear.shrinkChat()
 KnockbackClient.start()
 Fx.start()
 Hud.start()

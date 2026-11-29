@@ -1,10 +1,12 @@
 --!strict
 -- Grey-box HUD built from code: score, timer, centre message, objective hint, fuse bar, cooldowns,
--- respawn countdown.
+-- respawn countdown. The top block (score chips, timer pill, hint) stays top-centre and scales
+-- down to clear the chat window (see ChatClear).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -35,6 +37,54 @@ local function label(parent: Instance, name: string, size: UDim2, pos: UDim2, te
 	return t
 end
 
+local MIN_BLOCK_W = 200 -- the top block is as wide as its chip row or hint, at least this
+local CHIP_H, CHIP_GAP = 34, 6
+local CHIP_NAME_SIZE = 16
+local CHIP_PAD = 58 -- chip width beyond the name: stripe, gaps and the score
+local CHIP_MIN_W, CHIP_MAX_W = 110, 190 -- chips fit their name within these (longer names truncate)
+local PANEL = Color3.fromRGB(20, 24, 36)
+
+local function rounded(frame: GuiObject)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+end
+
+-- One scoreboard entry: colour stripe, side name (truncated), score. Your own side is outlined.
+local function scoreChip(parent: Instance, order: number, width: number, name: string, score: number, color: Color3, mine: boolean): Frame
+	local chip = Instance.new("Frame")
+	chip.Name = "Score" .. order
+	chip.LayoutOrder = order
+	chip.Size = UDim2.fromOffset(width, CHIP_H)
+	chip.BackgroundColor3 = PANEL
+	chip.BackgroundTransparency = 0.25
+	chip.Parent = parent
+	rounded(chip)
+	if mine then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.new(1, 1, 1)
+		stroke.Thickness = 2
+		stroke.Parent = chip
+	end
+	local stripe = Instance.new("Frame")
+	stripe.Size = UDim2.new(0, 5, 1, -10)
+	stripe.Position = UDim2.fromOffset(6, 5)
+	stripe.BorderSizePixel = 0
+	stripe.BackgroundColor3 = color
+	stripe.Parent = chip
+	rounded(stripe)
+	local nameLabel = label(chip, "Name", UDim2.new(1, -CHIP_PAD + 4, 1, 0), UDim2.fromOffset(18, 0), CHIP_NAME_SIZE)
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLabel.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	nameLabel.Text = name
+	local scoreLabel = label(chip, "Points", UDim2.new(0, 30, 1, 0), UDim2.new(1, -38, 0, 0), 22)
+	scoreLabel.TextXAlignment = Enum.TextXAlignment.Right
+	scoreLabel.Text = tostring(score)
+	return chip
+end
+
 local function formatTime(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
 	return ("%d:%02d"):format(s // 60, s % 60)
@@ -47,34 +97,47 @@ function Hud.start()
 	gui.IgnoreGuiInset = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Top block: score row, timer and objective hint, kept clear of the chat window.
-	local TOP_W = 600
+	-- Top block: a row of score chips, the timer pill under it, then the objective hint.
+	-- Its width follows the content (chip row or hint, whichever is wider) so it only scales down
+	-- as far as it has to.
+	local chipsWidth, hintWidth, lastHint = 0, 0, ""
+	local function topWidth(): number
+		return math.max(MIN_BLOCK_W, chipsWidth, hintWidth)
+	end
 	local topBlock = Instance.new("Frame")
 	topBlock.Name = "TopBlock"
 	topBlock.AnchorPoint = Vector2.new(0.5, 0)
-	topBlock.Position = UDim2.new(0.5, 0, 0, 0)
-	topBlock.Size = UDim2.fromOffset(TOP_W, 112)
+	topBlock.Size = UDim2.fromOffset(MIN_BLOCK_W, 108)
 	topBlock.BackgroundTransparency = 1
 	topBlock.Parent = gui
 	local topScale = Instance.new("UIScale")
 	topScale.Parent = topBlock
 
 	local top = Instance.new("Frame")
-	top.Name = "Top"
-	top.AnchorPoint = Vector2.new(0.5, 0)
-	top.Position = UDim2.new(0.5, 0, 0, 8)
-	top.Size = UDim2.fromOffset(520, 44)
+	top.Name = "Scores"
+	top.Size = UDim2.new(1, 0, 0, CHIP_H)
+	top.Position = UDim2.fromOffset(0, 6)
 	top.BackgroundTransparency = 1
 	top.Parent = topBlock
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
 	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	row.Padding = UDim.new(0, 10)
+	row.Padding = UDim.new(0, CHIP_GAP)
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = top
 
-	local timer = label(topBlock, "Timer", UDim2.fromOffset(160, 30), UDim2.new(0.5, -80, 0, 54))
-	local hint = label(topBlock, "Hint", UDim2.fromOffset(600, 24), UDim2.new(0.5, -300, 0, 86))
+	local timerPill = Instance.new("Frame")
+	timerPill.Name = "TimerPill"
+	timerPill.AnchorPoint = Vector2.new(0.5, 0)
+	timerPill.Position = UDim2.new(0.5, 0, 0, 6 + CHIP_H + 6)
+	timerPill.Size = UDim2.fromOffset(96, 30)
+	timerPill.BackgroundColor3 = PANEL
+	timerPill.BackgroundTransparency = 0.25
+	timerPill.Visible = false
+	timerPill.Parent = topBlock
+	rounded(timerPill)
+	local timer = label(timerPill, "Timer", UDim2.fromScale(1, 1), UDim2.new(), 22)
+	local hint = label(topBlock, "Hint", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 6 + CHIP_H + 6 + 30 + 8), 17)
 	hint.Font = Enum.Font.GothamBold
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
@@ -141,29 +204,27 @@ function Hud.start()
 	end
 	local keys = { Swing = "Click", Parry = "F", Dash = "Q" }
 
-	local scoreLabels: { TextLabel } = {}
+	local scoreChips: { Frame } = {}
 	local lastMessage: string? = nil
 	local messageShownAt = 0
 
 	local function rebuildScores()
-		for _, l in scoreLabels do
-			l:Destroy()
+		for _, chip in scoreChips do
+			chip:Destroy()
 		end
-		scoreLabels = {}
+		scoreChips = {}
 		local m = State.match
 		if not m or m.state == "Idle" then
 			return
 		end
-		local wide = #m.scores <= 2 -- two sides get roomy labels; 4 teams / free-for-all get compact ones
+		chipsWidth = -CHIP_GAP
+		local side = State.mySide()
 		for i, entry in m.scores do
-			local l = label(top, "Score" .. i, UDim2.fromOffset(if wide then 140 else 100, 40), UDim2.new())
-			l.LayoutOrder = i
-			l.Text = ("%s  %d"):format(entry.label, entry.score)
-			l.TextColor3 = entry.color or Color3.new(1, 1, 1)
-			if not wide then
-				l.TextScaled = true
-			end
-			table.insert(scoreLabels, l)
+			local color = entry.color or Color3.new(1, 1, 1)
+			local nameW = TextService:GetTextSize(entry.label, CHIP_NAME_SIZE, Enum.Font.GothamBold, Vector2.new(1000, 100)).X
+			local chipW = math.clamp(math.ceil(nameW) + CHIP_PAD, CHIP_MIN_W, CHIP_MAX_W)
+			chipsWidth += chipW + CHIP_GAP
+			table.insert(scoreChips, scoreChip(top, i, chipW, entry.label, entry.score, color, entry.side == side))
 		end
 	end
 
@@ -188,8 +249,6 @@ function Hud.start()
 		local m = State.match
 		local nowServer = Workspace:GetServerTimeNow()
 		local active = m ~= nil and m.state ~= "Idle"
-		ChatClear.place(gui, topBlock, topScale, TOP_W, 0)
-
 		-- Timer
 		if active and m then
 			if m.suddenDeath then
@@ -204,6 +263,8 @@ function Hud.start()
 		else
 			timer.Text = ""
 		end
+		timerPill.Visible = timer.Text ~= ""
+		timerPill.Size = UDim2.fromOffset(if m and m.suddenDeath then 180 else 96, 30)
 
 		-- Centre message fades after 2.5s (results message stays).
 		if active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
@@ -234,6 +295,14 @@ function Hud.start()
 		else
 			hint.Text = ""
 		end
+
+		if hint.Text ~= lastHint then
+			lastHint = hint.Text
+			hintWidth = TextService:GetTextSize(lastHint, hint.TextSize, hint.Font, Vector2.new(4000, 100)).X + 16
+		end
+		local width = topWidth()
+		topBlock.Size = UDim2.fromOffset(width, 108)
+		ChatClear.place(gui, topBlock, topScale, width, 0)
 
 		-- Fuse bar
 		local b = State.bomb
