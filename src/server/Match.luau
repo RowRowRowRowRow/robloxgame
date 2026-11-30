@@ -717,7 +717,6 @@ function Match.update(self: Match, dt: number)
 			table.insert(afk, c.player :: Player)
 		end
 		if c:isValid() then
-			c:recordHistory(t)
 			c:setWalkSpeed(self:_desiredSpeed(c, t))
 			self:_antiCheat(c, t)
 			-- Fell out somehow: put them back.

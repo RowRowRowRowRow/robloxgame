@@ -4,7 +4,6 @@
 local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
-local PositionHistory = require("../src/shared/Rules/PositionHistory")
 local VoteRules = require("../src/shared/Rules/VoteRules")
 
 local passed, failed = 0, 0
@@ -307,9 +306,7 @@ test("exactly on top of the attacker is not a hit", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, 0), range, half), false)
 end)
 
-test("rewind and parry allowance are clamped", function()
-	near(CombatRules.rewindTime(0.1, 0.1, 0.3), 0.15)
-	near(CombatRules.rewindTime(2, 0.1, 0.3), 0.3)
+test("parry allowance is clamped", function()
 	near(CombatRules.parryAllowance(0.1, 0.1), 0.05)
 	near(CombatRules.parryAllowance(1, 0.1), 0.1)
 end)
@@ -344,26 +341,6 @@ test("rate limiter allows bursts up to the limit then refills", function()
 	eq(allowedCount, 4)
 	eq(rl:allow("k", 4, 0.1), false)
 	eq(rl:allow("k", 4, 0.3), true) -- 0.3s * 4/s = 1.2 tokens
-end)
-
-----------------------------------------------------------------------------
-suite("PositionHistory")
-
-test("keeps a bounded window and finds the nearest sample", function()
-	local h = PositionHistory.new(1.0)
-	for i = 0, 30 do
-		h:push(i * 0.1, i)
-	end
-	-- samples older than t=2.0 are dropped (window 1s from t=3.0)
-	eq(h:at(0) ~= nil, true)
-	eq(h:at(0), 20) -- oldest kept
-	eq(h:at(2.52), 25)
-	eq(h:size() <= 12, true)
-end)
-
-test("empty history returns nil", function()
-	local h = PositionHistory.new(1.0)
-	eq(h:at(5), nil)
 end)
 
 ----------------------------------------------------------------------------

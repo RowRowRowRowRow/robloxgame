@@ -45,10 +45,6 @@ Closed after QA: parry-then-swing (a parry window can't cover your own wind-up),
 
 Directions are client-chosen but type/NaN-checked; all remotes are rate-limited; every action gate (cooldowns, wind-up, recovery, stun, invulnerability) is server-side. The client only predicts its own animation and greys out inputs.
 
-## Leftovers
-
-`Config.LagComp.InterpolationDelay`, `MaxRewind` and `CombatRules.rewindTime` are unused since resolves stopped rewinding; position history is still recorded but unread.
-
 ## Tests
 
-`tests/run.luau` suites `CombatRules` (cone without point-blank), `CombatRules.resolveSwing` (invulnerable targets, parry precedence, whiff) and `PositionHistory`.
+`tests/run.luau` suites `CombatRules` (cone without point-blank), `CombatRules.resolveSwing` (invulnerable targets, parry precedence, whiff, simultaneous resolution).

@@ -97,12 +97,6 @@ Config.Combat = {
 	KnockbackDuration = 0.2,
 }
 
-Config.LagComp = {
-	HistorySeconds = 1.0,
-	InterpolationDelay = 0.1, -- approximate client render delay for remote characters
-	MaxRewind = 0.3,
-}
-
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
 	SampleInterval = 0.25,

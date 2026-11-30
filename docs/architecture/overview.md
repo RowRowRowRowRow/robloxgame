@@ -21,7 +21,7 @@ Vote    ─► Match, VoteRules, Net, Config
 Match   ─► World, Combatant, Combat, Bots, MatchRules, BombRules, CombatRules, Net, Config
 Combat  ─► Combatant, CombatRules, Net, Config
 Bots    ─► Combatant, Combat, Config
-Combatant ─► Knockback, CombatRules (Cooldowns), PositionHistory, Net, Config
+Combatant ─► Knockback, CombatRules (Cooldowns), Net, Config
 
 client/init.client ─► ChatClear, KnockbackClient, Fx, Hud, SwingAnim, CameraController, VoteUi, Input
 State   ─► Net                      (snapshot cache; everything else reads it)
@@ -36,7 +36,7 @@ KnockbackClient  ─► Knockback, Net
 
 ## Server frame (`Match:update`, on Heartbeat)
 
-1. For each combatant: AFK tracking, position history, walk speed (wind-up/recovery/burn), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
+1. For each combatant: AFK tracking, walk speed (wind-up/recovery/burn), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
 2. AFK players go back to the lobby (`Match.onAfk` tells `Vote`).
 3. `MatchRules:update` → state events (goal pause end, sudden death, match end).
 4. In `Live`: `BombRules:update` (fuse/respawn), goal check for the carrier, server-side proximity pickup.

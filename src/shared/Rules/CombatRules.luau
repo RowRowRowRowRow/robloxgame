@@ -88,11 +88,6 @@ function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome },
 	return outcomes, eliminated
 end
 
--- How far back in time to check a target's position for a hit claimed by an attacker with `ping` (round trip, seconds).
-function CombatRules.rewindTime(ping: number, interpolationDelay: number, maxRewind: number): number
-	return math.clamp(ping / 2 + interpolationDelay, 0, maxRewind)
-end
-
 -- Extra parry window granted to compensate the defender's latency.
 function CombatRules.parryAllowance(ping: number, maxAllowance: number): number
 	return math.clamp(ping / 2, 0, maxAllowance)

@@ -145,8 +145,7 @@ src/shared/            -> ReplicatedStorage.Shared
   Rules/               pure, tested logic
     BombRules.luau     bomb states + fuse
     MatchRules.luau    countdown / live / goal pause / sudden death / results
-    CombatRules.luau   swing cone, swing/parry resolution, lag-comp rewind, knockback, Cooldowns, RateLimiter
-    PositionHistory.luau
+    CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, knockback, Cooldowns, RateLimiter
     VoteRules.luau     vote tally, winning mode (tie-breaks), early lock
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle

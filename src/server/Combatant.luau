@@ -8,7 +8,6 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
-local PositionHistory = require(Shared.Rules.PositionHistory)
 
 local KnockbackRemote = Net.event("Knockback")
 local CooldownRemote = Net.event("Cooldown")
@@ -41,7 +40,6 @@ export type Combatant = typeof(setmetatable(
 		afkLastPos: Vector3?,
 		afkWarned: boolean,
 		afkSentKickAt: number, -- last kick time sent with the warning (re-sent when pauses move it)
-		history: PositionHistory.History,
 	},
 	Combatant
 ))
@@ -71,7 +69,6 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		afkLastPos = nil,
 		afkWarned = false,
 		afkSentKickAt = 0,
-		history = PositionHistory.new(Config.LagComp.HistorySeconds),
 	}, Combatant)
 end
 
@@ -294,7 +291,6 @@ function Combatant.teleport(self: Combatant, now: number, position: Vector3, loo
 		self.root.AssemblyLinearVelocity = Vector3.zero
 	end
 	self.movementExemptUntil = now + 1.5
-	self.history = PositionHistory.new(Config.LagComp.HistorySeconds)
 end
 
 function Combatant.setWalkSpeed(self: Combatant, speed: number)
@@ -317,13 +313,6 @@ function Combatant.sendReadyAt(self: Combatant, action: string, readyAt: number)
 	local player = self.player
 	if player then
 		CooldownRemote:FireClient(player, action, readyAt)
-	end
-end
-
-function Combatant.recordHistory(self: Combatant, now: number)
-	local root = self.root
-	if root then
-		self.history:push(now, root.Position)
 	end
 end
 
