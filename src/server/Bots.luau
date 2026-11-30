@@ -16,6 +16,7 @@ type Brain = {
 	nextThink: number,
 	targetId: string?,
 	reactAt: number,
+	burnReactAt: number?,
 }
 
 local Bots = {}
@@ -174,6 +175,23 @@ local function maybeParry(match: any, c: Combatant, enemy: Combatant?, dist: num
 	end
 end
 
+-- A carrier with an enemy close behind it burns fuse to sprint, after a human-ish reaction delay.
+local function maybeBurn(match: any, c: Combatant, brain: Brain, enemyDist: number, t: number)
+	local fuseAfter = match.bomb:fuseAt(t) - Config.Burn.FuseCost
+	if enemyDist > Config.Bots.BurnRange or fuseAfter < Config.Bots.BurnMinFuseLeft or not c.cooldowns:ready("Burn", t) then
+		brain.burnReactAt = nil
+		return
+	end
+	local reactAt = brain.burnReactAt
+	if not reactAt then
+		local r = Config.Bots.ReactionTime
+		brain.burnReactAt = t + rng:NextNumber(r[1], r[2])
+	elseif t >= reactAt then
+		brain.burnReactAt = nil
+		match:tryBurn(c, t)
+	end
+end
+
 function Bots.think(match: any, t: number)
 	for _, c in match:combatants() do
 		if c.player then
@@ -202,6 +220,7 @@ function Bots.think(match: any, t: number)
 			local goal = goalFor(match, c, pos)
 			humanoid:MoveTo(Vector3.new(goal.X, pos.Y, goal.Z))
 			maybeParry(match, c, enemy, enemyDist, t)
+			maybeBurn(match, c, brain, enemyDist, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
 			humanoid:MoveTo(Vector3.new(bombPos.X, pos.Y, bombPos.Z))

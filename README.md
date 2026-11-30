@@ -23,6 +23,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
   - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
+  - **Fuse Burn** (Q while carrying): spend 3 s of fuse for a 1-second sprint at 145% walk speed (4 s cooldown). It's refused if it would leave under 1 s of fuse. The spent fuse is gone for whoever carries the bomb next, so burning helps you now and hurts the next carrier, which may be you after a steal. A chaser's dash wins back about what a burn gains.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
@@ -37,7 +38,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 - **HUD**
   - Score, timer and centre messages.
   - Objective hint ("score in the BLUE goal").
-  - Fuse bar while you carry.
+  - Fuse bar while you carry, with a marker for what the next burn costs.
   - Cooldown readouts.
   - A fuse countdown floats over the bomb, visible through walls.
 - **Server-authoritative design**
@@ -52,7 +53,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 |---|---|---|---|
 | Swing | Left click (aims at camera direction) | R2 | SWING button |
 | Parry | F | L2 | PARRY button |
-| Dash | Q | X | DASH button |
+| Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
 | Toggle shift lock (on by default) | Shift | n/a | n/a |
 
 ### Not in M0 (by design)

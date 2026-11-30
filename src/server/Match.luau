@@ -260,6 +260,9 @@ function Match.dropBomb(self: Match, t: number)
 	if not ev then
 		return
 	end
+	if carrier then
+		carrier.burnUntil = 0
+	end
 	local pos = if carrier then carrier:position() else nil
 	local drop = self.pitch.clamp(pos or self.pitch.centre)
 	drop = Vector3.new(drop.X, self.pitch.floorY + 1.5, drop.Z)
@@ -298,6 +301,7 @@ function Match._respawnAll(self: Match, t: number)
 		c.stunnedUntil = 0
 		c.parryUntil = 0
 		c.carrierHits = 0
+		c.burnUntil = 0
 	end
 end
 
@@ -388,6 +392,7 @@ end
 
 function Match._cleanup(self: Match)
 	for _, c in self.roster do
+		c.burnUntil = 0
 		local player = c.player
 		if player then
 			c:detachVisuals()
@@ -514,6 +519,7 @@ end
 
 function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 	self.bomb:score(t)
+	carrier.burnUntil = 0
 	local pos = carrier:position() or self.pitch.centre
 	FxRemote:FireAllClients("goal", pos, carrier.color)
 	self:_hideBomb()
@@ -548,6 +554,7 @@ function Match._explode(self: Match, carrierId: string, t: number)
 		end
 	end
 	if carrier then
+		carrier.burnUntil = 0
 		self:_killCarrier(carrier)
 	end
 	self:_broadcastBomb(t)
@@ -669,6 +676,9 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 		return 0
 	end
 	if self:carrier() == c then
+		if t < c.burnUntil then
+			return Config.Movement.WalkSpeed * Config.Burn.SpeedMultiplier
+		end
 		return Config.Movement.WalkSpeed * Config.Movement.CarrierSpeedMultiplier
 	end
 	return Config.Movement.WalkSpeed
@@ -752,6 +762,7 @@ function Match.update(self: Match, dt: number)
 			if best then
 				self.bomb:pickUp(best.id, t)
 				best.carrierHits = 0
+				best.burnUntil = 0
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, best.color)
 				self:_broadcastBomb(t)
@@ -827,32 +838,45 @@ end
 -- Every bomb state change goes through here, so the carrier highlight stays in sync too.
 function Match._broadcastBomb(self: Match, t: number)
 	self:_syncCarrierHighlight()
+	BombStateRemote:FireAllClients(self:_bombPayload(t))
+end
+
+function Match._bombPayload(self: Match, t: number): { [string]: any }
 	local carrier = self:carrier()
-	BombStateRemote:FireAllClients({
+	return {
 		state = self.bomb.state,
 		carrierName = if carrier then carrier.name else nil,
 		carrierUserId = if carrier and carrier.player then carrier.player.UserId else nil,
 		fuseEndsAt = self.bomb:fuseEndsAt(t),
 		fuseRemaining = self.bomb:fuseAt(t),
 		fuseDuration = Config.Bomb.FuseDuration,
+		burnUntil = if carrier and t < carrier.burnUntil then carrier.burnUntil else nil,
 		serverTime = t,
-	})
+	}
+end
+
+-- Fuse Burn: the carrier trades fuse time for a short sprint. Same path for players and bots.
+function Match.tryBurn(self: Match, c: Combatant, t: number): boolean
+	if not self:isLive() or self:carrier() ~= c or not c:isValid() or c:isStunned(t) then
+		return false
+	end
+	local B = Config.Burn
+	if not c.cooldowns:ready("Burn", t) or not self.bomb:burn(c.id, B.FuseCost, B.MinFuseAfter, t) then
+		return false
+	end
+	c.cooldowns:use("Burn", t, B.Cooldown)
+	c.burnUntil = t + B.Duration
+	c:sendCooldown("Burn", t)
+	FxRemote:FireAllClients("burn", c:position(), { model = c.model, duration = B.Duration })
+	self:_broadcastBomb(t)
+	return true
 end
 
 -- Send current state to one player (late joiners).
 function Match.syncPlayer(self: Match, player: Player)
 	local t = now()
 	MatchStateRemote:FireClient(player, self:snapshot(t))
-	local carrier = self:carrier()
-	BombStateRemote:FireClient(player, {
-		state = self.bomb.state,
-		carrierName = if carrier then carrier.name else nil,
-		carrierUserId = if carrier and carrier.player then carrier.player.UserId else nil,
-		fuseEndsAt = self.bomb:fuseEndsAt(t),
-		fuseRemaining = self.bomb:fuseAt(t),
-		fuseDuration = Config.Bomb.FuseDuration,
-		serverTime = t,
-	})
+	BombStateRemote:FireClient(player, self:_bombPayload(t))
 end
 
 -- Combat entry points for players (bots call Combat directly).
@@ -876,7 +900,13 @@ function Match.playerDash(self: Match, player: Player, moveDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
-		Combat.dash(self :: any, c, moveDir, now())
+		local t = now()
+		-- Carriers can't dash: Q burns fuse for a sprint instead.
+		if self:carrier() == c then
+			self:tryBurn(c, t)
+		else
+			Combat.dash(self :: any, c, moveDir, t)
+		end
 	end
 end
 

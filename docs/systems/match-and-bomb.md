@@ -30,6 +30,14 @@ Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the 
 - Dropped bombs are clamped into the arena (`pitch.clamp`). Falling below the floor teleports you back and drops the bomb.
 - Carrier: `CarrierSpeedMultiplier`, can't swing or dash, glows through walls.
 
+## Fuse Burn (`Config.Burn`)
+
+- The carrier's `Combat_Dash` goes to `Match:tryBurn` instead of a dash (bots call the same function). Refused unless Live, carrier, valid, not stunned, `Burn` cooldown ready and `BombRules:burn` accepts (fuse after cost >= `MinFuseAfter`).
+- Success: fuse minus `FuseCost`, `combatant.burnUntil = now + Duration` (speed `WalkSpeed * SpeedMultiplier` in `_desiredSpeed`), `Cooldown("Burn")` to the player, `Fx_Play "burn"`, and a Bomb_State broadcast with `burnUntil`.
+- `burnUntil` is cleared on drop, goal, explosion, pickup, respawn and cleanup; `_desiredSpeed` also requires the combatant to still be the carrier.
+- Bots burn when an enemy is within `Bots.BurnRange` and at least `Bots.BurnMinFuseLeft` fuse would remain.
+- Balance (bot playtests, 2 Teams): about 1.5x the goals per minute of no-burn play (3.9 vs 2.5), explosion rate unchanged once bots stopped burning into a near-empty fuse. 1.45 x 1.0 s gains about 8 studs on a chaser, a bit less than one dash wins back.
+
 ## Invariants worth testing after any change
 
 - Only one carrier at a time; the bomb part is welded to the carrier or sitting in the arena, never both.
@@ -39,4 +47,4 @@ Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the 
 
 ## Tests
 
-`tests/run.luau` suites `BombRules` and `MatchRules`. The wiring (goals, pickup, explosion) is checked by playtesting only.
+`tests/run.luau` suites `BombRules` (including burn) and `MatchRules`. The wiring (goals, pickup, explosion) is checked by playtesting only.

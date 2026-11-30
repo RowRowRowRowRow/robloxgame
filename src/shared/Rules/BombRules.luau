@@ -107,6 +107,19 @@ function BombRules.drop(self: Bomb, now: number): Event?
 	return { kind = "Dropped", carrier = carrier }
 end
 
+-- Carrier spends `cost` seconds of fuse (e.g. for a speed burst). Refused unless `id` carries the
+-- bomb and at least `minAfter` seconds of fuse would remain.
+function BombRules.burn(self: Bomb, id: string, cost: number, minAfter: number, now: number): boolean
+	if self.state ~= "Carried" or self.carrier ~= id then
+		return false
+	end
+	if self:fuseAt(now) - cost < minAfter then
+		return false
+	end
+	self.fuseRemaining -= cost
+	return true
+end
+
 function BombRules._startRespawn(self: Bomb, now: number)
 	self.state = "Respawning"
 	self.carrier = nil

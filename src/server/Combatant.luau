@@ -31,6 +31,7 @@ export type Combatant = typeof(setmetatable(
 		stunnedUntil: number,
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
 		carrierHits: number,
+		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
 		lastHitAt: number,
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
@@ -57,6 +58,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
 		carrierHits = 0,
+		burnUntil = 0,
 		lastHitAt = 0,
 		carrying = false,
 		afkIdle = 0,

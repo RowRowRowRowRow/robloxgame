@@ -123,6 +123,50 @@ test("drop when not carried is a no-op", function()
 	eq(b.state, "AtCentre")
 end)
 
+test("burn spends exactly the cost of fuse", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	eq(b:burn("A", 3, 1, 2), true)
+	near(b:fuseAt(2), 7) -- 12 - 2 elapsed - 3 spent
+	eq(b:fuseEndsAt(2), 9)
+	near(b:fuseAt(5), 4) -- keeps burning normally afterwards
+	eq(b:update(8.9), nil)
+	local ev = b:update(9)
+	eq(ev and ev.kind, "Exploded")
+end)
+
+test("burn is refused for a non-carrier, an uncarried bomb or too little fuse", function()
+	local b = BombRules.new(bombCfg)
+	eq(b:burn("A", 3, 1, 0), false) -- at centre
+	b:pickUp("A", 0)
+	eq(b:burn("B", 3, 1, 1), false)
+	near(b:fuseAt(1), 11)
+	eq(b:burn("A", 3, 1, 9), false) -- 3 left, would leave 0
+	near(b.fuseRemaining, 12)
+	b:drop(2)
+	eq(b:burn("A", 3, 1, 2), false) -- loose
+end)
+
+test("burn boundary: allowed at exactly minAfter, refused just under", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	eq(b:burn("A", 3, 1, 8), true) -- 4 left - 3 = 1
+	local c = BombRules.new(bombCfg)
+	c:pickUp("A", 0)
+	eq(c:burn("A", 3, 1, 8.01), false)
+end)
+
+test("a burnt fuse carries over to the next carrier when FuseResetsOnPickup=false", function()
+	local b = BombRules.new(bombCfg)
+	b:pickUp("A", 0)
+	eq(b:burn("A", 3, 1, 1), true)
+	b:drop(2) -- 12 - 2 - 3 = 7
+	b:pickUp("B", 4)
+	near(b:fuseAt(4), 7)
+	eq(b:burn("B", 3, 1, 5), true)
+	near(b:fuseAt(5), 3)
+end)
+
 ----------------------------------------------------------------------------
 suite("MatchRules")
 

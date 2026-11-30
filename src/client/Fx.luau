@@ -180,6 +180,28 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)
 		playSound("Dash", pos)
 	end,
+	burn = function(pos, extra)
+		burst(pos, Color3.fromRGB(255, 150, 40), 2, 6, 0.3)
+		playSound("Burn", pos)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		local duration = if typeof(extra) == "table" and typeof(extra.duration) == "number" then extra.duration else 1.2
+		if typeof(model) ~= "Instance" or not model:IsA("Model") then
+			return
+		end
+		local r = model:FindFirstChild("HumanoidRootPart")
+		if not r or not r:IsA("BasePart") then
+			return
+		end
+		local fire = Instance.new("Fire")
+		fire.Name = "BurnFx"
+		fire.Heat = 12
+		fire.Size = 7
+		fire.Color = Color3.fromRGB(255, 170, 40)
+		fire.SecondaryColor = Color3.fromRGB(255, 70, 20)
+		fire.Parent = r
+		-- Destroy is safe if the model (and these with it) is already gone.
+		Debris:AddItem(fire, duration)
+	end,
 	pickup = function(pos, color)
 		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
 	end,

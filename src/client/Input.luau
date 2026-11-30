@@ -99,6 +99,18 @@ function Input.start()
 	ContextActionService:SetTitle("BR_Swing", "SWING")
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
 	ContextActionService:SetTitle("BR_Dash", "DASH")
+	-- Carriers can't dash; the same key burns fuse for a sprint (the server decides which).
+	local carrying = false
+	State.changed.Event:Connect(function(kind: string)
+		if kind ~= "bomb" then
+			return
+		end
+		local now = State.amCarrier()
+		if now ~= carrying then
+			carrying = now
+			ContextActionService:SetTitle("BR_Dash", if now then "BURN" else "DASH")
+		end
+	end)
 	-- Touch button layout (ignored on non-touch devices).
 	ContextActionService:SetPosition("BR_Swing", UDim2.new(1, -95, 1, -170))
 	ContextActionService:SetPosition("BR_Parry", UDim2.new(1, -170, 1, -100))

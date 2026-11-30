@@ -49,6 +49,18 @@ Config.Bomb = {
 	ExplosionKnockback = 90,
 }
 
+-- Fuse Burn: the carrier's Q. Trades fuse time for a short sprint.
+Config.Burn = {
+	FuseCost = 3, -- seconds of fuse spent per burn
+	Duration = 1.0, -- seconds the sprint lasts
+	-- Of Movement.WalkSpeed (not of the slower carrier speed). 1.45 x 1.0 s gains ~8 studs on a walking
+	-- chaser, a bit less than one dash wins back, so a saved dash always answers a burn. Playtested
+	-- with bots: 1.6 x 1.2 s and 1.6 x 1.0 s both let carriers score ~1.7x as often as without burn.
+	SpeedMultiplier = 1.45,
+	Cooldown = 4, -- seconds before the carrier can burn again
+	MinFuseAfter = 1, -- a burn is refused if less than this much fuse would remain
+}
+
 Config.Movement = {
 	WalkSpeed = 18,
 	CarrierSpeedMultiplier = 0.9,
@@ -105,6 +117,8 @@ Config.Bots = {
 	ReactionTime = { 0.15, 0.35 },
 	ParryChance = 0.35, -- chance to parry when an enemy is about to swing nearby
 	SwingRange = 6.5,
+	BurnRange = 10, -- a carrying bot burns when an enemy is this close
+	BurnMinFuseLeft = 3, -- ...and only if at least this much fuse would remain (don't blow itself up)
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
@@ -138,6 +152,7 @@ Config.Sounds = {
 	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
 	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.05, maxDuration = 0.55 }, -- fast airy whoosh
+	Burn = { id = "rbxassetid://9114374049", volume = 0.6, speed = 0.75, pitchJitter = 0.05, maxDuration = 1.2 }, -- the Dash whoosh, lower and longer
 }
 
 Config.Highlight = {
