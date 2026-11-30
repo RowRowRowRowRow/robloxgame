@@ -122,6 +122,12 @@ local function resolveSwings(match: MatchContext, now: number)
 		local carrierBlocked = not CC.CarrierCanSwing and match:carrier() == c
 		if not live or not c:isValid() or c:isStunned(now) or carrierBlocked then
 			c:cancelSwing()
+			-- Tell clients so the telegraph stops: defenders shouldn't parry (and risk a missed-parry
+			-- slow) against a swing that will never land.
+			local pos = c:position()
+			if pos then
+				fx("swingCancel", pos, { model = c.model })
+			end
 		elseif now >= c.swingResolveAt then
 			table.insert(due, c)
 		end

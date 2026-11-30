@@ -208,9 +208,10 @@ end
 -- Wind-up telegraph: the swinger flashes red/white and a charge sound rises for `duration`, so
 -- defenders can read the strike and parry or dash.
 local function telegraph(model: Model, duration: number, pos: Vector3)
-	startState("telegraph", model, duration)
+	local rec = startState("telegraph", model, duration)
 	local s = playSound("ParryRaise", pos, 0.6, 1.6)
 	if s then
+		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the charge sound
 		-- Rises across the wind-up (the sound is cut by its own maxDuration).
 		TweenService:Create(s, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 			PlaybackSpeed = s.PlaybackSpeed * 2,
@@ -349,6 +350,13 @@ RunService.RenderStepped:Connect(function()
 end)
 
 local handlers: { [string]: (Vector3, any) -> () } = {
+	-- The server cancelled a wind-up (attacker stunned, killed, grabbed the bomb, or play stopped).
+	swingCancel = function(_, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopState("telegraph", model)
+		end
+	end,
 	swing = function(pos, extra)
 		local dir = if typeof(extra) == "table" then extra.dir else nil
 		local model = if typeof(extra) == "table" then extra.model else nil
