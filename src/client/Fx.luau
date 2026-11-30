@@ -390,6 +390,16 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			stopAllStates(model)
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
+		if typeof(extra) == "table" then
+			State.pushKill({
+				by = if typeof(extra.by) == "string" then extra.by else nil,
+				byColor = if typeof(extra.byColor) == "Color3" then extra.byColor else nil,
+				victim = if typeof(extra.victim) == "string" then extra.victim else "Someone",
+				victimColor = if typeof(extra.victimColor) == "Color3" then extra.victimColor else nil,
+				cause = if explosion then "explosion" else "hammer",
+				mine = typeof(model) == "Instance" and model == Players.LocalPlayer.Character,
+			})
+		end
 		burst(pos, Color3.fromRGB(255, 60, 40), 2, 12, 0.35)
 		burst(pos, Color3.fromRGB(255, 255, 255), 1, 7, 0.2)
 		floatingText(pos, "K.O.!", Color3.fromRGB(255, 80, 60))

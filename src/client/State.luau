@@ -18,6 +18,15 @@ local State = {
 	changed = Instance.new("BindableEvent"),
 }
 
+-- Eliminations for the kill feed and the victim's "knocked out by" line (set by Fx).
+State.lastKill = nil :: { by: string?, cause: string, at: number }?
+function State.pushKill(entry: { [string]: any })
+	if entry.mine then
+		State.lastKill = { by = entry.by, cause = entry.cause, at = os.clock() }
+	end
+	State.changed:Fire("kill", entry)
+end
+
 function State.mySide(): string?
 	local m = State.match
 	if not m or not m.sidesByPlayer then

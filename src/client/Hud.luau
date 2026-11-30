@@ -148,7 +148,7 @@ function Hud.start()
 	afkLabel.TextColor3 = Color3.fromRGB(255, 215, 60)
 
 	-- Respawn countdown while you're dead. The server sets Players.RespawnTime from the same Config value.
-	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 64), UDim2.new(0.5, -260, 0.45, 0))
+	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 96), UDim2.new(0.5, -260, 0.45, 0))
 	respawn.TextColor3 = Color3.fromRGB(255, 120, 90)
 	local deadAt: number? = nil
 	local function watchCharacter(character: Model)
@@ -169,6 +169,101 @@ function Hud.start()
 	if player.Character then
 		task.spawn(watchCharacter, player.Character)
 	end
+
+	-- Kill feed (top-right, under the Roblox top bar): newest first, 4 lines, each fades after ~4 s.
+	local FEED_MAX, FEED_LIFE = 4, 4
+	local feed = Instance.new("Frame")
+	feed.Name = "KillFeed"
+	feed.AnchorPoint = Vector2.new(1, 0)
+	feed.Position = UDim2.new(1, -8, 0, 8)
+	feed.Size = UDim2.fromOffset(250, 4 * 24)
+	feed.BackgroundTransparency = 1
+	feed.Parent = gui
+	local feedList = Instance.new("UIListLayout")
+	feedList.SortOrder = Enum.SortOrder.LayoutOrder
+	feedList.Padding = UDim.new(0, 2)
+	feedList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	feedList.Parent = feed
+	local feedLines: { { frame: Frame, at: number, mine: boolean } } = {}
+	local feedCount = 0
+
+	local function clearFeed()
+		for _, line in feedLines do
+			line.frame:Destroy()
+		end
+		feedLines = {}
+	end
+
+	local function nameTag(name: string, color: Color3?): string
+		return ('<font color="#%s">%s</font>'):format((color or Color3.new(1, 1, 1)):ToHex(), name)
+	end
+
+	local function addFeedLine(e: { [string]: any })
+		feedCount += 1
+		local mine = e.mine == true or (e.by ~= nil and (e.by == player.DisplayName or e.by == player.Name))
+		local f = Instance.new("Frame")
+		f.LayoutOrder = -feedCount -- newest on top
+		f.AutomaticSize = Enum.AutomaticSize.X
+		f.Size = UDim2.fromOffset(0, 22)
+		f.BackgroundColor3 = if mine then Color3.fromRGB(150, 40, 30) else PANEL
+		f.BackgroundTransparency = if mine then 0.1 else 0.35
+		f.Parent = feed
+		rounded(f)
+		if mine then
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.new(1, 1, 1)
+			stroke.Thickness = 1.5
+			stroke.Parent = f
+		end
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+		pad.Parent = f
+		local t = Instance.new("TextLabel")
+		t.AutomaticSize = Enum.AutomaticSize.X
+		t.Size = UDim2.fromOffset(0, 22)
+		t.BackgroundTransparency = 1
+		t.Font = if mine then Enum.Font.GothamBlack else Enum.Font.GothamBold
+		t.TextSize = 14
+		t.RichText = true
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.Text = if e.cause == "explosion" or not e.by
+			then ("%s  blew up"):format(nameTag(e.victim, e.victimColor))
+			else ("%s  KO  %s"):format(nameTag(e.by, e.byColor), nameTag(e.victim, e.victimColor))
+		t.Parent = f
+		table.insert(feedLines, 1, { frame = f, at = os.clock(), mine = mine })
+		while #feedLines > FEED_MAX do
+			local old = table.remove(feedLines) :: any
+			old.frame:Destroy()
+		end
+	end
+
+	State.changed.Event:Connect(function(kind: string, entry: any)
+		if kind == "kill" and typeof(entry) == "table" then
+			addFeedLine(entry)
+		elseif kind == "match" and State.match and State.match.state == "Idle" then
+			clearFeed()
+		end
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		for i = #feedLines, 1, -1 do
+			local line = feedLines[i]
+			local age = now - line.at
+			if age >= FEED_LIFE then
+				line.frame:Destroy()
+				table.remove(feedLines, i)
+			elseif age > FEED_LIFE - 0.6 then
+				local k = (age - (FEED_LIFE - 0.6)) / 0.6
+				line.frame.BackgroundTransparency = (if line.mine then 0.1 else 0.35) + k * (1 - (if line.mine then 0.1 else 0.35))
+				for _, d in line.frame:GetChildren() do
+					if d:IsA("TextLabel") then
+						d.TextTransparency = k
+					end
+				end
+			end
+		end
+	end)
 
 	-- Fuse bar (only while you carry).
 	local fuseBack = Instance.new("Frame")
@@ -399,7 +494,13 @@ function Hud.start()
 		-- Respawn countdown
 		if deadAt then
 			local left = Config.Match.RespawnDelay - (os.clock() - deadAt)
-			respawn.Text = if left > 0 then ("RESPAWNING IN %d"):format(math.ceil(left)) else "RESPAWNING..."
+			local main = if left > 0 then ("RESPAWNING IN %d"):format(math.ceil(left)) else "RESPAWNING..."
+			local k = State.lastKill
+			local why = ""
+			if k and k.at > deadAt - 2 then
+				why = if k.cause == "explosion" or not k.by then "Blown up\n" else ("Knocked out by %s\n"):format(k.by)
+			end
+			respawn.Text = why .. main
 		else
 			respawn.Text = ""
 		end

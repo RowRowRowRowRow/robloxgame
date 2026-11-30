@@ -11,7 +11,8 @@
 - **Top centre** (only one is visible at a time):
   - Vote panel (`BombRushVote`, DisplayOrder 5): shown while a vote is open and you're not in a match. Title, panel, three slanted mode buttons with count badges; your pick outlined white, losers dimmed once locked.
   - HUD top block (`BombRushHud.TopBlock`): score chips (colour stripe, name sized to fit, score; your side outlined), timer pill, objective hint. Width follows the content.
-- **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown.
+- **Top right:** kill feed (`KillFeed`): up to 4 lines, newest on top, `<attacker> KO <victim>` in side colours (or `<victim> blew up`), fading after 4 s; your own lines highlighted; cleared when the match goes idle. Fed by the reliable `Fx_Cue` "eliminate" (`by`, `byColor`, `victim`, `victimColor`).
+- **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown (with "Knocked out by <name>" / "Blown up").
 - **Bottom:** fuse bar (only while you carry; a dark segment shows the next burn's cost, and it pulses during a burn), cooldown list (bottom left, in a match; the Dash row becomes `BURN [Q]` while carrying, grey `LOW FUSE` when a burn would be refused).
 - **Chat:** TextChatService (set in `default.project.json`). `ChatClear.shrinkChat` makes the window 80% x 85% of default; `ChatClear.place` keeps a top block centred and scales it down (to at least 50%) so it fits between the chat and an equal right margin. Legacy chat is still handled in case a place uses it.
 

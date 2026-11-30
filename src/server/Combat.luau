@@ -27,7 +27,7 @@ export type MatchContext = {
 	combatants: (self: any) -> { Combatant },
 	carrier: (self: any) -> Combatant?,
 	dropBomb: (self: any, now: number) -> (),
-	eliminate: (self: any, c: Combatant, now: number, cause: string, distance: number?) -> (),
+	eliminate: (self: any, c: Combatant, now: number, cause: string, distance: number?, by: Combatant?) -> (),
 }
 
 local Combat = {}
@@ -159,6 +159,7 @@ local function resolveSwings(match: MatchContext, now: number)
 	-- 2. Apply parries and whiffs.
 	local refunded: { [Combatant]: boolean } = {}
 	local hitDistance: { [string]: number } = {}
+	local hitBy: { [string]: Combatant } = {}
 	for i, attacker in due do
 		attacker.swingResolveAt = 0
 		local result = outcomes[i]
@@ -189,10 +190,11 @@ local function resolveSwings(match: MatchContext, now: number)
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
 			fx("whiff", origin, { model = attacker.model })
 		else
-			-- Distance from the first swing that took each victim out (cosmetic).
+			-- Credit (and distance) go to the first swing that took each victim out.
 			for _, info in swings[i].targets do
-				if table.find(result.eliminated, info.id) and hitDistance[info.id] == nil then
+				if table.find(result.eliminated, info.id) and hitBy[info.id] == nil then
 					hitDistance[info.id] = info.distance
+					hitBy[info.id] = attacker
 				end
 			end
 		end
@@ -200,7 +202,7 @@ local function resolveSwings(match: MatchContext, now: number)
 
 	-- 3. Eliminations last, so an attacker taken out this frame still landed its own swing.
 	for _, id in eliminatedIds do
-		match:eliminate(byId[id], now, "hammer", hitDistance[id])
+		match:eliminate(byId[id], now, "hammer", hitDistance[id], hitBy[id])
 	end
 end
 

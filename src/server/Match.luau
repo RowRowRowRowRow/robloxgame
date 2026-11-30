@@ -527,6 +527,12 @@ end
 ----------------------------------------------------------------------------
 -- Per-frame update
 
+-- A combatant's side colour as the scoreboard shows it (team colour, or its own colour in FFA).
+function Match._sideColor(self: Match, c: Combatant): Color3
+	local info = self.sideInfo[c.side]
+	return if info then info.color else c.color
+end
+
 function Match._sideLabel(self: Match, side: string): string
 	local info = self.sideInfo[side]
 	return if info then info.label else side
@@ -604,12 +610,28 @@ end
 -- come back through Roblox's own respawn (Players.RespawnTime is the same delay, and
 -- onCharacterAdded puts them back on the pitch); bots get a new body here.
 -- distance: attacker-victim distance for hammer hits (cosmetic, for the client).
-function Match.eliminate(self: Match, c: Combatant, t: number, cause: "hammer" | "explosion", distance: number?)
+-- by: the attacker credited in the kill feed (nil for explosions).
+function Match.eliminate(
+	self: Match,
+	c: Combatant,
+	t: number,
+	cause: "hammer" | "explosion",
+	distance: number?,
+	by: Combatant?
+)
 	if not c:isValid() then
 		return -- already down
 	end
 	local pos = c:position() :: Vector3
-	CueRemote:FireAllClients("eliminate", pos, { model = c.model, cause = cause, distance = distance })
+	CueRemote:FireAllClients("eliminate", pos, {
+		model = c.model,
+		cause = cause,
+		distance = distance,
+		by = if by then by.name else nil,
+		byColor = if by then self:_sideColor(by) else nil,
+		victim = c.name,
+		victimColor = self:_sideColor(c),
+	})
 	if self:carrier() == c then
 		self:dropBomb(t)
 	end
