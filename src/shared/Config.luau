@@ -107,6 +107,14 @@ Config.Combat = {
 
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
+	-- The carrier can't dash, so its cap is far lower (legit max ~26 with Fuse Burn); above it the bomb drops.
+	CarrierMaxSpeed = 40,
+	-- Per-frame carrier check (stops a teleport into a goal between samples): a move may not exceed
+	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.
+	CarrierFrameTolerance = 2, -- studs
+	-- Seconds. 0.5 (max single jump ~22 studs) so a ~0.5 s network hitch on a burning carrier
+	-- (26 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
+	CarrierFrameMaxGap = 0.5,
 	SampleInterval = 0.25,
 	StrikesToFlag = 3,
 }

@@ -23,6 +23,7 @@ globals:
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}
+  table.clear: {args: [{type: table}]}
   table.clone: {args: [{type: table}]}
   table.find: {args: [{type: table}, {type: any}, {required: false, type: number}]}
   table.move: {args: [{type: table}, {type: number}, {type: number}, {type: number}, {required: false, type: table}]}

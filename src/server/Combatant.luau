@@ -31,6 +31,8 @@ export type Combatant = typeof(setmetatable(
 		parrySlowUntil: number, -- missed-parry slow
 		stunnedUntil: number,
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
+		acFramePos: Vector3?, -- per-frame anti-cheat: last position seen and when it last changed
+		acFrameT: number,
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
 		swingDir: Vector3, -- aim locked at the swing press
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
@@ -62,6 +64,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		parrySlowUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
+		acFramePos = nil,
+		acFrameT = 0,
 		swingResolveAt = 0,
 		swingDir = Vector3.new(0, 0, -1),
 		recoveryUntil = 0,
@@ -119,6 +123,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.model = model
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
 	buildHammer(model)
 
 	if not model:FindFirstChild("SideHighlight") then
@@ -301,6 +306,9 @@ function Combatant.teleport(self: Combatant, now: number, position: Vector3, loo
 		self.root.AssemblyLinearVelocity = Vector3.zero
 	end
 	self.movementExemptUntil = now + 1.5
+	-- A server teleport must never look like a cheat: restart the per-frame check from here.
+	self.acFramePos = position
+	self.acFrameT = now
 end
 
 function Combatant.setWalkSpeed(self: Combatant, speed: number)

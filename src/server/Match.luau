@@ -12,6 +12,7 @@ local Net = require(Shared.Net)
 local MatchRules = require(Shared.Rules.MatchRules)
 local BombRules = require(Shared.Rules.BombRules)
 local CombatRules = require(Shared.Rules.CombatRules)
+local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 
 local World = require(script.Parent.World)
 local Combatant = require(script.Parent.Combatant)
@@ -60,6 +61,9 @@ export type Match = typeof(setmetatable(
 		message: string?,
 		lastBroadcast: number,
 		acLast: { [Combatant]: { pos: Vector3, t: number, strikes: number } },
+		-- Each side's scoreboard label and colour, fixed at match start (survives the player leaving).
+		sideInfo: { [string]: { label: string, color: Color3 } },
+		generation: number, -- bumped per match start, so deferred work can tell its match is gone
 		onFinished: (() -> ())?,
 		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
 		connections: { RBXScriptConnection },
@@ -164,6 +168,8 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		message = nil :: string?,
 		lastBroadcast = 0,
 		acLast = {},
+		sideInfo = {},
+		generation = 0,
 		onFinished = nil :: (() -> ())?,
 		onAfk = nil :: ((Player) -> ())?,
 		connections = {},
@@ -304,13 +310,14 @@ end
 
 -- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
 function Match.start(self: Match, mode: Mode, players: { Player })
-	local t = now()
 	local modeCfg = (Config.Modes :: any)[mode]
+	self.generation += 1
 	self.mode = mode
 	self.pitch = self.pitches[modeCfg.pitch]
 	self.roster = {}
 	self.byPlayer = {}
 	self.acLast = {}
+	self.sideInfo = {}
 	self.message = nil
 
 	local sides: { string } = {}
@@ -320,6 +327,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 		local counts: { [string]: number } = {}
 		for _, side in sides do
 			counts[side] = 0
+			self.sideInfo[side] = { label = side, color = (Config.Teams :: any)[side].color }
 		end
 		for i, player in players do
 			local side = sides[((i - 1) % #sides) + 1]
@@ -346,15 +354,25 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			local c = Combatant.new(id, player.DisplayName, player, id, nextColor())
 			self:_addCombatant(c)
 			table.insert(sides, id)
+			self.sideInfo[id] = { label = c.name, color = c.color }
 		end
 		for _ = #players + 1, Config.Modes.FFA.minCombatants do
 			local c = Bots.spawn(self.pitch.botFolder, "", nextColor())
 			c.side = c.id
 			self:_addCombatant(c)
 			table.insert(sides, c.id)
+			self.sideInfo[c.id] = { label = c.name, color = c.color }
 		end
 	end
 
+	-- Building bots yields (rules are still Idle meanwhile). If every human left in that time,
+	-- don't run a bots-only match: tidy up and stay Idle so the lobby vote carries on.
+	if self:_humanCount() == 0 then
+		self:_cleanup()
+		return
+	end
+
+	local t = now()
 	for _, c in self.roster do
 		local player = c.player
 		if player then
@@ -430,17 +448,46 @@ function Match.removePlayer(self: Match, player: Player)
 		table.remove(self.roster, idx)
 	end
 	-- No humans left: end immediately.
+	local state = self.rules.state
+	if self:_humanCount() == 0 then
+		if state ~= "Idle" then
+			self.rules:forfeit(nil, t)
+			self.rules.state = "Idle"
+			self:_cleanup()
+		end
+	elseif isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
+		self:_backfill(c.side)
+	end
+end
+
+function Match._humanCount(self: Match): number
 	local humans = 0
-	for _, other in self.roster do
-		if other.player then
+	for _, c in self.roster do
+		if c.player then
 			humans += 1
 		end
 	end
-	if humans == 0 and self.rules.state ~= "Idle" then
-		self.rules:forfeit(nil, t)
-		self.rules.state = "Idle"
-		self:_cleanup()
-	end
+	return humans
+end
+
+-- Team modes: a bot takes the slot of a player who left mid-match. Building the body yields, so
+-- re-check the match afterwards and discard the bot if that match is over.
+function Match._backfill(self: Match, side: string)
+	local generation = self.generation
+	task.spawn(function()
+		local bot = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
+		local state = self.rules.state
+		if self.generation ~= generation or state == "Idle" or state == "Results" or self:_humanCount() == 0 then
+			Bots.despawn(bot)
+			return
+		end
+		self:_addCombatant(bot)
+		local pos, look = self:_spawnPoint(bot, math.random(1, 3))
+		local t = now()
+		bot:teleport(t, pos, look)
+		bot:resetCombatState()
+		bot:protect(t, Config.Combat.SpawnProtection)
+	end)
 end
 
 -- Send a player who's still in the server back to the lobby mid-match.
@@ -480,15 +527,8 @@ end
 -- Per-frame update
 
 function Match._sideLabel(self: Match, side: string): string
-	if isTeamMode(self.mode) then
-		return side
-	end
-	for _, c in self.roster do
-		if c.id == side then
-			return c.name
-		end
-	end
-	return side
+	local info = self.sideInfo[side]
+	return if info then info.label else side
 end
 
 function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: number)
@@ -588,6 +628,11 @@ function Match.eliminate(self: Match, c: Combatant, t: number, cause: "hammer" |
 			return
 		end
 		Bots.respawn(c, self.pitch.botFolder)
+		-- Building the body yields: the match may have ended meanwhile, so don't leave it standing there.
+		if self.rules.state == "Idle" or not table.find(self.roster, c) then
+			Bots.despawn(c)
+			return
+		end
 		local spawnPos, look = self:_spawnPoint(c, math.random(1, 3))
 		c:teleport(now(), spawnPos, look)
 		c:resetCombatState()
@@ -606,6 +651,24 @@ local function insideEnemyGoal(self: Match, c: Combatant, pos: Vector3): boolean
 	return false
 end
 
+-- An impossible move: drop the bomb if carrying (never let it score) and count a strike.
+function Match._strike(self: Match, c: Combatant, t: number, what: string)
+	local rec = self.acLast[c]
+	if not rec then
+		local pos = c:position() or Vector3.zero
+		rec = { pos = pos, t = t, strikes = 0 }
+		self.acLast[c] = rec
+	end
+	rec.strikes += 1
+	if self:carrier() == c then
+		self:dropBomb(t)
+	end
+	if rec.strikes >= Config.AntiCheat.StrikesToFlag then
+		warn(("[AntiCheat] %s %s (%d strikes)"):format(c.name, what, rec.strikes))
+	end
+end
+
+-- Sampled speed check. Carriers have a much lower cap (they can't dash).
 function Match._antiCheat(self: Match, c: Combatant, t: number)
 	if not c.player then
 		return
@@ -624,16 +687,40 @@ function Match._antiCheat(self: Match, c: Combatant, t: number)
 		return
 	end
 	local speed = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(rec.pos.X, 0, rec.pos.Z)).Magnitude / dt
-	if speed > Config.AntiCheat.MaxSpeed and t > c.movementExemptUntil then
-		rec.strikes += 1
-		if self:carrier() == c then
-			self:dropBomb(t) -- never let an impossible move score
-		end
-		if rec.strikes >= Config.AntiCheat.StrikesToFlag then
-			warn(("[AntiCheat] %s moving at %.0f studs/s (%d strikes)"):format(c.name, speed, rec.strikes))
-		end
-	end
+	local cap = if self:carrier() == c then Config.AntiCheat.CarrierMaxSpeed else Config.AntiCheat.MaxSpeed
 	rec.pos, rec.t = pos, t
+	if speed > cap and t > c.movementExemptUntil then
+		self:_strike(c, t, ("moving at %.0f studs/s"):format(speed))
+	end
+end
+
+-- Per-frame carrier check, run before the goal check: the sampled check above can miss a carrier
+-- that sets its position straight into a goal between samples. Server teleports reset the stored
+-- position (Combatant.teleport), so they never trip it.
+function Match._carrierFrameCheck(self: Match, c: Combatant, t: number)
+	if not c.player then
+		return
+	end
+	local pos = c:position()
+	if not pos then
+		return
+	end
+	local prev = c.acFramePos
+	if not prev then
+		c.acFramePos, c.acFrameT = pos, t
+		return
+	end
+	if prev == pos then
+		return -- no new movement replicated this frame; keep the time of the last real move
+	end
+	local AC = Config.AntiCheat
+	local jumped = self:carrier() == c
+		and t > c.movementExemptUntil
+		and AntiCheatRules.tooFar(prev, pos, t - c.acFrameT, AC.CarrierMaxSpeed, AC.CarrierFrameMaxGap, AC.CarrierFrameTolerance)
+	c.acFramePos, c.acFrameT = pos, t
+	if jumped then
+		self:_strike(c, t, ("carrier jumped %.0f studs in one frame"):format((pos - prev).Magnitude))
+	end
 end
 
 -- Reset a player's AFK clock (they moved or did something) and clear any warning.
@@ -710,6 +797,7 @@ function Match.update(self: Match, dt: number)
 		end
 		if c:isValid() then
 			c:setWalkSpeed(self:_desiredSpeed(c, t))
+			self:_carrierFrameCheck(c, t) -- every frame, before this frame's goal check below
 			self:_antiCheat(c, t)
 			-- Fell out somehow: put them back.
 			local pos = c:position()
@@ -799,16 +887,8 @@ end
 function Match.snapshot(self: Match, t: number): { [string]: any }
 	local scores = {}
 	for _, side in self.rules.sides do
-		local color: Color3? = nil
-		if isTeamMode(self.mode) then
-			color = (Config.Teams :: any)[side].color
-		else
-			for _, c in self.roster do
-				if c.id == side then
-					color = c.color
-				end
-			end
-		end
+		local info = self.sideInfo[side]
+		local color: Color3? = if info then info.color else nil
 		table.insert(scores, { side = side, label = self:_sideLabel(side), score = self.rules.scores[side], color = color })
 	end
 	local sidesByPlayer = {}

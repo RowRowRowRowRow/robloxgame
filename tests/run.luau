@@ -5,6 +5,7 @@ local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
 local VoteRules = require("../src/shared/Rules/VoteRules")
+local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -507,6 +508,35 @@ test("penalties don't stack: the lowest single multiplier wins", function()
 	near(CombatRules.speedPenalty(true, false, true, penaltyCfg), 0.5)
 	near(CombatRules.speedPenalty(false, true, true, penaltyCfg), 0.4)
 	near(CombatRules.speedPenalty(true, true, true, penaltyCfg), 0.4)
+end)
+
+----------------------------------------------------------------------------
+suite("AntiCheatRules.tooFar")
+
+-- Carrier cap 40 studs/s, 2 studs of tolerance, at most 0.25 s of banked time.
+local function far(prev, cur, elapsed: number): boolean
+	return AntiCheatRules.tooFar(prev, cur, elapsed, 40, 0.25, 2)
+end
+
+test("a normal frame of carrier movement passes", function()
+	eq(far(v(0, 3, 0), v(0.45, 3, 0), 1 / 60), false) -- 26 studs/s with Fuse Burn
+end)
+
+test("a replication burst after a short stall passes", function()
+	eq(far(v(0, 3, 0), v(2.6, 3, 0), 0.1), false) -- 0.1 s of burn sprint arriving at once
+end)
+
+test("a teleport in one frame is caught", function()
+	eq(far(v(0, 3, 0), v(30, 3, 0), 1 / 60), true)
+end)
+
+test("standing still can't bank time for a big jump", function()
+	eq(far(v(0, 3, 0), v(20, 3, 0), 5), true) -- allowed caps at 40 * 0.25 + 2 = 12 studs
+	eq(far(v(0, 3, 0), v(11, 3, 0), 5), false)
+end)
+
+test("vertical movement is ignored (falling, jumping)", function()
+	eq(far(v(0, 30, 0), v(0, 3, 0), 1 / 60), false)
 end)
 
 ----------------------------------------------------------------------------

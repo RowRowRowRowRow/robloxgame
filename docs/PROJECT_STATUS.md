@@ -18,7 +18,8 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Not seen live: the AFK countdown freezing during a goal pause.
 - Untested input/devices: gamepad navigation of the vote buttons; phone screens.
 - Sounds were chosen by description (can't be listened to by the agents); the user should judge them.
-- Anti-cheat only drops the bomb and logs; no kick or server correction.
+- Anti-cheat only drops the bomb and logs; no kick or server correction. Carrier teleports into a goal are blocked (per-frame check).
+- Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.
 - Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
 
 ## Next steps

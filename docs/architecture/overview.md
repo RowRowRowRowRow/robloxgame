@@ -69,7 +69,7 @@ KnockbackClient  ─► Knockback, Net
 |---|---|---|
 | Hits, parries, dashes, eliminations | server | swings resolve after a 0.3 s wind-up against current positions; parries get a latency allowance |
 | Bomb pickup, drop, goal, explosion | server | proximity check, never `Touched` |
-| Movement | client (Roblox physics) | server samples speed; an impossible move drops the bomb and logs a strike (no kick) |
+| Movement | client (Roblox physics) | server samples speed (`AntiCheat.MaxSpeed`, carriers `CarrierMaxSpeed`) and checks a carrier's every frame before the goal check (`AntiCheatRules.tooFar`), so a teleport into a goal drops the bomb instead of scoring; strikes are logged (no kick) |
 | Vote, AFK | server | |
 | Swing animation, sounds, effects, UI | client | own swing animates on input; server echo skipped |
 

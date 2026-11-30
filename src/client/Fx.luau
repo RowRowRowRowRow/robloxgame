@@ -349,6 +349,9 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Fuse Burn fires still burning; put out early when the burn ends (drop, goal, explosion).
+local burnFires: { [Instance]: boolean } = {}
+
 local handlers: { [string]: (Vector3, any) -> () } = {
 	-- The server cancelled a wind-up (attacker stunned, killed, grabbed the bomb, or play stopped).
 	swingCancel = function(_, extra)
@@ -461,6 +464,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		fire.Parent = r
 		-- Destroy is safe if the model (and these with it) is already gone.
 		Debris:AddItem(fire, duration)
+		burnFires[fire] = true
 	end,
 	pickup = function(pos, color)
 		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
@@ -574,6 +578,17 @@ function Fx.start()
 	-- final whistle the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
 	State.changed.Event:Connect(function(kind: string)
+		if kind == "bomb" then
+			local b = State.bomb
+			local burning = b ~= nil and b.state == "Carried" and b.burnUntil ~= nil and b.burnUntil > workspace:GetServerTimeNow()
+			if not burning then
+				for fire in burnFires do
+					fire:Destroy()
+				end
+				table.clear(burnFires)
+			end
+			return
+		end
 		if kind ~= "match" or not State.match then
 			return
 		end
