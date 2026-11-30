@@ -80,7 +80,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 	}, Combatant)
 end
 
-local function buildHammer(model: Model)
+local function buildHammer(model: Model, sideColor: Color3)
 	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
 		return
@@ -99,7 +99,7 @@ local function buildHammer(model: Model)
 	local head = Instance.new("Part")
 	head.Name = "Head"
 	head.Size = Vector3.new(1.3, 1.3, 2.2)
-	head.Color = Color3.fromRGB(70, 70, 75)
+	head.Color = Config.Palette.Gunmetal
 	head.Material = Enum.Material.Metal
 	head.Massless = true
 	head.CanCollide = false
@@ -107,6 +107,21 @@ local function buildHammer(model: Model)
 	head.CanTouch = false
 	head.Parent = hammer
 	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
+	-- Thin neon band round the head in the owner's side colour.
+	local band = Instance.new("Part")
+	band.Name = "Band"
+	band.Size = Vector3.new(1.4, 0.3, 2.3)
+	band.Color = sideColor
+	band.Material = Enum.Material.Neon
+	band.Massless = true
+	band.CanCollide = false
+	band.CanQuery = false
+	band.CanTouch = false
+	band.Parent = hammer
+	band.CFrame = head.CFrame
+	local w0 = Instance.new("WeldConstraint")
+	w0.Part0, w0.Part1 = head, band
+	w0.Parent = band
 	local w1 = Instance.new("WeldConstraint")
 	w1.Part0, w1.Part1 = handle, head
 	w1.Parent = head
@@ -124,7 +139,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
-	buildHammer(model)
+	buildHammer(model, self.color)
 
 	if not model:FindFirstChild("SideHighlight") then
 		local h = Instance.new("Highlight")

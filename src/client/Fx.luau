@@ -14,6 +14,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Palette = Config.Palette
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 
@@ -38,6 +39,9 @@ for name, def in Config.Sounds :: { [string]: SoundDef } do
 	s.RollOffMaxDistance = def.hearDistance or 120
 	soundTemplates[name] = s
 end
+
+-- Pale cyan-white so the guard cue never reads as a team colour.
+local GUARD_COLOR = Color3.fromRGB(205, 240, 255)
 
 local Fx = {}
 
@@ -81,7 +85,7 @@ local function floatingText(position: Vector3, text: string, color: Color3)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamBlack
+	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0
@@ -99,7 +103,7 @@ local function swingArc(position: Vector3, dir: Vector3)
 	p.CanQuery = false
 	p.CanTouch = false
 	p.Material = Enum.Material.Neon
-	p.Color = Color3.fromRGB(255, 255, 255)
+	p.Color = Palette.WarmWhite
 	p.Transparency = 0.85 -- faint reach hint; the hammer animation and trail carry the swing now
 	p.Size = Vector3.new(0.2, 2.5, 6)
 	p.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(0, 0, math.rad(90))
@@ -190,7 +194,7 @@ local function startState(kind: string, model: Model, duration: number): StateRe
 	if not e then
 		local h = Instance.new("Highlight")
 		h.Name = "FxHighlight"
-		h.OutlineColor = Color3.new(1, 1, 1)
+		h.OutlineColor = Palette.WarmWhite
 		h.Parent = model
 		e = { highlight = h, active = {} }
 		entries[model] = e
@@ -237,10 +241,10 @@ local function startTint(kind: string, model: Model, _color: Color3, duration: n
 		local l = Instance.new("TextLabel")
 		l.Size = UDim2.fromScale(1, 1)
 		l.BackgroundTransparency = 1
-		l.Font = Enum.Font.GothamBlack
+		l.Font = Enum.Font.FredokaOne
 		l.TextScaled = true
 		l.Text = "* * *"
-		l.TextColor3 = Color3.fromRGB(255, 230, 80)
+		l.TextColor3 = Palette.CoreGold
 		l.TextStrokeTransparency = 0.3
 		l.Parent = gui
 		gui.Parent = head
@@ -264,7 +268,7 @@ local function selfParryFeel()
 		g.DisplayOrder = 50
 		local f = Instance.new("Frame")
 		f.Size = UDim2.fromScale(1, 1)
-		f.BackgroundColor3 = Color3.fromRGB(255, 240, 190)
+		f.BackgroundColor3 = Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6)
 		f.BackgroundTransparency = 1
 		f.BorderSizePixel = 0
 		f.Parent = g
@@ -330,11 +334,11 @@ RunService.RenderStepped:Connect(function()
 		h.DepthMode = if top == "telegraph" then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 		if top == "telegraph" then
 			local pulse = 0.5 + 0.5 * math.sin(now * 40)
-			h.FillColor = Color3.fromRGB(255, 40, 30):Lerp(Color3.new(1, 1, 1), pulse)
+			h.FillColor = Palette.DangerRed:Lerp(Palette.WarmWhite, pulse)
 			h.FillTransparency = 0.55 - 0.25 * pulse
 			h.OutlineTransparency = 0
 		elseif top == "stun" then
-			h.FillColor = Color3.fromRGB(255, 220, 40)
+			h.FillColor = Palette.CoreGold
 			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
 			h.OutlineTransparency = 0.1
 		elseif top == "miss" then
@@ -342,7 +346,7 @@ RunService.RenderStepped:Connect(function()
 			h.FillTransparency = 0.5
 			h.OutlineTransparency = 0.1
 		elseif top == "guard" then
-			h.FillColor = Color3.fromRGB(90, 180, 255)
+			h.FillColor = GUARD_COLOR
 			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
 			h.OutlineTransparency = 0.1
 		end
@@ -381,7 +385,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 	end,
 	hit = function(pos)
-		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
+		burst(pos, Palette.DangerRed, 1, 5, 0.25)
 		playSound("HammerHit", pos)
 	end,
 	eliminate = function(pos, extra)
@@ -400,9 +404,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				mine = typeof(model) == "Instance" and model == Players.LocalPlayer.Character,
 			})
 		end
-		burst(pos, Color3.fromRGB(255, 60, 40), 2, 12, 0.35)
-		burst(pos, Color3.fromRGB(255, 255, 255), 1, 7, 0.2)
-		floatingText(pos, "K.O.!", Color3.fromRGB(255, 80, 60))
+		burst(pos, Palette.DangerRed, 2, 12, 0.35)
+		burst(pos, Palette.WarmWhite, 1, 7, 0.2)
+		floatingText(pos, "K.O.!", Palette.DangerRed)
 		if not explosion then
 			playSound("HammerHit", pos, 0.7, 1.5)
 		end
@@ -412,19 +416,19 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		playSound("Dash", pos, 0.8, 0.35)
 	end,
 	parryStart = function(pos, extra)
-		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
+		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
 		playSound("ParryRaise", pos)
 		local model = if typeof(extra) == "table" then extra.model else nil
 		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else 0.3
 		if typeof(model) == "Instance" and model:IsA("Model") then
-			startTint("guard", model, Color3.fromRGB(90, 180, 255), window, true, false)
+			startTint("guard", model, GUARD_COLOR, window, true, false)
 		end
 	end,
 	parry = function(pos, extra)
-		burst(pos, Color3.fromRGB(255, 255, 255), 3, 16, 0.3)
-		burst(pos, Color3.fromRGB(255, 215, 90), 2, 22, 0.5)
-		ring(pos, Color3.fromRGB(255, 225, 120), 24, 0.45)
-		floatingText(pos, "PARRY!", Color3.fromRGB(255, 225, 120))
+		burst(pos, Palette.WarmWhite, 3, 16, 0.3)
+		burst(pos, Palette.CoreGold, 2, 22, 0.5)
+		ring(pos, Palette.CoreGold, 24, 0.45)
+		floatingText(pos, "PARRY!", Palette.CoreGold)
 		playSound("Parry", pos, 0.9, 1.6)
 		local info = if typeof(extra) == "table" then extra else {}
 		local parrier, attacker = info.parrier, info.attacker
@@ -433,7 +437,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 		local stun = if typeof(info.stun) == "number" then info.stun else 0.65
 		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
-			startTint("stun", attacker, Color3.fromRGB(255, 220, 40), stun, true, true)
+			startTint("stun", attacker, Palette.CoreGold, stun, true, true)
 		end
 		if typeof(parrier) == "Instance" and parrier == Players.LocalPlayer.Character then
 			selfParryFeel()
@@ -450,11 +454,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 	end,
 	dash = function(pos)
-		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)
+		burst(pos, Palette.WarmWhite, 2, 4, 0.2)
 		playSound("Dash", pos)
 	end,
 	burn = function(pos, extra)
-		burst(pos, Color3.fromRGB(255, 150, 40), 2, 6, 0.3)
+		burst(pos, Palette.CoreGold, 2, 6, 0.3)
 		playSound("Burn", pos)
 		local model = if typeof(extra) == "table" then extra.model else nil
 		local duration = if typeof(extra) == "table" and typeof(extra.duration) == "number" then extra.duration else 1.2
@@ -469,36 +473,36 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		fire.Name = "BurnFx"
 		fire.Heat = 12
 		fire.Size = 7
-		fire.Color = Color3.fromRGB(255, 170, 40)
-		fire.SecondaryColor = Color3.fromRGB(255, 70, 20)
+		fire.Color = Palette.CoreGold
+		fire.SecondaryColor = Palette.DangerRed
 		fire.Parent = r
 		-- Destroy is safe if the model (and these with it) is already gone.
 		Debris:AddItem(fire, duration)
 		burnFires[fire] = true
 	end,
 	pickup = function(pos, color)
-		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
+		burst(pos, if typeof(color) == "Color3" then color else Palette.WarmWhite, 2, 6, 0.3)
 	end,
 	drop = function(pos)
-		burst(pos, Color3.fromRGB(255, 200, 60), 2, 8, 0.3)
-		floatingText(pos, "FUMBLE!", Color3.fromRGB(255, 200, 60))
+		burst(pos, Palette.CoreGold, 2, 8, 0.3)
+		floatingText(pos, "FUMBLE!", Palette.CoreGold)
 	end,
 	explode = function(pos, radius)
 		local r = if typeof(radius) == "number" then radius else 12
-		burst(pos, Color3.fromRGB(255, 140, 30), 4, r * 2.2, 0.6)
-		burst(pos, Color3.fromRGB(255, 240, 150), 2, r * 1.2, 0.35)
-		floatingText(pos, "BOOM!", Color3.fromRGB(255, 140, 30))
+		burst(pos, Palette.DangerRed, 4, r * 2.2, 0.6)
+		burst(pos, Palette.CoreGold, 2, r * 1.2, 0.35)
+		floatingText(pos, "BOOM!", Palette.CoreGold)
 		playSound("Explosion", pos)
 	end,
 	goal = function(pos, color)
-		local c = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 215, 0)
+		local c = if typeof(color) == "Color3" then color else Palette.CoreGold
 		burst(pos, c, 4, 30, 0.8)
-		burst(pos, Color3.fromRGB(255, 215, 0), 2, 16, 0.5)
-		floatingText(pos, "GOAL!", Color3.fromRGB(255, 215, 0))
+		burst(pos, Palette.CoreGold, 2, 16, 0.5)
+		floatingText(pos, "GOAL!", Palette.CoreGold)
 		playSound("Goal", pos)
 	end,
 	respawn = function(pos)
-		burst(pos, Color3.fromRGB(255, 255, 255), 6, 1, 0.4)
+		burst(pos, Palette.WarmWhite, 6, 1, 0.4)
 	end,
 }
 
@@ -525,9 +529,9 @@ local function ensureBombGui(bomb: BasePart)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = Palette.WarmWhite
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
 	gui.Parent = folder
@@ -561,11 +565,11 @@ local function updateBomb()
 	end
 	label.Text = ("%.1f"):format(left)
 	local danger = left < 4
-	label.TextColor3 = if danger then Color3.fromRGB(255, 80, 60) else Color3.new(1, 1, 1)
+	label.TextColor3 = if danger then Palette.DangerRed else Palette.WarmWhite
 	-- Blink faster as the fuse runs out (local colour change only).
 	local rate = if b and b.state == "Carried" then (if danger then 8 else 3) else 1
 	local on = math.floor(os.clock() * rate) % 2 == 0
-	bomb.Color = if on and b and b.state == "Carried" then Color3.fromRGB(200, 40, 30) else Color3.fromRGB(25, 25, 25)
+	bomb.Color = if on and b and b.state == "Carried" then (if danger then Palette.DangerRed else Palette.CoreGold) else Color3.fromRGB(25, 25, 25)
 end
 
 function Fx.start()

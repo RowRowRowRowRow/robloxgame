@@ -19,8 +19,8 @@ Config.Match = {
 Config.ModeOrder = { "FFA", "Team2", "Team4" }
 Config.Modes = {
 	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
-	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Red", "Blue" }, teamSize = 3, maxPlayers = 6 },
-	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Red", "Blue", "Green", "Yellow" }, teamSize = 2, maxPlayers = 8 },
+	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 3, maxPlayers = 6 },
+	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Orange", "Blue", "Green", "Violet" }, teamSize = 2, maxPlayers = 8 },
 }
 
 Config.Vote = {
@@ -183,20 +183,32 @@ Config.Sounds = {
 }
 
 Config.Highlight = {
-	BombOutline = Color3.fromRGB(255, 245, 120),
+	BombOutline = Color3.fromRGB(255, 226, 120), -- core gold, lightened so the rim glows
 	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
 	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
 	-- The current carrier: drawn through walls so everyone can find the bomb holder.
-	CarrierFill = Color3.fromRGB(255, 150, 40),
+	CarrierFill = Color3.fromRGB(255, 210, 63), -- core gold
 	CarrierFillTransparency = 0.45,
-	CarrierOutline = Color3.fromRGB(255, 240, 120),
+	CarrierOutline = Color3.fromRGB(242, 235, 221), -- warm white
 }
 
+-- Art direction palette (docs/art-direction.md).
+Config.Palette = {
+	Orange = Color3.fromRGB(255, 113, 56), -- #FF7138
+	Blue = Color3.fromRGB(56, 200, 255), -- #38C8FF
+	Green = Color3.fromRGB(183, 255, 67), -- #B7FF43
+	Violet = Color3.fromRGB(167, 123, 255), -- #A77BFF
+	Gunmetal = Color3.fromRGB(37, 44, 56), -- #252C38
+	WarmWhite = Color3.fromRGB(242, 235, 221), -- #F2EBDD
+	DangerRed = Color3.fromRGB(255, 59, 48), -- #FF3B30, threat only
+	CoreGold = Color3.fromRGB(255, 210, 63), -- #FFD23F, the energy core
+}
+
+-- brick: explicit BrickColor name, so Roblox Teams stay distinct (nearest-colour matching could merge them).
 Config.Teams = {
-	Red = { name = "Red", color = Color3.fromRGB(230, 70, 70) },
-	Blue = { name = "Blue", color = Color3.fromRGB(70, 130, 240) },
-	Green = { name = "Green", color = Color3.fromRGB(80, 200, 90) },
-	Yellow = { name = "Yellow", color = Color3.fromRGB(240, 200, 40) },
+	Orange = { name = "Orange", color = Config.Palette.Orange, brick = "Neon orange" },
+	Blue = { name = "Blue", color = Config.Palette.Blue, brick = "Electric blue" },
+	Green = { name = "Green", color = Config.Palette.Green, brick = "Lime green" },
+	Violet = { name = "Violet", color = Config.Palette.Violet, brick = "Lavender" },
 }
-
 return Config

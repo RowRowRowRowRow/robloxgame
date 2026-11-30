@@ -26,6 +26,7 @@ local teamColors: { [string]: Color3 } = {}
 for name, team in Config.Teams do
 	teamColors[name] = team.color
 end
+World.setupLighting()
 local pitches = {
 	Rect = World.buildRectPitch(Vector3.zero, teamColors), -- Free-for-all and 2 Teams
 	Plus = World.buildPlusPitch(Vector3.new(400, 0, 0), teamColors), -- 4 Teams

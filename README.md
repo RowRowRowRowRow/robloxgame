@@ -16,8 +16,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - After a match everyone returns to the lobby and the next vote opens.
 - **Modes and arenas**
   - **Free-for-all** (up to 6): rectangular pitch; either goal counts.
-  - **2 Teams** (Red vs Blue, 3 each): rectangular pitch; score in the other team's goal.
-  - **4 Teams** (Red, Blue, Green, Yellow, 2 each): plus-shaped arena with a goal at the end of each arm; score in any goal but your own.
+  - **2 Teams** (Orange vs Blue, 3 each): rectangular pitch; score in the other team's goal.
+  - **4 Teams** (Orange, Blue, Green, Violet, 2 each): plus-shaped arena with a goal at the end of each arm; score in any goal but your own.
   - The bomb sits at the centre.
 - **AFK**
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.

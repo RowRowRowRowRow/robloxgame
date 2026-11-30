@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Palette = Config.Palette
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 
@@ -25,7 +26,7 @@ local function label(parent: Instance, name: string, size: UDim2, pos: UDim2, te
 	t.Position = pos
 	t.BackgroundTransparency = 1
 	t.Font = Enum.Font.GothamBlack
-	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextColor3 = Palette.WarmWhite
 	t.TextStrokeTransparency = 0.4
 	if textSize then
 		t.TextSize = textSize
@@ -42,7 +43,7 @@ local CHIP_H, CHIP_GAP = 34, 6
 local CHIP_NAME_SIZE = 16
 local CHIP_PAD = 58 -- chip width beyond the name: stripe, gaps and the score
 local CHIP_MIN_W, CHIP_MAX_W = 110, 190 -- chips fit their name within these (longer names truncate)
-local PANEL = Color3.fromRGB(20, 24, 36)
+local PANEL = Palette.Gunmetal
 
 local function rounded(frame: GuiObject)
 	local corner = Instance.new("UICorner")
@@ -60,12 +61,11 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	chip.BackgroundTransparency = 0.25
 	chip.Parent = parent
 	rounded(chip)
-	if mine then
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.new(1, 1, 1)
-		stroke.Thickness = 2
-		stroke.Parent = chip
-	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Palette.WarmWhite
+	stroke.Thickness = if mine then 2 else 1
+	stroke.Transparency = if mine then 0 else 0.75
+	stroke.Parent = chip
 	local stripe = Instance.new("Frame")
 	stripe.Size = UDim2.new(0, 5, 1, -10)
 	stripe.Position = UDim2.fromOffset(6, 5)
@@ -77,7 +77,7 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	nameLabel.Font = Enum.Font.GothamBold
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	nameLabel.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	nameLabel.TextColor3 = color:Lerp(Palette.WarmWhite, 0.25)
 	nameLabel.Text = name
 	local scoreLabel = label(chip, "Points", UDim2.new(0, 30, 1, 0), UDim2.new(1, -38, 0, 0), 22)
 	scoreLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -136,20 +136,27 @@ function Hud.start()
 	timerPill.Visible = false
 	timerPill.Parent = topBlock
 	rounded(timerPill)
+	local pillStroke = Instance.new("UIStroke")
+	pillStroke.Color = Palette.WarmWhite
+	pillStroke.Thickness = 1
+	pillStroke.Transparency = 0.75
+	pillStroke.Parent = timerPill
 	local timer = label(timerPill, "Timer", UDim2.fromScale(1, 1), UDim2.new(), 22)
 	local hint = label(topBlock, "Hint", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 6 + CHIP_H + 6 + 30 + 8), 17)
 	hint.Font = Enum.Font.GothamBold
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
+	centre.Font = Enum.Font.FredokaOne
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
 	toast.Font = Enum.Font.GothamBold
 
 	-- AFK warning: move (or swing, parry, dash) to cancel it.
 	local afkLabel = label(gui, "Afk", UDim2.fromOffset(640, 56), UDim2.new(0.5, -320, 0.56, 0))
-	afkLabel.TextColor3 = Color3.fromRGB(255, 215, 60)
+	afkLabel.TextColor3 = Palette.CoreGold
 
 	-- Respawn countdown while you're dead. The server sets Players.RespawnTime from the same Config value.
 	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 96), UDim2.new(0.5, -260, 0.45, 0))
-	respawn.TextColor3 = Color3.fromRGB(255, 120, 90)
+	respawn.Font = Enum.Font.FredokaOne
+	respawn.TextColor3 = Palette.DangerRed
 	local deadAt: number? = nil
 	local function watchCharacter(character: Model)
 		deadAt = nil
@@ -195,7 +202,7 @@ function Hud.start()
 	end
 
 	local function nameTag(name: string, color: Color3?): string
-		return ('<font color="#%s">%s</font>'):format((color or Color3.new(1, 1, 1)):ToHex(), name)
+		return ('<font color="#%s">%s</font>'):format((color or Palette.WarmWhite):ToHex(), name)
 	end
 
 	local function addFeedLine(e: { [string]: any })
@@ -205,13 +212,13 @@ function Hud.start()
 		f.LayoutOrder = -feedCount -- newest on top
 		f.AutomaticSize = Enum.AutomaticSize.X
 		f.Size = UDim2.fromOffset(0, 22)
-		f.BackgroundColor3 = if mine then Color3.fromRGB(150, 40, 30) else PANEL
+		f.BackgroundColor3 = if mine then Palette.DangerRed:Lerp(Palette.Gunmetal, 0.65) else PANEL
 		f.BackgroundTransparency = if mine then 0.1 else 0.35
 		f.Parent = feed
 		rounded(f)
 		if mine then
 			local stroke = Instance.new("UIStroke")
-			stroke.Color = Color3.new(1, 1, 1)
+			stroke.Color = Palette.WarmWhite
 			stroke.Thickness = 1.5
 			stroke.Parent = f
 		end
@@ -225,7 +232,7 @@ function Hud.start()
 		t.Font = if mine then Enum.Font.GothamBlack else Enum.Font.GothamBold
 		t.TextSize = 14
 		t.RichText = true
-		t.TextColor3 = Color3.new(1, 1, 1)
+		t.TextColor3 = Palette.WarmWhite
 		t.Text = if e.cause == "explosion" or not e.by
 			then ("%s  blew up"):format(nameTag(e.victim, e.victimColor))
 			else ("%s  KO  %s"):format(nameTag(e.by, e.byColor), nameTag(e.victim, e.victimColor))
@@ -271,14 +278,14 @@ function Hud.start()
 	fuseBack.AnchorPoint = Vector2.new(0.5, 1)
 	fuseBack.Position = UDim2.new(0.5, 0, 1, -110)
 	fuseBack.Size = UDim2.fromOffset(360, 22)
-	fuseBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	fuseBack.BackgroundColor3 = Palette.Gunmetal
 	fuseBack.BackgroundTransparency = 0.3
 	fuseBack.Visible = false
 	fuseBack.Parent = gui
 	local fuseFill = Instance.new("Frame")
 	fuseFill.Name = "Fill"
 	fuseFill.Size = UDim2.fromScale(1, 1)
-	fuseFill.BackgroundColor3 = Color3.fromRGB(255, 150, 40)
+	fuseFill.BackgroundColor3 = Palette.CoreGold
 	fuseFill.BorderSizePixel = 0
 	fuseFill.Parent = fuseBack
 	local fuseText = label(fuseBack, "Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
@@ -288,7 +295,7 @@ function Hud.start()
 	burnCost.Name = "BurnCost"
 	burnCost.AnchorPoint = Vector2.new(1, 0)
 	burnCost.BorderSizePixel = 0
-	burnCost.BackgroundColor3 = Color3.fromRGB(60, 20, 10)
+	burnCost.BackgroundColor3 = Palette.DangerRed:Lerp(Palette.Gunmetal, 0.75)
 	burnCost.BackgroundTransparency = 0.2
 	burnCost.ZIndex = 1
 	burnCost.Visible = false
@@ -299,10 +306,10 @@ function Hud.start()
 	burnEdge.Position = UDim2.fromScale(0, 0)
 	burnEdge.Size = UDim2.new(0, 2, 1, 0)
 	burnEdge.BorderSizePixel = 0
-	burnEdge.BackgroundColor3 = Color3.new(1, 1, 1)
+	burnEdge.BackgroundColor3 = Palette.WarmWhite
 	burnEdge.Parent = burnCost
 	local fuseStroke = Instance.new("UIStroke")
-	fuseStroke.Color = Color3.fromRGB(255, 240, 150)
+	fuseStroke.Color = Palette.WarmWhite
 	fuseStroke.Thickness = 0
 	fuseStroke.Parent = fuseBack
 
@@ -340,7 +347,7 @@ function Hud.start()
 		chipsWidth = -CHIP_GAP
 		local side = State.mySide()
 		for i, entry in m.scores do
-			local color = entry.color or Color3.new(1, 1, 1)
+			local color = entry.color or Palette.WarmWhite
 			local nameW = TextService:GetTextSize(entry.label, CHIP_NAME_SIZE, Enum.Font.GothamBold, Vector2.new(1000, 100)).X
 			local chipW = math.clamp(math.ceil(nameW) + CHIP_PAD, CHIP_MIN_W, CHIP_MAX_W)
 			chipsWidth += chipW + CHIP_GAP
@@ -431,7 +438,7 @@ function Hud.start()
 			local frac = left / (b.fuseDuration or 12)
 			fuseBack.Visible = true
 			fuseFill.Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1)
-			fuseFill.BackgroundColor3 = if left < 4 then Color3.fromRGB(230, 50, 40) else Color3.fromRGB(255, 150, 40)
+			fuseFill.BackgroundColor3 = if left < 4 then Palette.DangerRed else Palette.CoreGold
 			fuseText.Text = ("FUSE %.1f"):format(left)
 			-- Next burn's cost, clipped to what's left of the fuse.
 			local duration = b.fuseDuration or 12
@@ -442,7 +449,7 @@ function Hud.start()
 			-- Flash while burning.
 			if b.burnUntil ~= nil and b.burnUntil > nowServer then
 				local pulse = 0.5 + 0.5 * math.sin(os.clock() * 24)
-				fuseFill.BackgroundColor3 = fuseFill.BackgroundColor3:Lerp(Color3.fromRGB(255, 245, 190), 0.4 + 0.5 * pulse)
+				fuseFill.BackgroundColor3 = fuseFill.BackgroundColor3:Lerp(Palette.WarmWhite, 0.4 + 0.5 * pulse)
 				fuseStroke.Thickness = 2 + 2 * pulse
 			else
 				fuseStroke.Thickness = 0
@@ -460,7 +467,7 @@ function Hud.start()
 			local shown = if action == "Dash" and carrying then "Burn" else action
 			if recoverLeft > 0.05 then
 				l.Text = ("%s  RECOVERING %.1f"):format(string.upper(shown), recoverLeft)
-				l.TextColor3 = Color3.fromRGB(255, 110, 90)
+				l.TextColor3 = Palette.DangerRed
 				continue
 			end
 			local readyAt = State.cooldownReadyAt[shown] or 0
@@ -469,7 +476,7 @@ function Hud.start()
 			local fuseAfter = if shown == "Burn" and b and b.fuseEndsAt then b.fuseEndsAt - nowServer - Config.Burn.FuseCost else nil
 			if slowLeft > 0.05 then
 				l.Text = ("PARRY [F]  MISSED %.1f"):format(slowLeft)
-				l.TextColor3 = Color3.fromRGB(255, 160, 50)
+				l.TextColor3 = Palette.DangerRed
 			elseif fuseAfter and fuseAfter < Config.Burn.MinFuseAfter then
 				l.Text = "BURN [Q]  LOW FUSE"
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
@@ -478,7 +485,7 @@ function Hud.start()
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 			else
 				l.Text = ("%s [%s]  READY"):format(string.upper(shown), keys[action])
-				l.TextColor3 = Color3.fromRGB(140, 255, 140)
+				l.TextColor3 = Palette.Green
 			end
 		end
 

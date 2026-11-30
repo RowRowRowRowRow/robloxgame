@@ -34,15 +34,15 @@ local function isTeamMode(mode: Mode): boolean
 	return mode ~= "FFA"
 end
 
+-- Palette team colours plus extra hues for bigger free-for-alls. No red (danger) or gold (core).
 local FFA_COLORS = {
-	Color3.fromRGB(255, 170, 40),
-	Color3.fromRGB(80, 220, 120),
-	Color3.fromRGB(240, 90, 200),
-	Color3.fromRGB(80, 200, 240),
-	Color3.fromRGB(240, 230, 80),
-	Color3.fromRGB(170, 120, 255),
+	Config.Palette.Orange,
+	Config.Palette.Blue,
+	Config.Palette.Green,
+	Config.Palette.Violet,
+	Color3.fromRGB(255, 92, 200), -- hot pink
+	Color3.fromRGB(40, 225, 175), -- mint
 }
-
 local Match = {}
 Match.__index = Match
 
@@ -83,7 +83,7 @@ local function getTeam(name: string): Team
 	end
 	local t = Instance.new("Team")
 	t.Name = name
-	t.TeamColor = BrickColor.new((Config.Teams :: any)[name].color)
+	t.TeamColor = BrickColor.new((Config.Teams :: any)[name].brick)
 	t.AutoAssignable = false
 	t.Parent = Teams
 	return t
@@ -102,7 +102,7 @@ local function makeBombPart(parent: Instance): Part
 	p.CanTouch = false
 	p.Massless = true
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 120, 40)
+	light.Color = Config.Palette.CoreGold
 	light.Range = 12
 	light.Brightness = 2
 	light.Parent = p

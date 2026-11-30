@@ -18,22 +18,25 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
+local Palette = Config.Palette
 
 local player = Players.LocalPlayer
 
 local VoteUi = {}
 
 -- Gradient colours per mode (top, bottom), in Config.ModeOrder.
+-- 2 Teams is Orange-dominant with a Blue foot (the gradient is eased, see slantButton), so it
+-- doesn't pass through a muddy mid-tone.
 local COLORS: { [string]: { Color3 } } = {
-	FFA = { Color3.fromRGB(255, 205, 60), Color3.fromRGB(235, 135, 20) },
-	Team2 = { Color3.fromRGB(95, 180, 255), Color3.fromRGB(35, 105, 215) },
-	Team4 = { Color3.fromRGB(130, 235, 85), Color3.fromRGB(45, 165, 40) },
+	FFA = { Palette.Violet:Lerp(Palette.WarmWhite, 0.2), Palette.Violet:Lerp(Palette.Gunmetal, 0.3) },
+	Team2 = { Palette.Orange, Palette.Blue },
+	Team4 = { Palette.Green:Lerp(Palette.WarmWhite, 0.15), Palette.Green:Lerp(Palette.Gunmetal, 0.3) },
 }
 
 local BUTTON_W, BUTTON_H, SLANT = 168, 54, 16
 local STRIP = 2 -- strip height in px; the slant is built from these
-local OUTLINE = Color3.fromRGB(18, 22, 34)
-local SELECTED = Color3.new(1, 1, 1)
+local OUTLINE = Palette.Gunmetal:Lerp(Color3.new(0, 0, 0), 0.4)
+local SELECTED = Palette.WarmWhite
 local TOP = 6
 
 local function textStroke(label: TextLabel, thickness: number)
@@ -76,7 +79,7 @@ local function slantButton(parent: Instance, x: number, y: number, text: string,
 		edge.Parent = root
 		table.insert(border, edge)
 		if i > 0 and i < rows - 1 then
-			local color = top:Lerp(bottom, i / (rows - 1))
+			local color = top:Lerp(bottom, (i / (rows - 1)) ^ 3)
 			local f = Instance.new("Frame")
 			f.BorderSizePixel = 0
 			f.BackgroundColor3 = color
@@ -94,7 +97,7 @@ local function slantButton(parent: Instance, x: number, y: number, text: string,
 	label.Size = UDim2.fromOffset(width, BUTTON_H)
 	label.Font = Enum.Font.GothamBlack
 	label.TextSize = 22
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = Palette.WarmWhite
 	label.Text = text
 	label.ZIndex = 3
 	label.Parent = root
@@ -104,14 +107,14 @@ local function slantButton(parent: Instance, x: number, y: number, text: string,
 	local badge = Instance.new("Frame")
 	badge.Position = UDim2.fromOffset(BUTTON_W - 22, -12)
 	badge.Size = UDim2.fromOffset(28, 28)
-	badge.BackgroundColor3 = Color3.fromRGB(28, 30, 38)
+	badge.BackgroundColor3 = Palette.Gunmetal
 	badge.ZIndex = 4
 	badge.Parent = root
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 4)
 	corner.Parent = badge
 	local badgeStroke = Instance.new("UIStroke")
-	badgeStroke.Color = Color3.new(1, 1, 1)
+	badgeStroke.Color = Palette.WarmWhite
 	badgeStroke.Thickness = 2
 	badgeStroke.Parent = badge
 	local count = Instance.new("TextLabel")
@@ -119,7 +122,7 @@ local function slantButton(parent: Instance, x: number, y: number, text: string,
 	count.Size = UDim2.fromScale(1, 1)
 	count.Font = Enum.Font.GothamBlack
 	count.TextSize = 18
-	count.TextColor3 = Color3.new(1, 1, 1)
+	count.TextColor3 = Palette.WarmWhite
 	count.Text = "0"
 	count.ZIndex = 5
 	count.Parent = badge
@@ -180,9 +183,9 @@ function VoteUi.start()
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0, 40)
-	title.Font = Enum.Font.GothamBlack
+	title.Font = Enum.Font.FredokaOne
 	title.TextSize = 30
-	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextColor3 = Palette.WarmWhite
 	title.Parent = root
 	textStroke(title, 3)
 
@@ -190,14 +193,14 @@ function VoteUi.start()
 	panel.Name = "Panel"
 	panel.Position = UDim2.fromOffset(0, 44)
 	panel.Size = UDim2.new(1, 0, 0, 122)
-	panel.BackgroundColor3 = Color3.fromRGB(24, 34, 58)
+	panel.BackgroundColor3 = Palette.Gunmetal
 	panel.BackgroundTransparency = 0.2
 	panel.Parent = root
 	local panelCorner = Instance.new("UICorner")
 	panelCorner.CornerRadius = UDim.new(0, 6)
 	panelCorner.Parent = panel
 	local panelStroke = Instance.new("UIStroke")
-	panelStroke.Color = Color3.fromRGB(170, 190, 255)
+	panelStroke.Color = Palette.WarmWhite
 	panelStroke.Transparency = 0.55
 	panelStroke.Thickness = 2
 	panelStroke.Parent = panel
@@ -209,7 +212,7 @@ function VoteUi.start()
 	header.Size = UDim2.new(1, 0, 0, 32)
 	header.Font = Enum.Font.GothamBold
 	header.TextSize = 24
-	header.TextColor3 = Color3.new(1, 1, 1)
+	header.TextColor3 = Palette.WarmWhite
 	header.Parent = panel
 	textStroke(header, 2)
 

@@ -88,7 +88,7 @@ local function ensureTrail(model: Model): Trail?
 	trail.Attachment0 = a0
 	trail.Attachment1 = a1
 	trail.Lifetime = 0.12
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	trail.Color = ColorSequence.new(Config.Palette.WarmWhite)
 	trail.Transparency = NumberSequence.new(0.35, 1)
 	trail.LightEmission = 0.5
 	trail.FaceCamera = true
