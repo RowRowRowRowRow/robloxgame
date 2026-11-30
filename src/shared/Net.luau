@@ -23,6 +23,9 @@ Net.ServerToClient = {
 	"Notify", -- (text: string)
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
+	-- (kind, position, extra) like Fx_Play, for cues players act on (wind-up telegraph, parry
+	-- guard/miss, eliminations), which must not be dropped. See Combat.fx / Match.fx.
+	"Fx_Cue",
 }
 
 -- Server -> Client, cosmetic only: may be dropped.

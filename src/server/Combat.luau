@@ -15,6 +15,10 @@ local Combatant = require(script.Parent.Combatant)
 type Combatant = Combatant.Combatant
 
 local FxRemote = Net.unreliable("Fx_Play")
+local CueRemote = Net.event("Fx_Cue")
+
+-- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
+local CUES = { swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -36,7 +40,11 @@ Combat.onParried = nil :: ((match: MatchContext, parrier: Combatant, attacker: C
 local CC = Config.Combat
 
 local function fx(kind: string, position: Vector3, extra: any?)
-	FxRemote:FireAllClients(kind, position, extra)
+	if CUES[kind] then
+		CueRemote:FireAllClients(kind, position, extra)
+	else
+		FxRemote:FireAllClients(kind, position, extra)
+	end
 end
 
 local function horizontal(v: Vector3): Vector3?

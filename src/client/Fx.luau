@@ -566,12 +566,14 @@ function Fx.start()
 		end
 		ContentProvider:PreloadAsync(list) -- so the first hit/parry/dash isn't silent
 	end)
-	Net.unreliable("Fx_Play").OnClientEvent:Connect(function(kind: string, position: Vector3, extra: any)
+	local function dispatch(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]
 		if h and typeof(position) == "Vector3" then
 			h(position, extra)
 		end
-	end)
+	end
+	Net.unreliable("Fx_Play").OnClientEvent:Connect(dispatch) -- cosmetic
+	Net.event("Fx_Cue").OnClientEvent:Connect(dispatch) -- gameplay cues (reliable)
 	RunService.RenderStepped:Connect(updateBomb)
 
 	-- Kick-off whistle at "GO!" (the countdown ending, not play resuming after a goal), and the

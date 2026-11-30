@@ -59,7 +59,8 @@ KnockbackClient  ─► Knockback, Net
 | `Cooldown` | S→one | `(action, readyAt)` | - |
 | `Notify` | S→C | `text` | - |
 | `Afk_Warning` | S→one | `kickAt?` | - |
-| `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only |
+| `Fx_Cue` | S→C | `(kind, position, extra?)` | gameplay cues: swing (telegraph), swingCancel, parryStart, parry, parryMiss, whiff, eliminate |
+| `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only (pickup, drop, goal, explode, burn, respawn, dash...) |
 
 `Match_State` snapshot: `{ state, mode, scores = {{side, label, score, color}}, timeLeft, liveEndsAt?, phaseEndsAt, suddenDeath, message, sidesByPlayer = {[userId]=side}, serverTime }`. Times are server time (`Workspace:GetServerTimeNow()`).
 

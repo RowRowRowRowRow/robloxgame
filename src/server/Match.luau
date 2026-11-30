@@ -26,6 +26,7 @@ local BombStateRemote = Net.event("Bomb_State")
 local NotifyRemote = Net.event("Notify")
 local AfkRemote = Net.event("Afk_Warning")
 local FxRemote = Net.unreliable("Fx_Play")
+local CueRemote = Net.event("Fx_Cue") -- reliable: cues players act on
 
 export type Mode = "FFA" | "Team2" | "Team4"
 
@@ -608,7 +609,7 @@ function Match.eliminate(self: Match, c: Combatant, t: number, cause: "hammer" |
 		return -- already down
 	end
 	local pos = c:position() :: Vector3
-	FxRemote:FireAllClients("eliminate", pos, { model = c.model, cause = cause, distance = distance })
+	CueRemote:FireAllClients("eliminate", pos, { model = c.model, cause = cause, distance = distance })
 	if self:carrier() == c then
 		self:dropBomb(t)
 	end

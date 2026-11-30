@@ -35,7 +35,7 @@ local function mine(m)
 	return m ~= nil and m == me.Character
 end
 
-table.insert(conns, net.Fx_Play.OnClientEvent:Connect(function(kind, _, x)
+local function onFx(kind, _, x)
 	if started == 0 or typeof(x) ~= "table" and kind ~= "goal" and kind ~= "explode" then
 		return
 	end
@@ -82,7 +82,10 @@ table.insert(conns, net.Fx_Play.OnClientEvent:Connect(function(kind, _, x)
 	elseif kind == "goal" then
 		s.goals += 1
 	end
-end))
+end
+-- Gameplay cues (swing, parry, eliminate...) come over reliable Fx_Cue, cosmetic ones over Fx_Play.
+table.insert(conns, net.Fx_Play.OnClientEvent:Connect(onFx))
+table.insert(conns, net.Fx_Cue.OnClientEvent:Connect(onFx))
 -- Vote whenever a vote is open and ours isn't counted yet (a vote sent before it opens is dropped).
 table.insert(conns, net.Vote_State.OnClientEvent:Connect(function(v)
 	local want = PLAN[done + 1]
