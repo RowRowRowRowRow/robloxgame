@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
@@ -19,6 +20,18 @@ local DashRemote = Net.event("Combat_Dash")
 local player = Players.LocalPlayer
 
 local Input = {}
+
+-- After a swing press you're committed for the wind-up: no swing, parry or dash.
+local committedUntil = 0
+
+-- True while the server says we're recovering (whiffed, or stunned by a parry).
+local function recovering(): boolean
+	return (State.cooldownReadyAt.Recovery or 0) > Workspace:GetServerTimeNow()
+end
+
+local function locked(): boolean
+	return os.clock() < committedUntil or recovering()
+end
 
 local function root(): BasePart?
 	local character = player.Character
@@ -57,6 +70,9 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if not State.inMatch() then
 		return Enum.ContextActionResult.Pass
 	end
+	if locked() then
+		return Enum.ContextActionResult.Sink
+	end
 	local dir = aimDirection()
 	if dir then
 		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
@@ -67,6 +83,7 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	local readyAt = State.cooldownReadyAt.Swing or 0
 	if m and m.state == "Live" and not State.amCarrier() and Workspace:GetServerTimeNow() >= readyAt then
 		SwingAnim.play(player.Character)
+		committedUntil = os.clock() + Config.Combat.SwingWindup
 	end
 	SwingRemote:FireServer(dir)
 	return Enum.ContextActionResult.Sink
@@ -76,6 +93,9 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
 		return Enum.ContextActionResult.Pass
 	end
+	if locked() then
+		return Enum.ContextActionResult.Sink
+	end
 	ParryRemote:FireServer()
 	return Enum.ContextActionResult.Sink
 end
@@ -83,6 +103,9 @@ end
 local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
 		return Enum.ContextActionResult.Pass
+	end
+	if locked() then
+		return Enum.ContextActionResult.Sink
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")

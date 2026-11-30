@@ -166,8 +166,8 @@ local function finish(model: Model)
 	playing[model] = nil
 end
 
--- Start (or restart) a swing on `model`. `skip` jumps ahead in the animation, used for other
--- players' swings: their hit has already happened on the server, so they skip most of the wind-up.
+-- Start (or restart) a swing on `model`. `skip` jumps ahead in the animation (unused now: the
+-- server announces every swing at the wind-up start, so everyone sees the full raise-and-hold).
 function SwingAnim.play(model: Model?, skip: number?)
 	if not model or not model.Parent then
 		return

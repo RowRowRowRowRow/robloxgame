@@ -28,9 +28,11 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
 - **Combat**
-  - **Swing:** a 0.6s cooldown cone hit that knocks players back. Two hits on the carrier make them drop the bomb (fumble).
-  - **Parry:** a 0.25s window with a 3s cooldown. If someone swings into your parry, they're stunned and bounced back, and your parry cooldown refunds.
-  - **Dash:** a 4s cooldown burst in your move direction.
+  - **A hammer hit eliminates.** You respawn 3 s later with 1.5 s of spawn protection; a carrier who is hit drops the bomb.
+  - **Swing:** a visible 0.3 s wind-up (you flash red/white for everyone else) while you move at half speed, then the hammer lands in a 45-degree, 7-stud cone in the direction you aimed when you pressed. Being close doesn't guarantee a hit: anyone who steps out of the cone, parries or dashes in time is safe. 1 s cooldown.
+  - **Missed swing:** if nobody is in the cone, you recover for 0.6 s: slowed, and no swing, parry or dash.
+  - **Parry:** a 0.25 s window with a 3 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 1 s (open to a counter-hit), and your parry cooldown refunds.
+  - **Dash:** a 4 s cooldown burst in your move direction, invulnerable for its first 0.23 s.
 - **Match**
   - 3-second countdown.
   - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
@@ -43,7 +45,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - A fuse countdown floats over the bomb, visible through walls.
 - **Server-authoritative design**
   - The server owns the bomb, scoring, pickups, and hit and parry checks.
-  - Hit checks are lag-compensated using recorded position history.
+  - Swings resolve on the server after the wind-up, against where targets actually are; parries get a small latency allowance.
   - Every remote is rate-limited.
   - A light anti-cheat speed check makes the carrier drop the bomb on impossible movement.
 

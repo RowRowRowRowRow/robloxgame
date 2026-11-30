@@ -14,8 +14,8 @@ local World = require(script.World)
 local Match = require(script.Match)
 local Vote = require(script.Vote)
 
--- The only way to die is holding the bomb when it explodes (or resetting); come back quickly.
-Players.RespawnTime = Config.Bomb.CarrierRespawnDelay
+-- Eliminated players (hammer hit, explosion, reset) come back after the same delay as bots.
+Players.RespawnTime = Config.Match.RespawnDelay
 
 -- Create every remote before anything else touches them.
 for _, name in Net.ClientToServer do

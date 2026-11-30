@@ -356,9 +356,15 @@ function Hud.start()
 		-- Cooldowns
 		cdFrame.Visible = State.inMatch()
 		local carrying = State.amCarrier()
+		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do
 			-- Carriers get a Burn row in the Dash slot (same key).
 			local shown = if action == "Dash" and carrying then "Burn" else action
+			if recoverLeft > 0.05 then
+				l.Text = ("%s  RECOVERING %.1f"):format(string.upper(shown), recoverLeft)
+				l.TextColor3 = Color3.fromRGB(255, 110, 90)
+				continue
+			end
 			local readyAt = State.cooldownReadyAt[shown] or 0
 			local left = readyAt - nowServer
 			local fuseAfter = if shown == "Burn" and b and b.fuseEndsAt then b.fuseEndsAt - nowServer - Config.Burn.FuseCost else nil
@@ -385,7 +391,7 @@ function Hud.start()
 
 		-- Respawn countdown
 		if deadAt then
-			local left = Config.Bomb.CarrierRespawnDelay - (os.clock() - deadAt)
+			local left = Config.Match.RespawnDelay - (os.clock() - deadAt)
 			respawn.Text = if left > 0 then ("RESPAWNING IN %d"):format(math.ceil(left)) else "RESPAWNING..."
 		else
 			respawn.Text = ""

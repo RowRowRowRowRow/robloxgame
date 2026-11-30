@@ -10,11 +10,12 @@ Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `mai
 
 ## Done in M0
 
-Bomb carry/fuse/explode/score, swing/parry/dash with lag compensation, bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, shift lock, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Fuse Burn (carrier ability: spend fuse to sprint).
+Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that eliminate, parry stun, whiff recovery, dash i-frames, spawn protection), bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, shift lock, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Fuse Burn (carrier ability: spend fuse to sprint).
 
 ## Known issues and untested areas
 
-- Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, and whether Fuse Burn's balance (tuned against bots) holds with humans choosing when to burn.
+- Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Fuse Burn's balance (tuned against bots) holds with humans choosing when to burn, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
+- Cleanup: lag-compensation leftovers (`Config.LagComp.InterpolationDelay`/`MaxRewind`, `CombatRules.rewindTime`, position history) are unused since swings stopped rewinding.
 - Not seen live: the AFK countdown freezing during a goal pause.
 - Untested input/devices: gamepad navigation of the vote buttons; phone screens.
 - Sounds were chosen by description (can't be listened to by the agents); the user should judge them.

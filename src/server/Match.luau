@@ -298,10 +298,7 @@ function Match._respawnAll(self: Match, t: number)
 		local idx = if isTeamMode(self.mode) then counters[key] else i
 		local pos, look = self:_spawnPoint(c, idx)
 		c:teleport(t, pos, look)
-		c.stunnedUntil = 0
-		c.parryUntil = 0
-		c.carrierHits = 0
-		c.burnUntil = 0
+		c:resetCombatState()
 	end
 end
 
@@ -460,8 +457,8 @@ function Match.sendToLobby(self: Match, player: Player, message: string?)
 	end
 end
 
--- A player in this match respawned (e.g. after being blown up, or a reset): rebind and put them
--- back on the pitch.
+-- A player in this match respawned (after being eliminated, or a reset): rebind, put them back on
+-- the pitch and give them spawn protection.
 function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 	local c = self.byPlayer[player]
 	if not c then
@@ -471,6 +468,8 @@ function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 		self:dropBomb(now())
 	end
 	c:attach(character)
+	c:resetCombatState()
+	c:protect(now(), Config.Combat.SpawnProtection)
 	local pos, look = self:_spawnPoint(c, math.random(1, 3))
 	task.defer(function()
 		c:teleport(now(), pos, look)
@@ -554,20 +553,33 @@ function Match._explode(self: Match, carrierId: string, t: number)
 		end
 	end
 	if carrier then
-		carrier.burnUntil = 0
-		self:_killCarrier(carrier)
+		self:eliminate(carrier, t, "explosion")
 	end
 	self:_broadcastBomb(t)
 end
 
--- Holding the bomb when it goes off kills you. Players come back through Roblox's own respawn
--- (Players.RespawnTime is set to the same delay at boot, and onCharacterAdded puts them back on
--- the pitch); bots get a new body here.
-function Match._killCarrier(self: Match, c: Combatant)
-	local delay = Config.Bomb.CarrierRespawnDelay
+-- The one way out of play: a hammer hit or holding the bomb when it explodes. The victim drops
+-- the bomb if carrying, dies, and is back after Match.RespawnDelay with spawn protection. Players
+-- come back through Roblox's own respawn (Players.RespawnTime is the same delay, and
+-- onCharacterAdded puts them back on the pitch); bots get a new body here.
+-- distance: attacker-victim distance for hammer hits (cosmetic, for the client).
+function Match.eliminate(self: Match, c: Combatant, t: number, cause: "hammer" | "explosion", distance: number?)
+	if not c:isValid() then
+		return -- already down
+	end
+	local pos = c:position() :: Vector3
+	FxRemote:FireAllClients("eliminate", pos, { model = c.model, cause = cause, distance = distance })
+	if self:carrier() == c then
+		self:dropBomb(t)
+	end
+	c:resetCombatState()
 	c:kill()
+	local delay = Config.Match.RespawnDelay
 	if c.player then
-		NotifyRemote:FireClient(c.player, ("BOOM! You were holding the bomb. Back in %ds."):format(delay))
+		local text = if cause == "explosion"
+			then "BOOM! You were holding the bomb. Back in %ds."
+			else "Knocked out! Back in %ds."
+		NotifyRemote:FireClient(c.player, text:format(delay))
 		return
 	end
 	task.delay(delay, function()
@@ -576,8 +588,10 @@ function Match._killCarrier(self: Match, c: Combatant)
 			return
 		end
 		Bots.respawn(c, self.pitch.botFolder)
-		local pos, look = self:_spawnPoint(c, math.random(1, 3))
-		c:teleport(now(), pos, look)
+		local spawnPos, look = self:_spawnPoint(c, math.random(1, 3))
+		c:teleport(now(), spawnPos, look)
+		c:resetCombatState()
+		c:protect(now(), Config.Combat.SpawnProtection)
 	end)
 end
 
@@ -675,6 +689,13 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	if state ~= "Live" or c:isStunned(t) then
 		return 0
 	end
+	-- A committed swing slows you while it winds up, and more while recovering from a miss.
+	if c:isWindingUp() then
+		return Config.Movement.WalkSpeed * Config.Combat.WindupSpeedMultiplier
+	end
+	if c:isRecovering(t) then
+		return Config.Movement.WalkSpeed * Config.Combat.RecoverySpeedMultiplier
+	end
 	if self:carrier() == c then
 		if t < c.burnUntil then
 			return Config.Movement.WalkSpeed * Config.Burn.SpeedMultiplier
@@ -752,7 +773,10 @@ function Match.update(self: Match, dt: number)
 			local reach = Config.Bomb.PickupRadius + 2 -- the root sits ~2 studs above the bomb
 			for _, c in self.roster do
 				local pos = c:position()
-				if pos and c:isValid() and not c:isStunned(t) and self.bomb:canPickUp(c.id, t) then
+				-- Not mid-swing or recovering either: walking onto the bomb mustn't cancel a committed
+				-- swing or skip its whiff recovery.
+				local committed = c:isWindingUp() or c:isRecovering(t)
+				if pos and c:isValid() and not c:isStunned(t) and not committed and self.bomb:canPickUp(c.id, t) then
 					local d = (pos - bombPos).Magnitude
 					if d <= reach and d < bestDist then
 						best, bestDist = c, d
@@ -761,7 +785,6 @@ function Match.update(self: Match, dt: number)
 			end
 			if best then
 				self.bomb:pickUp(best.id, t)
-				best.carrierHits = 0
 				best.burnUntil = 0
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, best.color)
@@ -770,6 +793,8 @@ function Match.update(self: Match, dt: number)
 		end
 	end
 
+	-- Resolve due wind-ups (and cancel any left over once play stops being Live).
+	Combat.step(self :: any, t)
 	Bots.think(self, t)
 
 	if t - self.lastBroadcast > 1 then

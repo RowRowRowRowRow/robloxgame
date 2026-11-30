@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local CombatRules = require(Shared.Rules.CombatRules)
 local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
 
@@ -17,7 +18,11 @@ type Brain = {
 	targetId: string?,
 	reactAt: number,
 	burnReactAt: number?,
+	-- Wind-ups aimed at us, each answered at its own reaction time if that same swing is still coming.
+	reactions: { Reaction },
 }
+
+type Reaction = { at: number, attacker: Combatant, swingAt: number }
 
 local Bots = {}
 
@@ -69,7 +74,7 @@ function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	local name = names[((counter - 1) % #names) + 1] .. " (bot)"
 	local c = Combatant.new("B" .. counter, name, nil, side, color)
 	giveBody(c, folder)
-	brains[c] = { nextThink = 0, targetId = nil, reactAt = 0 }
+	brains[c] = { nextThink = 0, targetId = nil, reactAt = 0, reactions = {} }
 	return c
 end
 
@@ -82,6 +87,7 @@ function Bots.respawn(c: Combatant, folder: Folder)
 	local brain = brains[c]
 	if brain then
 		brain.targetId = nil
+		brain.reactions = {}
 	end
 end
 
@@ -129,16 +135,17 @@ local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant
 	return best, bestDist
 end
 
--- Swing at `target` once it has been in range for a human-ish reaction time.
+-- Swing at `target` once it has been in range, roughly in front of us, for a human-ish reaction time.
 local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combatant?, t: number)
 	if not target then
 		return
 	end
-	local pos, tpos = c:position(), target:position()
-	if not pos or not tpos then
+	local pos, tpos, root = c:position(), target:position(), c.root
+	if not pos or not tpos or not root then
 		return
 	end
-	if flat(tpos - pos).Magnitude > Config.Bots.SwingRange then
+	local offset = flat(tpos - pos)
+	if offset.Magnitude > Config.Bots.SwingRange or offset.Magnitude < 1e-3 then
 		brain.targetId = nil
 		return
 	end
@@ -148,29 +155,92 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 		brain.reactAt = t + rng:NextNumber(r[1], r[2])
 		return
 	end
-	if t >= brain.reactAt then
-		Combat.swing(match, c, tpos - pos, t)
+	local facing = flat(root.CFrame.LookVector)
+	local inFront = facing.Magnitude > 1e-3 and facing.Unit:Dot(offset.Unit) >= math.cos(Config.Bots.AttackAngle)
+	if t >= brain.reactAt and inFront and not target:isInvulnerable(t) then
+		Combat.swing(match, c, offset, t)
 	end
 end
 
--- Parry when an enemy is close and facing us (bots can't see the swing coming, so they guess).
-local function maybeParry(match: any, c: Combatant, enemy: Combatant?, dist: number, t: number)
-	if not enemy or dist > 7 then
+-- The nearest enemy in swing range that's stunned (parried) or recovering from a whiff: punish it.
+local function punishTarget(match: any, c: Combatant, from: Vector3, t: number): Combatant?
+	local best: Combatant? = nil
+	local bestDist = Config.Bots.SwingRange
+	for _, other in match:combatants() do
+		if other == c or not match:isEnemy(c, other) or other:isInvulnerable(t) then
+			continue
+		end
+		if not (other:isStunned(t) or other:isRecovering(t)) then
+			continue
+		end
+		local p = other:position()
+		local d = if p then flat(p - from).Magnitude else math.huge
+		if d <= bestDist then
+			best, bestDist = other, d
+		end
+	end
+	return best
+end
+
+-- An enemy started a wind-up: every bot inside its (slightly widened) locked cone schedules a reaction.
+Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: number)
+	local apos = attacker:position()
+	if not apos then
 		return
 	end
-	local pos, epos = c:position(), enemy:position()
-	local eroot = enemy.root
-	if not pos or not epos or not eroot then
+	local reach = Config.Combat.SwingRange + Config.Bots.DefendRangeMargin
+	for _, c in match:combatants() do
+		local brain = brains[c]
+		if c.player or not brain or c == attacker or not match:isEnemy(attacker, c) then
+			continue
+		end
+		local pos = c:position()
+		if pos and CombatRules.inSwingCone(apos, aim, pos, reach, Config.Combat.SwingHalfAngle) then
+			local r = Config.Bots.ReactionTime
+			table.insert(brain.reactions, {
+				at = t + rng:NextNumber(r[1], r[2]),
+				attacker = attacker,
+				swingAt = attacker.swingResolveAt,
+			})
+		end
+	end
+end
+
+-- Answer one wind-up: parry (ParryChance), else dash sideways out of the cone (DodgeChance), else nothing.
+local function react(match: any, c: Combatant, attacker: Combatant, t: number)
+	-- A parry roll that fails on cooldown falls through to the dodge roll.
+	if rng:NextNumber() < Config.Bots.ParryChance and Combat.parry(match, c, t) then
 		return
 	end
-	local toUs = flat(pos - epos)
-	if toUs.Magnitude < 1e-3 then
+	if rng:NextNumber() >= Config.Bots.DodgeChance then
 		return
 	end
-	local facing = flat(eroot.CFrame.LookVector)
-	if facing.Magnitude > 0 and facing.Unit:Dot(toUs.Unit) > 0.5 then
-		if rng:NextNumber() < Config.Bots.ParryChance * (Config.Bots.ThinkInterval / 0.5) then
-			Combat.parry(match, c, t)
+	local pos, apos = c:position(), attacker:position()
+	if not pos or not apos then
+		return
+	end
+	local aim = attacker.swingDir
+	local side = Vector3.new(-aim.Z, 0, aim.X)
+	local offset = (pos - apos):Dot(side)
+	local sign = if math.abs(offset) > 0.1 then math.sign(offset) else (if rng:NextNumber() < 0.5 then -1 else 1)
+	Combat.dash(match, c, side * sign, t)
+end
+
+-- Answer every pending wind-up whose reaction time has come, each against its own attacker.
+-- Runs every frame so the reaction time isn't rounded up to the think interval.
+local function defend(match: any, c: Combatant, brain: Brain, t: number)
+	local list = brain.reactions
+	local i = 1
+	while i <= #list do
+		local r = list[i]
+		if t < r.at then
+			i += 1
+			continue
+		end
+		table.remove(list, i)
+		-- Skip a swing that already resolved or was cancelled (a new one has a new resolve time).
+		if r.attacker.swingResolveAt == r.swingAt then
+			react(match, c, r.attacker, t)
 		end
 	end
 end
@@ -198,7 +268,11 @@ function Bots.think(match: any, t: number)
 			continue
 		end
 		local brain = brains[c]
-		if not brain or t < brain.nextThink then
+		if not brain then
+			continue
+		end
+		defend(match, c, brain, t)
+		if t < brain.nextThink then
 			continue
 		end
 		brain.nextThink = t + Config.Bots.ThinkInterval
@@ -215,17 +289,21 @@ function Bots.think(match: any, t: number)
 
 		local carrier = match:carrier()
 		local enemy, enemyDist = nearestEnemy(match, c, pos)
+		local prey = if carrier ~= c then punishTarget(match, c, pos, t) else nil
 
-		if carrier == c then
+		if prey then
+			-- Someone near us is stunned or recovering: close in and take the free hit.
+			local ppos = prey:position() or pos
+			humanoid:MoveTo(Vector3.new(ppos.X, pos.Y, ppos.Z))
+			trySwingAt(match, c, brain, prey, t)
+		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
 			humanoid:MoveTo(Vector3.new(goal.X, pos.Y, goal.Z))
-			maybeParry(match, c, enemy, enemyDist, t)
 			maybeBurn(match, c, brain, enemyDist, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
 			humanoid:MoveTo(Vector3.new(bombPos.X, pos.Y, bombPos.Z))
 			trySwingAt(match, c, brain, enemy, t)
-			maybeParry(match, c, enemy, enemyDist, t)
 		elseif match:isEnemy(c, carrier) then
 			local cpos = carrier:position()
 			if cpos then
@@ -238,7 +316,6 @@ function Bots.think(match: any, t: number)
 			if brain.targetId ~= carrier.id then
 				trySwingAt(match, c, brain, enemy, t)
 			end
-			maybeParry(match, c, enemy, enemyDist, t)
 		else
 			-- Escort: body-block the enemy closest to our carrier.
 			local cpos = carrier:position() or pos
@@ -247,7 +324,6 @@ function Bots.think(match: any, t: number)
 			local goTo = tpos or cpos
 			humanoid:MoveTo(Vector3.new(goTo.X, pos.Y, goTo.Z))
 			trySwingAt(match, c, brain, threat or enemy, t)
-			maybeParry(match, c, enemy, enemyDist, t)
 		end
 	end
 end

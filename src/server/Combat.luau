@@ -1,6 +1,8 @@
 --!strict
 -- Server-authoritative swing / parry / dash resolution.
 -- Players and bots both come through here; clients only send intents.
+-- A swing is committed: the press starts a wind-up (aim locked), and the hit resolves
+-- Combat.SwingWindup later in Combat.step. A hit eliminates; a miss leaves the attacker recovering.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,9 +23,13 @@ export type MatchContext = {
 	combatants: (self: any) -> { Combatant },
 	carrier: (self: any) -> Combatant?,
 	dropBomb: (self: any, now: number) -> (),
+	eliminate: (self: any, c: Combatant, now: number, cause: string, distance: number?) -> (),
 }
 
 local Combat = {}
+
+-- Called when a wind-up starts (Bots uses it to react; set there to avoid a require cycle).
+Combat.onWindup = nil :: ((match: MatchContext, attacker: Combatant, aim: Vector3, now: number) -> ())?
 
 local CC = Config.Combat
 
@@ -39,13 +45,16 @@ local function horizontal(v: Vector3): Vector3?
 	return flat.Unit
 end
 
+-- Free to start an action: not stunned, mid-swing or recovering from a whiff.
 local function canAct(match: MatchContext, c: Combatant, now: number): boolean
-	return match:isLive() and c:isValid() and not c:isStunned(now)
+	return match:isLive() and c:isValid() and not c:isStunned(now) and not c:isWindingUp() and not c:isRecovering(now)
 end
 
--- lookDir: aim direction claimed by the client (nil for bots: use facing).
+-- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
 function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
-	if not canAct(match, attacker, now) then
+	-- An active parry window must not cover your own wind-up, and a swing can't ride a dash
+	-- (the dash moves you for less than its invulnerability), so the telegraphed reach is the real one.
+	if not canAct(match, attacker, now) or attacker:isParrying(now) or now < attacker.dashInvulnUntil then
 		return false
 	end
 	local isCarrier = match:carrier() == attacker
@@ -56,68 +65,123 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		return false
 	end
 	attacker:sendCooldown("Swing", now)
+	attacker:unprotect() -- attacking ends spawn protection
 
 	local root = attacker.root :: BasePart
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
-	local origin = root.Position
-	fx("swing", origin + aim * 3, { dir = aim, model = attacker.model })
-
-	local rewind = if attacker.player
-		then CombatRules.rewindTime(attacker:ping(), Config.LagComp.InterpolationDelay, Config.LagComp.MaxRewind)
-		else 0
-
-	-- Gather everyone the swing reaches first, then resolve it once (see CombatRules.resolveSwing).
-	local targets: { Combatant } = {}
-	local infos: { CombatRules.SwingTarget } = {}
-	for _, target in match:combatants() do
-		if target == attacker or not target:isValid() or not match:isEnemy(attacker, target) then
-			continue
-		end
-		local current = (target.root :: BasePart).Position
-		local past: Vector3? = if rewind > 0 then target.history:at(now - rewind) else nil
-		local hit = CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle)
-			or (past ~= nil and CombatRules.inSwingCone(origin, aim, past, CC.SwingRange, CC.SwingHalfAngle))
-		if hit then
-			table.insert(targets, target)
-			table.insert(infos, { parrying = target:isParrying(now), distance = (current - origin).Magnitude })
-		end
-	end
-
-	local outcome, parrierIndex = CombatRules.resolveSwing(infos)
-	if outcome == "parried" then
-		-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
-		local parrier = targets[parrierIndex :: number]
-		local current = (parrier.root :: BasePart).Position
-		attacker:stun(now, CC.ParryStun)
-		local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
-		attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-		parrier.parryUntil = 0
-		if CC.ParryRefundOnSuccess then
-			parrier.cooldowns:reset("Parry")
-			parrier:sendCooldown("Parry", now)
-		end
-		fx("parry", current, parrier.name)
-		return true
-	end
-
-	for _, target in targets do
-		local current = (target.root :: BasePart).Position
-		local x, y, z = CombatRules.knockbackVector(origin, current, CC.SwingKnockback, CC.SwingKnockbackUp)
-		target:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-		fx("hit", current)
-		if match:carrier() == target then
-			if now - target.lastHitAt > CC.CarrierHitMemory then
-				target.carrierHits = 0
-			end
-			target.carrierHits += 1
-			target.lastHitAt = now
-			if target.carrierHits >= CC.CarrierHitsToDrop then
-				target.carrierHits = 0
-				match:dropBomb(now)
-			end
-		end
+	attacker.swingDir = aim
+	attacker.swingResolveAt = now + CC.SwingWindup
+	-- The telegraph: everyone sees the wind-up start, so a defender can answer it.
+	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup })
+	if Combat.onWindup then
+		Combat.onWindup(match, attacker, aim, now)
 	end
 	return true
+end
+
+-- Snapshot one due swing: who's in its cone right now (attacker's position now, the aim locked at
+-- the press, targets at their current server positions). No rewind: the locked aim already absorbs
+-- attacker lag, and rewinding would let a swing land on a defender who already walked out of the cone.
+local function gather(match: MatchContext, attacker: Combatant, now: number): ({ Combatant }, CombatRules.SimSwing)
+	local origin = (attacker.root :: BasePart).Position
+	local aim = attacker.swingDir
+	local targets: { Combatant } = {}
+	local infos: { CombatRules.SimTarget } = {}
+	for _, target in match:combatants() do
+		local troot = target.root
+		if target == attacker or not troot or not match:isEnemy(attacker, target) then
+			continue
+		end
+		local current = troot.Position
+		if CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle) then
+			table.insert(targets, target)
+			table.insert(infos, {
+				id = target.id,
+				parrying = target:isParrying(now),
+				distance = (current - origin).Magnitude,
+				invulnerable = target:isInvulnerable(now),
+			})
+		end
+	end
+	return targets, { attacker = attacker.id, targets = infos }
+end
+
+-- Per-frame: cancel wind-ups that can no longer land, then resolve every due one together.
+-- All outcomes are decided from one snapshot before any is applied (CombatRules.resolveSimultaneous),
+-- so same-frame trades don't depend on roster order.
+function Combat.step(match: MatchContext, now: number)
+	local live = match:isLive()
+	local due: { Combatant } = {}
+	for _, c in match:combatants() do
+		if not c:isWindingUp() then
+			continue
+		end
+		-- Stunned, dead, out of Live play, or holding the bomb (carriers can't swing).
+		local carrierBlocked = not CC.CarrierCanSwing and match:carrier() == c
+		if not live or not c:isValid() or c:isStunned(now) or carrierBlocked then
+			c:cancelSwing()
+		elseif now >= c.swingResolveAt then
+			table.insert(due, c)
+		end
+	end
+	if #due == 0 then
+		return
+	end
+
+	-- 1. Snapshot every due swing before anything changes.
+	local swings: { CombatRules.SimSwing } = {}
+	local byId: { [string]: Combatant } = {}
+	for _, attacker in due do
+		local targets, swing = gather(match, attacker, now)
+		table.insert(swings, swing)
+		for _, t in targets do
+			byId[t.id] = t
+		end
+	end
+	local outcomes, eliminatedIds = CombatRules.resolveSimultaneous(swings)
+
+	-- 2. Apply parries and whiffs.
+	local refunded: { [Combatant]: boolean } = {}
+	local hitDistance: { [string]: number } = {}
+	for i, attacker in due do
+		attacker.swingResolveAt = 0
+		local result = outcomes[i]
+		local origin = (attacker.root :: BasePart).Position
+		if result.outcome == "parried" then
+			-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
+			local parrier = byId[result.parrier :: string]
+			local current = (parrier.root :: BasePart).Position
+			attacker:stun(now, CC.ParryStun)
+			attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
+			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
+			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
+			if not refunded[parrier] then
+				refunded[parrier] = true
+				parrier.parryUntil = 0
+				if CC.ParryRefundOnSuccess then
+					parrier.cooldowns:reset("Parry")
+					parrier:sendCooldown("Parry", now)
+				end
+			end
+			fx("parry", current, parrier.name)
+		elseif result.outcome == "whiff" then
+			attacker.recoveryUntil = now + CC.WhiffRecovery
+			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
+			fx("whiff", origin, { model = attacker.model })
+		else
+			-- Distance from the first swing that took each victim out (cosmetic).
+			for _, info in swings[i].targets do
+				if table.find(result.eliminated, info.id) and hitDistance[info.id] == nil then
+					hitDistance[info.id] = info.distance
+				end
+			end
+		end
+	end
+
+	-- 3. Eliminations last, so an attacker taken out this frame still landed its own swing.
+	for _, id in eliminatedIds do
+		match:eliminate(byId[id], now, "hammer", hitDistance[id])
+	end
 end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
@@ -144,6 +208,7 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 		return false
 	end
 	c:sendCooldown("Dash", now)
+	c.dashInvulnUntil = now + CC.DashInvulnerability
 	local root = c.root :: BasePart
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	c:knockback(now, dir * CC.DashSpeed, CC.DashDuration)

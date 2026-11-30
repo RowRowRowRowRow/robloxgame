@@ -9,6 +9,9 @@ Config.Match = {
 	CountdownDuration = 3,
 	GoalPauseDuration = 3,
 	ResultsDuration = 6,
+	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
+	-- it explodes). Also Players.RespawnTime; bots use the same delay.
+	RespawnDelay = 3,
 }
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
@@ -44,8 +47,7 @@ Config.Bomb = {
 	PickupRadius = 4,
 	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
 	RespawnDelay = 2,
-	ExplosionRadius = 12,
-	CarrierRespawnDelay = 3, -- holding the bomb when it explodes kills you; you're back after this many seconds
+	ExplosionRadius = 12, -- holding the bomb when it explodes eliminates you (Match.RespawnDelay)
 	ExplosionKnockback = 90,
 }
 
@@ -66,14 +68,17 @@ Config.Movement = {
 	CarrierSpeedMultiplier = 0.9,
 }
 
+-- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
+-- answer (parry, dash, step out of the cone), then a punishable recovery on a miss.
 Config.Combat = {
-	SwingCooldown = 0.6,
-	SwingRange = 7.5,
-	SwingHalfAngle = math.rad(65), -- cone half-angle in front of the attacker
-	SwingKnockback = 55,
-	SwingKnockbackUp = 22,
-	CarrierHitsToDrop = 2,
-	CarrierHitMemory = 3.0, -- seconds before accumulated hits on a carrier reset
+	SwingCooldown = 1.0, -- counted from the press
+	SwingWindup = 0.3, -- press -> resolve; aim is locked at the press
+	WindupSpeedMultiplier = 0.5, -- of Movement.WalkSpeed during the wind-up
+	WhiffRecovery = 0.6, -- a swing that hits nobody leaves the attacker open this long
+	RecoverySpeedMultiplier = 0.4, -- of Movement.WalkSpeed during whiff recovery
+	SwingRange = 7,
+	SwingHalfAngle = math.rad(45), -- cone half-angle in front of the attacker (no point-blank auto-hit)
+	SpawnProtection = 1.5, -- seconds of invulnerability (with a ForceField) after respawning
 
 	ParryWindow = 0.25,
 	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
@@ -85,6 +90,7 @@ Config.Combat = {
 	DashCooldown = 4.0,
 	DashSpeed = 70,
 	DashDuration = 0.18,
+	DashInvulnerability = 0.23, -- seconds from the dash start that swings pass through you
 	CarrierCanDash = false,
 	CarrierCanSwing = false,
 
@@ -114,9 +120,15 @@ Config.RateLimit = {
 
 Config.Bots = {
 	ThinkInterval = 0.2,
-	ReactionTime = { 0.15, 0.35 },
-	ParryChance = 0.35, -- chance to parry when an enemy is about to swing nearby
-	SwingRange = 6.5,
+	ReactionTime = { 0.15, 0.35 }, -- seconds; a reaction slower than Combat.SwingWindup is too late
+	-- Defence: when an enemy within Combat.SwingRange + DefendRangeMargin starts a wind-up aimed at
+	-- the bot, after a reaction it parries with ParryChance, else dodges sideways with DodgeChance,
+	-- else does nothing.
+	ParryChance = 0.6,
+	DodgeChance = 0.5,
+	DefendRangeMargin = 2,
+	SwingRange = 6.5, -- attack: swing at an enemy this close...
+	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BurnRange = 10, -- a carrying bot burns when an enemy is this close
 	BurnMinFuseLeft = 3, -- ...and only if at least this much fuse would remain (don't blow itself up)
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
@@ -129,9 +141,9 @@ Config.Camera = {
 
 Config.Swing = {
 	-- Cosmetic hammer swing (client-only). Times are seconds from the start of the swing.
-	WindupTime = 0.08, -- arm up and back
-	StrikeTime = 0.17, -- fast overhead smash lands here
-	RecoverTime = 0.45, -- back to rest
+	WindupTime = 0.2, -- arm up and back
+	StrikeTime = 0.3, -- the smash lands here; must equal Combat.SwingWindup so it lands on the server resolve
+	RecoverTime = 0.6, -- back to rest
 	WindupAngle = math.rad(200), -- shoulder pitch at the top of the wind-up
 	StrikeAngle = math.rad(50), -- follow-through, hammer head below horizontal
 	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike

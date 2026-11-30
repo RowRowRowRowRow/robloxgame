@@ -2,34 +2,53 @@
 
 Player-facing rules: README "Combat". This file covers the implementation.
 
-**Files:** `Rules/CombatRules.luau`, `Rules/PositionHistory.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `shared/Knockback.luau`, client `Input`, `SwingAnim`, `KnockbackClient`. **Config:** `Combat`, `LagComp`, `AntiCheat`, `RateLimit`, `Bots`, `Swing`.
+**Files:** `Rules/CombatRules.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `server/Match.luau` (`eliminate`), client `Input`, `SwingAnim`, `Fx` (telegraph), `Hud`. **Config:** `Combat`, `Match.RespawnDelay`, `RateLimit`, `Bots`, `Swing`.
 
-## Swing (`Combat.swing`)
+## Design intent
 
-1. Cooldown check (`SwingCooldown`); carriers can't swing (`CarrierCanSwing`).
-2. Lag compensation: each target's position is read from its history at `now - rewind`, where `rewind = clamp(ping/2 + InterpolationDelay, 0, MaxRewind)`. Bots don't rewind.
-3. Targets inside the cone (`SwingRange`, `SwingHalfAngle`; point-blank under 1.5 studs always hits).
-4. `CombatRules.resolveSwing`: if anyone hit is parrying, the nearest parrier blocks the whole swing. The attacker is stunned (`ParryStun`) and bounced, the parry cooldown is refunded, and nobody is hit.
-5. Otherwise every target gets knockback; a carrier hit `CarrierHitsToDrop` times within `CarrierHitMemory` drops the bomb.
+A hammer hit eliminates, so a hit must be earned. Every swing is a readable commitment: a defender who is watching and free to act should parry or dodge it. Hits land by punishing commitments (an attacker's wind-up or whiff, a parried attacker's stun, a spent parry, a swarmed carrier), not by standing close.
+
+## Swing lifecycle (`Combat.swing` → `Combat.step`)
+
+1. **Press:** refused if not Live, carrying, stunned, recovering, already winding up, dead or on `SwingCooldown` (1.0 s from the press). Aim is locked to the validated look direction. `Fx_Play "swing"` (the telegraph) goes to everyone. Swinging ends your own spawn protection.
+2. **Wind-up** (`SwingWindup` 0.3 s): attacker at `WindupSpeedMultiplier` speed and can't parry or dash. Stun, death, picking up the bomb or leaving Live cancels the swing.
+3. **Resolve:** targets at their **current** server positions (no rewind: the wind-up already pays for the attacker's latency, and rewinding would let a hit land on someone who had already stepped out). Cone `SwingRange` 7, `SwingHalfAngle` 45°, no point-blank auto-hit. `CombatRules.resolveSwing` ignores invulnerable targets, then:
+   - anyone in the cone parrying (window `ParryWindow` + latency allowance) → the nearest parrier blocks the whole swing: attacker stunned `ParryStun`, bounced, parry cooldown refunded;
+   - otherwise everyone in the cone is eliminated (`Match:eliminate`, cause "hammer");
+   - empty cone (or only invulnerable targets) → whiff: `WhiffRecovery` 0.6 s at `RecoverySpeedMultiplier` speed, no actions; the attacker gets `Cooldown("Recovery")`.
+
+## Elimination (`Match:eliminate`)
+
+Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (3 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.
 
 ## Parry and dash
 
-- Parry window `ParryWindow` plus a latency allowance `clamp(ping/2, 0, ParryLatencyAllowanceMax)`; cooldown `ParryCooldown`. Carriers can parry.
-- Dash: `DashSpeed` for `DashDuration`, cooldown `DashCooldown`; carriers can't dash. The server sets the velocity and exempts the player from the anti-cheat speed check for the duration.
+- Parry: `ParryWindow` 0.25 s, `ParryCooldown` 3 s, refunded on success. Carriers can parry.
+- Dash: `DashSpeed` for `DashDuration`, `DashCooldown` 4 s, invulnerable for `DashInvulnerability` 0.23 s. Carriers can't dash (Q is Fuse Burn).
 
-## Combatant
+## Bots
 
-One interface for players and bots: knockback (server sets velocity; the owning client re-applies it through the `Knockback` remote), stun, cooldowns (`Cooldown` remote to the player), highlights, hammer model, position history. Combat and match code must not branch on player vs bot.
+React to every enemy wind-up they're inside the cone of: after `Bots.ReactionTime`, parry with `ParryChance`, else dash sideways with `DodgeChance`. They attack targets in range and in front, and go after stunned or recovering enemies first.
 
-## Client side
+## Measured (bot-only 2 Teams matches)
 
-`Input` sends intent (`Combat_Swing` with the look direction, `Combat_Parry`, `Combat_Dash` with the move direction) and plays your own swing at once. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`. Other players' swings arrive as `Fx_Play "swing"`.
+| Defenders | Swings landed | Parried | Whiffed |
+|---|---|---|---|
+| Naive (never react) | 53% | 0% | 47% |
+| Skilled (parry 0.9 / dodge 0.8, react 0.15-0.25 s) | 13-32% | 30-65% | 15-30% |
+
+Victims' state when hit, skilled defenders (36 eliminations classified over 4 matches): 31 were committed (winding up their own swing, recovering from a whiff, stunned after a parry, parry on cooldown, or carrying while swarmed); 5 were free to act, mostly caught in multi-kills after walking into a swing already under way. Hits are spread across distance bands rather than concentrated up close.
+
+Closed after QA: parry-then-swing (a parry window can't cover your own wind-up), dash-then-swing lunges (no swing while dashing), roster-order trades (same-frame swings resolve simultaneously; mutual hits trade), and cancelling a wind-up by picking up the bomb (no pickup while winding up or recovering).
 
 ## Exploit surface
 
-- Look/move directions are client-chosen (by design) but type- and NaN-checked; all remotes are rate-limited.
-- Speed hacks: sampled every `SampleInterval`; over `MaxSpeed` drops the bomb and adds a strike; `StrikesToFlag` only logs a warning. No kicks.
+Directions are client-chosen but type/NaN-checked; all remotes are rate-limited; every action gate (cooldowns, wind-up, recovery, stun, invulnerability) is server-side. The client only predicts its own animation and greys out inputs.
+
+## Leftovers
+
+`Config.LagComp.InterpolationDelay`, `MaxRewind` and `CombatRules.rewindTime` are unused since resolves stopped rewinding; position history is still recorded but unread.
 
 ## Tests
 
-`tests/run.luau` suites `CombatRules`, `CombatRules.resolveSwing` and `PositionHistory`. Hit feel at real latency is untested.
+`tests/run.luau` suites `CombatRules` (cone without point-blank), `CombatRules.resolveSwing` (invulnerable targets, parry precedence, whiff) and `PositionHistory`.

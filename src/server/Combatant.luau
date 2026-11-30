@@ -30,9 +30,12 @@ export type Combatant = typeof(setmetatable(
 		parryUntil: number,
 		stunnedUntil: number,
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
-		carrierHits: number,
+		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
+		swingDir: Vector3, -- aim locked at the swing press
+		recoveryUntil: number, -- whiff recovery: slowed, no actions
+		dashInvulnUntil: number,
+		spawnProtectUntil: number,
 		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
-		lastHitAt: number,
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -57,9 +60,12 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		parryUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
-		carrierHits = 0,
+		swingResolveAt = 0,
+		swingDir = Vector3.new(0, 0, -1),
+		recoveryUntil = 0,
+		dashInvulnUntil = 0,
+		spawnProtectUntil = 0,
 		burnUntil = 0,
-		lastHitAt = 0,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -182,6 +188,64 @@ function Combatant.isParrying(self: Combatant, now: number): boolean
 	return now <= self.parryUntil
 end
 
+function Combatant.isWindingUp(self: Combatant): boolean
+	return self.swingResolveAt > 0
+end
+
+function Combatant.isRecovering(self: Combatant, now: number): boolean
+	return now < self.recoveryUntil
+end
+
+-- Swings pass through the dead, the dashing and the spawn-protected.
+function Combatant.isInvulnerable(self: Combatant, now: number): boolean
+	return not self:isValid() or now < self.dashInvulnUntil or now < self.spawnProtectUntil
+end
+
+function Combatant.cancelSwing(self: Combatant)
+	self.swingResolveAt = 0
+end
+
+-- Clear every per-life combat state (respawn, round reset).
+function Combatant.resetCombatState(self: Combatant)
+	self.stunnedUntil = 0
+	self.parryUntil = 0
+	self.swingResolveAt = 0
+	self.recoveryUntil = 0
+	self.dashInvulnUntil = 0
+	self.burnUntil = 0
+end
+
+-- Spawn protection: invulnerable for `duration`, shown by a ForceField on the body.
+function Combatant.protect(self: Combatant, now: number, duration: number)
+	self.spawnProtectUntil = now + duration
+	local model = self.model
+	if not model then
+		return
+	end
+	local old = model:FindFirstChild("SpawnProtection")
+	if old then
+		old:Destroy()
+	end
+	local ff = Instance.new("ForceField")
+	ff.Name = "SpawnProtection"
+	ff.Parent = model
+	task.delay(duration, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
+end
+
+-- End spawn protection early (the protected combatant attacked).
+function Combatant.unprotect(self: Combatant)
+	self.spawnProtectUntil = 0
+	local model = self.model
+	local ff = model and model:FindFirstChild("SpawnProtection")
+	if ff then
+		ff:Destroy()
+	end
+end
+
 function Combatant.ping(self: Combatant): number
 	local player = self.player
 	if player then
@@ -245,6 +309,14 @@ function Combatant.sendCooldown(self: Combatant, action: string, now: number)
 	local player = self.player
 	if player then
 		CooldownRemote:FireClient(player, action, now + self.cooldowns:remaining(action, now))
+	end
+end
+
+-- Same remote with an explicit time, for states that aren't cooldowns ("Recovery": whiff or parried stun).
+function Combatant.sendReadyAt(self: Combatant, action: string, readyAt: number)
+	local player = self.player
+	if player then
+		CooldownRemote:FireClient(player, action, readyAt)
 	end
 end
 

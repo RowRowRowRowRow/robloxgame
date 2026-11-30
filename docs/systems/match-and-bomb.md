@@ -26,7 +26,7 @@ Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the 
 - One match at a time; `Match.pitch` picks the arena per mode (`Rect` at the origin, `Plus` at x=400). The bomb part is `workspace.Bomb`, outside both arenas.
 - Pickup is a server proximity check (`PickupRadius` + 2 studs from the root), skipping stunned players and the re-grab cooldown.
 - A goal counts when the carrier's position is inside any goal not keyed by their side (any goal in FFA).
-- Explosion: kills the carrier (respawn after `CarrierRespawnDelay`), knocks back everyone within `ExplosionRadius`.
+- Explosion: `Match:eliminate` on the carrier (respawn after `Match.RespawnDelay`), knocks back everyone within `ExplosionRadius`. A hammer hit on the carrier also eliminates it and drops the bomb.
 - Dropped bombs are clamped into the arena (`pitch.clamp`). Falling below the floor teleports you back and drops the bomb.
 - Carrier: `CarrierSpeedMultiplier`, can't swing or dash, glows through walls.
 

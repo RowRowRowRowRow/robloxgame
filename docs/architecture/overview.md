@@ -36,7 +36,7 @@ KnockbackClient  ─► Knockback, Net
 
 ## Server frame (`Match:update`, on Heartbeat)
 
-1. For each combatant: AFK tracking, position history (lag comp), walk speed, anti-cheat speed check, fall-out rescue.
+1. For each combatant: AFK tracking, position history, walk speed (wind-up/recovery/burn), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
 2. AFK players go back to the lobby (`Match.onAfk` tells `Vote`).
 3. `MatchRules:update` → state events (goal pause end, sudden death, match end).
 4. In `Live`: `BombRules:update` (fuse/respawn), goal check for the carrier, server-side proximity pickup.
@@ -67,7 +67,7 @@ KnockbackClient  ─► Knockback, Net
 
 | Decision | Who | Notes |
 |---|---|---|
-| Hits, parries, dashes, knockback | server | swing hits use position history rewound by ping (capped at `LagComp.MaxRewind`) |
+| Hits, parries, dashes, eliminations | server | swings resolve after a 0.3 s wind-up against current positions; parries get a latency allowance |
 | Bomb pickup, drop, goal, explosion | server | proximity check, never `Touched` |
 | Movement | client (Roblox physics) | server samples speed; an impossible move drops the bomb and logs a strike (no kick) |
 | Vote, AFK | server | |

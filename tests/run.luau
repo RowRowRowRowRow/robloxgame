@@ -272,7 +272,7 @@ end)
 ----------------------------------------------------------------------------
 suite("CombatRules")
 
-local range, half = 7.5, math.rad(65)
+local range, half = 7, math.rad(45)
 
 test("target straight ahead in range is hit", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -5), range, half), true)
@@ -283,19 +283,28 @@ test("target behind is not hit", function()
 end)
 
 test("target out of range is not hit", function()
-	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -8), range, half), false)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -7.5), range, half), false)
 end)
 
 test("target at the cone edge", function()
-	local inside = v(math.sin(math.rad(60)) * 5, 3, -math.cos(math.rad(60)) * 5)
-	local outside = v(math.sin(math.rad(70)) * 5, 3, -math.cos(math.rad(70)) * 5)
+	local inside = v(math.sin(math.rad(40)) * 5, 3, -math.cos(math.rad(40)) * 5)
+	local outside = v(math.sin(math.rad(50)) * 5, 3, -math.cos(math.rad(50)) * 5)
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), inside, range, half), true)
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), outside, range, half), false)
 end)
 
-test("point-blank always hits, big height gap never does", function()
-	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.5, 3, 0.5), range, half), true)
+test("point-blank is not a free hit: close but outside the cone misses", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(1, 3, 0), range, half), false) -- 1 stud to the side
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.5, 3, 0.5), range, half), false) -- just behind
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.2, 3, -1), range, half), true) -- close and in front
+end)
+
+test("a big height gap never hits", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 20, -3), range, half), false)
+end)
+
+test("exactly on top of the attacker is not a hit", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, 0), range, half), false)
 end)
 
 test("rewind and parry allowance are clamped", function()
@@ -360,36 +369,139 @@ end)
 ----------------------------------------------------------------------------
 suite("CombatRules.resolveSwing")
 
-test("no parrier: everyone in the cone is hit", function()
-	local outcome, idx = CombatRules.resolveSwing({
-		{ parrying = false, distance = 3 },
-		{ parrying = false, distance = 5 },
+test("no parrier: everyone in the cone is eliminated", function()
+	local outcome, idx, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 3, invulnerable = false },
+		{ parrying = false, distance = 5, invulnerable = false },
 	})
-	eq(outcome, "hit")
+	eq(outcome, "eliminated")
 	eq(idx, nil)
+	eq(#hit, 2)
+	eq(hit[1], 1)
+	eq(hit[2], 2)
 end)
 
 test("one parrier blocks the whole swing, even for targets beside it", function()
-	local outcome, idx = CombatRules.resolveSwing({
-		{ parrying = false, distance = 2 }, -- the carrier standing next to the parrier
-		{ parrying = true, distance = 4 },
+	local outcome, idx, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = false }, -- the carrier standing next to the parrier
+		{ parrying = true, distance = 4, invulnerable = false },
 	})
 	eq(outcome, "parried")
 	eq(idx, 2)
+	eq(#hit, 0)
 end)
 
 test("two parriers: only the nearest one is credited", function()
 	local outcome, idx = CombatRules.resolveSwing({
-		{ parrying = true, distance = 6 },
-		{ parrying = true, distance = 3 },
+		{ parrying = true, distance = 6, invulnerable = false },
+		{ parrying = true, distance = 3, invulnerable = false },
 	})
 	eq(outcome, "parried")
 	eq(idx, 2)
 end)
 
-test("empty swing hits nobody", function()
-	local outcome = CombatRules.resolveSwing({})
-	eq(outcome, "hit")
+test("empty swing is a whiff", function()
+	local outcome, idx, hit = CombatRules.resolveSwing({})
+	eq(outcome, "whiff")
+	eq(idx, nil)
+	eq(#hit, 0)
+end)
+
+test("invulnerable targets are ignored; others are still eliminated", function()
+	local outcome, _, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = true }, -- dashing / spawn-protected / dead
+		{ parrying = false, distance = 5, invulnerable = false },
+	})
+	eq(outcome, "eliminated")
+	eq(#hit, 1)
+	eq(hit[1], 2)
+end)
+
+test("only invulnerable targets in the cone: whiff", function()
+	local outcome, _, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = true },
+		{ parrying = false, distance = 4, invulnerable = true },
+	})
+	eq(outcome, "whiff")
+	eq(#hit, 0)
+end)
+
+test("an invulnerable parrier does not block; the nearest vulnerable parrier does", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = true, distance = 1, invulnerable = true },
+		{ parrying = false, distance = 3, invulnerable = false },
+		{ parrying = true, distance = 6, invulnerable = false },
+	})
+	eq(outcome, "parried")
+	eq(idx, 3)
+end)
+
+test("an invulnerable parrier alone does not block: whiff", function()
+	local outcome = CombatRules.resolveSwing({
+		{ parrying = true, distance = 1, invulnerable = true },
+	})
+	eq(outcome, "whiff")
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules.resolveSimultaneous")
+
+local function tgt(id: string, parrying: boolean, distance: number, invulnerable: boolean?)
+	return { id = id, parrying = parrying, distance = distance, invulnerable = invulnerable }
+end
+
+test("two attackers in each other's cones trade: both are eliminated", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("B", false, 4) } },
+		{ attacker = "B", targets = { tgt("A", false, 4) } },
+	})
+	eq(outcomes[1].outcome, "eliminated")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(#gone, 2)
+	eq(gone[1], "B")
+	eq(gone[2], "A")
+end)
+
+test("order does not matter: same result with the swings reversed", function()
+	local _, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "B", targets = { tgt("A", false, 4) } },
+		{ attacker = "A", targets = { tgt("B", false, 4) } },
+	})
+	eq(#gone, 2)
+end)
+
+test("a target hit by two swings is eliminated once", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", false, 3) } },
+		{ attacker = "B", targets = { tgt("C", false, 5) } },
+	})
+	eq(#gone, 1)
+	eq(gone[1], "C")
+	eq(outcomes[2].eliminated[1], "C")
+end)
+
+test("a parry blocks every same-frame swing it is inside", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", true, 3) } },
+		{ attacker = "B", targets = { tgt("C", true, 5) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[1].parrier, "C")
+	eq(outcomes[2].outcome, "parried")
+	eq(#gone, 0)
+end)
+
+test("a parried attacker can still be eliminated by another swing that frame", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", true, 3) } },
+		{ attacker = "D", targets = { tgt("A", false, 4) } },
+		{ attacker = "E", targets = { tgt("X", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(outcomes[3].outcome, "whiff")
+	eq(#gone, 1)
+	eq(gone[1], "A")
 end)
 
 ----------------------------------------------------------------------------

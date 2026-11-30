@@ -111,11 +111,11 @@ end
 -- Play Config.Sounds[name]: from `position` in 3D, or at full volume for everyone if the sound is
 -- marked `everywhere`. Slightly random pitch so repeats don't sound identical; faded out and
 -- stopped after its maxDuration.
-local function playSound(name: string, position: Vector3)
+local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?): Sound?
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
 	if not template or not def then
-		return
+		return nil
 	end
 	local anchor: Instance
 	if def.everywhere then
@@ -132,7 +132,8 @@ local function playSound(name: string, position: Vector3)
 		anchor = part
 	end
 	local s = template:Clone()
-	s.PlaybackSpeed = def.speed * (1 + (math.random() * 2 - 1) * def.pitchJitter)
+	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + (math.random() * 2 - 1) * def.pitchJitter)
+	s.Volume = def.volume * (volumeMul or 1)
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()
@@ -144,7 +145,53 @@ local function playSound(name: string, position: Vector3)
 		end
 	end)
 	Debris:AddItem(anchor, def.maxDuration + 0.05)
+	return s
 end
+
+-- Wind-up telegraph: the swinger flashes red/white and a charge sound rises for `duration`, so
+-- defenders can read the strike and parry or dash. Cleans itself up if the model vanishes.
+local telegraphs: { [Model]: { highlight: Highlight, endsAt: number } } = {}
+
+local function stopTelegraph(model: Model)
+	local t = telegraphs[model]
+	if t then
+		telegraphs[model] = nil
+		t.highlight:Destroy()
+	end
+end
+
+local function telegraph(model: Model, duration: number, pos: Vector3)
+	stopTelegraph(model)
+	local h = Instance.new("Highlight")
+	h.Name = "SwingTelegraph"
+	h.FillColor = Color3.fromRGB(255, 40, 30)
+	h.OutlineColor = Color3.new(1, 1, 1)
+	h.FillTransparency = 0.45
+	h.OutlineTransparency = 0
+	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	h.Parent = model
+	telegraphs[model] = { highlight = h, endsAt = os.clock() + duration }
+	local s = playSound("ParryRaise", pos, 0.6, 1.6)
+	if s then
+		-- Rises across the wind-up (the sound is cut by its own maxDuration).
+		TweenService:Create(s, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			PlaybackSpeed = s.PlaybackSpeed * 2,
+		}):Play()
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	for model, t in telegraphs do
+		if not model.Parent or now >= t.endsAt then
+			stopTelegraph(model)
+			continue
+		end
+		local pulse = 0.5 + 0.5 * math.sin(now * 40)
+		t.highlight.FillColor = Color3.fromRGB(255, 40, 30):Lerp(Color3.new(1, 1, 1), pulse)
+		t.highlight.FillTransparency = 0.55 - 0.25 * pulse
+	end
+end)
 
 local handlers: { [string]: (Vector3, any) -> () } = {
 	swing = function(pos, extra)
@@ -158,14 +205,33 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			if mine and SwingAnim.startedRecently(model, 0.5) then
 				return -- already animated the moment we clicked (Input)
 			end
-			-- Remote swings were already resolved on the server: skip most of the wind-up so the
-			-- hammer comes down close to when the hit shows.
-			SwingAnim.play(model, if mine then 0 else Config.Swing.WindupTime * 0.75)
+			SwingAnim.play(model)
+			local windup = if typeof(extra) == "table" and typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
+			if not mine then
+				telegraph(model, windup, pos)
+			end
 		end
 	end,
 	hit = function(pos)
 		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
 		playSound("HammerHit", pos)
+	end,
+	eliminate = function(pos, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopTelegraph(model)
+		end
+		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
+		burst(pos, Color3.fromRGB(255, 60, 40), 2, 12, 0.35)
+		burst(pos, Color3.fromRGB(255, 255, 255), 1, 7, 0.2)
+		floatingText(pos, "K.O.!", Color3.fromRGB(255, 80, 60))
+		if not explosion then
+			playSound("HammerHit", pos, 0.7, 1.5)
+		end
+	end,
+	whiff = function(pos)
+		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
+		playSound("Dash", pos, 0.8, 0.35)
 	end,
 	parryStart = function(pos)
 		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)

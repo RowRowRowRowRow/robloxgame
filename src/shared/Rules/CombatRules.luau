@@ -6,7 +6,8 @@ export type Vec = { X: number, Y: number, Z: number }
 
 local CombatRules = {}
 
--- Is `targetPos` inside the attacker's horizontal swing cone?
+-- Is `targetPos` inside the attacker's horizontal swing cone? No point-blank exception: standing
+-- close must not guarantee a hit, so a target beside or behind the attacker is missed.
 function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos: Vec, range: number, halfAngle: number): boolean
 	local dx = targetPos.X - attackerPos.X
 	local dz = targetPos.Z - attackerPos.Z
@@ -15,11 +16,8 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 		return false
 	end
 	local dist = math.sqrt(dx * dx + dz * dz)
-	if dist > range then
-		return false
-	end
-	if dist < 1.5 then
-		return true -- point-blank: always a hit regardless of facing
+	if dist > range or dist < 1e-6 then
+		return false -- out of reach, or exactly on top of the attacker (no direction to test)
 	end
 	local lx, lz = attackerLook.X, attackerLook.Z
 	local llen = math.sqrt(lx * lx + lz * lz)
@@ -30,24 +28,64 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 	return cosAngle >= math.cos(halfAngle)
 end
 
-export type SwingTarget = { parrying: boolean, distance: number }
+-- invulnerable: dashing, spawn-protected or dead at resolve time (the swing passes through them).
+export type SwingTarget = { parrying: boolean, distance: number, invulnerable: boolean? }
+export type SwingOutcome = "parried" | "eliminated" | "whiff"
 
--- Decide what one swing does to the targets inside its cone. A swing is all-or-nothing:
--- if anyone it would hit is parrying, the nearest parrier blocks it and nobody is hit
--- (otherwise a parried attacker could still fumble the carrier standing next to the parrier,
--- and two parriers would stun/bounce the attacker twice).
--- Returns ("parried", index of the parrier) or ("hit", nil).
-function CombatRules.resolveSwing(targets: { SwingTarget }): ("parried" | "hit", number?)
+-- Decide what one resolved swing does to the targets inside its cone. A swing is all-or-nothing:
+-- if any vulnerable target is parrying, the nearest parrier blocks it and nobody is eliminated
+-- (otherwise a parried attacker could still take out the carrier standing next to the parrier,
+-- and two parriers would stun/bounce the attacker twice). With only invulnerable targets (or
+-- none) it's a whiff, so dashing through a swing earns the attacker its recovery.
+-- Returns (outcome, index of the parrier or nil, indices of eliminated targets).
+function CombatRules.resolveSwing(targets: { SwingTarget }): (SwingOutcome, number?, { number })
 	local best: number? = nil
+	local hit: { number } = {}
 	for i, t in targets do
+		if t.invulnerable then
+			continue
+		end
+		table.insert(hit, i)
 		if t.parrying and (best == nil or t.distance < targets[best].distance) then
 			best = i
 		end
 	end
 	if best then
-		return "parried", best
+		return "parried", best, {}
 	end
-	return "hit", nil
+	if #hit == 0 then
+		return "whiff", nil, hit
+	end
+	return "eliminated", nil, hit
+end
+
+export type SimTarget = { id: string, parrying: boolean, distance: number, invulnerable: boolean? }
+export type SimSwing = { attacker: string, targets: { SimTarget } }
+export type SimOutcome = { outcome: SwingOutcome, parrier: string?, eliminated: { string } }
+
+-- Resolve every swing that lands in the same frame against one snapshot (taken before any of
+-- them is applied), so roster order gives no advantage: two attackers in each other's cones both
+-- go down, and an attacker eliminated this frame still lands its own swing.
+-- Returns each swing's outcome (same order) and the de-duplicated list of eliminated ids.
+function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome }, { string })
+	local outcomes: { SimOutcome } = {}
+	local eliminated: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, swing in swings do
+		local outcome, parrierIndex, hit = CombatRules.resolveSwing(swing.targets)
+		local ids: { string } = {}
+		for _, i in hit do
+			local id = swing.targets[i].id
+			table.insert(ids, id)
+			if not seen[id] then
+				seen[id] = true
+				table.insert(eliminated, id)
+			end
+		end
+		local parrier = if parrierIndex then swing.targets[parrierIndex].id else nil
+		table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = ids })
+	end
+	return outcomes, eliminated
 end
 
 -- How far back in time to check a target's position for a hit claimed by an attacker with `ping` (round trip, seconds).
