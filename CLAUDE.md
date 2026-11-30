@@ -46,6 +46,7 @@ Details: `docs/architecture/overview.md` (dependencies, server frame, remotes an
 - **Script edits need Edit mode.** Stop any running playtest first.
 - **`execute_luau` gets its own copy of modules.** Changing `Config` from the command bar doesn't affect the running game. To change tunables during a playtest, parent a new `Script` to `ServerScriptService` that requires `Config` and sets the values.
 - **Tool calls add several seconds of latency.** Time-sensitive checks (voting before a countdown ends, catching a swing) must run inside a single `execute_luau` call. Long blocking calls can time out and drop the client session.
+- **Balance playtests:** `tools/playtest/` has reusable scripts: `bot_profile.server.luau` (set bot behaviour/Config live), `victim_state.server.luau` (why each hit landed) and `combat_log.client.luau` (plays N bot-only matches and logs swings, parries, misses, counter-kills). Send each file's text through `execute_luau`; results come back as attributes. Results and chosen values are recorded in `docs/systems/combat.md`.
 - **Quick, controlled tests:** anchor bots and pivot them aside (they still swing), and watch client remotes from `execute_luau` (Client) to verify behavior.
 
 ## Team workflow

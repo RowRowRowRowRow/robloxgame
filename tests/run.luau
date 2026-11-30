@@ -482,6 +482,34 @@ test("a parried attacker can still be eliminated by another swing that frame", f
 end)
 
 ----------------------------------------------------------------------------
+suite("CombatRules parry miss and speed penalty")
+
+test("a pending parry is missed only once its window has ended", function()
+	eq(CombatRules.parryMissed(true, 10.25, 10.2), false) -- window still open
+	eq(CombatRules.parryMissed(true, 10.25, 10.25), false) -- last instant still parries
+	eq(CombatRules.parryMissed(true, 10.25, 10.26), true)
+	eq(CombatRules.parryMissed(false, 10.25, 11), false) -- blocked (or never parried): no miss
+end)
+
+local penaltyCfg = { WindupSpeedMultiplier = 0.5, RecoverySpeedMultiplier = 0.4, ParryMissSpeedMultiplier = 0.7 }
+
+test("no penalty: full speed", function()
+	near(CombatRules.speedPenalty(false, false, false, penaltyCfg), 1)
+end)
+
+test("each penalty alone applies its own multiplier", function()
+	near(CombatRules.speedPenalty(true, false, false, penaltyCfg), 0.5)
+	near(CombatRules.speedPenalty(false, true, false, penaltyCfg), 0.4)
+	near(CombatRules.speedPenalty(false, false, true, penaltyCfg), 0.7)
+end)
+
+test("penalties don't stack: the lowest single multiplier wins", function()
+	near(CombatRules.speedPenalty(true, false, true, penaltyCfg), 0.5)
+	near(CombatRules.speedPenalty(false, true, true, penaltyCfg), 0.4)
+	near(CombatRules.speedPenalty(true, true, true, penaltyCfg), 0.4)
+end)
+
+----------------------------------------------------------------------------
 suite("VoteRules")
 
 local MODES = { "FFA", "Team2", "Team4" }

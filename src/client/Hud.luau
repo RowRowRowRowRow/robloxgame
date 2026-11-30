@@ -153,6 +153,9 @@ function Hud.start()
 	local deadAt: number? = nil
 	local function watchCharacter(character: Model)
 		deadAt = nil
+		-- A new life starts clean: no stale MISSED / RECOVERING from before death.
+		State.cooldownReadyAt.ParrySlow = nil
+		State.cooldownReadyAt.Recovery = nil
 		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 		if humanoid then
 			humanoid.Died:Connect(function()
@@ -367,8 +370,12 @@ function Hud.start()
 			end
 			local readyAt = State.cooldownReadyAt[shown] or 0
 			local left = readyAt - nowServer
+			local slowLeft = if shown == "Parry" then (State.cooldownReadyAt.ParrySlow or 0) - nowServer else 0
 			local fuseAfter = if shown == "Burn" and b and b.fuseEndsAt then b.fuseEndsAt - nowServer - Config.Burn.FuseCost else nil
-			if fuseAfter and fuseAfter < Config.Burn.MinFuseAfter then
+			if slowLeft > 0.05 then
+				l.Text = ("PARRY [F]  MISSED %.1f"):format(slowLeft)
+				l.TextColor3 = Color3.fromRGB(255, 160, 50)
+			elseif fuseAfter and fuseAfter < Config.Burn.MinFuseAfter then
 				l.Text = "BURN [Q]  LOW FUSE"
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 			elseif left > 0.05 then

@@ -30,6 +30,8 @@ local Combat = {}
 
 -- Called when a wind-up starts (Bots uses it to react; set there to avoid a require cycle).
 Combat.onWindup = nil :: ((match: MatchContext, attacker: Combatant, aim: Vector3, now: number) -> ())?
+-- Called when `parrier` blocks `attacker`'s swing (Bots uses it to counter-attack).
+Combat.onParried = nil :: ((match: MatchContext, parrier: Combatant, attacker: Combatant, now: number) -> ())?
 
 local CC = Config.Combat
 
@@ -72,7 +74,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	attacker.swingDir = aim
 	attacker.swingResolveAt = now + CC.SwingWindup
 	-- The telegraph: everyone sees the wind-up start, so a defender can answer it.
-	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup })
+	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup, side = attacker.side })
 	if Combat.onWindup then
 		Combat.onWindup(match, attacker, aim, now)
 	end
@@ -106,10 +108,10 @@ local function gather(match: MatchContext, attacker: Combatant, now: number): ({
 	return targets, { attacker = attacker.id, targets = infos }
 end
 
--- Per-frame: cancel wind-ups that can no longer land, then resolve every due one together.
+-- Cancel wind-ups that can no longer land, then resolve every due one together.
 -- All outcomes are decided from one snapshot before any is applied (CombatRules.resolveSimultaneous),
 -- so same-frame trades don't depend on roster order.
-function Combat.step(match: MatchContext, now: number)
+local function resolveSwings(match: MatchContext, now: number)
 	local live = match:isLive()
 	local due: { Combatant } = {}
 	for _, c in match:combatants() do
@@ -158,12 +160,16 @@ function Combat.step(match: MatchContext, now: number)
 			if not refunded[parrier] then
 				refunded[parrier] = true
 				parrier.parryUntil = 0
+				parrier.parryPending = false -- blocked: no missed-parry slow
 				if CC.ParryRefundOnSuccess then
 					parrier.cooldowns:reset("Parry")
 					parrier:sendCooldown("Parry", now)
 				end
 			end
-			fx("parry", current, parrier.name)
+			fx("parry", current, { parrier = parrier.model, attacker = attacker.model, stun = CC.ParryStun })
+			if Combat.onParried then
+				Combat.onParried(match, parrier, attacker, now)
+			end
 		elseif result.outcome == "whiff" then
 			attacker.recoveryUntil = now + CC.WhiffRecovery
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
@@ -184,6 +190,29 @@ function Combat.step(match: MatchContext, now: number)
 	end
 end
 
+-- A parry window that closed without blocking anything: slow the parrier from the window end.
+-- Runs after swing resolution so a block landing on the window's last frame still counts.
+local function checkParryMisses(match: MatchContext, now: number)
+	for _, c in match:combatants() do
+		if not CombatRules.parryMissed(c.parryPending, c.parryUntil, now) then
+			continue
+		end
+		c.parryPending = false
+		c.parrySlowUntil = c.parryUntil + CC.ParryMissSlow
+		c:sendReadyAt("ParrySlow", c.parrySlowUntil)
+		local pos = c:position()
+		if pos then
+			fx("parryMiss", pos, { model = c.model, duration = CC.ParryMissSlow })
+		end
+	end
+end
+
+-- Per-frame (Heartbeat, via Match.update).
+function Combat.step(match: MatchContext, now: number)
+	resolveSwings(match, now)
+	checkParryMisses(match, now)
+end
+
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	if not canAct(match, c, now) then
 		return false
@@ -191,9 +220,11 @@ function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
 		return false
 	end
-	c.parryUntil = now + CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
+	local window = CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
+	c.parryUntil = now + window
+	c.parryPending = true -- cleared by a block; otherwise Combat.step applies the miss slow at the window end
 	c:sendCooldown("Parry", now)
-	fx("parryStart", (c.root :: BasePart).Position)
+	fx("parryStart", (c.root :: BasePart).Position, { model = c.model, window = window })
 	return true
 end
 

@@ -689,20 +689,12 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	if state ~= "Live" or c:isStunned(t) then
 		return 0
 	end
-	-- A committed swing slows you while it winds up, and more while recovering from a miss.
-	if c:isWindingUp() then
-		return Config.Movement.WalkSpeed * Config.Combat.WindupSpeedMultiplier
-	end
-	if c:isRecovering(t) then
-		return Config.Movement.WalkSpeed * Config.Combat.RecoverySpeedMultiplier
-	end
+	local base = Config.Movement.WalkSpeed
 	if self:carrier() == c then
-		if t < c.burnUntil then
-			return Config.Movement.WalkSpeed * Config.Burn.SpeedMultiplier
-		end
-		return Config.Movement.WalkSpeed * Config.Movement.CarrierSpeedMultiplier
+		base *= if t < c.burnUntil then Config.Burn.SpeedMultiplier else Config.Movement.CarrierSpeedMultiplier
 	end
-	return Config.Movement.WalkSpeed
+	-- Committed-action slows (wind-up, whiff recovery, missed parry): the lowest one applies, no stacking.
+	return base * CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
 end
 
 function Match.update(self: Match, dt: number)

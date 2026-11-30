@@ -148,29 +148,67 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	return s
 end
 
--- Wind-up telegraph: the swinger flashes red/white and a charge sound rises for `duration`, so
--- defenders can read the strike and parry or dash. Cleans itself up if the model vanishes.
-local telegraphs: { [Model]: { highlight: Highlight, endsAt: number } } = {}
+-- Effect states per model, drawn with ONE shared Highlight per model (Roblox renders only ~31
+-- Highlights at once). Highest-priority active state wins: telegraph > stun > miss > guard.
+type StateRec = { endsAt: number, extra: Instance?, spin: TextLabel? }
+type Entry = { highlight: Highlight, active: { [string]: StateRec } }
+local entries: { [Model]: Entry } = {}
+local PRIORITY = { "telegraph", "stun", "miss", "guard" }
 
-local function stopTelegraph(model: Model)
-	local t = telegraphs[model]
-	if t then
-		telegraphs[model] = nil
-		t.highlight:Destroy()
+local function destroyEntry(model: Model)
+	local e = entries[model]
+	if not e then
+		return
+	end
+	entries[model] = nil
+	for _, rec in e.active do
+		if rec.extra then
+			rec.extra:Destroy()
+		end
+	end
+	e.highlight:Destroy()
+end
+
+local function stopState(kind: string, model: Model)
+	local e = entries[model]
+	local rec = e and e.active[kind]
+	if not e or not rec then
+		return
+	end
+	e.active[kind] = nil
+	if rec.extra then
+		rec.extra:Destroy()
+	end
+	if next(e.active) == nil then
+		destroyEntry(model)
 	end
 end
 
+local function startState(kind: string, model: Model, duration: number): StateRec
+	stopState(kind, model)
+	local e = entries[model]
+	if not e then
+		local h = Instance.new("Highlight")
+		h.Name = "FxHighlight"
+		h.OutlineColor = Color3.new(1, 1, 1)
+		h.Parent = model
+		e = { highlight = h, active = {} }
+		entries[model] = e
+	end
+	local rec: StateRec = { endsAt = os.clock() + duration, extra = nil, spin = nil }
+	local entry = e :: Entry
+	entry.active[kind] = rec
+	return rec
+end
+
+local function stopAllStates(model: Model)
+	destroyEntry(model)
+end
+
+-- Wind-up telegraph: the swinger flashes red/white and a charge sound rises for `duration`, so
+-- defenders can read the strike and parry or dash.
 local function telegraph(model: Model, duration: number, pos: Vector3)
-	stopTelegraph(model)
-	local h = Instance.new("Highlight")
-	h.Name = "SwingTelegraph"
-	h.FillColor = Color3.fromRGB(255, 40, 30)
-	h.OutlineColor = Color3.new(1, 1, 1)
-	h.FillTransparency = 0.45
-	h.OutlineTransparency = 0
-	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	h.Parent = model
-	telegraphs[model] = { highlight = h, endsAt = os.clock() + duration }
+	startState("telegraph", model, duration)
 	local s = playSound("ParryRaise", pos, 0.6, 1.6)
 	if s then
 		-- Rises across the wind-up (the sound is cut by its own maxDuration).
@@ -180,16 +218,133 @@ local function telegraph(model: Model, duration: number, pos: Vector3)
 	end
 end
 
+local function stopTint(kind: string, model: Model)
+	stopState(kind, model)
+end
+
+-- Guard / stun / parry-miss status (the colour is chosen per kind in the update loop).
+local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean)
+	local rec = startState(kind, model, duration)
+	local head = model:FindFirstChild("Head")
+	if stars and head and head:IsA("BasePart") then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "StunStars"
+		gui.Size = UDim2.fromOffset(90, 40)
+		gui.StudsOffset = Vector3.new(0, 2.2, 0)
+		gui.AlwaysOnTop = true
+		gui.Adornee = head
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.GothamBlack
+		l.TextScaled = true
+		l.Text = "* * *"
+		l.TextColor3 = Color3.fromRGB(255, 230, 80)
+		l.TextStrokeTransparency = 0.3
+		l.Parent = gui
+		gui.Parent = head
+		rec.extra, rec.spin = gui, l
+	end
+end
+
+-- Brief white flash over the screen plus a small camera nudge, for your own successful parry.
+local flashGui: ScreenGui? = nil
+local flashFrame: Frame? = nil
+local function selfParryFeel()
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return
+	end
+	if not flashGui or not flashGui.Parent then
+		local g = Instance.new("ScreenGui")
+		g.Name = "ParryFlash"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = false
+		g.DisplayOrder = 50
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromScale(1, 1)
+		f.BackgroundColor3 = Color3.fromRGB(255, 240, 190)
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Parent = g
+		g.Parent = pg
+		flashGui, flashFrame = g, f
+	end
+	local f = flashFrame :: Frame
+	f.BackgroundTransparency = 0.6
+	TweenService:Create(f, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+	local character = Players.LocalPlayer.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.CameraOffset = Vector3.new(0, -0.5, 0.6)
+		TweenService:Create(hum, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CameraOffset = Vector3.zero }):Play()
+	end
+end
+
+local function ring(position: Vector3, color: Color3, toSize: number, duration: number)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0.1
+	p.Size = Vector3.new(0.3, 2, 2)
+	p.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	p.Parent = folder
+	TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.3, toSize, toSize),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, duration + 0.05)
+end
+
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
-	for model, t in telegraphs do
-		if not model.Parent or now >= t.endsAt then
-			stopTelegraph(model)
+	for model, e in entries do
+		if not model.Parent then
+			destroyEntry(model)
 			continue
 		end
-		local pulse = 0.5 + 0.5 * math.sin(now * 40)
-		t.highlight.FillColor = Color3.fromRGB(255, 40, 30):Lerp(Color3.new(1, 1, 1), pulse)
-		t.highlight.FillTransparency = 0.55 - 0.25 * pulse
+		for kind, rec in e.active do
+			if now >= rec.endsAt then
+				stopState(kind, model)
+			elseif rec.spin then
+				rec.spin.Rotation = (now * 360) % 360
+			end
+		end
+		if entries[model] ~= e then
+			continue
+		end
+		local top: string? = nil
+		for _, kind in PRIORITY do
+			if e.active[kind] then
+				top = kind
+				break
+			end
+		end
+		local h = e.highlight
+		h.DepthMode = if top == "telegraph" then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+		if top == "telegraph" then
+			local pulse = 0.5 + 0.5 * math.sin(now * 40)
+			h.FillColor = Color3.fromRGB(255, 40, 30):Lerp(Color3.new(1, 1, 1), pulse)
+			h.FillTransparency = 0.55 - 0.25 * pulse
+			h.OutlineTransparency = 0
+		elseif top == "stun" then
+			h.FillColor = Color3.fromRGB(255, 220, 40)
+			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
+			h.OutlineTransparency = 0.1
+		elseif top == "miss" then
+			h.FillColor = Color3.fromRGB(90, 105, 125)
+			h.FillTransparency = 0.5
+			h.OutlineTransparency = 0.1
+		elseif top == "guard" then
+			h.FillColor = Color3.fromRGB(90, 180, 255)
+			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
+			h.OutlineTransparency = 0.1
+		end
 	end
 end)
 
@@ -207,7 +362,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			end
 			SwingAnim.play(model)
 			local windup = if typeof(extra) == "table" and typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
-			if not mine then
+			local mySide = State.mySide()
+			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
+			if not mine and not friendly then
 				telegraph(model, windup, pos)
 			end
 		end
@@ -219,7 +376,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	eliminate = function(pos, extra)
 		local model = if typeof(extra) == "table" then extra.model else nil
 		if typeof(model) == "Instance" and model:IsA("Model") then
-			stopTelegraph(model)
+			stopAllStates(model)
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
 		burst(pos, Color3.fromRGB(255, 60, 40), 2, 12, 0.35)
@@ -233,14 +390,43 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
 		playSound("Dash", pos, 0.8, 0.35)
 	end,
-	parryStart = function(pos)
+	parryStart = function(pos, extra)
 		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
 		playSound("ParryRaise", pos)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else 0.3
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			startTint("guard", model, Color3.fromRGB(90, 180, 255), window, true, false)
+		end
 	end,
-	parry = function(pos)
-		burst(pos, Color3.fromRGB(120, 210, 255), 2, 14, 0.4)
-		floatingText(pos, "PARRY!", Color3.fromRGB(120, 210, 255))
-		playSound("Parry", pos)
+	parry = function(pos, extra)
+		burst(pos, Color3.fromRGB(255, 255, 255), 3, 16, 0.3)
+		burst(pos, Color3.fromRGB(255, 215, 90), 2, 22, 0.5)
+		ring(pos, Color3.fromRGB(255, 225, 120), 24, 0.45)
+		floatingText(pos, "PARRY!", Color3.fromRGB(255, 225, 120))
+		playSound("Parry", pos, 0.9, 1.6)
+		local info = if typeof(extra) == "table" then extra else {}
+		local parrier, attacker = info.parrier, info.attacker
+		if typeof(parrier) == "Instance" and parrier:IsA("Model") then
+			stopTint("guard", parrier) -- the block landed; the guard cue ends now
+		end
+		local stun = if typeof(info.stun) == "number" then info.stun else 0.65
+		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
+			startTint("stun", attacker, Color3.fromRGB(255, 220, 40), stun, true, true)
+		end
+		if typeof(parrier) == "Instance" and parrier == Players.LocalPlayer.Character then
+			selfParryFeel()
+		end
+	end,
+	parryMiss = function(pos, extra)
+		burst(pos, Color3.fromRGB(120, 120, 125), 2, 6, 0.4)
+		playSound("HammerHit", pos, 0.5, 0.3)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		local duration = if typeof(extra) == "table" and typeof(extra.duration) == "number" then extra.duration else 0.8
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopTint("guard", model)
+			startTint("miss", model, Color3.fromRGB(90, 105, 125), duration, false, false)
+		end
 	end,
 	dash = function(pos)
 		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)

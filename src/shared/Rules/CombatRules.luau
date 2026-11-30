@@ -88,6 +88,33 @@ function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome },
 	return outcomes, eliminated
 end
 
+-- A parry window that ended without blocking anything (pending is cleared by a successful block).
+function CombatRules.parryMissed(pending: boolean, parryUntil: number, now: number): boolean
+	return pending and now > parryUntil
+end
+
+export type PenaltyConfig = {
+	WindupSpeedMultiplier: number,
+	RecoverySpeedMultiplier: number,
+	ParryMissSpeedMultiplier: number,
+}
+
+-- Movement multiplier from committed-action penalties. They don't stack: the lowest single
+-- multiplier applies (1 when none do). The caller multiplies it into the base (walk/carrier) speed.
+function CombatRules.speedPenalty(windingUp: boolean, recovering: boolean, parrySlowed: boolean, cfg: PenaltyConfig): number
+	local m = 1
+	if windingUp then
+		m = math.min(m, cfg.WindupSpeedMultiplier)
+	end
+	if recovering then
+		m = math.min(m, cfg.RecoverySpeedMultiplier)
+	end
+	if parrySlowed then
+		m = math.min(m, cfg.ParryMissSpeedMultiplier)
+	end
+	return m
+end
+
 -- Extra parry window granted to compensate the defender's latency.
 function CombatRules.parryAllowance(ping: number, maxAllowance: number): number
 	return math.clamp(ping / 2, 0, maxAllowance)

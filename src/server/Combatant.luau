@@ -27,6 +27,8 @@ export type Combatant = typeof(setmetatable(
 		color: Color3,
 		cooldowns: CombatRules.Cooldowns,
 		parryUntil: number,
+		parryPending: boolean, -- a parry window is open and hasn't blocked anything yet
+		parrySlowUntil: number, -- missed-parry slow
 		stunnedUntil: number,
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
@@ -56,6 +58,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		color = color,
 		cooldowns = CombatRules.Cooldowns.new(),
 		parryUntil = 0,
+		parryPending = false,
+		parrySlowUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
 		swingResolveAt = 0,
@@ -189,6 +193,10 @@ function Combatant.isWindingUp(self: Combatant): boolean
 	return self.swingResolveAt > 0
 end
 
+function Combatant.isParrySlowed(self: Combatant, now: number): boolean
+	return now < self.parrySlowUntil
+end
+
 function Combatant.isRecovering(self: Combatant, now: number): boolean
 	return now < self.recoveryUntil
 end
@@ -206,6 +214,8 @@ end
 function Combatant.resetCombatState(self: Combatant)
 	self.stunnedUntil = 0
 	self.parryUntil = 0
+	self.parryPending = false
+	self.parrySlowUntil = 0
 	self.swingResolveAt = 0
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0

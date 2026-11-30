@@ -82,10 +82,18 @@ Config.Combat = {
 
 	ParryWindow = 0.25,
 	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
-	ParryCooldown = 3.0,
+	ParryCooldown = 2.0, -- counted from the press
 	ParryRefundOnSuccess = true, -- successful parry resets the parry cooldown (Blade Ball feel)
-	ParryStun = 1.0, -- stun applied to the attacker who got parried
-	ParryKnockback = 35,
+	-- Stun on the parried attacker. Kept under reaction (~0.2 s) + SwingWindup so a counter-swing
+	-- only lands if it's fast: an advantage, not a guaranteed kill (0.65 let any alert counter land).
+	ParryStun = 0.5,
+	-- A parry window that ends without blocking anything slows the parrier (from the window end),
+	-- so guessing has a cost. Doesn't stack with wind-up/recovery slows: the lowest multiplier applies.
+	ParryMissSlow = 0.8,
+	ParryMissSpeedMultiplier = 0.7,
+	-- Small bounce for feedback. At 35 the attacker flew ~7 studs, out of reach, so a parry never
+	-- led to a counter (0 of 6 in bot tests); at 10 (~2 studs) about 30% of parries were countered.
+	ParryKnockback = 10,
 
 	DashCooldown = 4.0,
 	DashSpeed = 70,
@@ -121,6 +129,11 @@ Config.Bots = {
 	ParryChance = 0.6,
 	DodgeChance = 0.5,
 	DefendRangeMargin = 2,
+	-- Testing knob: each think tick with an enemy within Combat.SwingRange + DefendRangeMargin and
+	-- parry ready, parry blindly with this chance (0 = never).
+	ParrySpamChance = 0,
+	-- After its parry blocks a swing, a bot counter-swings at the attacker (after ReactionTime) with this chance.
+	CounterChance = 0.8,
 	SwingRange = 6.5, -- attack: swing at an enemy this close...
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BurnRange = 10, -- a carrying bot burns when an enemy is this close

@@ -20,6 +20,9 @@ type Brain = {
 	burnReactAt: number?,
 	-- Wind-ups aimed at us, each answered at its own reaction time if that same swing is still coming.
 	reactions: { Reaction },
+	-- After a successful parry: swing back at this attacker at counterAt.
+	counterAt: number?,
+	counterTarget: Combatant?,
 }
 
 type Reaction = { at: number, attacker: Combatant, swingAt: number }
@@ -88,6 +91,7 @@ function Bots.respawn(c: Combatant, folder: Folder)
 	if brain then
 		brain.targetId = nil
 		brain.reactions = {}
+		brain.counterAt, brain.counterTarget = nil, nil
 	end
 end
 
@@ -162,7 +166,8 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 	end
 end
 
--- The nearest enemy in swing range that's stunned (parried) or recovering from a whiff: punish it.
+-- The nearest enemy in swing range that's visibly punishable (stunned after a parry, recovering
+-- from a whiff, or slowed by a missed parry). Others are handled by the normal targeting below.
 local function punishTarget(match: any, c: Combatant, from: Vector3, t: number): Combatant?
 	local best: Combatant? = nil
 	local bestDist = Config.Bots.SwingRange
@@ -170,7 +175,7 @@ local function punishTarget(match: any, c: Combatant, from: Vector3, t: number):
 		if other == c or not match:isEnemy(c, other) or other:isInvulnerable(t) then
 			continue
 		end
-		if not (other:isStunned(t) or other:isRecovering(t)) then
+		if not (other:isStunned(t) or other:isRecovering(t) or other:isParrySlowed(t)) then
 			continue
 		end
 		local p = other:position()
@@ -237,11 +242,53 @@ local function defend(match: any, c: Combatant, brain: Brain, t: number)
 			i += 1
 			continue
 		end
-		table.remove(list, i)
 		-- Skip a swing that already resolved or was cancelled (a new one has a new resolve time).
-		if r.attacker.swingResolveAt == r.swingAt then
+		if r.attacker.swingResolveAt ~= r.swingAt then
+			table.remove(list, i)
+		elseif c:isStunned(t) then
+			-- Like a human mashing the key: try again the moment the stun ends.
+			r.at = c.stunnedUntil
+			i += 1
+		else
+			table.remove(list, i)
 			react(match, c, r.attacker, t)
 		end
+	end
+end
+
+-- A bot's parry blocked a swing: like a human, counter straight away instead of waiting for a think tick.
+Combat.onParried = function(_match: any, parrier: Combatant, attacker: Combatant, t: number)
+	local brain = brains[parrier]
+	if parrier.player or not brain or rng:NextNumber() >= Config.Bots.CounterChance then
+		return
+	end
+	local r = Config.Bots.ReactionTime
+	brain.counterAt = t + rng:NextNumber(r[1], r[2])
+	brain.counterTarget = attacker
+end
+
+-- Fire a due counter-swing at the attacker's current position. Combat.swing refuses it if the bot
+-- can't act (winding up, recovering, carrying, stunned); then it's simply skipped.
+local function counterAttack(match: any, c: Combatant, brain: Brain, t: number)
+	local at, target = brain.counterAt, brain.counterTarget
+	if not at or t < at then
+		return
+	end
+	brain.counterAt, brain.counterTarget = nil, nil
+	local pos, tpos = c:position(), target and target:position()
+	if target and target:isValid() and pos and tpos then
+		Combat.swing(match, c, tpos - pos, t)
+	end
+end
+
+-- Testing knob: blind parry spam when an enemy is close and parry is ready.
+local function maybeSpamParry(match: any, c: Combatant, enemyDist: number, t: number)
+	local chance = Config.Bots.ParrySpamChance
+	if chance <= 0 or enemyDist > Config.Combat.SwingRange + Config.Bots.DefendRangeMargin then
+		return
+	end
+	if c.cooldowns:ready("Parry", t) and rng:NextNumber() < chance then
+		Combat.parry(match, c, t)
 	end
 end
 
@@ -272,6 +319,7 @@ function Bots.think(match: any, t: number)
 			continue
 		end
 		defend(match, c, brain, t)
+		counterAttack(match, c, brain, t)
 		if t < brain.nextThink then
 			continue
 		end
@@ -290,6 +338,7 @@ function Bots.think(match: any, t: number)
 		local carrier = match:carrier()
 		local enemy, enemyDist = nearestEnemy(match, c, pos)
 		local prey = if carrier ~= c then punishTarget(match, c, pos, t) else nil
+		maybeSpamParry(match, c, enemyDist, t)
 
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.
