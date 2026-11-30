@@ -22,6 +22,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.
 - Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
 
+## Observations for the next decision
+
+- Pace with lethal combat (bot-only matches): 2 Teams 26-101 s of live play to 3 goals, FFA ~40 s, 4 Teams ~85 s, all well under the 3:00 clock. If rounds feel too short with people, raise `Config.Match.GoalsToWin` rather than slowing combat.
+- Parry and kill numbers were tuned against bots (perfect information, fixed reaction times); see `docs/systems/combat.md` for the data and the reasoning behind each value.
+
 ## Next steps
 
 No feature is queued. Candidate work, only when the user asks:
