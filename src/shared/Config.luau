@@ -150,8 +150,11 @@ Config.Bots = {
 }
 
 Config.Camera = {
-	ShiftLockByDefault = true, -- Shift toggles it; touch-only devices never use it
-	ShoulderOffset = Vector3.new(1.75, 0, 0), -- same over-the-shoulder offset as Roblox's own shift lock
+	-- Over-the-shoulder camera, always on (no toggle): the character faces where the camera looks
+	-- and the mouse is locked to the screen centre. Touch-only devices keep the default camera.
+	ShoulderOffset = Vector3.new(2.25, 0.75, 0), -- right and up from the character, so it sits left of the crosshair
+	Distance = 10, -- fixed zoom in studs (Roblox's default is 12.5); scroll zoom is disabled
+	FieldOfView = 70, -- vertical degrees
 }
 
 Config.Swing = {

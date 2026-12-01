@@ -19,7 +19,7 @@
 ## Conventions
 
 - ScreenGuis: `ResetOnSpawn = false`, `IgnoreGuiInset = false` (ChatClear's maths assumes it).
-- Shift lock is custom (`CameraController`) and steps aside while `State.voteOpen` is true, so the mouse is free to vote.
+- Camera (`CameraController`): over-the-shoulder, always on, no Shift toggle. `Config.Camera` sets the shoulder offset (2.25 right, 0.75 up), a fixed 10-stud zoom (scroll zoom off) and FOV 70. The character faces the camera direction. It steps aside while `State.voteOpen` is true, so the mouse is free to vote. Touch-only devices keep the default camera at the same zoom. Camera kicks use `CameraController.kick`, which adds to the shoulder offset.
 - Check UI at Studio's narrow viewport (about 800-970 px wide) and at 1920 px; at narrow widths both top blocks scale to about 60%.
 
 ## Untested

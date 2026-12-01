@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Palette = Config.Palette
+local CameraController = require(script.Parent.CameraController)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 
@@ -278,12 +279,7 @@ local function selfParryFeel()
 	local f = flashFrame :: Frame
 	f.BackgroundTransparency = 0.6
 	TweenService:Create(f, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-	local character = Players.LocalPlayer.Character
-	local hum = character and character:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.CameraOffset = Vector3.new(0, -0.5, 0.6)
-		TweenService:Create(hum, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CameraOffset = Vector3.zero }):Play()
-	end
+	CameraController.kick(Vector3.new(0, -0.5, 0.6), 0.2)
 end
 
 local function ring(position: Vector3, color: Color3, toSize: number, duration: number)

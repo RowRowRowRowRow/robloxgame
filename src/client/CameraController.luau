@@ -1,10 +1,10 @@
 --!strict
--- Shift lock on by default: the mouse is locked to the screen centre, the character always faces
--- where the camera looks (so swings go where you aim), and the camera sits over the right shoulder.
--- Shift toggles it. Touch-only devices keep the default camera, because there the character's
--- facing is the aim (see Input.aimDirection).
+-- Over-the-shoulder camera, always on: the mouse is locked to the screen centre, the character
+-- always faces where the camera looks (so swings go where you aim), and the camera sits over the
+-- right shoulder at a fixed zoom and field of view. There is no toggle. Touch-only devices keep the
+-- default camera (still at the fixed zoom), because there the character's facing is the aim
+-- (see Input.aimDirection).
 
-local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +20,17 @@ local player = Players.LocalPlayer
 
 local CameraController = {}
 
-local wanted = Config.Camera.ShiftLockByDefault
+-- A short camera kick (e.g. on a parry), added on top of the shoulder offset and eased out.
+local kickOffset, kickStart, kickDuration = Vector3.zero, 0, 0
+
+local function currentKick(): Vector3
+	local t = (os.clock() - kickStart) / math.max(kickDuration, 1e-3)
+	if t >= 1 then
+		return Vector3.zero
+	end
+	return kickOffset * (1 - t) * (1 - t)
+end
+
 local applied = false -- whether the lock is currently applied to the character/mouse
 
 local function supported(): boolean
@@ -38,13 +48,26 @@ local function release(humanoid: Humanoid?)
 	end
 end
 
+-- Fixed zoom and field of view, re-applied in case anything else changes them.
+local function applyZoomAndFov(camera: Camera?)
+	local d = Config.Camera.Distance
+	if player.CameraMaxZoomDistance ~= d or player.CameraMinZoomDistance ~= d then
+		player.CameraMaxZoomDistance = math.max(d, player.CameraMinZoomDistance)
+		player.CameraMinZoomDistance = d
+		player.CameraMaxZoomDistance = d
+	end
+	if camera and camera.FieldOfView ~= Config.Camera.FieldOfView then
+		camera.FieldOfView = Config.Camera.FieldOfView
+	end
+end
+
 local function update()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = Workspace.CurrentCamera
-	local active = wanted
-		and supported()
+	applyZoomAndFov(camera)
+	local active = supported()
 		and humanoid ~= nil
 		and root ~= nil
 		and camera ~= nil
@@ -54,13 +77,16 @@ local function update()
 		and UserInputService:GetFocusedTextBox() == nil
 	if not active then
 		release(humanoid)
+		if humanoid and os.clock() - kickStart < kickDuration + 0.1 then
+			humanoid.CameraOffset = currentKick()
+		end
 		return
 	end
 	local h, r, cam = humanoid :: Humanoid, root :: BasePart, camera :: Camera
 	-- Re-applied every frame: the default camera scripts reset MouseBehavior, and a respawn brings a new humanoid.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	h.AutoRotate = false
-	h.CameraOffset = Config.Camera.ShoulderOffset
+	h.CameraOffset = Config.Camera.ShoulderOffset + currentKick()
 	local look = cam.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 1e-3 then
@@ -70,11 +96,9 @@ local function update()
 	applied = true
 end
 
-local function onToggle(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-	if inputState == Enum.UserInputState.Begin then
-		wanted = not wanted
-	end
-	return Enum.ContextActionResult.Pass
+-- Nudge the camera by `offset` (character space), easing back over `duration` seconds.
+function CameraController.kick(offset: Vector3, duration: number)
+	kickOffset, kickStart, kickDuration = offset, os.clock(), duration
 end
 
 function CameraController.isShiftLocked(): boolean
@@ -83,8 +107,7 @@ end
 
 function CameraController.start()
 	-- Run right after the default camera has moved this frame.
-	RunService:BindToRenderStep("BR_ShiftLock", Enum.RenderPriority.Camera.Value + 1, update)
-	ContextActionService:BindAction("BR_ToggleShiftLock", onToggle, false, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
+	RunService:BindToRenderStep("BR_ShoulderCam", Enum.RenderPriority.Camera.Value + 1, update)
 end
 
 return CameraController

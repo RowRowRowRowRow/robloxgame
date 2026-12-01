@@ -36,7 +36,7 @@ Details: `docs/architecture/overview.md` (dependencies, server frame, remotes an
 - Characters use the avatar joint upgrade: joints are `AnimationConstraint`s, and `C0` is read-only. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`, layered over the Animator's pose.
 - Your own swing animates on input (prediction); the server echo is skipped.
 - `ChatClear` shrinks the chat window a little at start and, through `ChatClear.place`, keeps top-centre UI (the vote panel, the HUD's score/timer/hint block) centred but scaled down to clear the chat. Use it for any new top-of-screen UI.
-- Shift lock is a custom `CameraController` (Roblox's own option is disabled in `default.project.json`) that steps aside while `State.voteOpen` is true.
+- The camera is a custom over-the-shoulder `CameraController`, always on with fixed zoom and FOV (`Config.Camera`; Roblox's own shift lock is disabled in `default.project.json`). It steps aside while `State.voteOpen` is true. Camera shakes go through `CameraController.kick`, not `Humanoid.CameraOffset`.
 
 ## Studio playtesting (Roblox Studio MCP)
 

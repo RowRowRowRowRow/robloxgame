@@ -10,7 +10,7 @@ Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `mai
 
 ## Done in M0
 
-Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that eliminate, parry stun with a costly missed parry, whiff recovery, dash i-frames, spawn protection, enemy-only telegraphs), bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, shift lock, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Fuse Burn (carrier ability: spend fuse to sprint).
+Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that eliminate, parry stun with a costly missed parry, whiff recovery, dash i-frames, spawn protection, enemy-only telegraphs), bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, always-on over-the-shoulder camera, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Fuse Burn (carrier ability: spend fuse to sprint).
 
 ## Known issues and untested areas
 

@@ -58,7 +58,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Swing | Left click (aims at camera direction) | R2 | SWING button |
 | Parry | F | L2 | PARRY button |
 | Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
-| Toggle shift lock (on by default) | Shift | n/a | n/a |
+| Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |
 
 ### Not in M0 (by design)
 
@@ -164,7 +164,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   KnockbackClient.luau applies server-ordered knockback to your own character
   Fx.luau              grey-box effects + bomb fuse billboard
   Hud.luau             HUD
-  CameraController.luau shift lock on by default (Shift toggles)
+  CameraController.luau over-the-shoulder camera, always on (fixed zoom and FOV)
   SwingAnim.luau       procedural hammer swing (no animation assets)
   VoteUi.luau          lobby vote panel at the top of the screen
 tests/run.luau         Lune test runner
