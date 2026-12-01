@@ -6,6 +6,7 @@ local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
 local VoteRules = require("../src/shared/Rules/VoteRules")
 local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
+local MovementRules = require("../src/shared/Rules/MovementRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -613,6 +614,124 @@ end)
 
 test("decided: solo player voting ends it at once", function()
 	eq(VoteRules.decided({ FFA = 0, Team2 = 0, Team4 = 1 }, MODES, 0, nil), true)
+end)
+
+----------------------------------------------------------------------------
+suite("MovementRules")
+
+-- Mirrors Config.Skid (Config needs Roblox APIs, so the tests carry their own copy).
+local SKID = {
+	MinEntrySpeed = 12,
+	Boost = 8,
+	MaxSpeed = 38,
+	CarrierMaxSpeed = 26,
+	Friction = 12,
+	EndSpeed = 13,
+	MaxDuration = 1.5,
+	TurnRate = math.rad(110),
+	CarrierTurnRate = math.rad(70),
+	TurnSpeedLoss = 0.3,
+}
+local WALK = 18
+local FWD = { X = 0, Z = -1 }
+
+local function angleOf(d: { X: number, Z: number }): number
+	return math.atan2(d.X, -d.Z)
+end
+
+test("entry is refused below the minimum speed", function()
+	local speed, boosted = MovementRules.skidEntry(11.9, true, false, SKID)
+	eq(speed, nil)
+	eq(boosted, false)
+	eq(MovementRules.skidEntry(12, false, false, SKID), 12)
+end)
+
+test("the boost is applied only when ready", function()
+	local withBoost, used = MovementRules.skidEntry(WALK, true, false, SKID)
+	eq(withBoost, 26)
+	eq(used, true)
+	local without, usedNo = MovementRules.skidEntry(WALK, false, false, SKID)
+	eq(without, WALK)
+	eq(usedNo, false)
+end)
+
+test("entry speed is capped, lower for the carrier", function()
+	eq(MovementRules.skidEntry(70, true, false, SKID), 38) -- out of a dash
+	eq(MovementRules.skidEntry(70, true, true, SKID), 26)
+	eq(MovementRules.skidEntry(24, true, true, SKID), 26)
+end)
+
+test("step clamps speed to the cap", function()
+	eq((MovementRules.skidStep(90, FWD, nil, 0.001, false, SKID)), 38)
+	eq((MovementRules.skidStep(90, FWD, nil, 0.001, true, SKID)), 26)
+end)
+
+test("friction bleeds speed and a straight skid keeps its direction", function()
+	local speed, dir = MovementRules.skidStep(30, FWD, nil, 0.5, false, SKID)
+	near(speed, 24)
+	near(dir.X, 0)
+	near(dir.Z, -1)
+	eq((MovementRules.skidStep(1, FWD, nil, 1, false, SKID)), 0) -- never negative
+end)
+
+test("the turn is limited by the turn rate", function()
+	local _, dir = MovementRules.skidStep(30, FWD, { X = 1, Z = 0 }, 0.1, false, SKID)
+	near(angleOf(dir), math.rad(11), 1e-6)
+	local _, small = MovementRules.skidStep(30, FWD, { X = math.sin(0.05), Z = -math.cos(0.05) }, 0.1, false, SKID)
+	near(angleOf(small), 0.05, 1e-6) -- a small turn reaches the target exactly
+	local _, left = MovementRules.skidStep(30, FWD, { X = -1, Z = 0 }, 0.1, false, SKID)
+	near(angleOf(left), -math.rad(11), 1e-6)
+end)
+
+test("the carrier turns slower", function()
+	local want = { X = 1, Z = 0 }
+	local _, normal = MovementRules.skidStep(20, FWD, want, 0.1, false, SKID)
+	local _, carrier = MovementRules.skidStep(20, FWD, want, 0.1, true, SKID)
+	near(angleOf(carrier), math.rad(7), 1e-6)
+	eq(angleOf(carrier) < angleOf(normal), true)
+end)
+
+test("turning costs speed", function()
+	local straight = MovementRules.skidStep(30, FWD, nil, 0.1, false, SKID)
+	local turning = MovementRules.skidStep(30, FWD, { X = 1, Z = 0 }, 0.1, false, SKID)
+	eq(turning < straight, true)
+	near(turning, 28.8 * (1 - 0.3 * math.rad(11) / (math.pi / 2)), 1e-6)
+end)
+
+test("skidOver by speed and by duration", function()
+	eq(MovementRules.skidOver(12.9, 0.1, SKID), true)
+	eq(MovementRules.skidOver(13, 0.1, SKID), false)
+	eq(MovementRules.skidOver(30, 1.49, SKID), false)
+	eq(MovementRules.skidOver(30, 1.5, SKID), true)
+end)
+
+-- Runs a straight skid at 60 fps; returns distance covered and time taken.
+local function simulate(entry: number): (number, number)
+	local dt = 1 / 60
+	local speed, dir, elapsed, dist = entry, FWD, 0, 0
+	while not MovementRules.skidOver(speed, elapsed, SKID) do
+		speed, dir = MovementRules.skidStep(speed, dir, nil, dt, false, SKID)
+		dist += speed * dt
+		elapsed += dt
+	end
+	return dist, elapsed
+end
+
+test("a boosted skid from walk speed goes only slightly further than walking", function()
+	local entry = MovementRules.skidEntry(WALK, true, false, SKID) :: number
+	local dist, elapsed = simulate(entry)
+	local walked = WALK * elapsed
+	eq(dist > walked, true)
+	eq(dist < walked * 1.2, true)
+end)
+
+test("spam-skidding without the boost can't beat walking", function()
+	-- Skid whenever the cooldown allows; walk in between.
+	local entry = MovementRules.skidEntry(WALK, false, false, SKID) :: number
+	local dist, elapsed = simulate(entry)
+	local cooldown = 0.35
+	local average = (dist + WALK * cooldown) / (elapsed + cooldown)
+	eq(average <= WALK, true)
 end)
 
 ----------------------------------------------------------------------------

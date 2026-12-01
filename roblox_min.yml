@@ -20,6 +20,7 @@ globals:
   BrickColor: {any: true}
   ColorSequence: {any: true}
   NumberSequence: {any: true}
+  NumberRange: {any: true}
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}

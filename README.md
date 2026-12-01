@@ -35,6 +35,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - **Missed parry:** if your window ends without blocking anything, you're slowed to 70% for 0.8 s (you turn grey-blue for everyone) and the 2 s cooldown runs. Spamming parry leaves you open.
   - Only enemy wind-ups flash; teammates' don't.
   - **Dash:** a 4 s cooldown burst in your move direction, invulnerable for its first 0.23 s.
+  - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. You can't parry while skidding, and swinging or dashing ends it.
 - **Match**
   - 3-second countdown.
   - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
@@ -58,6 +59,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Swing | Left click (aims at camera direction) | R2 | SWING button |
 | Parry | F | L2 | PARRY button |
 | Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
+| Skid (hold) | Ctrl / C | B | SKID button |
 | Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |
 
 ### Not in M0 (by design)
@@ -179,6 +181,8 @@ All are defined in `Net.luau`.
 | Client → server | `Combat_Swing` | `(lookDir)` |
 | Client → server | `Combat_Parry` | `()` |
 | Client → server | `Combat_Dash` | `(moveDir)` |
+| Client → server | `Move_Skid` | `(active: boolean)` |
+| Server → client | `Move_SkidEnd` | `()` |
 | Client → server | `Lobby_Vote` | `(mode)` |
 | Server → client | `Match_State` | snapshot |
 | Server → client | `Bomb_State` | bomb state |

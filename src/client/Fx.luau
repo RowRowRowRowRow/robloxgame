@@ -349,6 +349,47 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Skid sparks: one emitter per skidding model, parented to its root so it's gone with the model.
+local skidSparks: { [Model]: Attachment } = {}
+
+local function stopSkidSparks(model: Model)
+	local a = skidSparks[model]
+	if a then
+		skidSparks[model] = nil
+		a:Destroy()
+	end
+end
+
+local function startSkidSparks(model: Model, pos: Vector3)
+	stopSkidSparks(model)
+	local r = model:FindFirstChild("HumanoidRootPart")
+	if not r or not r:IsA("BasePart") then
+		return
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "SkidSparksAttachment"
+	a.Position = Vector3.new(0, -2.6, 0.4) -- around the feet, just behind
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "SkidSparks"
+	e.Color = ColorSequence.new(Palette.WarmWhite, Palette.CoreGold)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new(0.35, 0)
+	e.Transparency = NumberSequence.new(0, 1)
+	e.Lifetime = NumberRange.new(0.2, 0.45)
+	e.Rate = 70
+	e.Speed = NumberRange.new(8, 16)
+	e.SpreadAngle = Vector2.new(35, 35)
+	e.EmissionDirection = Enum.NormalId.Back
+	e.Acceleration = Vector3.new(0, -35, 0)
+	e.Parent = a
+	a.Parent = r
+	skidSparks[model] = a
+	-- Cap in case the stop cue is lost.
+	Debris:AddItem(a, Config.Skid.MaxDuration + 0.5)
+	-- Reuses the Dash whoosh, lower and quiet, as the scrape (no dedicated sound in Config).
+	playSound("Dash", pos, 0.55, 0.5)
+end
+
 -- Fuse Burn fires still burning; put out early when the burn ends (drop, goal, explosion).
 local burnFires: { [Instance]: boolean } = {}
 
@@ -388,6 +429,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local model = if typeof(extra) == "table" then extra.model else nil
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopAllStates(model)
+			stopSkidSparks(model)
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
 		if typeof(extra) == "table" then
@@ -475,6 +517,17 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		-- Destroy is safe if the model (and these with it) is already gone.
 		Debris:AddItem(fire, duration)
 		burnFires[fire] = true
+	end,
+	skid = function(pos, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) ~= "Instance" or not model:IsA("Model") then
+			return
+		end
+		if extra.active then
+			startSkidSparks(model, pos)
+		else
+			stopSkidSparks(model)
+		end
 	end,
 	pickup = function(pos, color)
 		burst(pos, if typeof(color) == "Color3" then color else Palette.WarmWhite, 2, 6, 0.3)

@@ -11,6 +11,7 @@ Net.ClientToServer = {
 	"Combat_Swing", -- ()
 	"Combat_Parry", -- ()
 	"Combat_Dash", -- (moveDir: Vector3)
+	"Move_Skid", -- (active: boolean) start or release the skid
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 }
 
@@ -20,6 +21,7 @@ Net.ServerToClient = {
 	"Bomb_State", -- ({ state, carrierName, fuseEndsAt, fuseRemaining })
 	"Knockback", -- (velocity: Vector3, duration: number) sent only to the affected player
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
+	"Move_SkidEnd", -- () the server ended or refused your skid; stop the predicted one
 	"Notify", -- (text: string)
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning

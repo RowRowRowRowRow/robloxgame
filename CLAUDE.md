@@ -30,7 +30,7 @@ Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerS
 - **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). A combatant's `side` is its team name, or its own id in FFA.
 - **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects or built-in `rbxasset://` sounds, played through `Fx`.
 
-Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.
+Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, movement, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.
 
 **Client gotchas:**
 - Characters use the avatar joint upgrade: joints are `AnimationConstraint`s, and `C0` is read-only. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`, layered over the Animator's pose.

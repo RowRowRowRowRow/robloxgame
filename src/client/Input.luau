@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local SkidClient = require(script.Parent.SkidClient)
 local SwingAnim = require(script.Parent.SwingAnim)
 
 local SwingRemote = Net.event("Combat_Swing")
@@ -73,6 +74,7 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if locked() then
 		return Enum.ContextActionResult.Sink
 	end
+	SkidClient.stop(true) -- a swing ends the skid first: normal wind-up speed, no lunge
 	local dir = aimDirection()
 	if dir then
 		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
@@ -93,10 +95,27 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() then
+	if locked() or SkidClient.isSkidding() then
 		return Enum.ContextActionResult.Sink
 	end
 	ParryRemote:FireServer()
+	return Enum.ContextActionResult.Sink
+end
+
+-- Hold to skid: starts on press (if the local checks pass), ends on release.
+local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	if inputState ~= Enum.UserInputState.Begin then
+		SkidClient.stop(true) -- release or cancel; no-op when not skidding
+		return Enum.ContextActionResult.Pass
+	end
+	if not State.inMatch() then
+		return Enum.ContextActionResult.Pass
+	end
+	local m = State.match
+	if locked() or not m or m.state ~= "Live" then
+		return Enum.ContextActionResult.Sink
+	end
+	SkidClient.begin() -- checks speed and cooldown, tells the server
 	return Enum.ContextActionResult.Sink
 end
 
@@ -107,6 +126,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	if locked() then
 		return Enum.ContextActionResult.Sink
 	end
+	SkidClient.stop(true) -- a dash ends the skid
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
@@ -118,10 +138,12 @@ function Input.start()
 	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
 	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
 	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction("BR_Skid", onSkid, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
 
 	ContextActionService:SetTitle("BR_Swing", "SWING")
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
 	ContextActionService:SetTitle("BR_Dash", "DASH")
+	ContextActionService:SetTitle("BR_Skid", "SKID")
 	-- Carriers can't dash; the same key burns fuse for a sprint (the server decides which).
 	local carrying = false
 	State.changed.Event:Connect(function(kind: string)
@@ -138,6 +160,7 @@ function Input.start()
 	ContextActionService:SetPosition("BR_Swing", UDim2.new(1, -95, 1, -170))
 	ContextActionService:SetPosition("BR_Parry", UDim2.new(1, -170, 1, -100))
 	ContextActionService:SetPosition("BR_Dash", UDim2.new(1, -175, 1, -190))
+	ContextActionService:SetPosition("BR_Skid", UDim2.new(1, -250, 1, -165)) -- left of PARRY, below-left of DASH
 end
 
 return Input

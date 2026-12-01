@@ -18,7 +18,7 @@ local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -28,6 +28,7 @@ export type MatchContext = {
 	carrier: (self: any) -> Combatant?,
 	dropBomb: (self: any, now: number) -> (),
 	eliminate: (self: any, c: Combatant, now: number, cause: string, distance: number?, by: Combatant?) -> (),
+	endSkid: (self: any, c: Combatant, now: number, notify: boolean) -> (),
 }
 
 local Combat = {}
@@ -75,6 +76,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		return false
 	end
 	attacker:sendCooldown("Swing", now)
+	match:endSkid(attacker, now, true) -- back to wind-up speed, no lunge from the skid
 	attacker:unprotect() -- attacking ends spawn protection
 
 	local root = attacker.root :: BasePart
@@ -230,7 +232,7 @@ function Combat.step(match: MatchContext, now: number)
 end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
-	if not canAct(match, c, now) then
+	if not canAct(match, c, now) or c:isSkidding(now) then
 		return false
 	end
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
@@ -255,6 +257,7 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 		return false
 	end
 	c:sendCooldown("Dash", now)
+	match:endSkid(c, now, true) -- the dash takes over from the skid
 	c.dashInvulnUntil = now + CC.DashInvulnerability
 	local root = c.root :: BasePart
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)

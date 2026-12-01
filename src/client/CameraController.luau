@@ -31,6 +31,9 @@ local function currentKick(): Vector3
 	return kickOffset * (1 - t) * (1 - t)
 end
 
+-- Extra field of view in degrees (e.g. while skidding), eased towards its target each frame.
+local fovPush, fovPushTarget, lastFovTick = 0, 0, os.clock()
+
 local applied = false -- whether the lock is currently applied to the character/mouse
 
 local function supported(): boolean
@@ -56,8 +59,13 @@ local function applyZoomAndFov(camera: Camera?)
 		player.CameraMinZoomDistance = d
 		player.CameraMaxZoomDistance = d
 	end
-	if camera and camera.FieldOfView ~= Config.Camera.FieldOfView then
-		camera.FieldOfView = Config.Camera.FieldOfView
+	-- Ease the push towards its target (exponential, so it never overshoots).
+	local now = os.clock()
+	fovPush += (fovPushTarget - fovPush) * (1 - math.exp(-8 * math.min(now - lastFovTick, 0.1)))
+	lastFovTick = now
+	local fov = Config.Camera.FieldOfView + fovPush
+	if camera and math.abs(camera.FieldOfView - fov) > 1e-3 then
+		camera.FieldOfView = fov
 	end
 end
 
@@ -99,6 +107,11 @@ end
 -- Nudge the camera by `offset` (character space), easing back over `duration` seconds.
 function CameraController.kick(offset: Vector3, duration: number)
 	kickOffset, kickStart, kickDuration = offset, os.clock(), duration
+end
+
+-- Widen the field of view by `amount` degrees (0 to ease back to normal).
+function CameraController.setFovPush(amount: number)
+	fovPushTarget = math.clamp(amount, 0, 8)
 end
 
 function CameraController.isShiftLocked(): boolean

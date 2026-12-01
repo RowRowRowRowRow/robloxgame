@@ -105,6 +105,25 @@ Config.Combat = {
 	KnockbackDuration = 0.2,
 }
 
+-- The Skid: hold a key while moving to slide, keeping (and with a boost, raising) speed while friction
+-- bleeds it off. Simulated by the owning client with Rules/MovementRules; the server gates start and end.
+Config.Skid = {
+	MinEntrySpeed = 12, -- studs/s of horizontal speed needed to start
+	Boost = 8, -- studs/s added at the start, if SkidBoost is ready
+	BoostCooldown = 2.0, -- so spamming skid can't beat walking speed
+	MaxSpeed = 38,
+	CarrierMaxSpeed = 26, -- well under AntiCheat.CarrierMaxSpeed
+	Friction = 12, -- studs/s per second
+	EndSpeed = 13,
+	MaxDuration = 1.5,
+	TurnRate = math.rad(110), -- radians/s
+	CarrierTurnRate = math.rad(70),
+	TurnSpeedLoss = 0.3, -- fraction of speed lost per 90 degrees turned
+	Cooldown = 0.35, -- after a skid ends
+	CarrierCanSkid = true,
+	ServerGrace = 0.25, -- the server's own expiry runs this long past MaxDuration, to absorb latency
+}
+
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
 	-- The carrier can't dash, so its cap is far lower (legit max ~26 with Fuse Burn); above it the bomb drops.
@@ -124,6 +143,7 @@ Config.RateLimit = {
 	Combat_Swing = 6,
 	Combat_Parry = 4,
 	Combat_Dash = 3,
+	Move_Skid = 8, -- press and release both count
 	Lobby_Vote = 4,
 	Default = 10,
 }

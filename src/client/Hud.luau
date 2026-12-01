@@ -316,20 +316,20 @@ function Hud.start()
 	-- Cooldowns (bottom-left, clear of the touch buttons).
 	local cdFrame = Instance.new("Frame")
 	cdFrame.Name = "Cooldowns"
-	cdFrame.Position = UDim2.new(0, 12, 1, -140)
-	cdFrame.Size = UDim2.fromOffset(200, 90)
+	cdFrame.Position = UDim2.new(0, 12, 1, -166)
+	cdFrame.Size = UDim2.fromOffset(200, 116)
 	cdFrame.BackgroundTransparency = 1
 	cdFrame.Parent = gui
 	local cdList = Instance.new("UIListLayout")
 	cdList.Parent = cdFrame
 	local cdLabels: { [string]: TextLabel } = {}
-	for i, action in { "Swing", "Parry", "Dash" } do
+	for i, action in { "Swing", "Parry", "Dash", "Skid" } do
 		local l = label(cdFrame, action, UDim2.fromOffset(200, 26), UDim2.new(), 20)
 		l.LayoutOrder = i
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		cdLabels[action] = l
 	end
-	local keys = { Swing = "Click", Parry = "F", Dash = "Q" }
+	local keys = { Swing = "Click", Parry = "F", Dash = "Q", Skid = "Ctrl" }
 
 	local scoreChips: { Frame } = {}
 	local lastMessage: string? = nil

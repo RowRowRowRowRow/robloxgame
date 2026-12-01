@@ -25,6 +25,7 @@ local MatchStateRemote = Net.event("Match_State")
 local BombStateRemote = Net.event("Bomb_State")
 local NotifyRemote = Net.event("Notify")
 local AfkRemote = Net.event("Afk_Warning")
+local SkidEndRemote = Net.event("Move_SkidEnd")
 local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue") -- reliable: cues players act on
 
@@ -304,6 +305,7 @@ function Match._respawnAll(self: Match, t: number)
 		counters[key] = (counters[key] or 0) + 1
 		local idx = if isTeamMode(self.mode) then counters[key] else i
 		local pos, look = self:_spawnPoint(c, idx)
+		self:endSkid(c, t, true)
 		c:teleport(t, pos, look)
 		c:resetCombatState()
 	end
@@ -442,6 +444,7 @@ function Match.removePlayer(self: Match, player: Player)
 	if self:carrier() == c then
 		self:dropBomb(t)
 	end
+	self:endSkid(c, t, true) -- sent to the lobby mid-match: the client must drop its predicted skid
 	c:detachVisuals()
 	self.byPlayer[player] = nil
 	local idx = table.find(self.roster, c)
@@ -552,6 +555,9 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 		elseif ev.kind == "MatchEnded" then
 			local winner = (ev :: any).winner :: string?
 			self.message = if winner then (self:_sideLabel(winner) .. " WINS!") else "DRAW"
+			for _, c in self.roster do
+				self:endSkid(c, t, true)
+			end
 			self:_hideBomb()
 			self.bomb:reset()
 			self:_broadcastBomb(t)
@@ -596,6 +602,7 @@ function Match._explode(self: Match, carrierId: string, t: number)
 			if c == carrier then
 				x, y, z = 0, 60, 0
 			end
+			self:endSkid(c, t, true) -- the blast takes over their movement
 			c:knockback(t, Vector3.new(x, y, z), Config.Combat.KnockbackDuration)
 		end
 	end
@@ -635,6 +642,7 @@ function Match.eliminate(
 	if self:carrier() == c then
 		self:dropBomb(t)
 	end
+	self:endSkid(c, t, true)
 	c:resetCombatState()
 	c:kill()
 	local delay = Config.Match.RespawnDelay
@@ -817,6 +825,10 @@ function Match.update(self: Match, dt: number)
 	for _, c in self.roster do
 		if self:_trackAfk(c, t, dt) then
 			table.insert(afk, c.player :: Player)
+		end
+		-- Skid expiry, and anything that makes it impossible (stun, death, play stopping).
+		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid() or self.rules.state ~= "Live") then
+			self:endSkid(c, t, true)
 		end
 		if c:isValid() then
 			c:setWalkSpeed(self:_desiredSpeed(c, t))
@@ -1013,6 +1025,63 @@ function Match.playerParry(self: Match, player: Player)
 		self:_markActive(c)
 		Combat.parry(self :: any, c, now())
 	end
+end
+
+-- End a skid server-side: clear it, start the Skid cooldown, tell everyone to stop the sparks and
+-- (notify) the owner to stop its predicted skid. No-op if not skidding.
+function Match.endSkid(_self: Match, c: Combatant, t: number, notify: boolean)
+	if c.skidUntil <= 0 then
+		return
+	end
+	c.skidUntil = 0
+	c.cooldowns:use("Skid", t, Config.Skid.Cooldown)
+	c:sendCooldown("Skid", t)
+	local pos = c:position()
+	if pos then
+		CueRemote:FireAllClients("skid", pos, { model = c.model, active = false })
+	end
+	local player = c.player
+	if notify and player and player.Parent then
+		SkidEndRemote:FireClient(player)
+	end
+end
+
+-- active=true: start a skid if allowed (else tell the client to stop its predicted one). The speed
+-- itself is simulated by the client (it owns its physics); the server gates the state and cooldowns.
+-- active=false: the player released the key.
+function Match.playerSkid(self: Match, player: Player, active: boolean)
+	local c = self.byPlayer[player]
+	if not c then
+		return
+	end
+	self:_markActive(c)
+	local t = now()
+	if not active then
+		self:endSkid(c, t, false)
+		return
+	end
+	if c.skidUntil > 0 then
+		return -- already skidding
+	end
+	local S = Config.Skid
+	local ok = self:isLive()
+		and c:isValid()
+		and not c:isStunned(t)
+		and not c:isWindingUp()
+		and not c:isRecovering(t)
+		and not c:isParrying(t) -- a parry holds your ground
+		and c.cooldowns:ready("Skid", t)
+		and (S.CarrierCanSkid or self:carrier() ~= c)
+	local pos = c:position()
+	if not ok or not pos then
+		SkidEndRemote:FireClient(player)
+		return
+	end
+	c.skidUntil = t + S.MaxDuration + S.ServerGrace
+	if c.cooldowns:use("SkidBoost", t, S.BoostCooldown) then
+		c:sendCooldown("SkidBoost", t)
+	end
+	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 
 function Match.playerDash(self: Match, player: Player, moveDir: Vector3?)

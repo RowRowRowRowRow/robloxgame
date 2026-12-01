@@ -37,6 +37,7 @@ export type Combatant = typeof(setmetatable(
 		swingDir: Vector3, -- aim locked at the swing press
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
+		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
@@ -70,6 +71,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		swingDir = Vector3.new(0, 0, -1),
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
+		skidUntil = 0,
 		spawnProtectUntil = 0,
 		burnUntil = 0,
 		carrying = false,
@@ -213,6 +215,10 @@ function Combatant.isWindingUp(self: Combatant): boolean
 	return self.swingResolveAt > 0
 end
 
+function Combatant.isSkidding(self: Combatant, now: number): boolean
+	return now < self.skidUntil
+end
+
 function Combatant.isParrySlowed(self: Combatant, now: number): boolean
 	return now < self.parrySlowUntil
 end
@@ -239,6 +245,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.swingResolveAt = 0
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
+	self.skidUntil = 0
 	self.burnUntil = 0
 end
 

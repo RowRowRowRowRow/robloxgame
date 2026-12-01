@@ -79,6 +79,12 @@ Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
 	end
 end)
 
+Net.event("Move_Skid").OnServerEvent:Connect(function(player, active)
+	if typeof(active) == "boolean" and allowed(player, "Move_Skid") then
+		match:playerSkid(player, active)
+	end
+end)
+
 Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)
