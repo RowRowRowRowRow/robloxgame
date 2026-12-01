@@ -173,10 +173,34 @@ function Combatant._styleHighlight(self: Combatant)
 	end
 end
 
+-- The carrier holds the bomb in the hammer hand, so the hammer is hidden while they carry.
+-- The `BombCarrier` tag tells clients to hold the arm up in a carry pose (SwingAnim).
+function Combatant._styleHammer(self: Combatant)
+	local model = self.model
+	if not model then
+		return
+	end
+	if self.carrying then
+		model:AddTag("BombCarrier")
+	else
+		model:RemoveTag("BombCarrier")
+	end
+	local hammer = model:FindFirstChild("Hammer")
+	if not hammer then
+		return
+	end
+	for _, part in hammer:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Transparency = if self.carrying then 1 else 0
+		end
+	end
+end
+
 function Combatant.setCarrying(self: Combatant, carrying: boolean)
 	if self.carrying ~= carrying then
 		self.carrying = carrying
 		self:_styleHighlight()
+		self:_styleHammer()
 	end
 end
 

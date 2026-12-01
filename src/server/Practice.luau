@@ -178,20 +178,11 @@ function Practice._placeBomb(self: Practice, position: Vector3)
 end
 
 function Practice._attachBomb(self: Practice, c: Combatant)
-	local root = c.root
-	if not root then
+	if not c.root then
 		return
 	end
 	self:_clearWeld()
-	local p = self.bombPart
-	Match.setBombVisible(p, true)
-	p.Anchored = false
-	p.CFrame = root.CFrame * CFrame.new(0, 4.2, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = p
-	weld.Parent = p
-	self.bombWeld = weld
+	self.bombWeld = Match.weldBombToCarrier(self.bombPart, c)
 end
 
 -- Drop where the carrier stands (a K.O., leaving, or falling out of the room).

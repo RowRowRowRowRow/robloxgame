@@ -169,7 +169,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   Fx.luau              grey-box effects + bomb fuse billboard
   Hud.luau             HUD
   CameraController.luau over-the-shoulder camera, always on (fixed zoom and FOV)
-  SwingAnim.luau       procedural hammer swing (no animation assets)
+  SwingAnim.luau       procedural hammer swing and two-handed bomb carry pose (no animation assets)
   VoteUi.luau          lobby vote panel at the top of the screen
 tests/run.luau         Lune test runner
 ```

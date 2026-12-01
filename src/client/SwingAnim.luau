@@ -8,6 +8,7 @@
 -- expose a writable `Transform`. The Animator writes Transform each frame before physics, so the
 -- swing is layered on top of whatever pose is playing (idle, walk) in PreSimulation.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -15,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 
 local S = Config.Swing
+local C = Config.CarryPose
 
 local SwingAnim = {}
 
@@ -133,13 +135,17 @@ end
 -- Rotate `j` by `angle` on top of its current pose. If nothing rewrote the joint since last
 -- frame (e.g. a bot with no animations playing), reuse the remembered base so rotations
 -- don't pile up frame after frame.
-local function pose(j: Joint, angle: number)
+local function poseRotation(j: Joint, rotation: CFrame)
 	local inst = j.instance :: any
 	local current: CFrame = inst.Transform
 	local base = if j.written and j.base and current:FuzzyEq(j.written, 1e-4) then j.base else current
-	local written = CFrame.fromAxisAngle(j.axis, angle) * base
+	local written = rotation * base
 	inst.Transform = written
 	j.base, j.written = base, written
+end
+
+local function pose(j: Joint, angle: number)
+	poseRotation(j, CFrame.fromAxisAngle(j.axis, angle))
 end
 
 -- Put the joint back to the pose under ours, if we were the last to write it.
@@ -188,9 +194,75 @@ function SwingAnim.startedRecently(model: Model, window: number): boolean
 	return entry ~= nil and os.clock() - entry.startedAt < window
 end
 
+-- Carry pose: the bomb carrier (server tag `BombCarrier`) hugs the heavy bomb in both arms and
+-- leans back. `weight` blends the pose in and out so the arms don't snap. R15 only.
+-- pitch: about the joint's X (forward/up for arms, back for the waist); yaw: about its Y (turns a
+-- forward-pointing arm across the body).
+type Posed = { joint: Joint, pitch: number, yaw: number }
+type Carry = { weight: number, joints: { Posed } }
+local carrying: { [Model]: Carry } = {}
+
+local function findCarryRig(model: Model): Carry?
+	local joints: { Posed } = {}
+	local function add(partName: string, jointName: string, pitch: number, yaw: number)
+		local part = model:FindFirstChild(partName)
+		local j = part and part:FindFirstChild(jointName)
+		if j and isJoint(j) then
+			-- Own Joint records: the swing's base/written bookkeeping stays separate.
+			table.insert(joints, { joint = joint(j, Vector3.xAxis), pitch = pitch, yaw = yaw })
+		end
+	end
+	add("RightUpperArm", "RightShoulder", C.ShoulderAngle, C.ArmsIn)
+	add("LeftUpperArm", "LeftShoulder", C.ShoulderAngle, -C.ArmsIn)
+	add("RightLowerArm", "RightElbow", C.ElbowAngle, 0)
+	add("LeftLowerArm", "LeftElbow", C.ElbowAngle, 0)
+	add("UpperTorso", "Waist", C.WaistLean, 0)
+	if #joints == 0 then
+		return nil
+	end
+	return { weight = 0, joints = joints }
+end
+
+local function stepCarry(dt: number)
+	for _, inst in CollectionService:GetTagged("BombCarrier") do
+		if inst:IsA("Model") and not carrying[inst] then
+			local entry = findCarryRig(inst)
+			if entry then
+				carrying[inst] = entry
+			end
+		end
+	end
+	for model, entry in carrying do
+		if not model.Parent or not entry.joints[1].joint.instance.Parent then
+			carrying[model] = nil
+			continue
+		end
+		local target = if model:HasTag("BombCarrier") then 1 else 0
+		local step = dt / math.max(C.BlendTime, 1e-3)
+		entry.weight = if target > entry.weight
+			then math.min(target, entry.weight + step)
+			else math.max(target, entry.weight - step)
+		if entry.weight <= 0 or playing[model] then
+			-- Lowered (or mid-swing, which owns the shoulder): stop posing.
+			for _, p in entry.joints do
+				unpose(p.joint)
+			end
+			if entry.weight <= 0 then
+				carrying[model] = nil
+			end
+			continue
+		end
+		local k = easeInOutQuad(entry.weight)
+		for _, p in entry.joints do
+			poseRotation(p.joint, CFrame.Angles(0, p.yaw * k, 0) * CFrame.Angles(p.pitch * k, 0, 0))
+		end
+	end
+end
+
 function SwingAnim.start()
 	-- After the Animator has written this frame's pose, before physics moves the limbs.
-	RunService.PreSimulation:Connect(function()
+	RunService.PreSimulation:Connect(function(dt: number)
+		stepCarry(dt)
 		local now = os.clock()
 		for model, entry in playing do
 			if not model.Parent or not entry.rig.shoulder.instance.Parent then

@@ -40,7 +40,7 @@ Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the 
 
 ## Invariants worth testing after any change
 
-- Only one carrier at a time; the bomb part is welded to the carrier or sitting in the arena, never both.
+- Only one carrier at a time; the bomb part is welded to the carrier or sitting in the arena, never both. The carrier hugs it in front in both arms (`Config.Bomb.CarryOffset`; the hammer is hidden). The server tags the carrier model `BombCarrier` and every client poses the arms and a lean back (`SwingAnim`, `Config.CarryPose`).
 - No score while not `Live`.
 - A player leaving or dying while carrying drops the bomb.
 - Snapshot `scores` order matches `rules.sides`.

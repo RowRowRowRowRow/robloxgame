@@ -45,6 +45,9 @@ Config.Bomb = {
 	-- It only resets after a goal or an explosion.
 	FuseResetsOnPickup = false,
 	PickupRadius = 4,
+	-- Where the carried bomb sits relative to the carrier's root: in front, at belly height,
+	-- held in both arms (Config.CarryPose). The hammer is hidden while carrying.
+	CarryOffset = CFrame.new(0, -0.1, -1.8),
 	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
 	RespawnDelay = 2,
 	ExplosionRadius = 12, -- holding the bomb when it explodes eliminates you (Match.RespawnDelay)
@@ -196,6 +199,15 @@ Config.Swing = {
 	WindupAngle = math.rad(200), -- shoulder pitch at the top of the wind-up
 	StrikeAngle = math.rad(50), -- follow-through, hammer head below horizontal
 	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike
+}
+
+-- Cosmetic carry pose (client-only): the carrier hugs the heavy bomb in both arms.
+Config.CarryPose = {
+	ShoulderAngle = math.rad(70), -- both arms pitched forward round the bomb
+	ArmsIn = math.rad(15), -- arms turned in so the hands press the bomb's sides
+	ElbowAngle = math.rad(10), -- forearms bent a little up under it
+	WaistLean = math.rad(8), -- upper body leans back against the weight
+	BlendTime = 0.2, -- seconds to raise or lower the arms
 }
 
 -- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,

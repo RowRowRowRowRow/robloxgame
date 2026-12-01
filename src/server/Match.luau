@@ -154,9 +154,27 @@ local function setBombVisible(p: Part, visible: boolean)
 	end
 end
 
--- Shared with Practice, so its bomb looks the same.
+-- Weld the bomb in front of the carrier, held in both arms (clients pose the arms round it;
+-- the hammer is hidden while carrying). Returns the weld, or nil with no body.
+local function weldBombToCarrier(p: Part, c: Combatant): WeldConstraint?
+	local root = c.root
+	if not root then
+		return nil
+	end
+	setBombVisible(p, true)
+	p.Anchored = false
+	p.CFrame = root.CFrame * Config.Bomb.CarryOffset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = p
+	weld.Parent = p
+	return weld
+end
+
+-- Shared with Practice, so its bomb looks and is held the same.
 Match.makeBombPart = makeBombPart
 Match.setBombVisible = setBombVisible
+Match.weldBombToCarrier = weldBombToCarrier
 
 -- pitches: arenas by name ("Rect", "Plus"); each mode says which one it uses (Config.Modes).
 function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Match
@@ -252,20 +270,11 @@ function Match._hideBomb(self: Match)
 end
 
 function Match._attachBombTo(self: Match, c: Combatant)
-	local root = c.root
-	if not root then
+	if not c.root then
 		return
 	end
 	self:_clearWeld()
-	local p = self.bombPart
-	setBombVisible(p, true)
-	p.Anchored = false
-	p.CFrame = root.CFrame * CFrame.new(0, 4.2, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = p
-	weld.Parent = p
-	self.bombWeld = weld
+	self.bombWeld = weldBombToCarrier(self.bombPart, c)
 end
 
 function Match.dropBomb(self: Match, t: number)
