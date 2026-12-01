@@ -29,6 +29,9 @@ local winner: string? = nil
 local endsAt = 0
 local votes: { [Player]: string } = {}
 local lastMode: string? = nil
+local isPractising: (Player) -> boolean = function(_player: Player)
+	return false
+end
 local afk: { [Player]: { pos: Vector3? } } = {} -- sent back for being AFK; sitting out matches
 
 local function rootPosition(player: Player): Vector3?
@@ -124,8 +127,12 @@ local function updateAfk()
 	end
 end
 
-function Vote.start(m: Match.Match)
+-- practising: is this player in the practice room? They stay out of the match unless they voted.
+function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 	match = m
+	if practising then
+		isPractising = practising
+	end
 	m.onAfk = Vote.markAfk
 	task.spawn(function()
 		while true do
@@ -177,12 +184,21 @@ function Vote.start(m: Match.Match)
 			if t >= endsAt then
 				local mode = winner or VoteRules.winner(counts, MODES, lastMode)
 				local cap = (Config.Modes :: any)[mode].maxPlayers
-				local chosen = table.move(eligible, 1, math.min(cap, #eligible), 1, {})
+				local practisingSet: { [Player]: boolean } = {}
+				for _, player in eligible do
+					practisingSet[player] = isPractising(player)
+				end
+				local willPlay = VoteRules.matchPlayers(eligible, practisingSet, votes)
+				local chosen = table.move(willPlay, 1, math.min(cap, #willPlay), 1, {})
 				active, locked, winner = false, false, nil
 				votes = {}
 				broadcast()
-				lastMode = mode
-				m:start(mode :: Match.Mode, chosen)
+				-- Everyone left stayed in practice without voting: no match (a bots-only one must not
+				-- start); the loop opens a fresh vote on its next poll.
+				if #chosen > 0 then
+					lastMode = mode
+					m:start(mode :: Match.Mode, chosen)
+				end
 			end
 		end
 	end)

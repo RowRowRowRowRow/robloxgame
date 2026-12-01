@@ -64,11 +64,16 @@ local function faceDirection(dir: Vector3)
 	end
 end
 
+-- Combat actions apply in a match or in the practice room.
+local function inPlay(): boolean
+	return State.inMatch() or State.inPractice()
+end
+
 local function onSwing(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
-	if not State.inMatch() then
+	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
 	if locked() then
@@ -83,7 +88,8 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	-- off cooldown), so the hammer responds without waiting a round trip.
 	local m = State.match
 	local readyAt = State.cooldownReadyAt.Swing or 0
-	if m and m.state == "Live" and not State.amCarrier() and Workspace:GetServerTimeNow() >= readyAt then
+	local live = State.inPractice() or (m ~= nil and m.state == "Live")
+		if live and not State.amCarrier() and Workspace:GetServerTimeNow() >= readyAt then
 		SwingAnim.play(player.Character)
 		committedUntil = os.clock() + Config.Combat.SwingWindup
 	end
@@ -92,7 +98,7 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 end
 
 local function onParry(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
+	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
 	if locked() or SkidClient.isSkidding() then
@@ -108,11 +114,11 @@ local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextA
 		SkidClient.stop(true) -- release or cancel; no-op when not skidding
 		return Enum.ContextActionResult.Pass
 	end
-	if not State.inMatch() then
+	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
 	local m = State.match
-	if locked() or not m or m.state ~= "Live" then
+	if locked() or not (State.inPractice() or (m and m.state == "Live")) then
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.begin() -- checks speed and cooldown, tells the server
@@ -120,7 +126,7 @@ local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextA
 end
 
 local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-	if inputState ~= Enum.UserInputState.Begin or not State.inMatch() then
+	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
 	if locked() then
@@ -147,7 +153,7 @@ function Input.start()
 	-- Carriers can't dash; the same key burns fuse for a sprint (the server decides which).
 	local carrying = false
 	State.changed.Event:Connect(function(kind: string)
-		if kind ~= "bomb" then
+		if kind ~= "bomb" and kind ~= "practice" then
 			return
 		end
 		local now = State.amCarrier()

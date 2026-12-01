@@ -85,4 +85,16 @@ function VoteRules.decided(counts: { [string]: number }, modes: { string }, rema
 	return true
 end
 
+-- Who plays the next match: everyone in the lobby, except players in the practice room who didn't
+-- vote (they opted out by staying). Keeps the lobby's order. `lobby` holds any keys (players in the game).
+function VoteRules.matchPlayers<T>(lobby: { T }, practising: { [T]: boolean }, votes: { [T]: any }): { T }
+	local chosen: { T } = {}
+	for _, key in lobby do
+		if not practising[key] or votes[key] ~= nil then
+			table.insert(chosen, key)
+		end
+	end
+	return chosen
+end
+
 return VoteRules

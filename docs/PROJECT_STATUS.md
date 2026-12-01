@@ -20,6 +20,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Sounds were chosen by description (can't be listened to by the agents); the user should judge them.
 - Anti-cheat only drops the bomb and logs; no kick or server correction. Carrier teleports into a goal are blocked (per-frame check).
 - Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.
+- Practice room tested in Studio by script (joining, dummy K.O. and respawn, pickup, free Fuse Burn, goal and bomb return, exit, practice surviving a vote cycle). Not checked by eye: the look of the portals and room.
 - Skid prototype (`docs/systems/movement.md`) was tested in Studio by script and simulated keys only; nobody has played it by hand. Check feel, the crouch pose and touch steering. Bots don't skid yet.
 - Visual pass (`docs/art-direction.md`: Orange vs Blue, scrap-tech arena, palette UI) was checked by script only (geometry, collision, colours, orientations); nobody has looked at it yet. Judge the floor tint (team colour 70% towards gunmetal), lighting and bloom by eye.
 - Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.

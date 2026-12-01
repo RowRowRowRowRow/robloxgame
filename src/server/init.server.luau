@@ -13,6 +13,7 @@ local CombatRules = require(Shared.Rules.CombatRules)
 local World = require(script.World)
 local Match = require(script.Match)
 local Vote = require(script.Vote)
+local Practice = require(script.Practice)
 
 -- Eliminated players (hammer hit, explosion, reset) come back after the same delay as bots.
 Players.RespawnTime = Config.Match.RespawnDelay
@@ -33,11 +34,23 @@ local pitches = {
 }
 local lobby = World.buildLobby()
 local match = Match.new(pitches, lobby)
+local practiceRoom = World.buildPractice(lobby)
+local practice = Practice.new(practiceRoom)
 
-Vote.start(match)
+-- Players in practice must be out of it before a match places them.
+match.beforeStart = function(players)
+	for _, player in players do
+		practice:leave(player, false)
+	end
+end
+
+Vote.start(match, function(player)
+	return practice:has(player)
+end)
 
 RunService.Heartbeat:Connect(function(dt)
 	match:update(dt)
+	practice:update(dt)
 end)
 
 ----------------------------------------------------------------------------
@@ -63,25 +76,41 @@ end
 
 Net.event("Combat_Swing").OnServerEvent:Connect(function(player, lookDir)
 	if allowed(player, "Combat_Swing") then
-		match:playerSwing(player, asDirection(lookDir))
+		if practice:has(player) then
+			practice:playerSwing(player, asDirection(lookDir))
+		else
+			match:playerSwing(player, asDirection(lookDir))
+		end
 	end
 end)
 
 Net.event("Combat_Parry").OnServerEvent:Connect(function(player)
 	if allowed(player, "Combat_Parry") then
-		match:playerParry(player)
+		if practice:has(player) then
+			practice:playerParry(player)
+		else
+			match:playerParry(player)
+		end
 	end
 end)
 
 Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
 	if allowed(player, "Combat_Dash") then
-		match:playerDash(player, asDirection(moveDir))
+		if practice:has(player) then
+			practice:playerDash(player, asDirection(moveDir))
+		else
+			match:playerDash(player, asDirection(moveDir))
+		end
 	end
 end)
 
 Net.event("Move_Skid").OnServerEvent:Connect(function(player, active)
 	if typeof(active) == "boolean" and allowed(player, "Move_Skid") then
-		match:playerSkid(player, active)
+		if practice:has(player) then
+			practice:playerSkid(player, active)
+		else
+			match:playerSkid(player, active)
+		end
 	end
 end)
 
@@ -92,10 +121,33 @@ Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 end)
 
 ----------------------------------------------------------------------------
+-- Practice portals: the entry in the lobby joins (unless you're in the match), the exit leaves.
+
+local function playerFromHit(hit: BasePart): Player?
+	local model = hit:FindFirstAncestorOfClass("Model")
+	return if model then Players:GetPlayerFromCharacter(model) else nil
+end
+
+practiceRoom.entry.Touched:Connect(function(hit)
+	local player = playerFromHit(hit)
+	if player and not practice:has(player) and match:combatantFor(player) == nil then
+		practice:join(player)
+	end
+end)
+
+practiceRoom.exit.Touched:Connect(function(hit)
+	local player = playerFromHit(hit)
+	if player and practice:has(player) then
+		practice:leave(player, true)
+	end
+end)
+
+----------------------------------------------------------------------------
 -- Player lifecycle
 
 local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(character)
+		practice:leave(player, false) -- a respawn always starts in the lobby
 		match:onCharacterAdded(player, character)
 	end)
 	task.defer(function()
@@ -111,6 +163,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	match:removePlayer(player)
+	practice:removePlayer(player)
 	Vote.removePlayer(player)
 	for key in limiter.buckets do
 		if key:sub(1, #tostring(player.UserId) + 1) == tostring(player.UserId) .. ":" then

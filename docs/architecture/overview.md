@@ -53,6 +53,7 @@ KnockbackClient  ─► Knockback, Net
 | `Combat_Dash` | C→S | `moveDir: Vector3` | type + NaN/size check, rate limit 3/s |
 | `Move_Skid` | C→S | `active: boolean` | type check, rate limit 8/s; server gates state and cooldowns |
 | `Move_SkidEnd` | S→C | none | server ended or refused your skid |
+| `Practice_State` | S→C | `{ active, carrying }` | you joined or left the practice room, or your practice carry changed |
 | `Lobby_Vote` | C→S | `mode: string` | type check, rate limit 4/s, unknown modes ignored |
 | `Match_State` | S→C | snapshot (below) | - |
 | `Bomb_State` | S→C | `{ state, carrierName, fuseEndsAt, fuseRemaining }` | - |

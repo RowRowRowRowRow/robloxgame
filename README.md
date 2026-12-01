@@ -60,6 +60,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Parry | F | L2 | PARRY button |
 | Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
 | Skid (hold) | Ctrl / C | B | SKID button |
+
+**Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. Practice isn't interrupted by matches: to play, walk back out through the portal (or vote).
 | Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |
 
 ### Not in M0 (by design)

@@ -341,7 +341,8 @@ function Hud.start()
 		end
 		scoreChips = {}
 		local m = State.match
-		if not m or m.state == "Idle" then
+		if not m or m.state == "Idle" or State.inPractice() then
+			chipsWidth = 0
 			return
 		end
 		chipsWidth = -CHIP_GAP
@@ -356,7 +357,7 @@ function Hud.start()
 	end
 
 	State.changed.Event:Connect(function(kind: string)
-		if kind == "match" then
+		if kind == "match" or kind == "practice" then
 			rebuildScores()
 			local m = State.match
 			local msg = m and m.message
@@ -375,7 +376,8 @@ function Hud.start()
 	RunService.RenderStepped:Connect(function()
 		local m = State.match
 		local nowServer = Workspace:GetServerTimeNow()
-		local active = m ~= nil and m.state ~= "Idle"
+		local practicing = State.inPractice()
+		local active = m ~= nil and m.state ~= "Idle" and not practicing
 		-- Timer
 		if active and m then
 			if m.suddenDeath then
@@ -417,6 +419,12 @@ function Hud.start()
 			else
 				hint.Text = "Free-for-all: grab the bomb, score in EITHER goal"
 			end
+		elseif practicing then
+			hint.Text = "PRACTICE: score in the goal, K.O. the dummy, parry its swings. Walk through the portal to leave."
+			local v = State.vote
+			if v and v.active then
+				hint.Text ..= "\nMatch vote open: leave practice to join"
+			end
 		elseif m and m.state ~= "Idle" then
 			hint.Text = "Match in progress - you'll be in the next one"
 		else
@@ -433,7 +441,7 @@ function Hud.start()
 
 		-- Fuse bar
 		local b = State.bomb
-		if State.amCarrier() and b and b.fuseEndsAt then
+		if State.amCarrier() and not practicing and b and b.fuseEndsAt then
 			local left = math.max(0, b.fuseEndsAt - nowServer)
 			local frac = left / (b.fuseDuration or 12)
 			fuseBack.Visible = true
@@ -459,7 +467,7 @@ function Hud.start()
 		end
 
 		-- Cooldowns
-		cdFrame.Visible = State.inMatch()
+		cdFrame.Visible = State.inMatch() or practicing
 		local carrying = State.amCarrier()
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do

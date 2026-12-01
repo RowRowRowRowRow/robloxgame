@@ -230,7 +230,7 @@ function VoteUi.start()
 
 	RunService.RenderStepped:Connect(function()
 		local v = State.vote
-		local open = v ~= nil and v.active == true and not State.inMatch()
+		local open = v ~= nil and v.active == true and not State.inMatch() and not State.inPractice()
 		gui.Enabled = open
 		State.voteOpen = open
 		if not open or not v then

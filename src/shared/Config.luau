@@ -169,6 +169,17 @@ Config.Bots = {
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
+-- Practice room (lobby portal): one goal, a bomb and a training dummy. No fuse, no match rules.
+Config.Practice = {
+	DummyRespawn = 2, -- seconds the dummy stays down after a K.O.
+	DummySwings = false, -- true: the dummy swings back at players in reach (to practise parry/dodge). Off: a passive target
+	DummySwingInterval = 2.5, -- seconds between its swings, +/- DummySwingJitter
+	DummySwingJitter = 0.5,
+	ScoreResetDelay = 1.5, -- seconds after a goal before the bomb is back at its spot
+	PlayerResetDelay = 1, -- seconds after the dummy K.O.s you before you're back at the spawn
+	JoinCooldown = 1, -- seconds a player can't re-enter right after joining or leaving
+}
+
 Config.Camera = {
 	-- Over-the-shoulder camera, always on (no toggle): the character faces where the camera looks
 	-- and the mouse is locked to the screen centre. Touch-only devices keep the default camera.

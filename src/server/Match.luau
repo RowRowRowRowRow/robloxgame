@@ -68,6 +68,7 @@ export type Match = typeof(setmetatable(
 		generation: number, -- bumped per match start, so deferred work can tell its match is gone
 		onFinished: (() -> ())?,
 		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
+		beforeStart: (({ Player }) -> ())?, -- called with the players just before they're placed (Practice lets them go)
 		connections: { RBXScriptConnection },
 	},
 	Match
@@ -153,6 +154,10 @@ local function setBombVisible(p: Part, visible: boolean)
 	end
 end
 
+-- Shared with Practice, so its bomb looks the same.
+Match.makeBombPart = makeBombPart
+Match.setBombVisible = setBombVisible
+
 -- pitches: arenas by name ("Rect", "Plus"); each mode says which one it uses (Config.Modes).
 function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Match
 	local self = setmetatable({
@@ -174,6 +179,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		generation = 0,
 		onFinished = nil :: (() -> ())?,
 		onAfk = nil :: ((Player) -> ())?,
+		beforeStart = nil :: (({ Player }) -> ())?,
 		connections = {},
 	}, Match)
 	self:_placeBombAtCentre()
@@ -314,6 +320,9 @@ end
 -- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
 function Match.start(self: Match, mode: Mode, players: { Player })
 	local modeCfg = (Config.Modes :: any)[mode]
+	if self.beforeStart then
+		self.beforeStart(players)
+	end
 	self.generation += 1
 	self.mode = mode
 	self.pitch = self.pitches[modeCfg.pitch]

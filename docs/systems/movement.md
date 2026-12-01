@@ -8,6 +8,10 @@ Movement is the game's identity: **momentum you keep by chaining moves on a meta
 
 Combat hooks: you can't parry while skidding (speed is offense and escape; planting your feet is defence), a swing ends the skid (no lunge), and hits stay lethal regardless of speed.
 
+## Practice room
+
+A violet PRACTICE portal on the lobby's west wall leads to a small room (`World.buildPractice`, `server/Practice.luau`, origin (-250, 0, 250)) with one goal, a bomb with no fuse, and a training dummy. `Practice` implements Combat's `MatchContext`, so swing, parry, dash, skid and Fuse Burn (no fuse cost) behave as in a match. The dummy stands still (anchored) and never attacks (`Config.Practice.DummySwings` false). It can be K.O.'d and respawns after 2 s. A goal returns the bomb to its spot after 1.5 s. The exit portal returns you to the lobby. Practice state reaches the client as `Practice_State`. Players in practice never enter the match roster or snapshots.
+
 ## Skid (prototype)
 
 Hold Ctrl / C (gamepad B, touch SKID) while moving.

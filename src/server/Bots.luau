@@ -71,6 +71,9 @@ local function giveBody(c: Combatant, folder: Folder)
 	c:attach(model)
 end
 
+-- Give any combatant a bot body (the practice dummy uses this). Yields while the rig builds.
+Bots.giveBody = giveBody
+
 function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	counter += 1
 	local names = Config.Bots.Names

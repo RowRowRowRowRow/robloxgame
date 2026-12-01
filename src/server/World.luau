@@ -31,6 +31,19 @@ export type Lobby = {
 	spawn: Vector3,
 }
 
+-- The practice room (see World.buildPractice). entry/exit are invisible trigger parts.
+export type PracticeRoom = {
+	model: Model,
+	spawn: Vector3,
+	goal: Box,
+	bombSpot: Vector3,
+	dummySpot: Vector3,
+	entry: BasePart,
+	exit: BasePart,
+	clamp: (Vector3) -> Vector3,
+	lobbySpawn: Vector3, -- where leaving sends you
+}
+
 local P = Config.Palette
 local GUNMETAL = P.Gunmetal
 local WARM = P.WarmWhite
@@ -441,6 +454,119 @@ function World.buildLobby(): Lobby
 	return {
 		model = model,
 		spawn = spawn.Position + Vector3.new(0, 3, 0),
+	}
+end
+
+-- A neon arch standing on the floor at `at`, opening toward `facing`, with a PRACTICE sign above it.
+-- Returns the invisible, non-colliding trigger part inside it.
+local function portal(model: Model, name: string, at: Vector3, facing: Vector3, color: Color3): Part
+	local cf = CFrame.lookAt(at, at + facing)
+	local H, halfW = 7.5, 5
+	for _, side in { -1, 1 } do
+		deco(model, "ArchPost", Vector3.new(2, H, 2), cf * CFrame.new(side * (halfW + 1), H / 2, 0), GUNMETAL, Enum.Material.Metal)
+		deco(model, "ArchStripe", Vector3.new(0.6, H - 0.5, 2.2), cf * CFrame.new(side * (halfW + 1), H / 2, 0), color, Enum.Material.Neon)
+	end
+	deco(model, "ArchLintel", Vector3.new(2 * halfW + 4, 2, 2), cf * CFrame.new(0, H + 1, 0), GUNMETAL, Enum.Material.Metal)
+	deco(model, "ArchStripe", Vector3.new(2 * halfW + 4, 0.6, 2.2), cf * CFrame.new(0, H + 1, 0), color, Enum.Material.Neon)
+	-- Faint energy film across the opening.
+	deco(model, "PortalFilm", Vector3.new(2 * halfW, H, 0.2), cf * CFrame.new(0, H / 2, 0), color, Enum.Material.ForceField).Transparency = 0.6
+	local board = deco(model, "PortalSign", Vector3.new(2 * halfW + 4, 3.2, 0.4), cf * CFrame.new(0, H + 3.4, 0), GUNMETAL, Enum.Material.Metal)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.TextColor3 = WARM
+	label.Font = Enum.Font.FredokaOne
+	label.Text = "PRACTICE"
+	label.Parent = sg
+	sg.Parent = board
+	-- Needs CanTouch (unlike deco) so Touched fires; never collides or blocks queries.
+	return part(model, name, Vector3.new(2 * halfW, H, 3), cf * CFrame.new(0, H / 2, 0), color, {
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = true,
+	})
+end
+
+-- The practice room: a small violet pitch beside the lobby with one goal, a bomb spot and a dummy
+-- spot, plus the entry portal in the lobby and the exit portal at the room's spawn end.
+-- Layout (X runs along the pitch; the goal is at -X, the spawn at +X).
+function World.buildPractice(lobby: Lobby): PracticeRoom
+	local model = Instance.new("Model")
+	model.Name = "PracticeRoom"
+	local origin = Vector3.new(-250, 0, 250)
+	local violet = P.Violet
+	local L, W = 70, 40
+	local halfL, halfW = L / 2, W / 2
+
+	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet), { Material = Enum.Material.DiamondPlate })
+	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+	centreSpot(model, origin)
+	for _, sign in { -1, 1 } do
+		local zc = origin + Vector3.new(0, 0, sign * (halfW + 1))
+		wall(model, zc, L + 4, 2)
+		trim(model, zc, L + 4, 2, violet)
+		local xc = origin + Vector3.new(sign * (halfL + 1), 0, 0)
+		wall(model, xc, 2, W)
+		trim(model, xc, 2, W, violet)
+	end
+	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+
+	-- Warm-white sign on the inside of the back wall.
+	local signAt = origin + Vector3.new(0, 8, halfW - 0.2)
+	local board = deco(model, "PracticeSign", Vector3.new(30, 4.4, 0.4), CFrame.new(signAt), GUNMETAL, Enum.Material.Metal)
+	deco(model, "PracticeSignStripe", Vector3.new(30.4, 0.5, 0.5), CFrame.new(signAt + Vector3.new(0, -2.4, 0)), violet, Enum.Material.Neon)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front -- identity rotation: the front face (-Z) looks into the room
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 40
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.fromScale(1, 1)
+	title.BackgroundTransparency = 1
+	title.TextScaled = true
+	title.TextColor3 = WARM
+	title.Font = Enum.Font.FredokaOne
+	title.Text = "PRACTICE"
+	title.Parent = sg
+	sg.Parent = board
+
+	local goalBox: Box = { center = origin + Vector3.new(-(halfL - 4), 5, 0), size = Vector3.new(8, 10, 20) }
+	goal(model, "Practice", goalBox, violet, Vector3.new(-1, 0, 0))
+
+	-- Dressing outside the walls only.
+	for _, sign in { -1, 1 } do
+		pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
+		for _, zs in { -1, 1 } do
+			pylon(model, origin + Vector3.new(sign * (halfL + 8), 0, zs * (halfW + 8)), origin)
+		end
+	end
+
+	local function clamp(p: Vector3): Vector3
+		local d = p - origin
+		return origin + Vector3.new(math.clamp(d.X, -(halfL - 2), halfL - 2), d.Y, math.clamp(d.Z, -(halfW - 2), halfW - 2))
+	end
+
+	-- Entry on the lobby's -X wall (inner face x = -40), facing into the lobby.
+	local entry = portal(lobby.model, "PracticeEntry", Vector3.new(-39, 0, 250), Vector3.new(1, 0, 0), violet)
+	-- Exit on the room's +X end wall (inner face x = -215), facing into the room.
+	local exit = portal(model, "PracticeExit", origin + Vector3.new(halfL - 0.9, 0, 12), Vector3.new(-1, 0, 0), violet)
+
+	model.Parent = Workspace
+	return {
+		model = model,
+		spawn = origin + Vector3.new(halfL - 12, 3, 0),
+		goal = goalBox,
+		bombSpot = origin + Vector3.new(2, 1.5, 0),
+		dummySpot = origin + Vector3.new(-halfL + 12, 3, 0),
+		entry = entry,
+		exit = exit,
+		clamp = clamp,
+		lobbySpawn = lobby.spawn,
 	}
 end
 
