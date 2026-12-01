@@ -419,13 +419,7 @@ function Hud.start()
 			else
 				hint.Text = "Free-for-all: grab the bomb, score in EITHER goal"
 			end
-		elseif practicing then
-			hint.Text = "PRACTICE: score in the goal, K.O. the dummy, parry its swings. Walk through the portal to leave."
-			local v = State.vote
-			if v and v.active then
-				hint.Text ..= "\nMatch vote open: leave practice to join"
-			end
-		elseif m and m.state ~= "Idle" then
+		elseif m and m.state ~= "Idle" and not practicing then -- practice shows no top text
 			hint.Text = "Match in progress - you'll be in the next one"
 		else
 			hint.Text = ""
