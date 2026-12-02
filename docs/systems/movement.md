@@ -32,8 +32,8 @@ Hold Ctrl / C (gamepad B, touch SKID) while moving.
 
 ### Look
 
-- **Body:** the skidder's own client lowers `Humanoid.HipHeight` by `SkidPose.HipDrop` (0.95 studs), so the body (and a carried bomb) really drops; it replicates as the root's position.
-- **Slide pose** (`SkidPose`, on every client; the server's `skid` cue drives it for other players, input drives your own): the right leg goes straight out in front, the left folds under, and the hips lean back. It replaces the walk animation on those joints, so the legs don't run mid-slide. Both feet sit just above the floor (measured).
+- **Body:** the skidder's own client lowers `Humanoid.HipHeight` by `SkidPose.HipDrop` (0.8 studs), so the body (and a carried bomb) really drops; it replicates as the root's position.
+- **Slide pose** (`SkidPose`, on every client; the server's `skid` cue drives it for other players, input drives your own): the right leg goes straight out in front, the left folds under, and the hips lean back. It replaces the walk animation on those joints, so the legs don't run mid-slide. The legs fold by how far the body has really dropped (a raycast to the floor, one frame ahead while falling) or by the timer, whichever is further along. The body drops and rises through physics, which lags any timer, so this keeps the feet out of the floor on the way down and back up. Measured in a real skid: the lowest leg point stays at or above the floor (+0.06), while plain walking with the default animation dips about 0.3 below it.
 - **Camera:** pulls back `Camera.SkidZoomOut` (3 studs) and widens the FOV by 6, both eased.
 - **Carrying:** the arms stay locked round the bomb through the skid (`Config.CarryPose`).
 

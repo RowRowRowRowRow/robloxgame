@@ -15,8 +15,15 @@ local P = Config.SkidPose
 
 local SkidPose = {}
 
-type Joint = { instance: Instance, rotation: CFrame, base: CFrame?, written: CFrame? }
-type Entry = { weight: number, active: boolean, expiresAt: number, joints: { Joint } }
+-- `leg`: folded by how far the body has actually dropped (see legWeight), not by the timer.
+type Joint = { instance: Instance, rotation: CFrame, leg: boolean, base: CFrame?, written: CFrame? }
+type Entry = {
+	weight: number, -- eased in/out on a timer: the lean, and our own HipHeight drop
+	active: boolean,
+	expiresAt: number,
+	standHeight: number, -- root height above the floor when standing
+	joints: { Joint },
+}
 
 local posed: { [Model]: Entry } = {}
 
@@ -26,18 +33,18 @@ end
 
 local function buildJoints(model: Model): { Joint }
 	local joints: { Joint } = {}
-	local function add(part: string, name: string, rotation: CFrame)
+	local function add(part: string, name: string, rotation: CFrame, leg: boolean)
 		local p = model:FindFirstChild(part)
 		local j = p and p:FindFirstChild(name)
 		if j and isJoint(j) then
-			table.insert(joints, { instance = j, rotation = rotation, base = nil, written = nil })
+			table.insert(joints, { instance = j, rotation = rotation, leg = leg, base = nil, written = nil })
 		end
 	end
-	add("LowerTorso", "Root", CFrame.Angles(P.LeanBack, 0, 0))
-	add("RightUpperLeg", "RightHip", CFrame.Angles(P.LeadHip, 0, 0))
-	add("RightLowerLeg", "RightKnee", CFrame.Angles(P.LeadKnee, 0, 0))
-	add("LeftUpperLeg", "LeftHip", CFrame.Angles(P.TrailHip, 0, 0))
-	add("LeftLowerLeg", "LeftKnee", CFrame.Angles(P.TrailKnee, 0, 0))
+	add("LowerTorso", "Root", CFrame.Angles(P.LeanBack, 0, 0), false)
+	add("RightUpperLeg", "RightHip", CFrame.Angles(P.LeadHip, 0, 0), true)
+	add("RightLowerLeg", "RightKnee", CFrame.Angles(P.LeadKnee, 0, 0), true)
+	add("LeftUpperLeg", "LeftHip", CFrame.Angles(P.TrailHip, 0, 0), true)
+	add("LeftLowerLeg", "LeftKnee", CFrame.Angles(P.TrailKnee, 0, 0), true)
 	return joints
 end
 
@@ -59,12 +66,50 @@ local function unposeJoint(j: Joint)
 	j.base, j.written = nil, nil
 end
 
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- How far the legs fold, 0..1, from how far the root has really dropped towards the floor. The body
+-- drops and rises through physics (and replication for other players), which lags any timer; tying
+-- the legs to the real drop keeps the feet out of the floor on the way down and back up. They fold
+-- slightly ahead of the drop (LegLead), so in between the feet sit above the floor, not in it.
+-- nil when there's no floor close below (airborne).
+local function legWeight(model: Model, entry: Entry, dt: number): number?
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	rayParams.FilterDescendantsInstances = { model }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(entry.standHeight + 1), 0), rayParams)
+	if not hit then
+		return nil
+	end
+	-- PreSimulation runs before this frame's physics: when the body is falling (a HipHeight drop
+	-- snaps it down fast), count where it will be after this step, so the legs aren't a frame late.
+	local fall = math.min(root.AssemblyLinearVelocity.Y, 0) * dt * 1.5
+	local drop = entry.standHeight - (root.Position.Y + fall - hit.Position.Y)
+	return math.clamp(drop / (P.HipDrop * P.LegLead), 0, 1)
+end
+
+local function standHeight(model: Model): number
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return (if humanoid then humanoid.HipHeight else 2) + (if root then root.Size.Y / 2 else 1)
+end
+
 -- Start or stop the slide pose on `model`.
 function SkidPose.set(model: Model, active: boolean)
 	local entry = posed[model]
 	if active then
 		if not entry then
-			entry = { weight = 0, active = true, expiresAt = 0, joints = buildJoints(model) }
+			-- Created before SkidClient lowers our HipHeight, so this is the standing height.
+			entry = {
+				weight = 0,
+				active = true,
+				expiresAt = 0,
+				standHeight = standHeight(model),
+				joints = buildJoints(model),
+			}
 			posed[model] = entry
 		end
 		entry.active = true
@@ -101,17 +146,20 @@ function SkidPose.start()
 			entry.weight = if target > entry.weight
 				then math.min(target, entry.weight + step)
 				else math.max(target, entry.weight - step)
-			if entry.weight <= 0 then
+			local w = SkidPose.weight(model)
+			-- Whichever is further along: the timer leads on the way down (our HipHeight drops before
+			-- the body does), the real drop leads on the way up (the body rises after the timer ends).
+			local legs = math.max(legWeight(model, entry, dt) or 0, w)
+			if entry.weight <= 0 and legs <= 0.01 then
 				for _, j in entry.joints do
 					unposeJoint(j)
 				end
 				posed[model] = nil
 				continue
 			end
-			local w = SkidPose.weight(model)
 			for _, j in entry.joints do
 				if j.instance.Parent then
-					poseJoint(j, w)
+					poseJoint(j, if j.leg then legs else w)
 				end
 			end
 		end

@@ -21,6 +21,7 @@ globals:
   ColorSequence: {any: true}
   NumberSequence: {any: true}
   NumberRange: {any: true}
+  RaycastParams: {any: true}
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}

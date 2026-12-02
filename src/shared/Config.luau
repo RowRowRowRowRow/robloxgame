@@ -131,13 +131,16 @@ Config.Skid = {
 -- joint about its X axis; positive swings a leg forward. HipDrop lowers our own Humanoid.HipHeight,
 -- which really drops the body (and the carried bomb); the legs fold to keep the feet on the floor.
 Config.SkidPose = {
-	HipDrop = 0.95, -- studs
+	HipDrop = 0.8, -- studs
 	LeanBack = math.rad(18), -- hips and upper body lean back into the slide
 	LeadHip = math.rad(58), -- right leg straight out in front
 	LeadKnee = 0,
 	TrailHip = math.rad(75), -- left leg folded under
 	TrailKnee = math.rad(-145), -- shin folded back under the thigh, foot just off the floor
 	BlendTime = 0.12, -- seconds to drop into or rise out of the slide
+	-- The legs fold with the body's real drop, reaching the full fold at this fraction of HipDrop,
+	-- so while the body is still dropping or rising they are folded a little early (feet up, not in the floor).
+	LegLead = 0.6,
 }
 
 Config.AntiCheat = {
