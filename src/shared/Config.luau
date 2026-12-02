@@ -45,9 +45,9 @@ Config.Bomb = {
 	-- It only resets after a goal or an explosion.
 	FuseResetsOnPickup = false,
 	PickupRadius = 4,
-	-- Where the carried bomb sits relative to the carrier's root: in front, at belly height,
+	-- Where the carried bomb sits relative to the carrier's UpperTorso: in front, at belly height,
 	-- held in both arms (Config.CarryPose). The hammer is hidden while carrying.
-	CarryOffset = CFrame.new(0, -0.1, -1.8),
+	CarryOffset = CFrame.new(0, -0.2, -1.7),
 	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
 	RespawnDelay = 2,
 	ExplosionRadius = 12, -- holding the bomb when it explodes eliminates you (Match.RespawnDelay)
@@ -127,6 +127,19 @@ Config.Skid = {
 	ServerGrace = 0.25, -- the server's own expiry runs this long past MaxDuration, to absorb latency
 }
 
+-- Cosmetic slide pose while skidding (client-only, every skidding character). Angles pitch the
+-- joint about its X axis; positive swings a leg forward. HipDrop lowers our own Humanoid.HipHeight,
+-- which really drops the body (and the carried bomb); the legs fold to keep the feet on the floor.
+Config.SkidPose = {
+	HipDrop = 0.95, -- studs
+	LeanBack = math.rad(18), -- hips and upper body lean back into the slide
+	LeadHip = math.rad(58), -- right leg straight out in front
+	LeadKnee = 0,
+	TrailHip = math.rad(75), -- left leg folded under
+	TrailKnee = math.rad(-145), -- shin folded back under the thigh, foot just off the floor
+	BlendTime = 0.12, -- seconds to drop into or rise out of the slide
+}
+
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
 	-- The carrier can't dash, so its cap is far lower (legit max ~26 with Fuse Burn); above it the bomb drops.
@@ -189,6 +202,7 @@ Config.Camera = {
 	ShoulderOffset = Vector3.new(2.25, 0.75, 0), -- right and up from the character, so it sits left of the crosshair
 	Distance = 10, -- fixed zoom in studs (Roblox's default is 12.5); scroll zoom is disabled
 	FieldOfView = 70, -- vertical degrees
+	SkidZoomOut = 3, -- studs the camera pulls back while skidding (eased; plus a small FOV push)
 }
 
 Config.Swing = {

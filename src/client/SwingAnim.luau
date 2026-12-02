@@ -135,13 +135,20 @@ end
 -- Rotate `j` by `angle` on top of its current pose. If nothing rewrote the joint since last
 -- frame (e.g. a bot with no animations playing), reuse the remembered base so rotations
 -- don't pile up frame after frame.
-local function poseRotation(j: Joint, rotation: CFrame)
+-- `build` turns the pose under ours (the Animator's, this frame) into the pose we write.
+local function poseWith(j: Joint, build: (CFrame) -> CFrame)
 	local inst = j.instance :: any
 	local current: CFrame = inst.Transform
 	local base = if j.written and j.base and current:FuzzyEq(j.written, 1e-4) then j.base else current
-	local written = rotation * base
+	local written = build(base)
 	inst.Transform = written
 	j.base, j.written = base, written
+end
+
+local function poseRotation(j: Joint, rotation: CFrame)
+	poseWith(j, function(base)
+		return rotation * base
+	end)
 end
 
 local function pose(j: Joint, angle: number)
@@ -197,26 +204,29 @@ end
 -- Carry pose: the bomb carrier (server tag `BombCarrier`) hugs the heavy bomb in both arms and
 -- leans back. `weight` blends the pose in and out so the arms don't snap. R15 only.
 -- pitch: about the joint's X (forward/up for arms, back for the waist); yaw: about its Y (turns a
--- forward-pointing arm across the body).
-type Posed = { joint: Joint, pitch: number, yaw: number }
+-- forward-pointing arm across the body). `hold`: replace the Animator's pose instead of adding to it,
+-- so the arms stay locked on the bomb while walking, jumping or skidding.
+type Posed = { joint: Joint, pitch: number, yaw: number, hold: boolean }
 type Carry = { weight: number, joints: { Posed } }
 local carrying: { [Model]: Carry } = {}
 
 local function findCarryRig(model: Model): Carry?
 	local joints: { Posed } = {}
-	local function add(partName: string, jointName: string, pitch: number, yaw: number)
+	local function add(partName: string, jointName: string, pitch: number, yaw: number, hold: boolean)
 		local part = model:FindFirstChild(partName)
 		local j = part and part:FindFirstChild(jointName)
 		if j and isJoint(j) then
 			-- Own Joint records: the swing's base/written bookkeeping stays separate.
-			table.insert(joints, { joint = joint(j, Vector3.xAxis), pitch = pitch, yaw = yaw })
+			table.insert(joints, { joint = joint(j, Vector3.xAxis), pitch = pitch, yaw = yaw, hold = hold })
 		end
 	end
-	add("RightUpperArm", "RightShoulder", C.ShoulderAngle, C.ArmsIn)
-	add("LeftUpperArm", "LeftShoulder", C.ShoulderAngle, -C.ArmsIn)
-	add("RightLowerArm", "RightElbow", C.ElbowAngle, 0)
-	add("LeftLowerArm", "LeftElbow", C.ElbowAngle, 0)
-	add("UpperTorso", "Waist", C.WaistLean, 0)
+	add("RightUpperArm", "RightShoulder", C.ShoulderAngle, C.ArmsIn, true)
+	add("LeftUpperArm", "LeftShoulder", C.ShoulderAngle, -C.ArmsIn, true)
+	add("RightLowerArm", "RightElbow", C.ElbowAngle, 0, true)
+	add("LeftLowerArm", "LeftElbow", C.ElbowAngle, 0, true)
+	add("RightHand", "RightWrist", 0, 0, true)
+	add("LeftHand", "LeftWrist", 0, 0, true)
+	add("UpperTorso", "Waist", C.WaistLean, 0, false)
 	if #joints == 0 then
 		return nil
 	end
@@ -254,7 +264,14 @@ local function stepCarry(dt: number)
 		end
 		local k = easeInOutQuad(entry.weight)
 		for _, p in entry.joints do
-			poseRotation(p.joint, CFrame.Angles(0, p.yaw * k, 0) * CFrame.Angles(p.pitch * k, 0, 0))
+			if p.hold then
+				local held = CFrame.Angles(0, p.yaw, 0) * CFrame.Angles(p.pitch, 0, 0)
+				poseWith(p.joint, function(base)
+					return base:Lerp(held, k)
+				end)
+			else
+				poseRotation(p.joint, CFrame.Angles(0, p.yaw * k, 0) * CFrame.Angles(p.pitch * k, 0, 0))
+			end
 		end
 	end
 end

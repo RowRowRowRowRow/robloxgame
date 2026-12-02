@@ -1,7 +1,7 @@
 --!strict
 -- Predicted Skid driver for our own character. The server only validates and times it; we own our
 -- physics, so we run MovementRules.skidStep each frame and apply it with a planar LinearVelocity
--- (XZ plane, so gravity, slopes and edges still work). Also poses a crouch for our own character.
+-- (XZ plane, so gravity, slopes and edges still work). SkidPose lowers the body.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local MovementRules = require(Shared.Rules.MovementRules)
 local CameraController = require(script.Parent.CameraController)
+local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
 
 local SkidRemote = Net.event("Move_Skid")
@@ -22,7 +23,7 @@ local player = Players.LocalPlayer
 local cfg = Config.Skid
 
 local FOV_PUSH = 6 -- degrees; the cap from the design contract
-local POSE_TIME = 0.12 -- seconds to ease into / out of the crouch
+local ZOOM_OUT = Config.Camera.SkidZoomOut
 
 type Vec = { X: number, Z: number }
 
@@ -38,78 +39,27 @@ local humanoidRef: Humanoid? = nil
 local stateConn: RBXScriptConnection? = nil
 
 ----------------------------------------------------------------------------
--- Crouch pose (local only). Same layering trick as SwingAnim: write Transform after the Animator.
+-- Lower body: SkidPose bends the legs (on every client); here we also drop our own HipHeight
+-- with the same eased weight, so the body really sits lower (it replicates as our root position).
 
-type Joint = { instance: Instance, offset: (number) -> CFrame, base: CFrame?, written: CFrame? }
+local hipHumanoid: Humanoid? = nil
+local hipModel: Model? = nil
+local baseHipHeight = 0
 
-local joints: { Joint } = {}
-local poseWeight = 0
-
-local function isJoint(i: Instance?): boolean
-	return i ~= nil and (i:IsA("Motor6D") or i:IsA("AnimationConstraint"))
-end
-
-local function findJoint(model: Model, part: string, name: string, offset: (number) -> CFrame)
-	local p = model:FindFirstChild(part)
-	local j = p and p:FindFirstChild(name)
-	if j and isJoint(j) then
-		table.insert(joints, { instance = j, offset = offset, base = nil, written = nil })
-	end
-end
-
-local function buildRig(model: Model)
-	table.clear(joints)
-	-- Hips drop and lean back; thighs kick forward and the knees fold so the feet slide ahead.
-	findJoint(model, "LowerTorso", "Root", function(w)
-		return CFrame.new(0, -0.7 * w, 0) * CFrame.Angles(0.3 * w, 0, 0)
-	end)
-	for _, side in { "Right", "Left" } do
-		findJoint(model, side .. "UpperLeg", side .. "Hip", function(w)
-			return CFrame.Angles(0.5 * w, 0, 0)
-		end)
-		findJoint(model, side .. "LowerLeg", side .. "Knee", function(w)
-			return CFrame.Angles(-0.5 * w, 0, 0)
-		end)
-	end
-end
-
-local function poseJoint(j: Joint, w: number)
-	local inst = j.instance :: any
-	local current: CFrame = inst.Transform
-	local base = if j.written and j.base and current:FuzzyEq(j.written, 1e-4) then j.base else current
-	local written = j.offset(w) * base
-	inst.Transform = written
-	j.base, j.written = base, written
-end
-
-local function unposeJoint(j: Joint)
-	local inst = j.instance :: any
-	if j.written and j.base and (inst.Transform :: CFrame):FuzzyEq(j.written, 1e-4) then
-		inst.Transform = j.base
-	end
-	j.base, j.written = nil, nil
-end
-
-local function updatePose(dt: number)
-	if #joints == 0 then
+local function updateHip()
+	local humanoid, model = hipHumanoid, hipModel
+	if not humanoid or not model then
 		return
 	end
-	local target = if active then 1 else 0
-	local step = dt / POSE_TIME
-	poseWeight = if target > poseWeight then math.min(target, poseWeight + step) else math.max(target, poseWeight - step)
-	if poseWeight <= 0 then
-		for _, j in joints do
-			unposeJoint(j)
-		end
-		table.clear(joints)
+	if not humanoid.Parent then
+		hipHumanoid, hipModel = nil, nil
 		return
 	end
-	-- Ease so the crouch snaps in and settles out.
-	local w = poseWeight * poseWeight * (3 - 2 * poseWeight)
-	for _, j in joints do
-		if j.instance.Parent then
-			poseJoint(j, w)
-		end
+	local w = SkidPose.weight(model)
+	humanoid.HipHeight = baseHipHeight - Config.SkidPose.HipDrop * w
+	if w <= 0 and not active then
+		humanoid.HipHeight = baseHipHeight
+		hipHumanoid, hipModel = nil, nil
 	end
 end
 
@@ -161,6 +111,10 @@ function SkidClient.stop(notifyServer: boolean)
 	end
 	rootPart, humanoidRef = nil, nil
 	CameraController.setFovPush(0)
+	CameraController.setZoomPush(0)
+	if hipModel then
+		SkidPose.set(hipModel, false) -- eases out; updateHip restores the HipHeight with it
+	end
 	if notifyServer then
 		SkidRemote:FireServer(false)
 	end
@@ -227,8 +181,12 @@ function SkidClient.begin(): boolean
 			SkidClient.stop(true)
 		end
 	end)
-	buildRig(character)
+	SkidPose.set(character, true)
+	if hipModel ~= character then
+		hipHumanoid, hipModel, baseHipHeight = humanoid, character, humanoid.HipHeight
+	end
 	CameraController.setFovPush(FOV_PUSH)
+	CameraController.setZoomPush(ZOOM_OUT)
 	SkidRemote:FireServer(true)
 	return true
 end
@@ -252,7 +210,7 @@ function SkidClient.start()
 				end
 			end
 		end
-		updatePose(dt)
+		updateHip()
 	end)
 end
 

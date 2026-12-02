@@ -152,7 +152,8 @@ src/shared/            -> ReplicatedStorage.Shared
     BombRules.luau     bomb states + fuse
     MatchRules.luau    countdown / live / goal pause / sudden death / results
     CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, knockback, Cooldowns, RateLimiter
-    VoteRules.luau     vote tally, winning mode (tie-breaks), early lock
+    VoteRules.luau     vote tally, winning mode (tie-breaks), early lock, practice players
+    MovementRules.luau skid entry, steering and friction
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
   World.luau           builds the lobby and both arenas (rectangle, plus) in code
@@ -161,6 +162,7 @@ src/server/            -> ServerScriptService.Server
   Combat.luau          server-authoritative swing / parry / dash
   Combatant.luau       one interface over players and bots
   Bots.luau            simple bots to fill slots
+  Practice.luau        practice room: one goal, a bomb with no fuse, a training dummy
 src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   init.client.luau     boot
   State.luau           latest server snapshots
@@ -170,6 +172,8 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   Hud.luau             HUD
   CameraController.luau over-the-shoulder camera, always on (fixed zoom and FOV)
   SwingAnim.luau       procedural hammer swing and two-handed bomb carry pose (no animation assets)
+  SkidClient.luau      predicted skid driver for your own character (lowers your body)
+  SkidPose.luau        slide pose for skidding characters
   VoteUi.luau          lobby vote panel at the top of the screen
 tests/run.luau         Lune test runner
 ```

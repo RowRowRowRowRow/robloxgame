@@ -16,6 +16,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Palette = Config.Palette
 local CameraController = require(script.Parent.CameraController)
+local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 
@@ -527,6 +528,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			startSkidSparks(model, pos)
 		else
 			stopSkidSparks(model)
+		end
+		-- Our own slide pose runs from input in SkidClient (prediction); pose everyone else here.
+		if model ~= Players.LocalPlayer.Character then
+			SkidPose.set(model, extra.active == true)
 		end
 	end,
 	pickup = function(pos, color)

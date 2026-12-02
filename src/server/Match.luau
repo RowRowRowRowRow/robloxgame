@@ -56,7 +56,7 @@ export type Match = typeof(setmetatable(
 		rules: MatchRules.Match,
 		bomb: BombRules.Bomb,
 		bombPart: Part,
-		bombWeld: WeldConstraint?,
+		bombWeld: Weld?,
 		highlightedCarrier: Combatant?,
 		roster: { Combatant },
 		byPlayer: { [Player]: Combatant },
@@ -155,18 +155,22 @@ local function setBombVisible(p: Part, visible: boolean)
 end
 
 -- Weld the bomb in front of the carrier, held in both arms (clients pose the arms round it;
--- the hammer is hidden while carrying). Returns the weld, or nil with no body.
-local function weldBombToCarrier(p: Part, c: Combatant): WeldConstraint?
-	local root = c.root
-	if not root then
+-- the hammer is hidden while carrying). It hangs off the upper torso with a fixed offset, so it
+-- moves with the arms when the body bobs, jumps or leans back in a skid. Returns the weld, or nil
+-- with no body.
+local function weldBombToCarrier(p: Part, c: Combatant): Weld?
+	local model, root = c.model, c.root
+	if not model or not root then
 		return nil
 	end
+	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+	local anchor: BasePart = if torso and torso:IsA("BasePart") then torso else root
 	setBombVisible(p, true)
 	p.Anchored = false
-	p.CFrame = root.CFrame * Config.Bomb.CarryOffset
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
+	local weld = Instance.new("Weld")
+	weld.Part0 = anchor
 	weld.Part1 = p
+	weld.C0 = Config.Bomb.CarryOffset
 	weld.Parent = p
 	return weld
 end
@@ -186,7 +190,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		rules = MatchRules.new(Config.Match),
 		bomb = BombRules.new(Config.Bomb),
 		bombPart = makeBombPart(workspace), -- not inside an arena: it moves to whichever is in use
-		bombWeld = nil :: WeldConstraint?,
+		bombWeld = nil :: Weld?,
 		highlightedCarrier = nil :: Combatant?,
 		roster = {},
 		byPlayer = {},

@@ -33,6 +33,8 @@ end
 
 -- Extra field of view in degrees (e.g. while skidding), eased towards its target each frame.
 local fovPush, fovPushTarget, lastFovTick = 0, 0, os.clock()
+-- Extra camera distance in studs (e.g. pulled back while skidding), eased the same way.
+local zoomPush, zoomPushTarget = 0, 0
 
 local applied = false -- whether the lock is currently applied to the character/mouse
 
@@ -53,16 +55,23 @@ end
 
 -- Fixed zoom and field of view, re-applied in case anything else changes them.
 local function applyZoomAndFov(camera: Camera?)
-	local d = Config.Camera.Distance
-	if player.CameraMaxZoomDistance ~= d or player.CameraMinZoomDistance ~= d then
-		player.CameraMaxZoomDistance = math.max(d, player.CameraMinZoomDistance)
-		player.CameraMinZoomDistance = d
-		player.CameraMaxZoomDistance = d
-	end
-	-- Ease the push towards its target (exponential, so it never overshoots).
+	-- Ease the pushes towards their targets (exponential, so they never overshoot).
 	local now = os.clock()
-	fovPush += (fovPushTarget - fovPush) * (1 - math.exp(-8 * math.min(now - lastFovTick, 0.1)))
+	local ease = 1 - math.exp(-8 * math.min(now - lastFovTick, 0.1))
+	fovPush += (fovPushTarget - fovPush) * ease
+	zoomPush += (zoomPushTarget - zoomPush) * ease
 	lastFovTick = now
+	local d = Config.Camera.Distance + zoomPush
+	if math.abs(player.CameraMaxZoomDistance - d) > 1e-3 or math.abs(player.CameraMinZoomDistance - d) > 1e-3 then
+		-- Order matters: Min may not exceed Max.
+		if d > player.CameraMaxZoomDistance then
+			player.CameraMaxZoomDistance = d
+			player.CameraMinZoomDistance = d
+		else
+			player.CameraMinZoomDistance = d
+			player.CameraMaxZoomDistance = d
+		end
+	end
 	local fov = Config.Camera.FieldOfView + fovPush
 	if camera and math.abs(camera.FieldOfView - fov) > 1e-3 then
 		camera.FieldOfView = fov
@@ -112,6 +121,11 @@ end
 -- Widen the field of view by `amount` degrees (0 to ease back to normal).
 function CameraController.setFovPush(amount: number)
 	fovPushTarget = math.clamp(amount, 0, 8)
+end
+
+-- Pull the camera back by `amount` studs (0 to ease back to normal).
+function CameraController.setZoomPush(amount: number)
+	zoomPushTarget = math.clamp(amount, 0, 6)
 end
 
 function CameraController.isShiftLocked(): boolean

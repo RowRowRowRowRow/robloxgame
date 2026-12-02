@@ -41,7 +41,7 @@ export type Practice = typeof(setmetatable(
 		dummy: Combatant,
 		botFolder: Folder,
 		bombPart: Part,
-		bombWeld: WeldConstraint?,
+		bombWeld: Weld?,
 		bombState: "AtSpot" | "Carried" | "Loose" | "Scored",
 		carrierC: Combatant?,
 		returnAt: number, -- Scored: the bomb is back at its spot at this time
@@ -86,7 +86,7 @@ function Practice.new(room: World.PracticeRoom): Practice
 		dummy = dummy,
 		botFolder = folder,
 		bombPart = bombPart,
-		bombWeld = nil :: WeldConstraint?,
+		bombWeld = nil :: Weld?,
 		bombState = "AtSpot" :: "AtSpot" | "Carried" | "Loose" | "Scored",
 		carrierC = nil :: Combatant?,
 		returnAt = 0,

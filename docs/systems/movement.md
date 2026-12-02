@@ -1,6 +1,6 @@
 # Movement
 
-**Files:** `shared/Rules/MovementRules.luau` (pure, tested), `server/Match.luau` (`playerSkid`, `endSkid`), `server/Combatant.luau` (`skidUntil`), `client/SkidClient.luau` (predicted driver, crouch pose), `client/Input.luau`, `client/Fx.luau` (sparks), `client/CameraController.luau` (FOV push). Tunables: `Config.Skid`.
+**Files:** `shared/Rules/MovementRules.luau` (pure, tested), `server/Match.luau` (`playerSkid`, `endSkid`), `server/Combatant.luau` (`skidUntil`), `client/SkidClient.luau` (predicted driver, HipHeight drop), `client/SkidPose.luau` (slide pose on every client), `client/Input.luau`, `client/Fx.luau` (sparks), `client/CameraController.luau` (FOV push, zoom out). Tunables: `Config.Skid`, `Config.SkidPose`, `Config.Camera.SkidZoomOut`.
 
 ## Direction
 
@@ -30,6 +30,13 @@ Hold Ctrl / C (gamepad B, touch SKID) while moving.
   - **Anti-cheat:** the existing speed caps cover the skid (38 is under 110, and the carrier's 26 is under 40).
 - **Bots** don't skid yet. The state lives on `Combatant`, so adding them later needs no combat changes.
 
+### Look
+
+- **Body:** the skidder's own client lowers `Humanoid.HipHeight` by `SkidPose.HipDrop` (0.95 studs), so the body (and a carried bomb) really drops; it replicates as the root's position.
+- **Slide pose** (`SkidPose`, on every client; the server's `skid` cue drives it for other players, input drives your own): the right leg goes straight out in front, the left folds under, and the hips lean back. It replaces the walk animation on those joints, so the legs don't run mid-slide. Both feet sit just above the floor (measured).
+- **Camera:** pulls back `Camera.SkidZoomOut` (3 studs) and widens the FOV by 6, both eased.
+- **Carrying:** the arms stay locked round the bomb through the skid (`Config.CarryPose`).
+
 ### Measured in Studio (Studio playtest, keyboard input)
 
 | Case | Speed | Ground covered |
@@ -38,4 +45,4 @@ Hold Ctrl / C (gamepad B, touch SKID) while moving.
 | Dash → skid | 70 (dash), then 37, down to 20 at the 1.5 s cap | ~40 studs in 1.5 s (walking: ~27) |
 | Carrier walk → skid | 25 (carrier cap 26), down to 13 | Bomb kept; no anti-cheat strikes |
 
-A plain skid is mostly a burst plus a lower profile; the reward is in chaining it out of a dash. Nobody has played it by hand yet: feel, the crouch pose (the R15 axes are a guess) and touch steering are all unchecked.
+A plain skid is mostly a burst plus a lower profile; the reward is in chaining it out of a dash. Nobody has played it by hand yet: feel, the slide pose and touch steering are all unchecked.
