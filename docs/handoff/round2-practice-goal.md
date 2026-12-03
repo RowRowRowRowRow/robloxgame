@@ -29,3 +29,12 @@ Context to read: `CLAUDE.md`, `AGENTS.md`, `docs/AI_TEAM.md`, `docs/systems/move
 Checks: `lune run tests/run`, `selene src`, `rojo build -o build/BombRush.rbxl` (toolchain in `C:/Users/row2r/.rokit/bin`). Don't commit the build file.
 
 Report: append `## Codex report` here (under 20 lines). Commit on `codex/round2-practice-goal` if your sandbox allows it; otherwise leave the changes and say so.
+
+## Codex report
+
+- `src/server/World.luau` adds the violet sparring pedestal and exposes its prompt on `PracticeRoom`.
+- `src/server/Practice.luau` keeps room-wide sparring state, gates toggles by membership, cancels pending dummy swings and their telegraphs, and keeps the billboard across respawns. It sends the toggle cue to practice members.
+- `src/server/Match.luau` reads `BombRules:fuseAt(t)` before scoring, compares the unrounded value to the threshold, and sends the rounded photo-finish cue immediately after the goal effect. The existing match update checks for explosions before scoring.
+- `src/shared/Config.luau` adds the 1.5-second threshold and switch and billboard settings. `src/shared/Net.luau` documents both cues using the existing kind, position, payload signature.
+- Checks passed with the pinned binaries in Rokit tool storage. The launchers returned Windows error 3. Lune reported 106 passed and 0 failed. Selene reported 0 errors, 0 warnings and 0 parse errors. Rojo built successfully to a temporary output under `build/`, which was removed to preserve the tracked place.
+- Studio behavior remains unverified. Changes are left uncommitted for Claude. No disagreements with the brief.

@@ -40,6 +40,7 @@ export type PracticeRoom = {
 	goal: Box,
 	bombSpot: Vector3,
 	dummySpot: Vector3,
+	sparringPrompt: ProximityPrompt,
 	entry: BasePart,
 	exit: BasePart,
 	clamp: (Vector3) -> Vector3,
@@ -561,13 +562,24 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	-- Exit on the room's +X end wall (inner face x = -215), facing into the room.
 	local exit = portal(model, "PracticeExit", origin + Vector3.new(halfL - 0.9, 0, 12), Vector3.new(-1, 0, 0), violet)
 
+	local dummySpot = origin + Vector3.new(-halfL + 12, 3, 0)
+	local pc = Config.Practice
+	local pedestal = deco(model, "SparringSwitch", pc.SparringSwitchSize, CFrame.new(dummySpot + pc.SparringSwitchOffset), violet)
+	local sparringPrompt = Instance.new("ProximityPrompt")
+	sparringPrompt.ObjectText = "Sparring"
+	sparringPrompt.ActionText = if pc.DummySwings then "Turn off" else "Turn on"
+	sparringPrompt.HoldDuration = pc.SparringPromptHoldDuration
+	sparringPrompt.MaxActivationDistance = pc.SparringPromptDistance
+	sparringPrompt.Parent = pedestal
+
 	model.Parent = Workspace
 	return {
 		model = model,
 		spawn = origin + Vector3.new(halfL - 12, 3, 0),
 		goal = goalBox,
 		bombSpot = origin + Vector3.new(2, 1.5, 0),
-		dummySpot = origin + Vector3.new(-halfL + 12, 3, 0),
+		dummySpot = dummySpot,
+		sparringPrompt = sparringPrompt,
 		entry = entry,
 		exit = exit,
 		clamp = clamp,

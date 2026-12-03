@@ -28,6 +28,8 @@ Net.ServerToClient = {
 	"Practice_State", -- ({ active: boolean, carrying: boolean }) sent to one player when they join or leave practice or their carry changes
 	-- (kind, position, extra) like Fx_Play, for cues players act on (wind-up telegraph, parry
 	-- guard/miss, eliminations), which must not be dropped. See Combat.fx / Match.fx.
+	-- "sparring" extra = { on: boolean }; sent to players in practice.
+	-- "photoFinish" extra = { fuseLeft: number, scorer: string, color: Color3 }.
 	"Fx_Cue",
 }
 

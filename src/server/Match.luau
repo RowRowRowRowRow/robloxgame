@@ -603,10 +603,18 @@ end
 
 function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 	Telemetry.goal(carrier, t)
+	local fuseLeft = self.bomb:fuseAt(t)
 	self.bomb:score(t)
 	carrier.burnUntil = 0
 	local pos = carrier:position() or self.pitch.centre
 	FxRemote:FireAllClients("goal", pos, carrier.color)
+	if fuseLeft <= Config.Match.PhotoFinishFuse then
+		CueRemote:FireAllClients("photoFinish", pos, {
+			fuseLeft = math.floor(fuseLeft * 10 + 0.5) / 10,
+			scorer = carrier.name,
+			color = self:_sideColor(carrier),
+		})
+	end
 	self:_hideBomb()
 	self:_broadcastBomb(t)
 	local events = self.rules:goal(carrier.side, t)
