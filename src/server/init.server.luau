@@ -104,12 +104,15 @@ Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
 	end
 end)
 
-Net.event("Move_Skid").OnServerEvent:Connect(function(player, active)
+Net.event("Move_Skid").OnServerEvent:Connect(function(player, active, phase)
+	if phase ~= nil and phase ~= "jump" and phase ~= "land" then
+		return
+	end
 	if typeof(active) == "boolean" and allowed(player, "Move_Skid") then
 		if practice:has(player) then
-			practice:playerSkid(player, active)
+			practice:playerSkid(player, active, phase)
 		else
-			match:playerSkid(player, active)
+			match:playerSkid(player, active, phase)
 		end
 	end
 end)

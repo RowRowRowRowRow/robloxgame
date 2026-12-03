@@ -11,7 +11,7 @@ Net.ClientToServer = {
 	"Combat_Swing", -- ()
 	"Combat_Parry", -- ()
 	"Combat_Dash", -- (moveDir: Vector3)
-	"Move_Skid", -- (active: boolean) start or release the skid
+	"Move_Skid", -- (active: boolean, phase: string?) start/release, or continue with "jump" or "land"
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 }
 

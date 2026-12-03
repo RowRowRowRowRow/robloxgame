@@ -858,6 +858,9 @@ function Match.update(self: Match, dt: number)
 		if self:_trackAfk(c, t, dt) then
 			table.insert(afk, c.player :: Player)
 		end
+		if c.endedSkidAirUntil > 0 then
+			c:updateEndedSkidAir(t)
+		end
 		-- Skid expiry, and anything that makes it impossible (stun, death, play stopping).
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid() or self.rules.state ~= "Live") then
 			self:endSkid(c, t, true)
@@ -1072,7 +1075,8 @@ function Match.endSkid(_self: Match, c: Combatant, t: number, notify: boolean)
 	if c.skidUntil <= 0 then
 		return
 	end
-	c.skidUntil = 0
+	c:clearSkid(t)
+	Telemetry.skidEnd(c)
 	c.cooldowns:use("Skid", t, Config.Skid.Cooldown)
 	c:sendCooldown("Skid", t)
 	local pos = c:position()
@@ -1088,9 +1092,12 @@ end
 -- active=true: start a skid if allowed (else tell the client to stop its predicted one). The speed
 -- itself is simulated by the client (it owns its physics); the server gates the state and cooldowns.
 -- active=false: the player released the key.
-function Match.playerSkid(self: Match, player: Player, active: boolean)
+function Match.playerSkid(self: Match, player: Player, active: boolean, phase: string?)
 	local c = self.byPlayer[player]
 	if not c then
+		if active and phase then
+			SkidEndRemote:FireClient(player)
+		end
 		return
 	end
 	self:_markActive(c)
@@ -1099,10 +1106,11 @@ function Match.playerSkid(self: Match, player: Player, active: boolean)
 		self:endSkid(c, t, false)
 		return
 	end
-	if c.skidUntil > 0 then
+	if not phase and c.skidUntil > 0 then
 		return -- already skidding
 	end
 	local S = Config.Skid
+	local isCarrier = self:carrier() == c
 	local ok = self:isLive()
 		and c:isValid()
 		and not c:isStunned(t)
@@ -1111,13 +1119,24 @@ function Match.playerSkid(self: Match, player: Player, active: boolean)
 		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
 		and c.cooldowns:ready("Skid", t)
-		and (S.CarrierCanSkid or self:carrier() ~= c)
+		and (S.CarrierCanSkid or not isCarrier)
 	local pos = c:position()
+	if phase then
+		if ok and pos and c:continueSkid(t, isCarrier, phase) then
+			Telemetry.skidPhase(c, phase)
+			CueRemote:FireAllClients("skid", pos, { model = c.model, active = true, phase = phase })
+		elseif c.skidUntil > 0 then
+			self:endSkid(c, t, true)
+		else
+			SkidEndRemote:FireClient(player)
+		end
+		return
+	end
 	if not ok or not pos then
 		SkidEndRemote:FireClient(player)
 		return
 	end
-	c.skidUntil = t + S.MaxDuration + S.ServerGrace
+	c:startGroundSkid(t, isCarrier)
 	if c.cooldowns:use("SkidBoost", t, S.BoostCooldown) then
 		c:sendCooldown("SkidBoost", t)
 	end

@@ -102,3 +102,27 @@ Context to read: `CLAUDE.md`, `AGENTS.md`, `docs/AI_TEAM.md`, `docs/systems/move
 Checks: `export PATH="$HOME/.rokit/bin:$PATH" && lune run tests/run && selene src && rojo build -o build/BombRush.rbxl`. Don't commit the build file. Keep source files CRLF.
 
 Report: append it below under "## Codex report" (files changed, decisions, test/lint/build results, open issues, disagreements; under 25 lines), and commit everything on `codex/slide-jump`. Don't merge, push, rebase or touch other branches.
+
+
+## Codex report
+
+- `src/shared/Rules/MovementRules.luau` and `src/shared/Config.luau` implement the slide-jump rules and tuning, including carrier variants.
+- `src/shared/Net.luau` and `src/server/init.server.luau` document, validate, and route the optional skid phase.
+- `src/server/Combatant.luau`, `src/server/Match.luau`, and `src/server/Practice.luau` track skid phases, expiry, and resets. Both contexts use the same phase transitions and notify clients on refusal.
+- `src/server/Combat.luau` refuses swing and parry while slide-airborne, including the server floor raycast fallback.
+- `src/server/Telemetry.luau` and `src/shared/Rules/TelemetryRules.luau` add `slideJumps` and `slideLands` under `counts` and `humanCounts`. Summary keys are `chainMedian`, `chainMax`, `humanChainMedian`, and `humanChainMax`. A skid with zero lands contributes a zero, and match end closes any open chains.
+- `tests/run.luau` covers the movement rules and both populations' chain statistics.
+- Decisions. Config holds the specified 0.05 s jump slack. The skid remote limit is 16 events/s to cover two phase messages per 0.15 s minimum jump interval.
+- Anti-cheat caps still cover both skid speeds (40 < 110 and carrier 26 < 40).
+- Checks. Lune passed 97 tests. Selene reported 0 errors, 0 warnings, and 0 parse errors. Rojo built `build/BombRush.rbxl`, excluded from the commit. The Rokit shims returned OS error 3, so the checks used the pinned executables directly.
+- Open issues. Studio verification of client integration and live timing is pending.
+- Disagreements. None.
+
+- Commit blocked. Git could not create the linked worktree index.lock under robloxgame/.git/worktrees/robloxgame-codex (Permission denied). The implementation and report remain in the worktree.
+
+## Codex report (follow-up 1)
+
+- Files changed. Combatant.luau tracks and resets the post-skid airborne deadline. Match.luau and Practice.luau start tracking through endSkid and poll for ground contact in their update loops. This handoff records the results.
+- Decisions. Reused the existing server raycast and airborne threshold. The first grounded check clears the deadline so a later jump does not reapply the combat restriction. The deadline expires at Config.Skid.MaxAirTime after skid end.
+- Results. Pinned Lune passed 97 tests. Selene reported zero errors, warnings, or parse errors. Rojo built build/BombRush.rbxl, and the original artifact was restored after verification.
+- Open issues. Live Roblox Studio verification of release and landing timing is pending.
