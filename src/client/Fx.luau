@@ -511,7 +511,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				CombatCues.koToast(extra.victim)
 			end
 		end
-		if typeof(extra) == "table" then
+		-- Practice-room knockouts stay out of the match kill feed unless you're practising too.
+		local practiceKo = typeof(extra) == "table" and extra.practice == true
+		if typeof(extra) == "table" and (not practiceKo or State.inPractice()) then
 			State.pushKill({
 				by = if typeof(extra.by) == "string" then extra.by else nil,
 				byColor = if typeof(extra.byColor) == "Color3" then extra.byColor else nil,
