@@ -8,6 +8,7 @@ Config.Match = {
 	MatchDuration = 180, -- seconds of live play before time runs out
 	CountdownDuration = 3,
 	GoalPauseDuration = 3,
+	PhotoFinishFuse = 1.5, -- seconds left at a goal to trigger the photo finish cue
 	ResultsDuration = 6,
 	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
@@ -223,7 +224,13 @@ Config.Bots = {
 -- Practice room (lobby portal): one goal, a bomb and a training dummy. No fuse, no match rules.
 Config.Practice = {
 	DummyRespawn = 2, -- seconds the dummy stays down after a K.O.
-	DummySwings = false, -- true: the dummy swings back at players in reach (to practise parry/dodge). Off: a passive target
+	DummySwings = false, -- initial sparring state
+	SparringSwitchSize = Vector3.new(2, 3, 2),
+	SparringSwitchOffset = Vector3.new(0, -1.5, 5), -- from the dummy's spawn
+	SparringPromptHoldDuration = 0,
+	SparringPromptDistance = 8,
+	SparringLabelSize = UDim2.fromOffset(120, 24),
+	SparringLabelOffset = Vector3.new(0, 4, 0),
 	DummySwingInterval = 2.5, -- seconds between its swings, +/- DummySwingJitter
 	DummySwingJitter = 0.5,
 	ScoreResetDelay = 1.5, -- seconds after a goal before the bomb is back at its spot

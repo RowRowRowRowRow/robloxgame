@@ -49,6 +49,8 @@ export type Practice = typeof(setmetatable(
 		lastDropAt: number,
 		down: { [Combatant]: boolean }, -- players the dummy K.O.'d, waiting to be put back
 		dummyDown: boolean,
+		sparring: boolean,
+		sparringBillboard: BillboardGui,
 		nextSwingAt: number,
 		diedConns: { [Player]: RBXScriptConnection },
 		lastJoin: { [Player]: number },
@@ -79,6 +81,20 @@ function Practice.new(room: World.PracticeRoom): Practice
 	bombPart.CFrame = CFrame.new(room.bombSpot)
 
 	local dummy = Combatant.new("Dummy", "Dummy", nil, DUMMY_SIDE, Config.Palette.WarmWhite)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "SparringState"
+	billboard.Size = PC.SparringLabelSize
+	billboard.StudsOffsetWorldSpace = PC.SparringLabelOffset
+	billboard.Enabled = PC.DummySwings
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Config.Palette.DangerRed
+	label.Text = "SPARRING"
+	label.Parent = billboard
+
 	local self = setmetatable({
 		room = room,
 		list = { dummy },
@@ -94,20 +110,55 @@ function Practice.new(room: World.PracticeRoom): Practice
 		lastDropAt = 0,
 		down = {},
 		dummyDown = false,
+		sparring = PC.DummySwings,
+		sparringBillboard = billboard,
 		nextSwingAt = 0,
 		diedConns = {},
 		lastJoin = {},
 	}, Practice)
 
+	room.sparringPrompt.Triggered:Connect(function(player)
+		if self:has(player) then
+			self:_toggleSparring()
+		end
+	end)
+
 	-- Building the rig yields, so don't hold up server start.
 	task.spawn(function()
 		Bots.giveBody(dummy, folder)
-		place(dummy, now(), room.dummySpot, room.spawn)
-		if dummy.root then
-			dummy.root.Anchored = true -- a target that stands still
-		end
+		self:_standDummy()
 	end)
 	return self
+end
+
+function Practice._standDummy(self: Practice)
+	local dummy = self.dummy
+	place(dummy, now(), self.room.dummySpot, self.room.spawn)
+	if dummy.root then
+		dummy.root.Anchored = true -- a target that stands still
+		self.sparringBillboard.Parent = dummy.root
+	end
+end
+
+function Practice._toggleSparring(self: Practice)
+	local dummy = self.dummy
+	local on = not self.sparring
+	self.sparring = on
+	self.room.sparringPrompt.ActionText = if on then "Turn off" else "Turn on"
+	self.sparringBillboard.Enabled = on
+
+	if not on and dummy:isWindingUp() then
+		dummy:cancelSwing()
+		local pos = dummy:position()
+		if pos then
+			CueRemote:FireAllClients("swingCancel", pos, { model = dummy.model })
+		end
+	end
+	for player in self.byPlayer do
+		if player.Parent then
+			CueRemote:FireClient(player, "sparring", self.room.dummySpot, { on = on })
+		end
+	end
 end
 
 ----------------------------------------------------------------------------
@@ -366,11 +417,9 @@ end
 
 function Practice._respawnDummy(self: Practice)
 	local dummy = self.dummy
+	self.sparringBillboard.Parent = nil -- keep it when the old rig is destroyed
 	Bots.respawn(dummy, self.botFolder) -- yields while the new body builds
-	place(dummy, now(), self.room.dummySpot, self.room.spawn)
-	if dummy.root then
-		dummy.root.Anchored = true -- a target that stands still: knockback doesn't move it
-	end
+	self:_standDummy()
 	dummy:resetCombatState()
 	dummy:protect(now(), Config.Combat.SpawnProtection)
 	self.dummyDown = false
@@ -561,7 +610,7 @@ end
 function Practice._dummyThink(self: Practice, t: number)
 	local dummy = self.dummy
 	local root = dummy.root
-	if not PC.DummySwings or self.dummyDown or not root or not dummy:isValid() or t < self.nextSwingAt then
+	if not self.sparring or self.dummyDown or not root or not dummy:isValid() or t < self.nextSwingAt then
 		return
 	end
 	if dummy:isWindingUp() or dummy:isStunned(t) or dummy:isRecovering(t) then
