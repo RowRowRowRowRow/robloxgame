@@ -685,6 +685,18 @@ function Match.eliminate(
 			then "BOOM! You were holding the bomb. Back in %ds."
 			else "Knocked out! Back in %ds."
 		NotifyRemote:FireClient(c.player, text:format(delay))
+		-- Respawn explicitly: the K.O. ragdoll takes the body over from the player's client, and
+		-- Roblox's own respawn then never sees the death (the player stayed dead). Skipped if Roblox
+		-- did respawn them, or they left. Not tied to the match: a player knocked out just before the
+		-- match ends must still come back (onCharacterAdded places them in the match or the lobby).
+		-- A short grace after the delay: if Roblox's respawn does fire, it lands first and the check
+		-- below sees the new character (no double spawn).
+		local player, body = c.player, c.model
+		task.delay(delay + 0.25, function()
+			if player.Parent and (player.Character == body or player.Character == nil) then
+				player:LoadCharacter()
+			end
+		end)
 		return
 	end
 	task.delay(delay, function()
