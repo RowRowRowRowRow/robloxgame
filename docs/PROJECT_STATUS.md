@@ -32,6 +32,6 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 ## Next steps
 
-Proposed (not started): the combat and movement overhaul experiment in `docs/proposals/combat-movement-overhaul.md` (telemetry, baseline playtest, Pass A combat retune, Pass B slide-jump). Other candidate work, only when the user asks:
+In progress: the combat and movement overhaul experiment in `docs/proposals/combat-movement-overhaul.md`. Step 0, telemetry, is done (`docs/systems/telemetry.md`). Next is the baseline playtest with 3-5 human matches on the current build, then Pass A (combat retune) and Pass B (slide-jump). Other candidate work, only when the user asks:
 - Run a multi-player playtest (Studio "Start" with 2-4 clients) for the vote and team modes.
 - Act on playtest feedback (tuning lives in `Config.luau`).

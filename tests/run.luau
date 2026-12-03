@@ -8,6 +8,7 @@ local VoteRules = require("../src/shared/Rules/VoteRules")
 local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
 local MovementRules = require("../src/shared/Rules/MovementRules")
 local SoundRules = require("../src/shared/Rules/SoundRules")
+local TelemetryRules = require("../src/shared/Rules/TelemetryRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -774,7 +775,99 @@ test("spreads evenly over both sides of the gap", function()
 	near(SoundRules.pickOffset(1, 0, 0.4), 1)
 end)
 
-----------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------------------------------------
+suite("TelemetryRules")
+
+local function vstate(over: any)
+	local s = { windingUp = false, recoveryUntil = 0, stunnedUntil = 0, parrySlowUntil = 0, parryReady = true, carrying = false }
+	for k, val in over do
+		s[k] = val
+	end
+	return s
+end
+
+test("classifyVictim: free victim is exposed", function()
+	eq(TelemetryRules.classifyVictim(vstate({}), 10), "exposed")
+end)
+
+test("classifyVictim: each state maps to its class", function()
+	eq(TelemetryRules.classifyVictim(vstate({ windingUp = true }), 10), "winding")
+	eq(TelemetryRules.classifyVictim(vstate({ recoveryUntil = 11 }), 10), "recovering")
+	eq(TelemetryRules.classifyVictim(vstate({ stunnedUntil = 11 }), 10), "stunned")
+	eq(TelemetryRules.classifyVictim(vstate({ parrySlowUntil = 11 }), 10), "parrySlowed")
+	eq(TelemetryRules.classifyVictim(vstate({ parryReady = false }), 10), "parryCooldown")
+	eq(TelemetryRules.classifyVictim(vstate({ carrying = true }), 10), "carrying")
+end)
+
+test("classifyVictim: expired timers don't count", function()
+	eq(TelemetryRules.classifyVictim(vstate({ recoveryUntil = 10, stunnedUntil = 9, parrySlowUntil = 1 }), 10), "exposed")
+end)
+
+test("classifyVictim: priority follows victim_state order", function()
+	eq(TelemetryRules.classifyVictim(vstate({ windingUp = true, stunnedUntil = 20, carrying = true }), 10), "winding")
+	eq(TelemetryRules.classifyVictim(vstate({ stunnedUntil = 20, parryReady = false, carrying = true }), 10), "stunned")
+	eq(TelemetryRules.classifyVictim(vstate({ parryReady = false, carrying = true }), 10), "parryCooldown")
+end)
+
+test("withinWindow: inclusive, never-happened and future are false", function()
+	eq(TelemetryRules.withinWindow(10, 12, 2), true)
+	eq(TelemetryRules.withinWindow(10, 12.1, 2), false)
+	eq(TelemetryRules.withinWindow(nil, 12, 2), false)
+	eq(TelemetryRules.withinWindow(13, 12, 2), false)
+end)
+
+test("median: odd, even, empty", function()
+	eq(TelemetryRules.median({ 5, 1, 3 }), 3)
+	eq(TelemetryRules.median({ 4, 1, 3, 2 }), 2.5)
+	eq(TelemetryRules.median({}), nil)
+end)
+
+test("add: humans only count human subjects", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.add(t, false, "swings", 2)
+	TelemetryRules.add(t, true, "swings", 3)
+	eq(t.all.swings, 5)
+	eq(t.humans.swings, 2)
+end)
+
+test("summarize: derived rates", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.add(t, false, "swings", 10)
+	TelemetryRules.add(t, false, "swingsHit", 4)
+	TelemetryRules.add(t, false, "kills", 4)
+	TelemetryRules.add(t, false, "parries", 5)
+	TelemetryRules.add(t, false, "parryBlocks", 2)
+	TelemetryRules.add(t, false, "parryMisses", 3)
+	TelemetryRules.add(t, false, "missesPunished", 1)
+	TelemetryRules.add(t, false, "counterKills", 1)
+	TelemetryRules.add(t, true, "victim_exposed", 3)
+	TelemetryRules.add(t, true, "victim_winding", 1)
+	TelemetryRules.add(t, false, "fastTime", 5)
+	TelemetryRules.add(t, false, "aliveTime", 20)
+	TelemetryRules.addHold(t, false, 4, "goal")
+	TelemetryRules.addHold(t, true, 8, "drop")
+	TelemetryRules.addHold(t, true, 6, "drop")
+	local s = TelemetryRules.summarize(t)
+	near(s.rates.hitRate, 0.4)
+	near(s.rates.killsPerSwing, 0.4)
+	near(s.rates.parryBlockRate, 0.4)
+	near(s.rates.missPunishRate, 1 / 3)
+	near(s.rates.counterKillRate, 0.5)
+	near(s.rates.exposedKillShare, 0.75)
+	near(s.rates.fastTimeShare, 0.25)
+	eq(s.holds.median, 6)
+	eq(s.holds.humanMedian, 4)
+	eq(s.counts.holdEnd_drop, 2)
+	eq(s.humanCounts.victim_exposed, nil)
+end)
+
+test("summarize: nothing to divide by leaves the rate out", function()
+	local s = TelemetryRules.summarize(TelemetryRules.new())
+	eq(s.rates.hitRate, nil)
+	eq(s.holds.median, nil)
+end)
+
+-----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	error("tests failed")

@@ -18,6 +18,7 @@ local World = require(script.Parent.World)
 local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
 local Bots = require(script.Parent.Bots)
+local Telemetry = require(script.Parent.Telemetry)
 
 type Combatant = Combatant.Combatant
 
@@ -287,6 +288,7 @@ function Match.dropBomb(self: Match, t: number)
 	if not ev then
 		return
 	end
+	Telemetry.holdEnd("drop", t)
 	if carrier then
 		carrier.burnUntil = 0
 	end
@@ -303,6 +305,7 @@ end
 
 function Match._addCombatant(self: Match, c: Combatant)
 	table.insert(self.roster, c)
+	Telemetry.register(c) -- no-op before the match starts recording
 	if c.player then
 		self.byPlayer[c.player] = c
 	end
@@ -411,6 +414,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	self:_placeBombAtCentre()
 	self.rules:start(sides, t)
 	self:_respawnAll(t)
+	Telemetry.begin(mode, t, self.roster)
 	self:_broadcast(t)
 	self:_broadcastBomb(t)
 end
@@ -431,6 +435,7 @@ function Match._returnPlayerToLobby(self: Match, player: Player)
 end
 
 function Match._cleanup(self: Match)
+	Telemetry.finish(now(), false, nil) -- no-op if the match already finished with a result
 	for _, c in self.roster do
 		c.burnUntil = 0
 		local player = c.player
@@ -577,6 +582,7 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 		elseif ev.kind == "MatchEnded" then
 			local winner = (ev :: any).winner :: string?
 			self.message = if winner then (self:_sideLabel(winner) .. " WINS!") else "DRAW"
+			Telemetry.finish(t, true, winner)
 			for _, c in self.roster do
 				self:endSkid(c, t, true)
 			end
@@ -592,6 +598,7 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 end
 
 function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
+	Telemetry.goal(carrier, t)
 	self.bomb:score(t)
 	carrier.burnUntil = 0
 	local pos = carrier:position() or self.pitch.centre
@@ -614,6 +621,7 @@ function Match._explode(self: Match, carrierId: string, t: number)
 			carrier = c
 		end
 	end
+	Telemetry.holdEnd("explosion", t)
 	local center = (carrier and carrier:position()) or self.bombPart.Position
 	self:_hideBomb()
 	FxRemote:FireAllClients("explode", center, Config.Bomb.ExplosionRadius)
@@ -652,6 +660,7 @@ function Match.eliminate(
 		return -- already down
 	end
 	local pos = c:position() :: Vector3
+	Telemetry.eliminate(c, by, cause, t)
 	CueRemote:FireAllClients("eliminate", pos, {
 		model = c.model,
 		cause = cause,
@@ -856,6 +865,12 @@ function Match.update(self: Match, dt: number)
 			c:setWalkSpeed(self:_desiredSpeed(c, t))
 			self:_carrierFrameCheck(c, t) -- every frame, before this frame's goal check below
 			self:_antiCheat(c, t)
+			if self.rules.state == "Live" then
+				local tpos = c:position()
+				if tpos then
+					Telemetry.sample(c, t, tpos)
+				end
+			end
 			-- Fell out somehow: put them back.
 			local pos = c:position()
 			if pos and pos.Y < self.pitch.floorY - 25 then
@@ -921,6 +936,7 @@ function Match.update(self: Match, dt: number)
 			end
 			if best then
 				self.bomb:pickUp(best.id, t)
+				Telemetry.holdStart(best, t)
 				best.burnUntil = 0
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, best.color)
@@ -1103,6 +1119,7 @@ function Match.playerSkid(self: Match, player: Player, active: boolean)
 	if c.cooldowns:use("SkidBoost", t, S.BoostCooldown) then
 		c:sendCooldown("SkidBoost", t)
 	end
+	Telemetry.skid(c)
 	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 

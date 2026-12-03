@@ -155,6 +155,7 @@ src/shared/            -> ReplicatedStorage.Shared
     VoteRules.luau     vote tally, winning mode (tie-breaks), early lock, practice players
     MovementRules.luau skid entry, steering and friction
     SoundRules.luau    per-play sound variation that never repeats the last play
+    TelemetryRules.luau victim classes, tallies and rates for match telemetry
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
   World.luau           builds the lobby and both arenas (rectangle, plus) in code
@@ -164,6 +165,7 @@ src/server/            -> ServerScriptService.Server
   Combatant.luau       one interface over players and bots
   Bots.luau            simple bots to fill slots
   Practice.luau        practice room: one goal, a bomb with no fuse, a training dummy
+  Telemetry.luau       per-match playtest numbers ([Telemetry] log line; docs/systems/telemetry.md)
 src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   init.client.luau     boot
   State.luau           latest server snapshots

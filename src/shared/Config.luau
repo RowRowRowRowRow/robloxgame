@@ -281,4 +281,17 @@ Config.Teams = {
 	Green = { name = "Green", color = Config.Palette.Green, brick = "Lime green" },
 	Violet = { name = "Violet", color = Config.Palette.Violet, brick = "Lavender" },
 }
+
+-- Per-match telemetry (server/Telemetry.luau): one JSON summary per match for comparing playtests.
+Config.Telemetry = {
+	Enabled = true,
+	FastSpeed = 22, -- horizontal studs/s above which a combatant counts as moving fast
+	MaxSampleSpeed = 120, -- samples above this are server teleports, not movement
+	HistorySize = 10, -- matches kept in workspace attribute Telemetry_History
+	MissPunishWindow = 2, -- seconds after a missed parry in which a death counts as punishing it
+	CounterKillWindow = 1, -- seconds after a block in which killing the parried attacker is a counter-kill
+	SpawnCampWindow = 3, -- seconds after spawn protection ends in which a death counts as a spawn-camp death
+	PingInterval = 1, -- seconds between ping samples
+}
+
 return Config

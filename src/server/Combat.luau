@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local CombatRules = require(Shared.Rules.CombatRules)
 local Combatant = require(script.Parent.Combatant)
+local Telemetry = require(script.Parent.Telemetry)
 
 type Combatant = Combatant.Combatant
 
@@ -78,6 +79,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	attacker:sendCooldown("Swing", now)
 	match:endSkid(attacker, now, true) -- back to wind-up speed, no lunge from the skid
 	attacker:unprotect() -- attacking ends spawn protection
+	Telemetry.swing(attacker)
 
 	local root = attacker.root :: BasePart
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
@@ -106,6 +108,9 @@ local function gather(match: MatchContext, attacker: Combatant, now: number): ({
 		end
 		local current = troot.Position
 		if CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle) then
+			if now < target.dashInvulnUntil then
+				Telemetry.dashDodge(target) -- skipped (at least) because of the dash
+			end
 			table.insert(targets, target)
 			table.insert(infos, {
 				id = target.id,
@@ -167,6 +172,7 @@ local function resolveSwings(match: MatchContext, now: number)
 		local result = outcomes[i]
 		local origin = (attacker.root :: BasePart).Position
 		if result.outcome == "parried" then
+			Telemetry.swingOutcome(attacker, "parried", 0)
 			-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
 			local parrier = byId[result.parrier :: string]
 			local current = (parrier.root :: BasePart).Position
@@ -174,6 +180,7 @@ local function resolveSwings(match: MatchContext, now: number)
 			attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
 			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
 			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
+			Telemetry.parryBlock(parrier, attacker, now, not refunded[parrier])
 			if not refunded[parrier] then
 				refunded[parrier] = true
 				parrier.parryUntil = 0
@@ -188,10 +195,12 @@ local function resolveSwings(match: MatchContext, now: number)
 				Combat.onParried(match, parrier, attacker, now)
 			end
 		elseif result.outcome == "whiff" then
+			Telemetry.swingOutcome(attacker, "whiff", 0)
 			attacker.recoveryUntil = now + CC.WhiffRecovery
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
 			fx("whiff", origin, { model = attacker.model })
 		else
+			Telemetry.swingOutcome(attacker, "hit", #result.eliminated)
 			-- Credit (and distance) go to the first swing that took each victim out.
 			for _, info in swings[i].targets do
 				if table.find(result.eliminated, info.id) and hitBy[info.id] == nil then
@@ -216,6 +225,7 @@ local function checkParryMisses(match: MatchContext, now: number)
 			continue
 		end
 		c.parryPending = false
+		Telemetry.parryMiss(c, now)
 		c.parrySlowUntil = c.parryUntil + CC.ParryMissSlow
 		c:sendReadyAt("ParrySlow", c.parrySlowUntil)
 		local pos = c:position()
@@ -240,6 +250,7 @@ function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	end
 	local window = CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
 	c.parryUntil = now + window
+	Telemetry.parry(c)
 	c.parryPending = true -- cleared by a block; otherwise Combat.step applies the miss slow at the window end
 	c:sendCooldown("Parry", now)
 	fx("parryStart", (c.root :: BasePart).Position, { model = c.model, window = window })
@@ -259,6 +270,7 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	c:sendCooldown("Dash", now)
 	match:endSkid(c, now, true) -- the dash takes over from the skid
 	c.dashInvulnUntil = now + CC.DashInvulnerability
+	Telemetry.dash(c)
 	local root = c.root :: BasePart
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	c:knockback(now, dir * CC.DashSpeed, CC.DashDuration)

@@ -107,7 +107,7 @@ Dependencies: Config → pure rules + tests → server gates → client. Files h
 
 | Step | What | Owner | Size | Depends on |
 |---|---|---|---|---|
-| 0 | **Telemetry**: per-match counters logged at match end (section 6). Extend the existing `tools/playtest/combat_log` ideas into a server module. | gameplay | S-M | none |
+| 0 | **Done** (`docs/systems/telemetry.md`). **Telemetry**: per-match counters logged at match end (section 6). Extend the existing `tools/playtest/combat_log` ideas into a server module. | gameplay | S-M | none |
 | 1 | **Baseline playtest** on today's build with telemetry: 3-5 human matches. | manager + humans | none | 0 |
 | 2 | **Pass A: combat.** All section 1 Config values. Block covers the whole window. Missed-parry lockout. Parry cancels the skid. Bot reaction re-check. | gameplay | S (Config, `Combat.luau`, `Combatant.luau`) | 0 |
 | 2 | **Pass A feedback.** Swing animation timings for 0.35 s. A steady high-contrast telegraph (no strobe) and a louder charge sound when you're inside the swinger's cone. An off-screen edge marker for an in-range attacker aimed at you. A distinct "open" colour for a missed parry (not grey; distinct from guard cyan and stun gold). Fix the stun fallback (0.65 → `Config.Combat.ParryStun`). A short "KO <name>" confirm for the killer. A lockout cue on your own screen (brief vignette). | ui | S + one M (edge marker) | Config keys from gameplay |
