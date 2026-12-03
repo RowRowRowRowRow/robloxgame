@@ -154,6 +154,7 @@ src/shared/            -> ReplicatedStorage.Shared
     CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, knockback, Cooldowns, RateLimiter
     VoteRules.luau     vote tally, winning mode (tie-breaks), early lock, practice players
     MovementRules.luau skid entry, steering and friction
+    SoundRules.luau    per-play sound variation that never repeats the last play
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
   World.luau           builds the lobby and both arenas (rectangle, plus) in code

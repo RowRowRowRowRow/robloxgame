@@ -14,6 +14,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local SoundRules = require(Shared.Rules.SoundRules)
 local Palette = Config.Palette
 local CameraController = require(script.Parent.CameraController)
 local SkidPose = require(script.Parent.SkidPose)
@@ -25,6 +26,7 @@ type SoundDef = {
 	volume: number,
 	speed: number,
 	pitchJitter: number,
+	volumeJitter: number?,
 	maxDuration: number,
 	hearDistance: number?,
 	everywhere: boolean?,
@@ -115,8 +117,10 @@ local function swingArc(position: Vector3, dir: Vector3)
 end
 
 -- Play Config.Sounds[name]: from `position` in 3D, or at full volume for everyone if the sound is
--- marked `everywhere`. Slightly random pitch so repeats don't sound identical; faded out and
--- stopped after its maxDuration.
+-- marked `everywhere`. Slightly random pitch and volume, never close to the previous play's, so
+-- repeats never sound identical; faded out and stopped after its maxDuration.
+local lastPitch: { [string]: number } = {}
+local lastVolume: { [string]: number } = {}
 local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?): Sound?
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
@@ -138,8 +142,12 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 		anchor = part
 	end
 	local s = template:Clone()
-	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + (math.random() * 2 - 1) * def.pitchJitter)
-	s.Volume = def.volume * (volumeMul or 1)
+	local gap = Config.SoundVariation.MinGap
+	local pitch = SoundRules.pickOffset(math.random(), lastPitch[name], gap)
+	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
+	lastPitch[name], lastVolume[name] = pitch, volume
+	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
+	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0))
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()

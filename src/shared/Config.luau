@@ -230,7 +230,8 @@ Config.CarryPose = {
 -- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
 -- both usable in any experience.
 -- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
--- repeats don't sound identical; maxDuration: fade out and stop after this many seconds;
+-- repeats don't sound identical; volumeJitter (optional): +/- random fraction of the volume;
+-- maxDuration: fade out and stop after this many seconds;
 -- hearDistance (optional): studs until silent, default 120; everywhere (optional): play at the same
 -- volume for everyone instead of from a spot.
 Config.Sounds = {
@@ -238,11 +239,17 @@ Config.Sounds = {
 	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
 	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
 	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
-	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, maxDuration = 0.8 }, -- comic metal clang/clunk
-	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.04, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
-	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.04, maxDuration = 0.9 }, -- sharp metal hit with a ding
-	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.05, maxDuration = 0.55 }, -- fast airy whoosh
+	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, volumeJitter = 0.1, maxDuration = 0.8 }, -- comic metal clang/clunk
+	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
+	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
+	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
 	Burn = { id = "rbxassetid://9114374049", volume = 0.6, speed = 0.75, pitchJitter = 0.05, maxDuration = 1.2 }, -- the Dash whoosh, lower and longer
+}
+
+-- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
+-- the previous play's, so back-to-back repeats never sound the same.
+Config.SoundVariation = {
+	MinGap = 0.4,
 }
 
 Config.Highlight = {

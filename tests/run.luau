@@ -7,6 +7,7 @@ local CombatRules = require("../src/shared/Rules/CombatRules")
 local VoteRules = require("../src/shared/Rules/VoteRules")
 local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
 local MovementRules = require("../src/shared/Rules/MovementRules")
+local SoundRules = require("../src/shared/Rules/SoundRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -744,6 +745,33 @@ test("spam-skidding without the boost can't beat walking", function()
 	local cooldown = 0.35
 	local average = (dist + WALK * cooldown) / (elapsed + cooldown)
 	eq(average <= WALK, true)
+end)
+
+----------------------------------------------------------------------------
+suite("SoundRules.pickOffset")
+
+test("no previous play: any offset in [-1, 1]", function()
+	near(SoundRules.pickOffset(0, nil, 0.4), -1)
+	near(SoundRules.pickOffset(0.5, nil, 0.4), 0)
+	near(SoundRules.pickOffset(1, nil, 0.4), 1)
+end)
+
+test("always stays at least gap away from the last offset", function()
+	for _, last in { -1, -0.7, -0.2, 0, 0.3, 0.9, 1 } do
+		for i = 0, 100 do
+			local r = SoundRules.pickOffset(i / 100, last, 0.4)
+			assert(r >= -1 - 1e-9 and r <= 1 + 1e-9, "out of range")
+			assert(math.abs(r - last) >= 0.4 - 1e-9, ("too close: last %s got %s"):format(last, r))
+		end
+	end
+end)
+
+test("spreads evenly over both sides of the gap", function()
+	-- last 0, gap 0.4: allowed [-1, -0.4] and [0.4, 1], 0.6 each
+	near(SoundRules.pickOffset(0, 0, 0.4), -1)
+	near(SoundRules.pickOffset(0.25, 0, 0.4), -0.7)
+	near(SoundRules.pickOffset(0.75, 0, 0.4), 0.7)
+	near(SoundRules.pickOffset(1, 0, 0.4), 1)
 end)
 
 ----------------------------------------------------------------------------
