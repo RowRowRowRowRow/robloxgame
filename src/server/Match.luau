@@ -324,6 +324,14 @@ function Match._spawnPoint(self: Match, c: Combatant, index: number): (Vector3, 
 	return list[((index - 1) % #list) + 1], self.pitch.centre
 end
 
+function Match._teleport(self: Match, c: Combatant, t: number, pos: Vector3, look: Vector3)
+	c:teleport(t, pos, look)
+	local rec = self.acLast[c]
+	if rec and c.acFramePos then
+		rec.pos, rec.t = c.acFramePos, t
+	end
+end
+
 function Match._respawnAll(self: Match, t: number)
 	local counters: { [string]: number } = {}
 	for i, c in self.roster do
@@ -332,7 +340,7 @@ function Match._respawnAll(self: Match, t: number)
 		local idx = if isTeamMode(self.mode) then counters[key] else i
 		local pos, look = self:_spawnPoint(c, idx)
 		self:endSkid(c, t, true)
-		c:teleport(t, pos, look)
+		self:_teleport(c, t, pos, look)
 		c:resetCombatState()
 	end
 end
@@ -385,14 +393,12 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			local id = "P" .. player.UserId
 			local c = Combatant.new(id, player.DisplayName, player, id, nextColor())
 			self:_addCombatant(c)
-			table.insert(sides, id)
 			self.sideInfo[id] = { label = c.name, color = c.color }
 		end
 		for _ = #players + 1, Config.Modes.FFA.minCombatants do
 			local c = Bots.spawn(self.pitch.botFolder, "", nextColor())
 			c.side = c.id
 			self:_addCombatant(c)
-			table.insert(sides, c.id)
 			self.sideInfo[c.id] = { label = c.name, color = c.color }
 		end
 	end
@@ -406,6 +412,9 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 
 	local t = now()
 	for _, c in self.roster do
+		if not isTeamMode(mode) then
+			table.insert(sides, c.side)
+		end
 		local player = c.player
 		if player then
 			if player.Character then
@@ -482,8 +491,12 @@ function Match.removePlayer(self: Match, player: Player)
 	if idx then
 		table.remove(self.roster, idx)
 	end
+	self.acLast[c] = nil
 	-- No humans left: end immediately.
 	local state = self.rules.state
+	if not isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
+		self.rules:removeSide(c.side)
+	end
 	if self:_humanCount() == 0 then
 		if state ~= "Idle" then
 			self.rules:forfeit(nil, t)
@@ -519,7 +532,7 @@ function Match._backfill(self: Match, side: string)
 		self:_addCombatant(bot)
 		local pos, look = self:_spawnPoint(bot, math.random(1, 3))
 		local t = now()
-		bot:teleport(t, pos, look)
+		self:_teleport(bot, t, pos, look)
 		bot:resetCombatState()
 		bot:protect(t, Config.Combat.SpawnProtection)
 	end)
@@ -550,11 +563,14 @@ function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 		self:dropBomb(now())
 	end
 	c:attach(character)
+	self.acLast[c] = nil
 	c:resetCombatState()
 	c:protect(now(), Config.Combat.SpawnProtection)
 	local pos, look = self:_spawnPoint(c, math.random(1, 3))
 	task.defer(function()
-		c:teleport(now(), pos, look)
+		if self.byPlayer[player] == c and c.model == character then
+			self:_teleport(c, now(), pos, look)
+		end
 	end)
 end
 
@@ -725,7 +741,7 @@ function Match.eliminate(
 			return
 		end
 		local spawnPos, look = self:_spawnPoint(c, math.random(1, 3))
-		c:teleport(now(), spawnPos, look)
+		self:_teleport(c, now(), spawnPos, look)
 		c:resetCombatState()
 		c:protect(now(), Config.Combat.SpawnProtection)
 	end)
@@ -779,8 +795,10 @@ function Match._antiCheat(self: Match, c: Combatant, t: number)
 	end
 	local speed = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(rec.pos.X, 0, rec.pos.Z)).Magnitude / dt
 	local cap = if self:carrier() == c then Config.AntiCheat.CarrierMaxSpeed else Config.AntiCheat.MaxSpeed
+	local extra = AntiCheatRules.impulseAllowance(c.acImpulses, rec.t, t, cap)
 	rec.pos, rec.t = pos, t
-	if speed > cap and t > c.movementExemptUntil then
+	AntiCheatRules.pruneImpulses(c.acImpulses, t - Config.AntiCheat.CarrierFrameMaxGap)
+	if speed > cap + extra / dt then
 		self:_strike(c, t, ("moving at %.0f studs/s"):format(speed))
 	end
 end
@@ -805,9 +823,12 @@ function Match._carrierFrameCheck(self: Match, c: Combatant, t: number)
 		return -- no new movement replicated this frame; keep the time of the last real move
 	end
 	local AC = Config.AntiCheat
-	local jumped = self:carrier() == c
-		and t > c.movementExemptUntil
-		and AntiCheatRules.tooFar(prev, pos, t - c.acFrameT, AC.CarrierMaxSpeed, AC.CarrierFrameMaxGap, AC.CarrierFrameTolerance)
+	local jumped = false
+	if self:carrier() == c then
+		local from = math.max(c.acFrameT, t - AC.CarrierFrameMaxGap)
+		local extra = AntiCheatRules.impulseAllowance(c.acImpulses, from, t, AC.CarrierMaxSpeed)
+		jumped = AntiCheatRules.tooFar(prev, pos, t - from, AC.CarrierMaxSpeed, AC.CarrierFrameMaxGap, AC.CarrierFrameTolerance + extra)
+	end
 	c.acFramePos, c.acFrameT = pos, t
 	if jumped then
 		self:_strike(c, t, ("carrier jumped %.0f studs in one frame"):format((pos - prev).Magnitude))
@@ -910,7 +931,7 @@ function Match.update(self: Match, dt: number)
 					self:dropBomb(t)
 				end
 				local spawnPos, look = self:_spawnPoint(c, 1)
-				c:teleport(t, spawnPos, look)
+				self:_teleport(c, t, spawnPos, look)
 			end
 		end
 	end

@@ -33,8 +33,7 @@ type Rec = {
 	protectedPrev: boolean,
 	protectEndedAt: number?,
 	missAt: number?, -- when this combatant's parry window last closed without blocking
-	blockedAttacker: Combatant?, -- who this combatant last parried, and when
-	blockAt: number?,
+	blocks: { [string]: number }, -- last block time by attacker id
 }
 
 local TC = Config.Telemetry
@@ -69,8 +68,7 @@ local function newRec(c: Combatant): Rec
 		protectedPrev = false,
 		protectEndedAt = nil,
 		missAt = nil,
-		blockedAttacker = nil,
-		blockAt = nil,
+		blocks = {},
 	}
 end
 
@@ -138,8 +136,7 @@ function Telemetry.parryBlock(parrier: Combatant, attacker: Combatant, t: number
 		if first then
 			TelemetryRules.add(tally, r.isBot, "parryBlocks")
 		end
-		r.blockedAttacker = attacker
-		r.blockAt = t
+		r.blocks[attacker.id] = t
 	end
 end
 
@@ -254,16 +251,15 @@ function Telemetry.eliminate(c: Combatant, by: Combatant?, cause: string, t: num
 		if by and br then
 			br.kills += 1
 			TelemetryRules.add(tally, br.isBot, "kills")
-			if br.blockedAttacker == c and TelemetryRules.withinWindow(br.blockAt, t, TC.CounterKillWindow) then
+			if TelemetryRules.takeBlock(br.blocks, c.id, t, TC.CounterKillWindow) then
 				TelemetryRules.add(tally, br.isBot, "counterKills")
-				br.blockedAttacker = nil
 			end
 		end
 	else
 		TelemetryRules.add(tally, r.isBot, "explosionDeaths")
 	end
 	r.missAt = nil
-	r.blockedAttacker = nil
+	table.clear(r.blocks)
 	r.protectEndedAt = nil
 	r.lastPos = nil
 	if holder == c then
@@ -278,6 +274,7 @@ function Telemetry.sample(c: Combatant, t: number, pos: Vector3)
 	if not r then
 		return
 	end
+	TelemetryRules.expireBlocks(r.blocks, t, TC.CounterKillWindow)
 	local protected = t < c.spawnProtectUntil
 	if protected then
 		r.protectEndedAt = nil

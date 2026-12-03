@@ -23,3 +23,15 @@ Do not touch: `src/client/**`, `src/server/Vote.luau`, `src/shared/Rules/VoteRul
 Checks: `lune run tests/run`, `selene src`, `rojo build -o build/BombRush.rbxl` (toolchain in `C:/Users/row2r/.rokit/bin`; if the shims fail, use the pinned binaries as before). Don't commit or keep a modified build file.
 
 Report: append `## Codex report` here (under 20 lines).
+
+## Codex report
+
+- `src/server/Match.luau` and `src/shared/Rules/MatchRules.luau` reset movement samples on teleport, remove departed FFA sides from active standings, and publish winning goal results after GoalPause.
+- `src/server/Combatant.luau`, `src/shared/Rules/AntiCheatRules.luau`, and `src/shared/Config.luau` bound forced movement by horizontal speed and sample overlap, with a 0.5 s replication and momentum grace.
+- `src/server/init.server.luau` rejects malformed swing and dash directions and preserves the missing direction fallback.
+- `src/server/Telemetry.luau` and `src/shared/Rules/TelemetryRules.luau` expire recent blocks independently per attacker and consume the relevant entry on a counter-kill.
+- `src/server/Practice.luau` adds the practice flag to the elimination cue.
+- `tests/run.luau` covers winning pauses, FFA departures, impulse limits and overlapping impulses, and multi-attacker counter attribution.
+- A winning FFA scorer who leaves during GoalPause is removed from contention and play resumes when the pause expires.
+- Lune 0.11.1 reported 111 passed and 0 failed. Selene 0.31.0 reported 0 errors, warnings or parse errors. Rojo 7.4.4 built successfully to a temporary output that was removed. Git diff whitespace checks passed.
+- Studio checks remain for the winning banner and movement under live replication. No disagreements with the brief.

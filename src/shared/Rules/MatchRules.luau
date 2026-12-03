@@ -34,6 +34,7 @@ export type Match = typeof(setmetatable(
 		liveRemaining: number, -- seconds of live time left (paused outside Live)
 		liveResumedAt: number?,
 		winner: string?,
+		pendingWinner: string?,
 	},
 	MatchRules
 ))
@@ -49,6 +50,7 @@ function MatchRules.new(cfg: MatchConfig): Match
 		liveRemaining = cfg.MatchDuration,
 		liveResumedAt = nil :: number?,
 		winner = nil :: string?,
+		pendingWinner = nil :: string?,
 	}, MatchRules)
 end
 
@@ -61,6 +63,7 @@ function MatchRules.start(self: Match, sides: { string }, now: number)
 	end
 	self.suddenDeath = false
 	self.winner = nil
+	self.pendingWinner = nil
 	self.liveRemaining = self.cfg.MatchDuration
 	self.liveResumedAt = nil
 	self.phaseEndsAt = now + self.cfg.CountdownDuration
@@ -70,6 +73,17 @@ function MatchRules.addSide(self: Match, side: string)
 	if self.scores[side] == nil then
 		table.insert(self.sides, side)
 		self.scores[side] = 0
+	end
+end
+
+function MatchRules.removeSide(self: Match, side: string)
+	local index = table.find(self.sides, side)
+	if index then
+		table.remove(self.sides, index)
+		self.scores[side] = nil
+	end
+	if self.pendingWinner == side then
+		self.pendingWinner = nil
 	end
 end
 
@@ -113,6 +127,7 @@ function MatchRules._end(self: Match, winner: string?, reason: "Goals" | "Time" 
 	self:_pauseClock(now)
 	self.state = "Results"
 	self.winner = winner
+	self.pendingWinner = nil
 	self.phaseEndsAt = now + self.cfg.ResultsDuration
 	return { kind = "MatchEnded", winner = winner, reason = reason }
 end
@@ -124,8 +139,7 @@ function MatchRules.goal(self: Match, side: string, now: number): { Event }
 	self.scores[side] += 1
 	local events: { Event } = { { kind = "Goal", side = side } }
 	if self.suddenDeath or self.scores[side] >= self.cfg.GoalsToWin then
-		table.insert(events, self:_end(side, "Goals", now))
-		return events
+		self.pendingWinner = side
 	end
 	self:_pauseClock(now)
 	self.state = "GoalPause"
@@ -147,8 +161,13 @@ function MatchRules.update(self: Match, now: number): { Event }
 		self:_resume(now)
 		table.insert(events, { kind = "LiveStarted" })
 	elseif self.state == "GoalPause" and now >= self.phaseEndsAt then
-		self:_resume(now)
-		table.insert(events, { kind = "PauseEnded" })
+		local winner = self.pendingWinner
+		if winner then
+			table.insert(events, self:_end(winner, "Goals", now))
+		else
+			self:_resume(now)
+			table.insert(events, { kind = "PauseEnded" })
+		end
 	elseif self.state == "Live" and not self.suddenDeath and self:timeLeft(now) <= 0 then
 		local winner = self:leader()
 		if winner then
