@@ -47,6 +47,24 @@ end
 ----------------------------------------------------------------------------
 suite("BotRules")
 
+local botSkidCfg = { SkidMinDistance = 18, SkidMaxTurn = math.rad(30), SkidChance = 0.35 }
+
+test("skids at minimum speed and maximum turn when the roll succeeds", function()
+	eq(BotRules.shouldSkid(false, true, 10, 19, math.cos(math.rad(30)), 0.34, 10, botSkidCfg), true)
+end)
+
+test("does not skid while carrying or on cooldown", function()
+	eq(BotRules.shouldSkid(true, true, 15, 20, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, false, 15, 20, 1, 0, 10, botSkidCfg), false)
+end)
+
+test("rejects low speed, close targets, sharp turns and failed skid rolls", function()
+	eq(BotRules.shouldSkid(false, true, 9, 20, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 18, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 20, math.cos(math.rad(31)), 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 20, 1, 0.35, 10, botSkidCfg), false)
+end)
+
 local plusCentre = v(400, 0, 0)
 
 test("routes between perpendicular arms through the centre when a wall blocks the diagonal", function()
