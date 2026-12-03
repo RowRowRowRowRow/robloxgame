@@ -284,7 +284,7 @@ function Practice.endSkid(_self: Practice, c: Combatant, t: number, notify: bool
 	if c.skidUntil <= 0 then
 		return
 	end
-	c:clearSkid()
+	c:clearSkid(t)
 	c.cooldowns:use("Skid", t, Config.Skid.Cooldown)
 	c:sendCooldown("Skid", t)
 	local pos = c:position()
@@ -596,6 +596,9 @@ function Practice.update(self: Practice, _dt: number)
 	for _, c in self.list do
 		if c == self.dummy then
 			continue
+		end
+		if c.endedSkidAirUntil > 0 then
+			c:updateEndedSkidAir(t)
 		end
 		-- Skid expiry, and anything that makes it impossible.
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid()) then

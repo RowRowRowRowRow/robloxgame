@@ -47,6 +47,7 @@ export type Combatant = typeof(setmetatable(
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
 		skidStartedAt: number, -- start or last continued landing
 		skidAir: boolean, -- waiting for a slide-jump landing
+		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
@@ -87,6 +88,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		skidUntil = 0,
 		skidStartedAt = 0,
 		skidAir = false,
+		endedSkidAirUntil = 0,
 		spawnProtectUntil = 0,
 		burnUntil = 0,
 		carrying = false,
@@ -287,19 +289,16 @@ function Combatant.continueSkid(self: Combatant, now: number, isCarrier: boolean
 	return true
 end
 
-function Combatant.clearSkid(self: Combatant)
+function Combatant.clearSkid(self: Combatant, now: number?)
+	if now and self.skidAir then
+		self.endedSkidAirUntil = now + Config.Skid.MaxAirTime
+	end
 	self.skidUntil = 0
 	self.skidStartedAt = 0
 	self.skidAir = false
 end
 
-function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
-	if not self:isSkidding(now) then
-		return false
-	end
-	if self.skidAir then
-		return true
-	end
+local function isAboveSkidGround(self: Combatant): boolean
 	local root, humanoid, model = self.root, self.humanoid, self.model
 	if not root or not humanoid or not model then
 		return false
@@ -309,6 +308,20 @@ function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
 	skidRayParams.FilterDescendantsInstances = { model }
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(standingHeight + cfg.AirborneHeight), 0), skidRayParams)
 	return MovementRules.airborne(if hit then hit.Distance - standingHeight else nil, cfg)
+end
+
+-- Poll after release so touching down clears the deadline even without a combat input.
+function Combatant.updateEndedSkidAir(self: Combatant, now: number): boolean
+	if self.endedSkidAirUntil > now and isAboveSkidGround(self) then
+		return true
+	end
+	self.endedSkidAirUntil = 0
+	return false
+end
+
+function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
+	return self:updateEndedSkidAir(now)
+		or (self:isSkidding(now) and (self.skidAir or isAboveSkidGround(self)))
 end
 
 function Combatant.isParrySlowed(self: Combatant, now: number): boolean
@@ -349,6 +362,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.dashInvulnUntil = 0
 	self.dashUntil = 0
 	self:clearSkid()
+	self.endedSkidAirUntil = 0
 	self.burnUntil = 0
 end
 

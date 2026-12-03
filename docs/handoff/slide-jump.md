@@ -119,3 +119,10 @@ Report: append it below under "## Codex report" (files changed, decisions, test/
 - Disagreements. None.
 
 - Commit blocked. Git could not create the linked worktree index.lock under robloxgame/.git/worktrees/robloxgame-codex (Permission denied). The implementation and report remain in the worktree.
+
+## Codex report (follow-up 1)
+
+- Files changed. Combatant.luau tracks and resets the post-skid airborne deadline. Match.luau and Practice.luau start tracking through endSkid and poll for ground contact in their update loops. This handoff records the results.
+- Decisions. Reused the existing server raycast and airborne threshold. The first grounded check clears the deadline so a later jump does not reapply the combat restriction. The deadline expires at Config.Skid.MaxAirTime after skid end.
+- Results. Pinned Lune passed 97 tests. Selene reported zero errors, warnings, or parse errors. Rojo built build/BombRush.rbxl, and the original artifact was restored after verification.
+- Open issues. Live Roblox Studio verification of release and landing timing is pending.

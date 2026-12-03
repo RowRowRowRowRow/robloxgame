@@ -858,6 +858,9 @@ function Match.update(self: Match, dt: number)
 		if self:_trackAfk(c, t, dt) then
 			table.insert(afk, c.player :: Player)
 		end
+		if c.endedSkidAirUntil > 0 then
+			c:updateEndedSkidAir(t)
+		end
 		-- Skid expiry, and anything that makes it impossible (stun, death, play stopping).
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid() or self.rules.state ~= "Live") then
 			self:endSkid(c, t, true)
@@ -1072,7 +1075,7 @@ function Match.endSkid(_self: Match, c: Combatant, t: number, notify: boolean)
 	if c.skidUntil <= 0 then
 		return
 	end
-	c:clearSkid()
+	c:clearSkid(t)
 	Telemetry.skidEnd(c)
 	c.cooldowns:use("Skid", t, Config.Skid.Cooldown)
 	c:sendCooldown("Skid", t)
