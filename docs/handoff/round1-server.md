@@ -24,3 +24,16 @@ Context to read: `CLAUDE.md`, `AGENTS.md`, `docs/AI_TEAM.md`, `docs/systems/comb
 Checks: `lune run tests/run`, `selene src`, `rojo build -o build/BombRush.rbxl` (toolchain in `C:/Users/row2r/.rokit/bin`). Don't commit the build file.
 
 Report: append `## Codex report` here (files changed, decisions, results, open issues, things to check in Studio; under 25 lines). Commit on `codex/round1-server`.
+
+## Codex report
+
+- `src/server/Bots.luau` routes Plus movement through the centre when needed and selects one attack target per think tick. Punishable-target pursuit remains a movement priority.
+- `src/server/World.luau` exposes the Plus navigation dimensions, using the existing two-stud clamp inset.
+- `src/shared/Rules/BotRules.luau` and `tests/run.luau` add pure waypoint and attack-target selection with six regression tests.
+- `src/server/Combat.luau` raycasts against solid pitch or practice-room parts after cone checks. Each blocked target is skipped individually.
+- `src/server/Match.luau` and `src/server/Practice.luau` reject airborne slide Burn before fuse or cooldown changes. Match uses one server deadline for the player elimination cue and explicit respawn.
+- `src/shared/Config.luau` adds the existing 0.25-second player respawn grace as a tunable.
+- Checks passed using the pinned Rokit executables directly after the shims returned OS error 3. Lune 106 passed, Selene zero errors or warnings, and Rojo built successfully.
+- Studio follow-up with Claude: check perpendicular Plus bot routes, a swing with both a blocked and a clear target, airborne Burn in both contexts, and the player respawn cue timing.
+- Disagreements: none.
+- Commit blocked: the workspace sandbox denied creation of .git/index.lock during git add. Source, tests, and this report remain in the working tree. The rebuilt place file was not staged.

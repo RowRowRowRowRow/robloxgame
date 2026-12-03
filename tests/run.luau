@@ -1,6 +1,7 @@
 -- Runs the pure-logic test suites under Lune:  lune run tests/run
 -- Only Shared/Rules modules are covered: they have no Roblox dependencies.
 
+local BotRules = require("../src/shared/Rules/BotRules")
 local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
@@ -42,6 +43,41 @@ end
 local function v(x: number, y: number, z: number)
 	return { X = x, Y = y, Z = z }
 end
+
+----------------------------------------------------------------------------
+suite("BotRules")
+
+local plusCentre = v(400, 0, 0)
+
+test("routes between perpendicular arms through the centre when a wall blocks the diagonal", function()
+	local east, north = v(460, 0, 0), v(400, 0, -60)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, east, north), plusCentre)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, north, east), plusCentre)
+end)
+
+test("goes straight along an arm", function()
+	local east = v(460, 0, 10)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, v(430, 0, -10), east), east)
+end)
+
+test("goes straight between arms when the diagonal clears the corner", function()
+	local east, south = v(430, 0, 0), v(400, 0, 30)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, east, south), south)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, south, east), east)
+end)
+
+test("keeps choosing the nearest target while the carrier is out of range", function()
+	eq(BotRules.attackTarget("carrier", 8, "nearest", 3, 7), "nearest")
+	eq(BotRules.attackTarget("carrier", 9, "nearest", 3, 7), "nearest")
+end)
+
+test("prioritises the carrier at the range boundary", function()
+	eq(BotRules.attackTarget("carrier", 7, "nearest", 3, 7), "carrier")
+end)
+
+test("returns no target when all enemies are out of range", function()
+	eq(BotRules.attackTarget(nil, math.huge, "nearest", 8, 7), nil)
+end)
 
 ----------------------------------------------------------------------------
 suite("BombRules")
