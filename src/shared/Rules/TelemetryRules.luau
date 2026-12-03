@@ -8,6 +8,7 @@ export type VictimState = {
 	windingUp: boolean,
 	recoveryUntil: number,
 	stunnedUntil: number,
+	parryLockUntil: number, -- missed-parry lockout (no actions)
 	parrySlowUntil: number,
 	parryReady: boolean, -- the Parry cooldown is up
 	carrying: boolean,
@@ -24,7 +25,7 @@ export type Tally = {
 	humanHolds: { number },
 }
 
-TelemetryRules.VICTIM_CLASSES = { "winding", "recovering", "stunned", "parrySlowed", "parryCooldown", "carrying", "exposed" }
+TelemetryRules.VICTIM_CLASSES = { "winding", "recovering", "stunned", "parryLocked", "parrySlowed", "parryCooldown", "carrying", "exposed" }
 
 -- What the victim was doing when a hammer hit landed. First match wins.
 function TelemetryRules.classifyVictim(s: VictimState, t: number): string
@@ -34,6 +35,8 @@ function TelemetryRules.classifyVictim(s: VictimState, t: number): string
 		return "recovering"
 	elseif s.stunnedUntil > t then
 		return "stunned"
+	elseif s.parryLockUntil > t then
+		return "parryLocked"
 	elseif s.parrySlowUntil > t then
 		return "parrySlowed"
 	elseif not s.parryReady then

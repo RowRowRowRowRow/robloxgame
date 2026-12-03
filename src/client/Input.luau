@@ -101,8 +101,15 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() or SkidClient.isSkidding() then
+	if locked() then
 		return Enum.ContextActionResult.Sink
+	end
+	if SkidClient.isSkidding() then
+		-- A parry now breaks the skid, but only if it looks usable; otherwise keep sliding.
+		if (State.cooldownReadyAt.Parry or 0) > Workspace:GetServerTimeNow() then
+			return Enum.ContextActionResult.Sink
+		end
+		SkidClient.stop(true)
 	end
 	ParryRemote:FireServer()
 	return Enum.ContextActionResult.Sink

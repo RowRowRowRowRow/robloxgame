@@ -17,6 +17,7 @@ local Net = require(Shared.Net)
 local SoundRules = require(Shared.Rules.SoundRules)
 local Palette = Config.Palette
 local CameraController = require(script.Parent.CameraController)
+local CombatCues = require(script.Parent.CombatCues)
 local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
@@ -164,7 +165,7 @@ end
 
 -- Effect states per model, drawn with ONE shared Highlight per model (Roblox renders only ~31
 -- Highlights at once). Highest-priority active state wins: telegraph > stun > miss > guard.
-type StateRec = { endsAt: number, extra: Instance?, spin: TextLabel? }
+type StateRec = { startedAt: number, endsAt: number, extra: Instance?, spin: TextLabel? }
 type Entry = { highlight: Highlight, active: { [string]: StateRec } }
 local entries: { [Model]: Entry } = {}
 local PRIORITY = { "telegraph", "stun", "miss", "guard" }
@@ -209,7 +210,7 @@ local function startState(kind: string, model: Model, duration: number): StateRe
 		e = { highlight = h, active = {} }
 		entries[model] = e
 	end
-	local rec: StateRec = { endsAt = os.clock() + duration, extra = nil, spin = nil }
+	local rec: StateRec = { startedAt = os.clock(), endsAt = os.clock() + duration, extra = nil, spin = nil }
 	local entry = e :: Entry
 	entry.active[kind] = rec
 	return rec
@@ -219,11 +220,13 @@ local function stopAllStates(model: Model)
 	destroyEntry(model)
 end
 
--- Wind-up telegraph: the swinger flashes red/white and a charge sound rises for `duration`, so
--- defenders can read the strike and parry or dash.
-local function telegraph(model: Model, duration: number, pos: Vector3)
+-- Wind-up telegraph: the swinger gets a steady red outline and a red fill that deepens across
+-- `duration` (no strobe), and a charge sound rises, so defenders can read the strike and parry or
+-- dash. The sound is louder when you're inside the swing's cone.
+local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vector3?)
 	local rec = startState("telegraph", model, duration)
-	local s = playSound("ParryRaise", pos, 0.6, 1.6)
+	local inCone = dir ~= nil and CombatCues.inLoudCone(pos, dir)
+	local s = playSound("ParryRaise", pos, 0.6, if inCone then 1.6 else 1)
 	if s then
 		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the charge sound
 		-- Rises across the wind-up (the sound is cut by its own maxDuration).
@@ -238,7 +241,7 @@ local function stopTint(kind: string, model: Model)
 end
 
 -- Guard / stun / parry-miss status (the colour is chosen per kind in the update loop).
-local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean)
+local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean): StateRec
 	local rec = startState(kind, model, duration)
 	local head = model:FindFirstChild("Head")
 	if stars and head and head:IsA("BasePart") then
@@ -260,6 +263,44 @@ local function startTint(kind: string, model: Model, _color: Color3, duration: n
 		gui.Parent = head
 		rec.extra, rec.spin = gui, l
 	end
+	return rec
+end
+
+-- Small "OPEN" tag over a swinger whose parry missed, so opponents see the opening.
+local function openTag(model: Model): Instance?
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return nil
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "OpenTag"
+	gui.Size = UDim2.fromOffset(64, 24)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = head
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBlack
+	l.TextScaled = true
+	l.Text = "OPEN"
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeColor3 = Palette.Gunmetal
+	l.TextStrokeTransparency = 0.1
+	l.Parent = gui
+	gui.Parent = head
+	return gui
+end
+
+-- Teammates (when we can tell) don't need the tag.
+local function isFriendly(model: Model): boolean
+	local p = Players:GetPlayerFromCharacter(model)
+	local m = State.match
+	local mine = State.mySide()
+	if not p or not m or not m.sidesByPlayer or not mine then
+		return false
+	end
+	return m.sidesByPlayer[tostring(p.UserId)] == mine
 end
 
 -- Brief white flash over the screen plus a small camera nudge, for your own successful parry.
@@ -336,20 +377,24 @@ RunService.RenderStepped:Connect(function()
 			end
 		end
 		local h = e.highlight
-		h.DepthMode = if top == "telegraph" then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+		h.OutlineColor = Palette.WarmWhite
+		h.DepthMode = if top == "telegraph" or top == "miss" then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 		if top == "telegraph" then
-			local pulse = 0.5 + 0.5 * math.sin(now * 40)
-			h.FillColor = Palette.DangerRed:Lerp(Palette.WarmWhite, pulse)
-			h.FillTransparency = 0.55 - 0.25 * pulse
+			local rec = e.active.telegraph
+			local k = math.clamp((now - rec.startedAt) / math.max(rec.endsAt - rec.startedAt, 1e-3), 0, 1)
+			h.OutlineColor = Palette.DangerRed
+			h.FillColor = Palette.DangerRed
+			h.FillTransparency = 0.85 - 0.5 * k -- deepens as the strike nears
 			h.OutlineTransparency = 0
 		elseif top == "stun" then
 			h.FillColor = Palette.CoreGold
 			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
 			h.OutlineTransparency = 0.1
 		elseif top == "miss" then
-			h.FillColor = Color3.fromRGB(90, 105, 125)
-			h.FillTransparency = 0.5
-			h.OutlineTransparency = 0.1
+			-- Pure white outline, no fill: not red, gold, cyan or a team colour.
+			h.OutlineColor = Color3.new(1, 1, 1)
+			h.FillTransparency = 1
+			h.OutlineTransparency = 0
 		elseif top == "guard" then
 			h.FillColor = GUARD_COLOR
 			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
@@ -408,6 +453,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local model = if typeof(extra) == "table" then extra.model else nil
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopState("telegraph", model)
+			CombatCues.clearMarker(model)
 		end
 	end,
 	swing = function(pos, extra)
@@ -426,7 +472,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local mySide = State.mySide()
 			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
 			if not mine and not friendly then
-				telegraph(model, windup, pos)
+				local aim = if typeof(dir) == "Vector3" then dir else nil
+				telegraph(model, windup, pos, aim)
+				if aim then
+					CombatCues.attackerMarker(model, pos, aim, windup)
+				end
 			end
 		end
 	end,
@@ -439,8 +489,17 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopAllStates(model)
 			stopSkidSparks(model)
+			CombatCues.clearMarker(model)
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
+		if typeof(extra) == "table" and not explosion and typeof(extra.by) == "string" and typeof(extra.victim) == "string" then
+			local me = Players.LocalPlayer
+			local victimIsMe = typeof(model) == "Instance" and model == me.Character
+			local killerIsMe = if typeof(extra.byUserId) == "number" then extra.byUserId == me.UserId else (extra.by == me.DisplayName or extra.by == me.Name)
+			if killerIsMe and not victimIsMe then
+				CombatCues.koToast(extra.victim)
+			end
+		end
 		if typeof(extra) == "table" then
 			State.pushKill({
 				by = if typeof(extra.by) == "string" then extra.by else nil,
@@ -466,7 +525,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
 		playSound("ParryRaise", pos)
 		local model = if typeof(extra) == "table" then extra.model else nil
-		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else 0.3
+		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			startTint("guard", model, GUARD_COLOR, window, true, false)
 		end
@@ -482,7 +541,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if typeof(parrier) == "Instance" and parrier:IsA("Model") then
 			stopTint("guard", parrier) -- the block landed; the guard cue ends now
 		end
-		local stun = if typeof(info.stun) == "number" then info.stun else 0.65
+		local stun = if typeof(info.stun) == "number" then info.stun else Config.Combat.ParryStun
 		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
 			startTint("stun", attacker, Palette.CoreGold, stun, true, true)
 		end
@@ -491,13 +550,20 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 	end,
 	parryMiss = function(pos, extra)
-		burst(pos, Color3.fromRGB(120, 120, 125), 2, 6, 0.4)
+		burst(pos, Color3.new(1, 1, 1), 2, 6, 0.4)
 		playSound("HammerHit", pos, 0.5, 0.3)
-		local model = if typeof(extra) == "table" then extra.model else nil
-		local duration = if typeof(extra) == "table" and typeof(extra.duration) == "number" then extra.duration else 0.8
+		local info = if typeof(extra) == "table" then extra else {}
+		local model = info.model
+		local duration = if typeof(info.duration) == "number" then info.duration else Config.Combat.ParryMissSlow
+		local lockout = if typeof(info.lockout) == "number" then info.lockout else Config.Combat.ParryMissLockout
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopTint("guard", model)
-			startTint("miss", model, Color3.fromRGB(90, 105, 125), duration, false, false)
+			local rec = startTint("miss", model, Color3.new(1, 1, 1), duration, false, false)
+			if model == Players.LocalPlayer.Character then
+				CombatCues.missVignette(lockout) -- your own screen; no OPEN tag for you
+			elseif not (info.side ~= nil and info.side == State.mySide()) and not isFriendly(model) then
+				rec.extra = openTag(model)
+			end
 		end
 	end,
 	dash = function(pos)

@@ -266,7 +266,7 @@ end
 
 -- Fuse Burn without the fuse cost: just the sprint and its cooldown.
 function Practice.tryBurn(self: Practice, c: Combatant, t: number): boolean
-	if self.carrierC ~= c or not c:isValid() or c:isStunned(t) or not c.cooldowns:ready("Burn", t) then
+	if self.carrierC ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) or not c.cooldowns:ready("Burn", t) then
 		return false
 	end
 	local B = Config.Burn
@@ -316,6 +316,7 @@ function Practice.eliminate(
 		cause = cause,
 		distance = distance,
 		by = if by then by.name else nil,
+		byUserId = if by and by.player then by.player.UserId else nil,
 		byColor = if by then by.color else nil,
 		victim = c.name,
 		victimColor = c.color,
@@ -502,6 +503,7 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean)
 		and not c:isStunned(t)
 		and not c:isWindingUp()
 		and not c:isRecovering(t)
+		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
 		and c.cooldowns:ready("Skid", t)
 		and (S.CarrierCanSkid or self.carrierC ~= c)

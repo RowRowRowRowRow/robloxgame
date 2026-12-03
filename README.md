@@ -25,17 +25,17 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
   - **Fuse Burn** (Q while carrying): spend 3 s of fuse for a 1-second sprint at 145% walk speed (4 s cooldown). It's refused if it would leave under 1 s of fuse. The spent fuse is gone for whoever carries the bomb next, so burning helps you now and hurts the next carrier, which may be you after a steal. A chaser's dash wins back about what a burn gains.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
-  - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
+  - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 5 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
 - **Combat**
-  - **A hammer hit eliminates.** You respawn 3 s later with 1.5 s of spawn protection; a carrier who is hit drops the bomb.
-  - **Swing:** a visible 0.3 s wind-up (you flash red/white for everyone else) while you move at half speed, then the hammer lands in a 45-degree, 7-stud cone in the direction you aimed when you pressed. Being close doesn't guarantee a hit: anyone who steps out of the cone, parries or dashes in time is safe. 1 s cooldown.
-  - **Missed swing:** if nobody is in the cone, you recover for 0.6 s: slowed, and no swing, parry or dash.
-  - **Parry:** a 0.25 s window with a 2 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 0.5 s (a fast counter-swing can catch them) and bounced a little, and your parry cooldown refunds.
-  - **Missed parry:** if your window ends without blocking anything, you're slowed to 70% for 0.8 s (you turn grey-blue for everyone) and the 2 s cooldown runs. Spamming parry leaves you open.
+  - **A hammer hit eliminates.** You respawn 5 s later with 1.5 s of spawn protection; a carrier who is hit drops the bomb.
+  - **Swing:** a visible 0.35 s wind-up (enemies see you outlined in solid red, filling in; a red arrow at the screen edge warns them if you're behind them) while you move at half speed, then the hammer lands in a 50-degree, 8-stud cone in the direction you aimed when you pressed. Being close doesn't guarantee a hit: anyone who steps out of the cone, parries or dashes in time is safe. 1.2 s cooldown.
+  - **Missed swing:** if nobody is in the cone, you recover for 0.8 s: slowed, and no swing, parry or dash.
+  - **Parry:** a 0.25 s window with a 3 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 0.5 s and bounced a little, and your parry cooldown refunds. The window keeps blocking until it ends, so a second attacker can't catch you right after a block. After a block you can counter-swing at once (a fast counter can catch the stunned attacker); starting the swing ends your parry.
+  - **Missed parry:** if your window ends without blocking anything, you're locked out for 0.4 s (no swing, parry, dash, skid or Fuse Burn) and slowed to 60% until 1 s after the window. Opponents see you outlined in white with an "OPEN" tag; your screen edges darken during the lockout. The 3 s cooldown runs. Spamming parry leaves you open.
   - Only enemy wind-ups flash; teammates' don't.
-  - **Dash:** a 4 s cooldown burst in your move direction, invulnerable for its first 0.23 s.
-  - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. You can't parry while skidding, and swinging or dashing ends it.
+  - **Dash:** a 3 s cooldown burst in your move direction, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
+  - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. Parrying, swinging or dashing ends it.
 - **Match**
   - 3-second countdown.
   - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
@@ -151,7 +151,7 @@ src/shared/            -> ReplicatedStorage.Shared
   Rules/               pure, tested logic
     BombRules.luau     bomb states + fuse
     MatchRules.luau    countdown / live / goal pause / sudden death / results
-    CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, knockback, Cooldowns, RateLimiter
+    CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, missed-parry penalty, knockback, Cooldowns, RateLimiter
     VoteRules.luau     vote tally, winning mode (tie-breaks), early lock, practice players
     MovementRules.luau skid entry, steering and friction
     SoundRules.luau    per-play sound variation that never repeats the last play

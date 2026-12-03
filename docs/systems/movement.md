@@ -6,7 +6,7 @@
 
 Movement is the game's identity: **momentum you keep by chaining moves on a metal arena.** It should be learnable through one rule (chain a move in time and you keep your speed; break the chain and you drop back to walking pace) and expressive through timing and route choice, not input combos. The planned verbs are Dash (exists), Skid (prototype), Wall kick, and arena pieces (launch vents, conveyors). Don't use rail grinding or graffiti tagging: they belong to *Bomb Rush Cyberfunk*.
 
-Combat hooks: you can't parry while skidding (speed is offense and escape; planting your feet is defence), a swing ends the skid (no lunge), and hits stay lethal regardless of speed.
+Combat hooks: a parry ends the skid (speed is offense and escape; planting your feet is defence, and costs your momentum), a swing ends the skid (no lunge), and hits stay lethal regardless of speed.
 
 ## Practice room
 
@@ -22,7 +22,7 @@ Hold Ctrl / C (gamepad B, touch SKID) while moving.
   - **Friction:** it loses `Friction` 12 studs/s per second.
   - **Turn cost:** it loses `TurnSpeedLoss` 30% of speed per 90° turned.
 - **End:**
-  - **Triggers:** speed falls under `EndSpeed` 13, `MaxDuration` 1.5 s passes, you release the key or jump, or the server ends it. The server ends it on a swing, dash, stun, elimination, explosion knockback, round reset or match end, and when its timer runs out (`MaxDuration + ServerGrace`).
+  - **Triggers:** speed falls under `EndSpeed` 13, `MaxDuration` 1.5 s passes, you release the key or jump, or the server ends it. The server ends it on a swing, parry, dash, stun, elimination, explosion knockback, round reset or match end, and when its timer runs out (`MaxDuration + ServerGrace`).
   - **After it ends:** your velocity carries on, and the `Cooldown` of 0.35 s starts.
 - **Authority:**
   - **Client:** it owns the physics, through a Plane-mode LinearVelocity, so gravity still applies.

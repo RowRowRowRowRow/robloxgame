@@ -213,6 +213,7 @@ function Telemetry.eliminate(c: Combatant, by: Combatant?, cause: string, t: num
 			windingUp = c:isWindingUp(),
 			recoveryUntil = c.recoveryUntil,
 			stunnedUntil = c.stunnedUntil,
+			parryLockUntil = c.parryLockUntil,
 			parrySlowUntil = c.parrySlowUntil,
 			parryReady = c.cooldowns:ready("Parry", t),
 			carrying = c.carrying,

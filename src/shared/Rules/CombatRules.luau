@@ -93,6 +93,17 @@ function CombatRules.parryMissed(pending: boolean, parryUntil: number, now: numb
 	return pending and now > parryUntil
 end
 
+-- The cost of a parry window that closed without blocking: no actions until `lockoutEnd`, slowed
+-- until `slowEnd` (both counted from the window end, so the slow also covers the lockout).
+function CombatRules.parryMissPenalty(parryUntil: number, lockout: number, slow: number): (number, number)
+	return parryUntil + lockout, parryUntil + slow
+end
+
+-- When a dash is over: swings can't start before it, even once its invulnerability has ended.
+function CombatRules.dashEnd(now: number, invulnerability: number, duration: number): number
+	return now + math.max(invulnerability, duration)
+end
+
 export type PenaltyConfig = {
 	WindupSpeedMultiplier: number,
 	RecoverySpeedMultiplier: number,

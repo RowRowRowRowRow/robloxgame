@@ -57,18 +57,24 @@ local function horizontal(v: Vector3): Vector3?
 	return flat.Unit
 end
 
--- Free to start an action: not stunned, mid-swing or recovering from a whiff.
+-- Free to start an action: not stunned, mid-swing, recovering from a whiff or locked out by a missed parry.
 local function canAct(match: MatchContext, c: Combatant, now: number): boolean
 	return match:isLive() and c:isValid() and not c:isStunned(now) and not c:isWindingUp() and not c:isRecovering(now)
+		and not c:isParryLocked(now)
 end
 
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
 function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
 	-- An active parry window must not cover your own wind-up, and a swing can't ride a dash
-	-- (the dash moves you for less than its invulnerability), so the telegraphed reach is the real one.
-	if not canAct(match, attacker, now) or attacker:isParrying(now) or now < attacker.dashInvulnUntil then
+	-- (the dash outlasts its own invulnerability), so the telegraphed reach is the real one.
+	if not canAct(match, attacker, now)
+		or (attacker:isParrying(now) and not attacker.parryRefunded)
+		or attacker:isDashing(now)
+	then
 		return false
 	end
+	-- A window that already blocked something closes when the counter starts, so the wind-up is never covered.
+	local closesWindow = attacker:isParrying(now)
 	local isCarrier = match:carrier() == attacker
 	if isCarrier and not CC.CarrierCanSwing then
 		return false
@@ -77,6 +83,10 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		return false
 	end
 	attacker:sendCooldown("Swing", now)
+	if closesWindow then
+		attacker.parryUntil = now
+		attacker.parryPending = false
+	end
 	match:endSkid(attacker, now, true) -- back to wind-up speed, no lunge from the skid
 	attacker:unprotect() -- attacking ends spawn protection
 	Telemetry.swing(attacker)
@@ -164,7 +174,6 @@ local function resolveSwings(match: MatchContext, now: number)
 	local outcomes, eliminatedIds = CombatRules.resolveSimultaneous(swings)
 
 	-- 2. Apply parries and whiffs.
-	local refunded: { [Combatant]: boolean } = {}
 	local hitDistance: { [string]: number } = {}
 	local hitBy: { [string]: Combatant } = {}
 	for i, attacker in due do
@@ -180,11 +189,13 @@ local function resolveSwings(match: MatchContext, now: number)
 			attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
 			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
 			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-			Telemetry.parryBlock(parrier, attacker, now, not refunded[parrier])
-			if not refunded[parrier] then
-				refunded[parrier] = true
-				parrier.parryUntil = 0
-				parrier.parryPending = false -- blocked: no missed-parry slow
+			-- The window stays open to its normal end, so a second attacker resolving inside it is
+			-- blocked too. Only the first block refunds the cooldown; any block clears the pending miss.
+			local first = not parrier.parryRefunded
+			Telemetry.parryBlock(parrier, attacker, now, first)
+			parrier.parryPending = false
+			if first then
+				parrier.parryRefunded = true
 				if CC.ParryRefundOnSuccess then
 					parrier.cooldowns:reset("Parry")
 					parrier:sendCooldown("Parry", now)
@@ -217,7 +228,8 @@ local function resolveSwings(match: MatchContext, now: number)
 	end
 end
 
--- A parry window that closed without blocking anything: slow the parrier from the window end.
+-- A parry window that closed without blocking anything: lock the parrier out of actions and slow
+-- them, both from the window end.
 -- Runs after swing resolution so a block landing on the window's last frame still counts.
 local function checkParryMisses(match: MatchContext, now: number)
 	for _, c in match:combatants() do
@@ -226,11 +238,14 @@ local function checkParryMisses(match: MatchContext, now: number)
 		end
 		c.parryPending = false
 		Telemetry.parryMiss(c, now)
-		c.parrySlowUntil = c.parryUntil + CC.ParryMissSlow
-		c:sendReadyAt("ParrySlow", c.parrySlowUntil)
+		local lockoutEnd, slowEnd = CombatRules.parryMissPenalty(c.parryUntil, CC.ParryMissLockout, CC.ParryMissSlow)
+		c.parryLockUntil = lockoutEnd
+		c.parrySlowUntil = slowEnd
+		c:sendReadyAt("Recovery", lockoutEnd) -- the client greys out actions on Recovery
+		c:sendReadyAt("ParrySlow", slowEnd)
 		local pos = c:position()
 		if pos then
-			fx("parryMiss", pos, { model = c.model, duration = CC.ParryMissSlow })
+			fx("parryMiss", pos, { model = c.model, duration = CC.ParryMissSlow, lockout = CC.ParryMissLockout, side = c.side })
 		end
 	end
 end
@@ -242,14 +257,17 @@ function Combat.step(match: MatchContext, now: number)
 end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
-	if not canAct(match, c, now) or c:isSkidding(now) then
+	-- Pressing parry while your own window is open is refused, so a refund can't extend a window.
+	if not canAct(match, c, now) or c:isParrying(now) then
 		return false
 	end
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
 		return false
 	end
 	local window = CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
+	match:endSkid(c, now, true) -- a parry plants your feet: it ends the skid
 	c.parryUntil = now + window
+	c.parryRefunded = false
 	Telemetry.parry(c)
 	c.parryPending = true -- cleared by a block; otherwise Combat.step applies the miss slow at the window end
 	c:sendCooldown("Parry", now)
@@ -270,6 +288,7 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	c:sendCooldown("Dash", now)
 	match:endSkid(c, now, true) -- the dash takes over from the skid
 	c.dashInvulnUntil = now + CC.DashInvulnerability
+	c.dashUntil = CombatRules.dashEnd(now, CC.DashInvulnerability, CC.DashDuration)
 	Telemetry.dash(c)
 	local root = c.root :: BasePart
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)

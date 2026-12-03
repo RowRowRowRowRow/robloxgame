@@ -2,7 +2,7 @@
 
 Player-facing rules: README "Combat". This file covers the implementation.
 
-**Files:** `Rules/CombatRules.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `server/Match.luau` (`eliminate`), client `Input`, `SwingAnim`, `Fx` (telegraph), `Hud`. **Config:** `Combat`, `Match.RespawnDelay`, `RateLimit`, `Bots`, `Swing`.
+**Files:** `Rules/CombatRules.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `server/Match.luau` (`eliminate`), client `Input`, `SwingAnim`, `Fx` (telegraph, miss and stun tints), `CombatCues` (off-screen attacker arrow, own-miss vignette, KO toast), `Hud`. **Config:** `Combat`, `Match.RespawnDelay`, `RateLimit`, `Bots`, `Swing`.
 
 ## Design intent
 
@@ -10,29 +10,33 @@ A hammer hit eliminates, so a hit must be earned. Every swing is a readable comm
 
 ## Swing lifecycle (`Combat.swing` → `Combat.step`)
 
-1. **Press:** refused if not Live, carrying, stunned, recovering, already winding up, dead or on `SwingCooldown` (1.0 s from the press). Aim is locked to the validated look direction. `Fx_Play "swing"` (the telegraph) goes to everyone. Swinging ends your own spawn protection.
-2. **Wind-up** (`SwingWindup` 0.3 s): attacker at `WindupSpeedMultiplier` speed and can't parry or dash. Stun, death, picking up the bomb or leaving Live cancels the swing.
-3. **Resolve:** targets at their **current** server positions (no rewind: the wind-up already pays for the attacker's latency, and rewinding would let a hit land on someone who had already stepped out). Cone `SwingRange` 7, `SwingHalfAngle` 45°, no point-blank auto-hit. `CombatRules.resolveSwing` ignores invulnerable targets, then:
-   - anyone in the cone parrying (window `ParryWindow` + latency allowance) → the nearest parrier blocks the whole swing: attacker stunned `ParryStun`, bounced, parry cooldown refunded;
+1. **Press:** refused if not Live, carrying, stunned, recovering, locked out by a missed parry, still dashing, already winding up, dead or on `SwingCooldown` (1.2 s from the press). Also refused inside your own parry window, unless that window has already blocked a swing: then the swing (a counter) is allowed and closes the window, so a window never covers its own wind-up. Aim is locked to the validated look direction. `Fx_Play "swing"` (the telegraph) goes to everyone. Swinging ends your own spawn protection.
+2. **Wind-up** (`SwingWindup` 0.35 s): attacker at `WindupSpeedMultiplier` speed and can't parry or dash. Stun, death, picking up the bomb or leaving Live cancels the swing.
+3. **Resolve:** targets at their **current** server positions (no rewind: the wind-up already pays for the attacker's latency, and rewinding would let a hit land on someone who had already stepped out). Cone `SwingRange` 8, `SwingHalfAngle` 50°, no point-blank auto-hit. `CombatRules.resolveSwing` ignores invulnerable targets, then:
+   - anyone in the cone parrying (window `ParryWindow` + latency allowance) → the nearest parrier blocks the whole swing: attacker stunned `ParryStun`, bounced. The window stays open to its normal end and blocks every swing that resolves in it; the parry cooldown refunds once per window;
    - otherwise everyone in the cone is eliminated (`Match:eliminate`, cause "hammer");
-   - empty cone (or only invulnerable targets) → whiff: `WhiffRecovery` 0.6 s at `RecoverySpeedMultiplier` speed, no actions; the attacker gets `Cooldown("Recovery")`.
+   - empty cone (or only invulnerable targets) → whiff: `WhiffRecovery` 0.8 s at `RecoverySpeedMultiplier` speed, no actions; the attacker gets `Cooldown("Recovery")`.
 
 ## Elimination (`Match:eliminate`)
 
-Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (3 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.
+Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (5 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.
 
 ## Parry and dash
 
-- Parry: `ParryWindow` 0.25 s (+ latency allowance), `ParryCooldown` 2 s from the press, refunded on a block. Carriers can parry. Fx `parryStart` shows the guard to everyone.
+- Parry: `ParryWindow` 0.25 s (+ latency allowance), `ParryCooldown` 3 s from the press, refunded once per window on a block. Refused while your own window is open. Carriers can parry. Allowed while skidding: an accepted parry ends the skid. Fx `parryStart` shows the guard to everyone.
 - Successful block: the swing is cancelled, the attacker is stunned `ParryStun` 0.5 s and bounced `ParryKnockback` 10 (about 2 studs, so a counter is in reach). Fx `parry` {parrier, attacker, stun}.
-- Missed parry (`CombatRules.parryMissed`, checked in `Combat.step` after swing resolution): slowed to `ParryMissSpeedMultiplier` 0.7 for `ParryMissSlow` 0.8 s from the window end; Fx `parryMiss` and Cooldown `ParrySlow`. No other lock. Speed penalties never stack (`CombatRules.speedPenalty` takes the lowest).
-- Dash: `DashSpeed` for `DashDuration`, `DashCooldown` 4 s, invulnerable for `DashInvulnerability` 0.23 s. Carriers can't dash (Q is Fuse Burn).
+- Missed parry (`CombatRules.parryMissed`, checked in `Combat.step` after swing resolution): locked out for `ParryMissLockout` 0.4 s from the window end (no swing, parry, dash, skid or Fuse Burn; server state, `Combatant.parryLockUntil`), and slowed to `ParryMissSpeedMultiplier` 0.6 until `ParryMissSlow` 1.0 s after the window end (times from `CombatRules.parryMissPenalty`). Sends Cooldown `Recovery` (lockout end) and `ParrySlow`, and Fx `parryMiss` {model, duration, lockout, side}. Speed penalties never stack (`CombatRules.speedPenalty` takes the lowest).
+- Dash: `DashSpeed` 70 for `DashDuration` 0.18 s, `DashCooldown` 3 s, invulnerable for `DashInvulnerability` 0.12 s (shorter than the dash, so a dodge needs direction or timing). No swing until the dash ends (`Combatant.dashUntil`). Carriers can't dash (Q is Fuse Burn).
 
 ## Bots
 
 React to every enemy wind-up they're inside the cone of: after `Bots.ReactionTime`, parry with `ParryChance`, else dash sideways with `DodgeChance` (reactions due while stunned retry at the stun's end). After their own successful parry they counter-swing with `CounterChance`. They attack targets in range and in front, and go after stunned, recovering or parry-slowed enemies first. `ParrySpamChance` (default 0) makes them parry blindly when an enemy is near, for testing.
 
-## Measured (bot-only 2 Teams matches)
+## Pass A check (Studio, 2026-12-02)
+
+The values above are Pass A of `docs/proposals/combat-movement-overhaul.md`; the measurements below were taken with the earlier values (wind-up 0.3, cone 7/45°, parry cooldown 2, missed parry 0.7x for 0.8 s, dash 4 s / 0.23 s, respawn 3). Checked by script in a live match: a missed parry sends Recovery at window end + 0.4 and ParrySlow at + 1.0; a dash during the lockout is refused and one just after it is accepted; skid (C) then parry (F) ends the skid and starts the parry at the same moment. Three bot-only 2 Teams matches ran without errors and recorded a counter-kill after a block. Bot matches say little about balance: the real test is the human playtest.
+
+## Measured (bot-only 2 Teams matches, pre-Pass A values)
 
 | Defenders | Swings landed | Parried | Whiffed |
 |---|---|---|---|

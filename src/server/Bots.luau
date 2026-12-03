@@ -170,7 +170,7 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 end
 
 -- The nearest enemy in swing range that's visibly punishable (stunned after a parry, recovering
--- from a whiff, or slowed by a missed parry). Others are handled by the normal targeting below.
+-- from a whiff, locked out or slowed by a missed parry). Others are handled by the normal targeting below.
 local function punishTarget(match: any, c: Combatant, from: Vector3, t: number): Combatant?
 	local best: Combatant? = nil
 	local bestDist = Config.Bots.SwingRange
@@ -178,7 +178,7 @@ local function punishTarget(match: any, c: Combatant, from: Vector3, t: number):
 		if other == c or not match:isEnemy(c, other) or other:isInvulnerable(t) then
 			continue
 		end
-		if not (other:isStunned(t) or other:isRecovering(t) or other:isParrySlowed(t)) then
+		if not (other:isStunned(t) or other:isRecovering(t) or other:isParryLocked(t) or other:isParrySlowed(t)) then
 			continue
 		end
 		local p = other:position()

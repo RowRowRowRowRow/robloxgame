@@ -666,6 +666,7 @@ function Match.eliminate(
 		cause = cause,
 		distance = distance,
 		by = if by then by.name else nil,
+		byUserId = if by and by.player then by.player.UserId else nil, -- the killer's own "KO" toast
 		byColor = if by then self:_sideColor(by) else nil,
 		victim = c.name,
 		victimColor = self:_sideColor(c),
@@ -1026,7 +1027,7 @@ end
 
 -- Fuse Burn: the carrier trades fuse time for a short sprint. Same path for players and bots.
 function Match.tryBurn(self: Match, c: Combatant, t: number): boolean
-	if not self:isLive() or self:carrier() ~= c or not c:isValid() or c:isStunned(t) then
+	if not self:isLive() or self:carrier() ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) then
 		return false
 	end
 	local B = Config.Burn
@@ -1107,6 +1108,7 @@ function Match.playerSkid(self: Match, player: Player, active: boolean)
 		and not c:isStunned(t)
 		and not c:isWindingUp()
 		and not c:isRecovering(t)
+		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
 		and c.cooldowns:ready("Skid", t)
 		and (S.CarrierCanSkid or self:carrier() ~= c)

@@ -11,7 +11,7 @@ Config.Match = {
 	ResultsDuration = 6,
 	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
-	RespawnDelay = 3,
+	RespawnDelay = 5, -- a kill should cost real tempo
 }
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
@@ -74,34 +74,39 @@ Config.Movement = {
 -- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
 -- answer (parry, dash, step out of the cone), then a punishable recovery on a miss.
 Config.Combat = {
-	SwingCooldown = 1.0, -- counted from the press
-	SwingWindup = 0.3, -- press -> resolve; aim is locked at the press
+	SwingCooldown = 1.2, -- counted from the press (no swing spam)
+	SwingWindup = 0.35, -- press -> resolve; aim is locked at the press. Readable at real ping
 	WindupSpeedMultiplier = 0.5, -- of Movement.WalkSpeed during the wind-up
-	WhiffRecovery = 0.6, -- a swing that hits nobody leaves the attacker open this long
-	RecoverySpeedMultiplier = 0.4, -- of Movement.WalkSpeed during whiff recovery
-	SwingRange = 7,
-	SwingHalfAngle = math.rad(45), -- cone half-angle in front of the attacker (no point-blank auto-hit)
+	WhiffRecovery = 0.8, -- a swing that hits nobody leaves the attacker open this long (a miss is punishable)
+	RecoverySpeedMultiplier = 0.35, -- of Movement.WalkSpeed during whiff recovery
+	SwingRange = 8,
+	SwingHalfAngle = math.rad(50), -- cone half-angle in front of the attacker (no point-blank auto-hit); 50 limits multi-kills
 	SpawnProtection = 1.5, -- seconds of invulnerability (with a ForceField) after respawning
 
+	-- A block covers the whole window: it stays open to its normal end and blocks every swing that
+	-- resolves inside it. The refund below is once per window.
 	ParryWindow = 0.25,
 	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
-	ParryCooldown = 2.0, -- counted from the press
+	ParryCooldown = 3.0, -- counted from the press, so parry can't be held as a stance
 	ParryRefundOnSuccess = true, -- successful parry resets the parry cooldown (Blade Ball feel)
 	-- Stun on the parried attacker. Kept under reaction (~0.2 s) + SwingWindup so a counter-swing
 	-- only lands if it's fast: an advantage, not a guaranteed kill (0.65 let any alert counter land).
 	ParryStun = 0.5,
-	-- A parry window that ends without blocking anything slows the parrier (from the window end),
-	-- so guessing has a cost. Doesn't stack with wind-up/recovery slows: the lowest multiplier applies.
-	ParryMissSlow = 0.8,
-	ParryMissSpeedMultiplier = 0.7,
+	-- A parry window that ends without blocking anything costs the parrier, from the window end:
+	-- first a lockout (no swing, parry or dash; server state, so it can't be skipped), then a slow
+	-- until ParryMissSlow after the window end (the slow also covers the lockout). The slow doesn't
+	-- stack with wind-up/recovery slows: the lowest multiplier applies.
+	ParryMissLockout = 0.4,
+	ParryMissSlow = 1.0,
+	ParryMissSpeedMultiplier = 0.6,
 	-- Small bounce for feedback. At 35 the attacker flew ~7 studs, out of reach, so a parry never
 	-- led to a counter (0 of 6 in bot tests); at 10 (~2 studs) about 30% of parries were countered.
 	ParryKnockback = 10,
 
-	DashCooldown = 4.0,
+	DashCooldown = 3.0,
 	DashSpeed = 70,
 	DashDuration = 0.18,
-	DashInvulnerability = 0.23, -- seconds from the dash start that swings pass through you
+	DashInvulnerability = 0.12, -- seconds from the dash start that swings pass through you (shorter than DashDuration: a dodge needs direction or timing). No swing may start until the dash ends
 	CarrierCanDash = false,
 	CarrierCanSwing = false,
 
@@ -110,6 +115,7 @@ Config.Combat = {
 
 -- The Skid: hold a key while moving to slide, keeping (and with a boost, raising) speed while friction
 -- bleeds it off. Simulated by the owning client with Rules/MovementRules; the server gates start and end.
+-- A parry (or swing or dash) ends the skid.
 Config.Skid = {
 	MinEntrySpeed = 12, -- studs/s of horizontal speed needed to start
 	Boost = 8, -- studs/s added at the start, if SkidBoost is ready
@@ -169,7 +175,7 @@ Config.RateLimit = {
 
 Config.Bots = {
 	ThinkInterval = 0.2,
-	ReactionTime = { 0.15, 0.35 }, -- seconds; a reaction slower than Combat.SwingWindup is too late
+	ReactionTime = { 0.15, 0.35 }, -- seconds; a reaction slower than Combat.SwingWindup (0.35) is too late; the upper end only just makes it
 	-- Defence: when an enemy within Combat.SwingRange + DefendRangeMargin starts a wind-up aimed at
 	-- the bot, after a reaction it parries with ParryChance, else dodges sideways with DodgeChance,
 	-- else does nothing.
@@ -210,9 +216,9 @@ Config.Camera = {
 
 Config.Swing = {
 	-- Cosmetic hammer swing (client-only). Times are seconds from the start of the swing.
-	WindupTime = 0.2, -- arm up and back
-	StrikeTime = 0.3, -- the smash lands here; must equal Combat.SwingWindup so it lands on the server resolve
-	RecoverTime = 0.6, -- back to rest
+	WindupTime = 0.23, -- arm up and back
+	StrikeTime = 0.35, -- the smash lands here; must equal Combat.SwingWindup so it lands on the server resolve
+	RecoverTime = 0.65, -- back to rest
 	WindupAngle = math.rad(200), -- shoulder pitch at the top of the wind-up
 	StrikeAngle = math.rad(50), -- follow-through, hammer head below horizontal
 	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike

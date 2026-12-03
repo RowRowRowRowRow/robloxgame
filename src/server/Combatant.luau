@@ -28,6 +28,8 @@ export type Combatant = typeof(setmetatable(
 		cooldowns: CombatRules.Cooldowns,
 		parryUntil: number,
 		parryPending: boolean, -- a parry window is open and hasn't blocked anything yet
+		parryRefunded: boolean, -- this parry window already refunded the Parry cooldown
+		parryLockUntil: number, -- missed-parry lockout: no swing, parry or dash
 		parrySlowUntil: number, -- missed-parry slow
 		stunnedUntil: number,
 		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
@@ -37,6 +39,7 @@ export type Combatant = typeof(setmetatable(
 		swingDir: Vector3, -- aim locked at the swing press
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
+		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
@@ -62,6 +65,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		cooldowns = CombatRules.Cooldowns.new(),
 		parryUntil = 0,
 		parryPending = false,
+		parryRefunded = false,
+		parryLockUntil = 0,
 		parrySlowUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
@@ -71,6 +76,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		swingDir = Vector3.new(0, 0, -1),
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
+		dashUntil = 0,
 		skidUntil = 0,
 		spawnProtectUntil = 0,
 		burnUntil = 0,
@@ -247,6 +253,14 @@ function Combatant.isParrySlowed(self: Combatant, now: number): boolean
 	return now < self.parrySlowUntil
 end
 
+function Combatant.isParryLocked(self: Combatant, now: number): boolean
+	return now < self.parryLockUntil
+end
+
+function Combatant.isDashing(self: Combatant, now: number): boolean
+	return now < self.dashUntil
+end
+
 function Combatant.isRecovering(self: Combatant, now: number): boolean
 	return now < self.recoveryUntil
 end
@@ -265,10 +279,13 @@ function Combatant.resetCombatState(self: Combatant)
 	self.stunnedUntil = 0
 	self.parryUntil = 0
 	self.parryPending = false
+	self.parryRefunded = false
+	self.parryLockUntil = 0
 	self.parrySlowUntil = 0
 	self.swingResolveAt = 0
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
+	self.dashUntil = 0
 	self.skidUntil = 0
 	self.burnUntil = 0
 end

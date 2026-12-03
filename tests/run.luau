@@ -495,6 +495,17 @@ test("a pending parry is missed only once its window has ended", function()
 	eq(CombatRules.parryMissed(false, 10.25, 11), false) -- blocked (or never parried): no miss
 end)
 
+test("parryMissPenalty: lockout and slow both count from the window end", function()
+	local lockEnd, slowEnd = CombatRules.parryMissPenalty(10.25, 0.4, 1.0)
+	near(lockEnd, 10.65)
+	near(slowEnd, 11.25)
+end)
+
+test("dashEnd: the later of invulnerability and dash duration", function()
+	near(CombatRules.dashEnd(5, 0.12, 0.18), 5.18) -- i-frames shorter than the dash
+	near(CombatRules.dashEnd(5, 0.23, 0.18), 5.23)
+end)
+
 local penaltyCfg = { WindupSpeedMultiplier = 0.5, RecoverySpeedMultiplier = 0.4, ParryMissSpeedMultiplier = 0.7 }
 
 test("no penalty: full speed", function()
@@ -779,7 +790,7 @@ end)
 suite("TelemetryRules")
 
 local function vstate(over: any)
-	local s = { windingUp = false, recoveryUntil = 0, stunnedUntil = 0, parrySlowUntil = 0, parryReady = true, carrying = false }
+	local s = { windingUp = false, recoveryUntil = 0, stunnedUntil = 0, parryLockUntil = 0, parrySlowUntil = 0, parryReady = true, carrying = false }
 	for k, val in over do
 		s[k] = val
 	end
@@ -794,7 +805,9 @@ test("classifyVictim: each state maps to its class", function()
 	eq(TelemetryRules.classifyVictim(vstate({ windingUp = true }), 10), "winding")
 	eq(TelemetryRules.classifyVictim(vstate({ recoveryUntil = 11 }), 10), "recovering")
 	eq(TelemetryRules.classifyVictim(vstate({ stunnedUntil = 11 }), 10), "stunned")
+	eq(TelemetryRules.classifyVictim(vstate({ parryLockUntil = 11 }), 10), "parryLocked")
 	eq(TelemetryRules.classifyVictim(vstate({ parrySlowUntil = 11 }), 10), "parrySlowed")
+	eq(TelemetryRules.classifyVictim(vstate({ parryLockUntil = 11, parrySlowUntil = 12 }), 10), "parryLocked") -- committed first
 	eq(TelemetryRules.classifyVictim(vstate({ parryReady = false }), 10), "parryCooldown")
 	eq(TelemetryRules.classifyVictim(vstate({ carrying = true }), 10), "carrying")
 end)

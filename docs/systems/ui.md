@@ -14,6 +14,11 @@
 - **Top right:** kill feed (`KillFeed`): up to 4 lines, newest on top, `<attacker> KO <victim>` in side colours (or `<victim> blew up`), fading after 4 s; your own lines highlighted; cleared when the match goes idle. Fed by the reliable `Fx_Cue` "eliminate" (`by`, `byColor`, `victim`, `victimColor`).
 - **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown (with "Knocked out by <name>" / "Blown up").
 - **Bottom:** fuse bar (only while you carry; a dark segment shows the next burn's cost, and it pulses during a burn), cooldown list (bottom left, in a match; the Dash row becomes `BURN [Q]` while carrying, grey `LOW FUSE` when a burn would be refused).
+- **Combat cues** (`client/CombatCues.luau`, own ScreenGui, DisplayOrder 40; world cues in `Fx`):
+  - Enemy wind-up: solid red outline with a fill that darkens over the wind-up (no strobe); the charge sound is 1.6x louder when you're in the swing's cone.
+  - Off-screen attacker: a red arrow at the screen edge, pointing at an enemy winding up at you (within reach + 3 studs, aimed within the cone + 15°) while it's off-screen or behind the camera.
+  - Missed parry: white outline, no fill, for the slow; opponents also see an "OPEN" tag over the head. Your own screen edges darken during the lockout.
+  - Kill confirmation: "KO <victim>" below centre for 1 s on your own hammer kill (matched by the `byUserId` in the eliminate cue).
 - **Chat:** TextChatService (set in `default.project.json`). `ChatClear.shrinkChat` makes the window 80% x 85% of default; `ChatClear.place` keeps a top block centred and scales it down (to at least 50%) so it fits between the chat and an equal right margin. Legacy chat is still handled in case a place uses it.
 
 ## Conventions
