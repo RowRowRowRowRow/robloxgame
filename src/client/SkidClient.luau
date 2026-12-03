@@ -19,6 +19,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local MovementRules = require(Shared.Rules.MovementRules)
 local CameraController = require(script.Parent.CameraController)
+local CombatCues = require(script.Parent.CombatCues)
 local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
 
@@ -34,6 +35,10 @@ local ZOOM_OUT = Config.Camera.SkidZoomOut
 type Vec = { X: number, Z: number }
 
 local SkidClient = {}
+
+-- Slide-jump chain counter: chained landings in the current skid, and the session's best.
+local chain = 0
+local bestChain = 0
 
 local active = false
 local airborne = false -- mid slide-jump
@@ -143,6 +148,18 @@ end
 -- Landed into a continued slide: boost, fresh duration, tell the server.
 local function continueChain()
 	landedAt = nil
+	chain += 1
+	local slides = chain + 1 -- the first landing makes two slides in a row
+	local newBest = chain > bestChain and chain >= 2
+	bestChain = math.max(bestChain, chain)
+	CombatCues.callout(
+		"chain",
+		if newBest then ("CHAIN x%d  BEST!"):format(slides) else ("CHAIN x%d"):format(slides),
+		Config.Palette.CoreGold,
+		0.66,
+		26,
+		1.2
+	)
 	speed = MovementRules.skidLand(speed, State.amCarrier(), cfg)
 	startedAt = os.clock()
 	if hipModel then
@@ -255,6 +272,7 @@ function SkidClient.begin(): boolean
 	c.Parent = root
 
 	active, airborne, landedAt = true, false, nil
+	chain = 0
 	speed, dir, startedAt = entry, startDir, os.clock()
 	lv, rootPart, humanoidRef = c, root, humanoid
 	stateConn = humanoid.StateChanged:Connect(function(_, new)

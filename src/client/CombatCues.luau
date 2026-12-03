@@ -287,4 +287,53 @@ function CombatCues.koToast(victim: string)
 	end)
 end
 
+-- A short text callout on screen, one per `key` (a newer one replaces it). `y` is the screen-height
+-- fraction of its centre. Used for the slide-jump chain counter, the photo finish banner and the
+-- sparring toast.
+local callouts: { [string]: { label: TextLabel, token: number } } = {}
+function CombatCues.callout(key: string, text: string, color: Color3, y: number, textSize: number, duration: number)
+	local g = ensureGui()
+	if not g then
+		return
+	end
+	local entry = callouts[key]
+	if not entry or not entry.label.Parent then
+		local l = Instance.new("TextLabel")
+		l.Name = "Callout_" .. key
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Size = UDim2.fromOffset(520, textSize + 12)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.GothamBlack
+		l.TextStrokeColor3 = Palette.Gunmetal
+		l.Parent = g
+		entry = { label = l, token = 0 }
+		callouts[key] = entry
+	end
+	local e = entry :: { label: TextLabel, token: number }
+	local l = e.label
+	e.token += 1
+	local token = e.token
+	l.Position = UDim2.fromScale(0.5, y)
+	l.TextSize = textSize
+	l.TextColor3 = color
+	l.Text = text
+	l.Visible = true
+	l.TextTransparency = 0
+	l.TextStrokeTransparency = 0.2
+	-- A small pop: start slightly larger and settle.
+	l.TextSize = math.floor(textSize * 1.25)
+	TweenService:Create(l, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextSize = textSize }):Play()
+	task.delay(math.max(duration - 0.25, 0), function()
+		if token ~= e.token then
+			return
+		end
+		TweenService:Create(l, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.delay(0.27, function()
+			if token == e.token then
+				l.Visible = false
+			end
+		end)
+	end)
+end
+
 return CombatCues

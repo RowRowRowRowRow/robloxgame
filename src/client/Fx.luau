@@ -651,6 +651,28 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		floatingText(pos, "GOAL!", Palette.CoreGold)
 		playSound("Goal", pos)
 	end,
+	-- A goal scored with the fuse nearly out (server: Config.Match.PhotoFinishFuse).
+	photoFinish = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local left = if typeof(info.fuseLeft) == "number" then info.fuseLeft else 0
+		local color = if typeof(info.color) == "Color3" then info.color else Palette.CoreGold
+		CombatCues.callout("photo", ("PHOTO FINISH!  %.1f s LEFT"):format(left), Palette.CoreGold, 0.3, 40, 2.4)
+		ring(pos, color, 40, 0.6)
+		ring(pos, Palette.CoreGold, 28, 0.45)
+		CameraController.kick(Vector3.new(0, 0.4, 0.8), 0.3)
+	end,
+	-- The practice room's sparring switch (server: Practice).
+	sparring = function(_pos, extra)
+		local on = typeof(extra) == "table" and extra.on == true
+		CombatCues.callout(
+			"sparring",
+			if on then "SPARRING ON: THE DUMMY FIGHTS BACK" else "SPARRING OFF",
+			if on then Palette.DangerRed else Palette.WarmWhite,
+			0.62,
+			24,
+			2
+		)
+	end,
 	respawn = function(pos)
 		burst(pos, Palette.WarmWhite, 6, 1, 0.4)
 	end,
