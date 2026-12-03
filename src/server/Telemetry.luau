@@ -24,6 +24,7 @@ type Rec = {
 	deaths: number,
 	fastTime: number,
 	aliveTime: number,
+	skidLands: number?, -- nil until a skid starts
 	lastPos: Vector3?,
 	lastT: number,
 	pingSum: number,
@@ -168,7 +169,31 @@ end
 function Telemetry.skid(c: Combatant)
 	local r = recs[c]
 	if r then
+		r.skidLands = 0
 		TelemetryRules.add(tally, r.isBot, "skids")
+	end
+end
+
+function Telemetry.skidPhase(c: Combatant, phase: string)
+	local r = recs[c]
+	local lands = if r then r.skidLands else nil
+	if not r or lands == nil then
+		return
+	end
+	if phase == "jump" then
+		TelemetryRules.add(tally, r.isBot, "slideJumps")
+	else
+		r.skidLands = lands + 1
+		TelemetryRules.add(tally, r.isBot, "slideLands")
+	end
+end
+
+function Telemetry.skidEnd(c: Combatant)
+	local r = recs[c]
+	local lands = if r then r.skidLands else nil
+	if r and lands ~= nil then
+		TelemetryRules.addChain(tally, r.isBot, lands)
+		r.skidLands = nil
 	end
 end
 
@@ -325,6 +350,10 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 		return
 	end
 	Telemetry.holdEnd("matchEnd", t)
+	-- Match end also closes any remaining slide chains.
+	for c in recs do
+		Telemetry.skidEnd(c)
+	end
 	active = false
 
 	local players, bots = 0, 0
@@ -368,6 +397,10 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 		humanCounts = rounded(s.humanCounts, 1),
 		rates = rounded(s.rates, 3),
 		humanRates = rounded(s.humanRates, 3),
+		chainMedian = s.chainMedian,
+		chainMax = s.chainMax,
+		humanChainMedian = s.humanChainMedian,
+		humanChainMax = s.humanChainMax,
 		holds = rounded(holds, 2),
 		combatants = perCombatant,
 	})

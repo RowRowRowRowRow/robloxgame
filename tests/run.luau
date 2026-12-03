@@ -646,13 +646,25 @@ suite("MovementRules")
 
 -- Mirrors Config.Skid (Config needs Roblox APIs, so the tests carry their own copy).
 local SKID = {
-	MinEntrySpeed = 12,
+	MinEntrySpeed = 10,
 	Boost = 8,
-	MaxSpeed = 38,
+	CarrierBoost = 4,
+	MaxSpeed = 40,
 	CarrierMaxSpeed = 26,
-	Friction = 12,
+	Friction = 7,
 	EndSpeed = 13,
-	MaxDuration = 1.5,
+	MaxDuration = 2.2,
+	CarrierMaxDuration = 1.5,
+	JumpRetention = 1.0,
+	AirTurnRate = math.rad(40),
+	CarrierAirTurnRate = math.rad(30),
+	JumpCooldown = 0.15,
+	CarrierJumpCooldown = 0.3,
+	LandWindow = 0.25,
+	LandBoost = 4,
+	CarrierLandBoost = 2,
+	MaxAirTime = 2.0,
+	AirborneHeight = 1.5,
 	TurnRate = math.rad(110),
 	CarrierTurnRate = math.rad(70),
 	TurnSpeedLoss = 0.3,
@@ -665,10 +677,10 @@ local function angleOf(d: { X: number, Z: number }): number
 end
 
 test("entry is refused below the minimum speed", function()
-	local speed, boosted = MovementRules.skidEntry(11.9, true, false, SKID)
+	local speed, boosted = MovementRules.skidEntry(9.9, true, false, SKID)
 	eq(speed, nil)
 	eq(boosted, false)
-	eq(MovementRules.skidEntry(12, false, false, SKID), 12)
+	eq(MovementRules.skidEntry(10, false, false, SKID), 10)
 end)
 
 test("the boost is applied only when ready", function()
@@ -678,22 +690,24 @@ test("the boost is applied only when ready", function()
 	local without, usedNo = MovementRules.skidEntry(WALK, false, false, SKID)
 	eq(without, WALK)
 	eq(usedNo, false)
+	eq(MovementRules.skidEntry(WALK, true, true, SKID), 22)
+	eq(MovementRules.skidEntry(WALK, false, true, SKID), WALK)
 end)
 
 test("entry speed is capped, lower for the carrier", function()
-	eq(MovementRules.skidEntry(70, true, false, SKID), 38) -- out of a dash
+	eq(MovementRules.skidEntry(70, true, false, SKID), 40) -- out of a dash
 	eq(MovementRules.skidEntry(70, true, true, SKID), 26)
 	eq(MovementRules.skidEntry(24, true, true, SKID), 26)
 end)
 
 test("step clamps speed to the cap", function()
-	eq((MovementRules.skidStep(90, FWD, nil, 0.001, false, SKID)), 38)
+	eq((MovementRules.skidStep(90, FWD, nil, 0.001, false, SKID)), 40)
 	eq((MovementRules.skidStep(90, FWD, nil, 0.001, true, SKID)), 26)
 end)
 
 test("friction bleeds speed and a straight skid keeps its direction", function()
 	local speed, dir = MovementRules.skidStep(30, FWD, nil, 0.5, false, SKID)
-	near(speed, 24)
+	near(speed, 26.5)
 	near(dir.X, 0)
 	near(dir.Z, -1)
 	eq((MovementRules.skidStep(1, FWD, nil, 1, false, SKID)), 0) -- never negative
@@ -720,14 +734,59 @@ test("turning costs speed", function()
 	local straight = MovementRules.skidStep(30, FWD, nil, 0.1, false, SKID)
 	local turning = MovementRules.skidStep(30, FWD, { X = 1, Z = 0 }, 0.1, false, SKID)
 	eq(turning < straight, true)
-	near(turning, 28.8 * (1 - 0.3 * math.rad(11) / (math.pi / 2)), 1e-6)
+	near(turning, 29.3 * (1 - 0.3 * math.rad(11) / (math.pi / 2)), 1e-6)
 end)
 
 test("skidOver by speed and by duration", function()
 	eq(MovementRules.skidOver(12.9, 0.1, SKID), true)
 	eq(MovementRules.skidOver(13, 0.1, SKID), false)
-	eq(MovementRules.skidOver(30, 1.49, SKID), false)
-	eq(MovementRules.skidOver(30, 1.5, SKID), true)
+	eq(MovementRules.skidOver(30, 2.19, SKID), false)
+	eq(MovementRules.skidOver(30, 2.2, SKID), true)
+	eq(MovementRules.skidOver(30, 1.49, SKID, true), false)
+	eq(MovementRules.skidOver(30, 1.5, SKID, true), true)
+	eq(MovementRules.skidOver(0, 3, SKID, false, true), false)
+	eq(MovementRules.skidOver(0, 3, SKID, true, true), false)
+end)
+
+test("airborne skid retains straight-line speed and steers at the air turn rates", function()
+	eq(MovementRules.skidStep(30, FWD, nil, 0.5, false, SKID, true), 30)
+	eq(MovementRules.skidStep(30, FWD, nil, 0.5, true, SKID, true), 26)
+	local want = { X = 1, Z = 0 }
+	local speed, dir = MovementRules.skidStep(30, FWD, want, 0.1, false, SKID, true)
+	near(angleOf(dir), math.rad(4), 1e-6)
+	near(speed, 30 * (1 - 0.3 * 4 / 90), 1e-6)
+	local _, carrierDir = MovementRules.skidStep(24, FWD, want, 0.1, true, SKID, true)
+	near(angleOf(carrierDir), math.rad(3), 1e-6)
+end)
+
+test("slide-jump respects both cooldowns and retains speed up to the cap", function()
+	eq(MovementRules.skidJump(30, 0.149, false, SKID), nil)
+	eq(MovementRules.skidJump(30, 0.15, false, SKID), 30)
+	eq(MovementRules.skidJump(50, 0.2, false, SKID), 40)
+	eq(MovementRules.skidJump(24, 0.299, true, SKID), nil)
+	eq(MovementRules.skidJump(24, 0.3, true, SKID), 24)
+	eq(MovementRules.skidJump(30, 0.4, true, SKID), 26)
+end)
+
+test("continuing on landing boosts and clamps speed for both carrier states", function()
+	eq(MovementRules.skidLand(30, false, SKID), 34)
+	eq(MovementRules.skidLand(38, false, SKID), 40)
+	eq(MovementRules.skidLand(20, true, SKID), 22)
+	eq(MovementRules.skidLand(25, true, SKID), 26)
+end)
+
+test("the land window includes both endpoints", function()
+	eq(MovementRules.inLandWindow(-0.001, SKID), false)
+	eq(MovementRules.inLandWindow(0, SKID), true)
+	eq(MovementRules.inLandWindow(0.25, SKID), true)
+	eq(MovementRules.inLandWindow(0.251, SKID), false)
+end)
+
+test("airborne requires missing ground or height above the threshold", function()
+	eq(MovementRules.airborne(nil, SKID), true)
+	eq(MovementRules.airborne(1.49, SKID), false)
+	eq(MovementRules.airborne(1.5, SKID), false)
+	eq(MovementRules.airborne(1.51, SKID), true)
 end)
 
 -- Runs a straight skid at 60 fps; returns distance covered and time taken.
@@ -874,10 +933,24 @@ test("summarize: derived rates", function()
 	eq(s.humanCounts.victim_exposed, nil)
 end)
 
+test("summarize: skid chain statistics include zero-land skids and track humans", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.addChain(t, false, 0)
+	TelemetryRules.addChain(t, false, 2)
+	TelemetryRules.addChain(t, true, 5)
+	local s = TelemetryRules.summarize(t)
+	eq(s.chainMedian, 2)
+	eq(s.chainMax, 5)
+	eq(s.humanChainMedian, 1)
+	eq(s.humanChainMax, 2)
+end)
+
 test("summarize: nothing to divide by leaves the rate out", function()
 	local s = TelemetryRules.summarize(TelemetryRules.new())
 	eq(s.rates.hitRate, nil)
 	eq(s.holds.median, nil)
+	eq(s.chainMedian, nil)
+	eq(s.chainMax, nil)
 end)
 
 -----

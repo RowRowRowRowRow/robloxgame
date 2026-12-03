@@ -23,6 +23,8 @@ export type Tally = {
 	humans: Counters,
 	holds: { number },
 	humanHolds: { number },
+	chains: { number },
+	humanChains: { number },
 }
 
 TelemetryRules.VICTIM_CLASSES = { "winding", "recovering", "stunned", "parryLocked", "parrySlowed", "parryCooldown", "carrying", "exposed" }
@@ -66,7 +68,7 @@ function TelemetryRules.median(list: { number }): number?
 end
 
 function TelemetryRules.new(): Tally
-	return { all = {}, humans = {}, holds = {}, humanHolds = {} }
+	return { all = {}, humans = {}, holds = {}, humanHolds = {}, chains = {}, humanChains = {} }
 end
 
 -- Count an event. `isBot` is the subject's kind.
@@ -84,6 +86,21 @@ function TelemetryRules.addHold(tally: Tally, isBot: boolean, duration: number, 
 		table.insert(tally.humanHolds, duration)
 	end
 	TelemetryRules.add(tally, isBot, "holdEnd_" .. cause)
+end
+
+function TelemetryRules.addChain(tally: Tally, isBot: boolean, length: number)
+	table.insert(tally.chains, length)
+	if not isBot then
+		table.insert(tally.humanChains, length)
+	end
+end
+
+local function maximum(list: { number }): number?
+	local largest = list[1]
+	for _, value in list do
+		largest = math.max(largest, value)
+	end
+	return largest
 end
 
 local function ratio(a: number?, b: number?): number?
@@ -125,6 +142,10 @@ function TelemetryRules.summarize(tally: Tally)
 		rates = TelemetryRules.rates(tally.all),
 		humanCounts = copy(tally.humans),
 		humanRates = TelemetryRules.rates(tally.humans),
+		chainMedian = TelemetryRules.median(tally.chains),
+		chainMax = maximum(tally.chains),
+		humanChainMedian = TelemetryRules.median(tally.humanChains),
+		humanChainMax = maximum(tally.humanChains),
 		holds = {
 			count = #tally.holds,
 			median = TelemetryRules.median(tally.holds),

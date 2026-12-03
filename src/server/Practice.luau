@@ -284,7 +284,7 @@ function Practice.endSkid(_self: Practice, c: Combatant, t: number, notify: bool
 	if c.skidUntil <= 0 then
 		return
 	end
-	c.skidUntil = 0
+	c:clearSkid()
 	c.cooldowns:use("Skid", t, Config.Skid.Cooldown)
 	c:sendCooldown("Skid", t)
 	local pos = c:position()
@@ -484,9 +484,12 @@ function Practice.playerDash(self: Practice, player: Player, moveDir: Vector3?)
 	end
 end
 
-function Practice.playerSkid(self: Practice, player: Player, active: boolean)
+function Practice.playerSkid(self: Practice, player: Player, active: boolean, phase: string?)
 	local c = self.byPlayer[player]
 	if not c then
+		if active and phase then
+			SkidEndRemote:FireClient(player)
+		end
 		return
 	end
 	local t = now()
@@ -494,10 +497,11 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean)
 		self:endSkid(c, t, false)
 		return
 	end
-	if c.skidUntil > 0 then
+	if not phase and c.skidUntil > 0 then
 		return -- already skidding
 	end
 	local S = Config.Skid
+	local isCarrier = self.carrierC == c
 	local ok = c:isValid()
 		and not self.down[c]
 		and not c:isStunned(t)
@@ -506,13 +510,23 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean)
 		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
 		and c.cooldowns:ready("Skid", t)
-		and (S.CarrierCanSkid or self.carrierC ~= c)
+		and (S.CarrierCanSkid or not isCarrier)
 	local pos = c:position()
+	if phase then
+		if ok and pos and c:continueSkid(t, isCarrier, phase) then
+			CueRemote:FireAllClients("skid", pos, { model = c.model, active = true, phase = phase })
+		elseif c.skidUntil > 0 then
+			self:endSkid(c, t, true)
+		else
+			SkidEndRemote:FireClient(player)
+		end
+		return
+	end
 	if not ok or not pos then
 		SkidEndRemote:FireClient(player)
 		return
 	end
-	c.skidUntil = t + S.MaxDuration + S.ServerGrace
+	c:startGroundSkid(t, isCarrier)
 	if c.cooldowns:use("SkidBoost", t, S.BoostCooldown) then
 		c:sendCooldown("SkidBoost", t)
 	end

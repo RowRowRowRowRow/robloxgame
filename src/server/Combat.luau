@@ -70,6 +70,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	if not canAct(match, attacker, now)
 		or (attacker:isParrying(now) and not attacker.parryRefunded)
 		or attacker:isDashing(now)
+		or attacker:isSlideAirborne(now)
 	then
 		return false
 	end
@@ -258,7 +259,7 @@ end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	-- Pressing parry while your own window is open is refused, so a refund can't extend a window.
-	if not canAct(match, c, now) or c:isParrying(now) then
+	if not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now) then
 		return false
 	end
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then

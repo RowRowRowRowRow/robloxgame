@@ -8,6 +8,11 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
+local MovementRules = require(Shared.Rules.MovementRules)
+
+local skidRayParams = RaycastParams.new()
+skidRayParams.FilterType = Enum.RaycastFilterType.Exclude
+skidRayParams.RespectCanCollide = true
 
 local KnockbackRemote = Net.event("Knockback")
 local CooldownRemote = Net.event("Cooldown")
@@ -40,6 +45,8 @@ export type Combatant = typeof(setmetatable(
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
+		skidStartedAt: number, -- start or last continued landing
+		skidAir: boolean, -- waiting for a slide-jump landing
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
@@ -78,6 +85,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		dashInvulnUntil = 0,
 		dashUntil = 0,
 		skidUntil = 0,
+		skidStartedAt = 0,
+		skidAir = false,
 		spawnProtectUntil = 0,
 		burnUntil = 0,
 		carrying = false,
@@ -249,6 +258,59 @@ function Combatant.isSkidding(self: Combatant, now: number): boolean
 	return now < self.skidUntil
 end
 
+function Combatant.startGroundSkid(self: Combatant, now: number, isCarrier: boolean)
+	local cfg = Config.Skid
+	local duration = if isCarrier then cfg.CarrierMaxDuration else cfg.MaxDuration
+	self.skidUntil = now + duration + cfg.ServerGrace
+	self.skidStartedAt = now
+	self.skidAir = false
+end
+
+function Combatant.continueSkid(self: Combatant, now: number, isCarrier: boolean, phase: string): boolean
+	if not self:isSkidding(now) then
+		return false
+	end
+	if phase == "land" then
+		if not self.skidAir then
+			return false
+		end
+		self:startGroundSkid(now, isCarrier)
+		return true
+	end
+	local cfg = Config.Skid
+	local cooldown = if isCarrier then cfg.CarrierJumpCooldown else cfg.JumpCooldown
+	if self.skidAir or now - self.skidStartedAt < cooldown - cfg.JumpLatencySlack then
+		return false
+	end
+	self.skidAir = true
+	self.skidUntil = math.max(self.skidUntil, now + cfg.MaxAirTime)
+	return true
+end
+
+function Combatant.clearSkid(self: Combatant)
+	self.skidUntil = 0
+	self.skidStartedAt = 0
+	self.skidAir = false
+end
+
+function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
+	if not self:isSkidding(now) then
+		return false
+	end
+	if self.skidAir then
+		return true
+	end
+	local root, humanoid, model = self.root, self.humanoid, self.model
+	if not root or not humanoid or not model then
+		return false
+	end
+	local cfg = Config.Skid
+	local standingHeight = humanoid.HipHeight + root.Size.Y / 2
+	skidRayParams.FilterDescendantsInstances = { model }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(standingHeight + cfg.AirborneHeight), 0), skidRayParams)
+	return MovementRules.airborne(if hit then hit.Distance - standingHeight else nil, cfg)
+end
+
 function Combatant.isParrySlowed(self: Combatant, now: number): boolean
 	return now < self.parrySlowUntil
 end
@@ -286,7 +348,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
 	self.dashUntil = 0
-	self.skidUntil = 0
+	self:clearSkid()
 	self.burnUntil = 0
 end
 
