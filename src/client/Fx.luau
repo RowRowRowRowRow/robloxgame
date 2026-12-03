@@ -464,6 +464,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			local mine = model == Players.LocalPlayer.Character
+			if mine and typeof(dir) == "Vector3" then
+				-- Face the server's locked aim for the rest of the wind-up, whatever the camera does.
+				local windupLeft = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
+				CameraController.holdFacing(dir, windupLeft)
+			end
 			if mine and SwingAnim.startedRecently(model, 0.5) then
 				return -- already animated the moment we clicked (Input)
 			end
@@ -538,9 +543,8 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		playSound("Parry", pos, 0.9, 1.6)
 		local info = if typeof(extra) == "table" then extra else {}
 		local parrier, attacker = info.parrier, info.attacker
-		if typeof(parrier) == "Instance" and parrier:IsA("Model") then
-			stopTint("guard", parrier) -- the block landed; the guard cue ends now
-		end
+		-- The guard tint stays until its window ends: the window keeps blocking after a block, so a
+		-- second attacker must still see it (it times out on its own).
 		local stun = if typeof(info.stun) == "number" then info.stun else Config.Combat.ParryStun
 		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
 			startTint("stun", attacker, Palette.CoreGold, stun, true, true)

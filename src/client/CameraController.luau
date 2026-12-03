@@ -38,6 +38,11 @@ local zoomPush, zoomPushTarget = 0, 0
 
 local applied = false -- whether the lock is currently applied to the character/mouse
 
+-- A committed swing holds the character's facing on its locked aim through the wind-up, so a camera
+-- flick doesn't swing the hammer one way while the hit resolves another.
+local holdDir: Vector3? = nil
+local holdUntil = 0
+
 local function supported(): boolean
 	return not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 end
@@ -104,7 +109,7 @@ local function update()
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	h.AutoRotate = false
 	h.CameraOffset = Config.Camera.ShoulderOffset + currentKick()
-	local look = cam.CFrame.LookVector
+	local look = if holdDir and os.clock() < holdUntil then holdDir else cam.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 1e-3 then
 		-- Rotate only; position and velocity (knockback, dashes) are left alone.
@@ -116,6 +121,11 @@ end
 -- Nudge the camera by `offset` (character space), easing back over `duration` seconds.
 function CameraController.kick(offset: Vector3, duration: number)
 	kickOffset, kickStart, kickDuration = offset, os.clock(), duration
+end
+
+-- Keep the character facing `dir` (flat) for `duration` seconds, whatever the camera does.
+function CameraController.holdFacing(dir: Vector3, duration: number)
+	holdDir, holdUntil = dir, os.clock() + duration
 end
 
 -- Widen the field of view by `amount` degrees (0 to ease back to normal).
