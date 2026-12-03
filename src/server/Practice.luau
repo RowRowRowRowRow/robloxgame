@@ -113,6 +113,10 @@ end
 ----------------------------------------------------------------------------
 -- MatchContext (used by Combat)
 
+function Practice.arenaModel(self: Practice): Model
+	return self.room.model
+end
+
 function Practice.isLive(_self: Practice): boolean
 	return true
 end
@@ -266,7 +270,7 @@ end
 
 -- Fuse Burn without the fuse cost: just the sprint and its cooldown.
 function Practice.tryBurn(self: Practice, c: Combatant, t: number): boolean
-	if self.carrierC ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) or not c.cooldowns:ready("Burn", t) then
+	if self.carrierC ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) or c:isSlideAirborne(t) or not c.cooldowns:ready("Burn", t) then
 		return false
 	end
 	local B = Config.Burn

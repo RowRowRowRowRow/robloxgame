@@ -212,6 +212,10 @@ end
 ----------------------------------------------------------------------------
 -- MatchContext (used by Combat and Bots)
 
+function Match.arenaModel(self: Match): Model
+	return self.pitch.model
+end
+
 function Match.isLive(self: Match): boolean
 	return self.rules.state == "Live"
 end
@@ -660,6 +664,8 @@ function Match.eliminate(
 		return -- already down
 	end
 	local pos = c:position() :: Vector3
+	local delay = Config.Match.RespawnDelay
+	local respawnAt = t + delay + Config.Match.PlayerRespawnGrace
 	Telemetry.eliminate(c, by, cause, t)
 	CueRemote:FireAllClients("eliminate", pos, {
 		model = c.model,
@@ -668,6 +674,7 @@ function Match.eliminate(
 		by = if by then by.name else nil,
 		byUserId = if by and by.player then by.player.UserId else nil, -- the killer's own "KO" toast
 		byColor = if by then self:_sideColor(by) else nil,
+		respawnAt = if c.player then respawnAt else nil,
 		victim = c.name,
 		victimColor = self:_sideColor(c),
 	})
@@ -679,7 +686,6 @@ function Match.eliminate(
 	local source = if by then by:position() else nil
 	local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll)
 	c:kill(Vector3.new(fx, fy, fz))
-	local delay = Config.Match.RespawnDelay
 	if c.player then
 		local text = if cause == "explosion"
 			then "BOOM! You were holding the bomb. Back in %ds."
@@ -692,7 +698,7 @@ function Match.eliminate(
 		-- A short grace after the delay: if Roblox's respawn does fire, it lands first and the check
 		-- below sees the new character (no double spawn).
 		local player, body = c.player, c.model
-		task.delay(delay + 0.25, function()
+		task.delay(math.max(0, respawnAt - now()), function()
 			if player.Parent and (player.Character == body or player.Character == nil) then
 				player:LoadCharacter()
 			end
@@ -1045,6 +1051,9 @@ end
 -- Fuse Burn: the carrier trades fuse time for a short sprint. Same path for players and bots.
 function Match.tryBurn(self: Match, c: Combatant, t: number): boolean
 	if not self:isLive() or self:carrier() ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) then
+		return false
+	end
+	if c:isSlideAirborne(t) then
 		return false
 	end
 	local B = Config.Burn

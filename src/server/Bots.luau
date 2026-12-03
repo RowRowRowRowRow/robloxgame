@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CombatRules = require(Shared.Rules.CombatRules)
+local BotRules = require(Shared.Rules.BotRules)
 local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
 
@@ -125,6 +126,16 @@ local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 	return best
 end
 
+local function moveTo(match: any, humanoid: Humanoid, pos: Vector3, target: Vector3)
+	local pitch = match.pitch
+	if pitch.plusHalfWidth and pitch.plusHalfLength then
+		local waypoint = BotRules.plusWaypoint(pitch.centre, pitch.plusHalfWidth, pitch.plusHalfLength, pos, pitch.clamp(target))
+		humanoid:MoveTo(Vector3.new(waypoint.X, pos.Y, waypoint.Z))
+	else
+		humanoid:MoveTo(Vector3.new(target.X, pos.Y, target.Z))
+	end
+end
+
 local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant?, number)
 	local best: Combatant? = nil
 	local bestDist = math.huge
@@ -145,6 +156,7 @@ end
 -- Swing at `target` once it has been in range, roughly in front of us, for a human-ish reaction time.
 local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combatant?, t: number)
 	if not target then
+		brain.targetId = nil
 		return
 	end
 	local pos, tpos, root = c:position(), target:position(), c.root
@@ -346,27 +358,22 @@ function Bots.think(match: any, t: number)
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.
 			local ppos = prey:position() or pos
-			humanoid:MoveTo(Vector3.new(ppos.X, pos.Y, ppos.Z))
-			trySwingAt(match, c, brain, prey, t)
+			moveTo(match, humanoid, pos, ppos)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
-			humanoid:MoveTo(Vector3.new(goal.X, pos.Y, goal.Z))
+			moveTo(match, humanoid, pos, goal)
 			maybeBurn(match, c, brain, enemyDist, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
-			humanoid:MoveTo(Vector3.new(bombPos.X, pos.Y, bombPos.Z))
-			trySwingAt(match, c, brain, enemy, t)
+			moveTo(match, humanoid, pos, bombPos)
 		elseif match:isEnemy(c, carrier) then
 			local cpos = carrier:position()
 			if cpos then
 				-- Lead the carrier slightly toward the goal they're running at.
 				local lead = goalFor(match, carrier, cpos)
-				local intercept = cpos + flat(lead - cpos).Unit * 3
-				humanoid:MoveTo(Vector3.new(intercept.X, pos.Y, intercept.Z))
-			end
-			trySwingAt(match, c, brain, carrier, t)
-			if brain.targetId ~= carrier.id then
-				trySwingAt(match, c, brain, enemy, t)
+				local offset = flat(lead - cpos)
+				local intercept = if offset.Magnitude > 0 then cpos + offset.Unit * 3 else cpos
+				moveTo(match, humanoid, pos, intercept)
 			end
 		else
 			-- Escort: body-block the enemy closest to our carrier.
@@ -374,8 +381,17 @@ function Bots.think(match: any, t: number)
 			local threat = nearestEnemy(match, carrier, cpos)
 			local tpos = if threat then threat:position() else nil
 			local goTo = tpos or cpos
-			humanoid:MoveTo(Vector3.new(goTo.X, pos.Y, goTo.Z))
-			trySwingAt(match, c, brain, threat or enemy, t)
+			moveTo(match, humanoid, pos, goTo)
+		end
+
+		if carrier == c then
+			brain.targetId = nil
+		else
+			local enemyCarrier = if carrier and carrier:isValid() and match:isEnemy(c, carrier) then carrier else nil
+			local carrierPos = if enemyCarrier then enemyCarrier:position() else nil
+			local carrierDist = if carrierPos then flat(carrierPos - pos).Magnitude else math.huge
+			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange)
+			trySwingAt(match, c, brain, target, t)
 		end
 	end
 end

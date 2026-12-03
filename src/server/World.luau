@@ -23,6 +23,8 @@ export type Pitch = {
 	teamSpawns: { [string]: { Vector3 } },
 	ffaSpawns: { Vector3 },
 	botFolder: Folder,
+	plusHalfWidth: number?,
+	plusHalfLength: number?,
 	clamp: (Vector3) -> Vector3, -- nearest point on this pitch's floor, inside the walls
 }
 
@@ -380,7 +382,10 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		return origin + Vector3.new(dx, d.Y, dz)
 	end
 
-	return newPitch("Plus", model, origin, goals, teamSpawns, ffaSpawns, clamp)
+	local pitch = newPitch("Plus", model, origin, goals, teamSpawns, ffaSpawns, clamp)
+	pitch.plusHalfWidth = S - 2
+	pitch.plusHalfLength = R - 2
+	return pitch
 end
 
 -- Contestant prep bay: metal floor, warm-white lines, team-colour banners.

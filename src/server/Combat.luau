@@ -23,6 +23,7 @@ local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true,
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
+	arenaModel: (self: any) -> Model,
 	isLive: (self: any) -> boolean,
 	isEnemy: (self: any, a: Combatant, b: Combatant) -> boolean,
 	combatants: (self: any) -> { Combatant },
@@ -107,7 +108,7 @@ end
 -- Snapshot one due swing: who's in its cone right now (attacker's position now, the aim locked at
 -- the press, targets at their current server positions). No rewind: the locked aim already absorbs
 -- attacker lag, and rewinding would let a swing land on a defender who already walked out of the cone.
-local function gather(match: MatchContext, attacker: Combatant, now: number): ({ Combatant }, CombatRules.SimSwing)
+local function gather(match: MatchContext, attacker: Combatant, now: number, arenaRay: RaycastParams): ({ Combatant }, CombatRules.SimSwing)
 	local origin = (attacker.root :: BasePart).Position
 	local aim = attacker.swingDir
 	local targets: { Combatant } = {}
@@ -119,6 +120,9 @@ local function gather(match: MatchContext, attacker: Combatant, now: number): ({
 		end
 		local current = troot.Position
 		if CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle) then
+			if workspace:Raycast(origin, current - origin, arenaRay) then
+				continue
+			end
 			if now < target.dashInvulnUntil then
 				Telemetry.dashDodge(target) -- skipped (at least) because of the dash
 			end
@@ -138,6 +142,7 @@ end
 -- All outcomes are decided from one snapshot before any is applied (CombatRules.resolveSimultaneous),
 -- so same-frame trades don't depend on roster order.
 local function resolveSwings(match: MatchContext, now: number)
+	local arenaRay: RaycastParams? = nil
 	local live = match:isLive()
 	local due: { Combatant } = {}
 	for _, c in match:combatants() do
@@ -166,7 +171,20 @@ local function resolveSwings(match: MatchContext, now: number)
 	local swings: { CombatRules.SimSwing } = {}
 	local byId: { [string]: Combatant } = {}
 	for _, attacker in due do
-		local targets, swing = gather(match, attacker, now)
+		if not arenaRay then
+			-- Arena solids are direct children. Character rigs are separate models.
+			local solids: { Instance } = {}
+			for _, child in match:arenaModel():GetChildren() do
+				if child:IsA("BasePart") and child.CanCollide then
+					table.insert(solids, child)
+				end
+			end
+			arenaRay = RaycastParams.new()
+			arenaRay.FilterType = Enum.RaycastFilterType.Include
+			arenaRay.FilterDescendantsInstances = solids
+			arenaRay.RespectCanCollide = true
+		end
+		local targets, swing = gather(match, attacker, now, arenaRay)
 		table.insert(swings, swing)
 		for _, t in targets do
 			byId[t.id] = t

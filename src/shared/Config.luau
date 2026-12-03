@@ -12,6 +12,7 @@ Config.Match = {
 	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
 	RespawnDelay = 5, -- a kill should cost real tempo
+	PlayerRespawnGrace = 0.25,
 }
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
