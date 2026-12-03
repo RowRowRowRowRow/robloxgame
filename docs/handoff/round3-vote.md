@@ -22,3 +22,14 @@ Do not touch: everything else (a parallel match task owns `Match.luau` and the o
 Checks: as in the other briefs (toolchain in `C:/Users/row2r/.rokit/bin`). Don't commit or keep a modified build file.
 
 Report: append `## Codex report` here (under 20 lines), including what to check by eye in Studio.
+
+## Codex report
+
+- `src/server/Vote.luau` rejects casts after the deadline, freezes the locked ballot, and seats from the current eligible roster.
+- `src/shared/Rules/VoteRules.luau` and `tests/run.luau` share and test the casting guard, including the exact deadline.
+- `src/client/VoteUi.luau` shows the panel in practice, disables voting at lock or expiry, and gives mouse clicks over vote buttons priority over practice swings.
+- `src/client/CameraController.luau` releases mouse capture whenever the vote panel is open.
+- Decisions: Rejected casts leave AFK status intact. The locked panel stays up through the delay if every eligible player leaves. Rojo built to a temporary file, which was removed.
+- Checks: Lune 107 passed, 0 failed. Selene 0 errors, warnings or parse errors. Rojo build passed. Git diff whitespace check passed.
+- Studio pending: In practice, check cursor release, vote activation without a swing, swings away from the buttons, and camera recapture when the panel closes. Check button inactivity at zero and disconnect a voter during the lock delay to verify fixed counts and winner with the remaining roster.
+- Disagreements: none.

@@ -80,13 +80,13 @@ end
 
 -- A player picked (or changed) their vote. The caller checks the type; this checks the state.
 function Vote.cast(player: Player, mode: string)
-	afk[player] = nil -- voting proves they're back
-	if not active or locked or not table.find(MODES, mode) then
+	if not VoteRules.canCast(active, locked, workspace:GetServerTimeNow(), endsAt) or not table.find(MODES, mode) then
 		return
 	end
 	if match and match:combatantFor(player) then
 		return
 	end
+	afk[player] = nil -- voting proves they're back
 	if votes[player] == mode then
 		return
 	end
@@ -106,7 +106,7 @@ end
 
 function Vote.removePlayer(player: Player)
 	afk[player] = nil
-	if votes[player] then
+	if not locked and votes[player] then
 		votes[player] = nil
 		broadcast()
 	end
@@ -143,7 +143,7 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				continue
 			end
 			local eligible = eligiblePlayers()
-			if #eligible == 0 then
+			if #eligible == 0 and not locked then
 				stop()
 				continue
 			end
@@ -156,20 +156,19 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				continue
 			end
 
-			-- Only eligible players' votes count (someone may have gone AFK-flagged or left).
 			local changed = false
-			for player in votes do
-				if not table.find(eligible, player) then
-					votes[player] = nil
-					changed = true
-				end
-			end
-			local counts = VoteRules.tally(votes, MODES)
 			if not locked then
+				-- Only eligible players' votes count until the ballot locks.
 				local cast = 0
-				for _ in votes do
-					cast += 1
+				for player in votes do
+					if table.find(eligible, player) then
+						cast += 1
+					else
+						votes[player] = nil
+						changed = true
+					end
 				end
+				local counts = VoteRules.tally(votes, MODES)
 				if VoteRules.decided(counts, MODES, #eligible - cast, lastMode) then
 					locked = true
 					winner = VoteRules.winner(counts, MODES, lastMode)
@@ -182,7 +181,7 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 			end
 
 			if t >= endsAt then
-				local mode = winner or VoteRules.winner(counts, MODES, lastMode)
+				local mode = winner or VoteRules.winner(VoteRules.tally(votes, MODES), MODES, lastMode)
 				local cap = (Config.Modes :: any)[mode].maxPlayers
 				local practisingSet: { [Player]: boolean } = {}
 				for _, player in eligible do

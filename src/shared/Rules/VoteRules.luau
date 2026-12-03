@@ -10,6 +10,11 @@ local function defaultRand(n: number): number
 	return math.random(1, n)
 end
 
+-- Casting closes at the deadline even if the server has yet to end the vote.
+function VoteRules.canCast(active: boolean, locked: boolean, now: number, endsAt: number): boolean
+	return active and not locked and now < endsAt
+end
+
 -- Votes per mode. `votes` maps any voter key to a mode; votes for unknown modes are ignored.
 function VoteRules.tally(votes: { [any]: string }, modes: { string }): { [string]: number }
 	local counts: { [string]: number } = {}

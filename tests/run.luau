@@ -666,6 +666,16 @@ test("decided: solo player voting ends it at once", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("VoteRules.canCast")
+
+test("accepts votes only while active, unlocked and before the deadline", function()
+	eq(VoteRules.canCast(true, false, 9.99, 10), true)
+	eq(VoteRules.canCast(true, false, 10, 10), false)
+	eq(VoteRules.canCast(true, false, 10.01, 10), false)
+	eq(VoteRules.canCast(true, true, 9.99, 10), false)
+	eq(VoteRules.canCast(false, false, 9.99, 10), false)
+end)
+
 suite("VoteRules.matchPlayers")
 
 test("practising players who didn't vote sit out; voters and lobby players play", function()
