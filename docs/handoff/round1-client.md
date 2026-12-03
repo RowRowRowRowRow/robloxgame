@@ -25,3 +25,15 @@ Context to read: `CLAUDE.md`, `AGENTS.md`, `docs/AI_TEAM.md`, `docs/systems/move
 Checks: `lune run tests/run`, `selene src`, `rojo build -o build/BombRush.rbxl` (toolchain in `C:/Users/row2r/.rokit/bin`). Don't commit the build file.
 
 Report: append `## Codex report` here (files changed, decisions, results, open issues, things to check in Studio; under 25 lines). Commit on `codex/round1-client`.
+
+## Codex report
+
+- `src/client/Input.luau` gates swing, dash, and Burn before ending a skid, tracks dash and parry windows for swing prediction, and releases unconfirmed swing commitment after 0.25 s.
+- `src/client/SkidClient.luau` lets the pending landing window expire on its own timer.
+- `src/client/KnockbackClient.luau` ends the active skid before applying server-ordered velocity.
+- `src/client/Hud.luau` uses the local player's elimination deadline when supplied, falls back to Humanoid.Died, and shows the grey carrying swing row.
+- Practice Burn checks its cooldown and skips the fuse check because practice has no fuse cost.
+- Lune: 100 passed, 0 failed. Selene: 0 errors, warnings, or parse errors. Rojo: built successfully. Ran pinned executables directly after Rokit shims failed to resolve their paths.
+- Studio follow-up: verify refused inputs preserve the skid, the landing re-press and dash overlap, parry counters and unconfirmed swings, the carrier HUD, and respawn timing after the server cue change lands.
+- Disagreements: none.
+- Commit blocked: this session has read-only access to .git. Git could not create .git/index.lock, so the changes remain unstaged on codex/round1-client.

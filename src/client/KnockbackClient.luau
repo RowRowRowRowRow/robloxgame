@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
+local SkidClient = require(script.Parent.SkidClient)
 
 local KnockbackClient = {}
 
@@ -15,6 +16,7 @@ function KnockbackClient.start()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and typeof(velocity) == "Vector3" and typeof(duration) == "number" then
+			SkidClient.stop(true)
 			Knockback.apply(root, velocity, math.clamp(duration, 0, 1))
 		end
 	end)
