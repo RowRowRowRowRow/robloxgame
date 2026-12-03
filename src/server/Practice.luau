@@ -367,6 +367,7 @@ function Practice.eliminate(
 	end
 	local pos = c:position() :: Vector3
 	CueRemote:FireAllClients("eliminate", pos, {
+		practice = true,
 		model = c.model,
 		cause = cause,
 		distance = distance,

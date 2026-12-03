@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
@@ -49,7 +50,8 @@ export type Combatant = typeof(setmetatable(
 		parryLockUntil: number, -- missed-parry lockout: no swing, parry or dash
 		parrySlowUntil: number, -- missed-parry slow
 		stunnedUntil: number,
-		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
+		movementExemptUntil: number, -- ignore forced movement for AFK tracking
+		acImpulses: { AntiCheatRules.Impulse },
 		acFramePos: Vector3?, -- per-frame anti-cheat: last position seen and when it last changed
 		acFrameT: number,
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
@@ -90,6 +92,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		parrySlowUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
+		acImpulses = {},
 		acFramePos = nil,
 		acFrameT = 0,
 		swingResolveAt = 0,
@@ -171,6 +174,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
+	table.clear(self.acImpulses)
 	if self.humanoid then
 		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece
 		self.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff -- no overhead bars
@@ -565,6 +569,13 @@ function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, du
 		return
 	end
 	self.movementExemptUntil = math.max(self.movementExemptUntil, now + duration + 1.0)
+	local AC = Config.AntiCheat
+	AntiCheatRules.pruneImpulses(self.acImpulses, now - math.max(AC.CarrierFrameMaxGap, AC.SampleInterval))
+	table.insert(self.acImpulses, {
+		startedAt = now,
+		endsAt = now + duration + AC.ImpulseGrace,
+		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+	})
 	local player = self.player
 	if player then
 		-- Players own their character physics; the owning client applies it.
@@ -586,7 +597,8 @@ function Combatant.teleport(self: Combatant, now: number, position: Vector3, loo
 	end
 	self.movementExemptUntil = now + 1.5
 	-- A server teleport must never look like a cheat: restart the per-frame check from here.
-	self.acFramePos = position
+	table.clear(self.acImpulses)
+	self.acFramePos = self:position()
 	self.acFrameT = now
 end
 

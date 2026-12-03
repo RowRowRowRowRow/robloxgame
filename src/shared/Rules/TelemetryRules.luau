@@ -54,6 +54,20 @@ function TelemetryRules.withinWindow(since: number?, now: number, window: number
 	return since ~= nil and now >= since and now - since <= window
 end
 
+function TelemetryRules.expireBlocks(blocks: { [string]: number }, now: number, window: number)
+	for attacker, blockedAt in blocks do
+		if now - blockedAt > window then
+			blocks[attacker] = nil
+		end
+	end
+end
+
+function TelemetryRules.takeBlock(blocks: { [string]: number }, attacker: string, now: number, window: number): boolean
+	local blockedAt = blocks[attacker]
+	blocks[attacker] = nil
+	return TelemetryRules.withinWindow(blockedAt, now, window)
+end
+
 function TelemetryRules.median(list: { number }): number?
 	local n = #list
 	if n == 0 then

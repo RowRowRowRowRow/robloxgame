@@ -75,11 +75,12 @@ local function asDirection(v: any): Vector3?
 end
 
 Net.event("Combat_Swing").OnServerEvent:Connect(function(player, lookDir)
-	if allowed(player, "Combat_Swing") then
+	local direction = asDirection(lookDir)
+	if (lookDir == nil or direction ~= nil) and allowed(player, "Combat_Swing") then
 		if practice:has(player) then
-			practice:playerSwing(player, asDirection(lookDir))
+			practice:playerSwing(player, direction)
 		else
-			match:playerSwing(player, asDirection(lookDir))
+			match:playerSwing(player, direction)
 		end
 	end
 end)
@@ -95,11 +96,12 @@ Net.event("Combat_Parry").OnServerEvent:Connect(function(player)
 end)
 
 Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
-	if allowed(player, "Combat_Dash") then
+	local direction = asDirection(moveDir)
+	if (moveDir == nil or direction ~= nil) and allowed(player, "Combat_Dash") then
 		if practice:has(player) then
-			practice:playerDash(player, asDirection(moveDir))
+			practice:playerDash(player, direction)
 		else
-			match:playerDash(player, asDirection(moveDir))
+			match:playerDash(player, direction)
 		end
 	end
 end)

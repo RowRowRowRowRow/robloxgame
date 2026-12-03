@@ -258,10 +258,14 @@ test("first to GoalsToWin wins", function()
 		m:update(t)
 	end
 	t += 5
-	eq(kinds(m:goal("Blue", t)), "Goal,MatchEnded")
+	eq(kinds(m:goal("Blue", t)), "Goal")
+	eq(m.state, "GoalPause")
+	eq(m.winner, nil)
+	eq(kinds(m:update(t + 2.9)), "")
+	eq(kinds(m:update(t + 3)), "MatchEnded")
 	eq(m.state, "Results")
 	eq(m.winner, "Blue")
-	eq(kinds(m:update(t + 6)), "ResultsEnded")
+	eq(kinds(m:update(t + 9)), "ResultsEnded")
 	eq(m.state, "Idle")
 end)
 
@@ -283,7 +287,10 @@ test("time up while tied goes to sudden death; next goal wins", function()
 	eq(kinds(m:update(183)), "SuddenDeath")
 	eq(m.state, "Live")
 	eq(kinds(m:update(300)), "") -- no repeat events
-	eq(kinds(m:goal("Blue", 301)), "Goal,MatchEnded")
+	eq(kinds(m:goal("Blue", 301)), "Goal")
+	eq(m.state, "GoalPause")
+	eq(kinds(m:update(303.9)), "")
+	eq(kinds(m:update(304)), "MatchEnded")
 	eq(m.winner, "Blue")
 end)
 
@@ -296,6 +303,41 @@ test("FFA sides and leader detection", function()
 	m:update(8)
 	m:goal("P1", 9)
 	eq(m:leader(), nil) -- tie
+end)
+
+test("removed FFA sides cannot win or tie the remaining leader at time expiry", function()
+	for _, departingGoals in { 1, 2 } do
+		local m = MatchRules.new(matchCfg)
+		m:start({ "departing", "remaining" }, 0)
+		m:update(3)
+		m:goal("remaining", 4)
+		m:update(7)
+		for i = 1, departingGoals do
+			m:goal("departing", 8 + i * 4)
+			m:update(11 + i * 4)
+		end
+		m:removeSide("departing")
+		m:removeSide("departing")
+		eq(#m.sides, 1)
+		eq(m.scores.departing, nil)
+		eq(kinds(m:goal("departing", 25)), "")
+		eq(kinds(m:update(200)), "MatchEnded")
+		eq(m.winner, "remaining")
+	end
+end)
+
+test("an FFA scorer who leaves during the winning pause cannot win", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "departing", "remaining" }, 0)
+	m:update(3)
+	m:update(183)
+	m:goal("departing", 184)
+	m:removeSide("departing")
+	eq(kinds(m:update(187)), "PauseEnded")
+	eq(m.winner, nil)
+	m:goal("remaining", 188)
+	eq(kinds(m:update(191)), "MatchEnded")
+	eq(m.winner, "remaining")
 end)
 
 test("forfeit ends an active match", function()
@@ -561,6 +603,30 @@ test("penalties don't stack: the lowest single multiplier wins", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("AntiCheatRules.impulseAllowance")
+
+test("forced movement adds only bounded horizontal displacement", function()
+	local impulses = { { startedAt = 1, endsAt = 1.5, speed = 80 } }
+	near(AntiCheatRules.impulseAllowance(impulses, 0, 3, 40), 20)
+	local extra = AntiCheatRules.impulseAllowance(impulses, 1, 1.25, 40)
+	near(extra, 10)
+	local origin = { X = 0, Y = 0, Z = 0 }
+	eq(AntiCheatRules.tooFar(origin, { X = 20, Y = 0, Z = 0 }, 0.25, 40, 0.5, 2 + extra), false)
+	eq(AntiCheatRules.tooFar(origin, { X = 23, Y = 0, Z = 0 }, 0.25, 40, 0.5, 2 + extra), true)
+	near(AntiCheatRules.impulseAllowance(impulses, 1.5, 2, 40), 0)
+end)
+
+test("replacement impulses do not stack", function()
+	local impulses = {
+		{ startedAt = 1, endsAt = 2, speed = 80 },
+		{ startedAt = 1.25, endsAt = 2.25, speed = 20 },
+	}
+	near(AntiCheatRules.impulseAllowance(impulses, 1, 2, 40), 10)
+	AntiCheatRules.pruneImpulses(impulses, 2)
+	eq(#impulses, 1)
+	near(AntiCheatRules.impulseAllowance(impulses, 2, 3, 40), 0)
+end)
+
 suite("AntiCheatRules.tooFar")
 
 -- Carrier cap 40 studs/s, 2 studs of tolerance, at most 0.25 s of banked time.
@@ -908,6 +974,16 @@ end)
 
 ---------------------------------------------------------------------------------------------------------------------------------------------------
 suite("TelemetryRules")
+
+test("recent blocks can be claimed once per attacker and expire independently", function()
+	local blocks = { first = 10, second = 11, expired = 8, stale = 9 }
+	TelemetryRules.expireBlocks(blocks, 12, 2)
+	eq(blocks.expired, nil)
+	eq(TelemetryRules.takeBlock(blocks, "first", 12, 2), true)
+	eq(TelemetryRules.takeBlock(blocks, "first", 12, 2), false)
+	eq(TelemetryRules.takeBlock(blocks, "second", 12, 2), true)
+	eq(TelemetryRules.takeBlock({ stale = 9 }, "stale", 12, 2), false)
+end)
 
 local function vstate(over: any)
 	local s = { windingUp = false, recoveryUntil = 0, stunnedUntil = 0, parryLockUntil = 0, parrySlowUntil = 0, parryReady = true, carrying = false }
