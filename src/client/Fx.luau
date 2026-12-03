@@ -438,8 +438,14 @@ local function startSkidSparks(model: Model, pos: Vector3)
 	e.Parent = a
 	a.Parent = r
 	skidSparks[model] = a
+	-- Forget it when it's gone (the cap below, or the model going away), unless a newer one replaced it.
+	a.Destroying:Connect(function()
+		if skidSparks[model] == a then
+			skidSparks[model] = nil
+		end
+	end)
 	-- Cap in case the stop cue is lost.
-	Debris:AddItem(a, Config.Skid.MaxDuration + 0.5)
+	Debris:AddItem(a, Config.Skid.MaxDuration + Config.Skid.ServerGrace + 0.5)
 	-- Reuses the Dash whoosh, lower and quiet, as the scrape (no dedicated sound in Config).
 	playSound("Dash", pos, 0.55, 0.5)
 end
@@ -596,6 +602,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		-- Destroy is safe if the model (and these with it) is already gone.
 		Debris:AddItem(fire, duration)
 		burnFires[fire] = true
+		fire.Destroying:Connect(function()
+			burnFires[fire] = nil -- don't keep expired flames in the table
+		end)
 	end,
 	skid = function(pos, extra)
 		local model = if typeof(extra) == "table" then extra.model else nil

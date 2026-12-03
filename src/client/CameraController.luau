@@ -99,8 +99,12 @@ local function update()
 		and UserInputService:GetFocusedTextBox() == nil
 	if not active then
 		release(humanoid)
-		if humanoid and os.clock() - kickStart < kickDuration + 0.1 then
-			humanoid.CameraOffset = currentKick()
+		if humanoid then
+			-- Write the kick while it runs, then zero it once, so a stalled frame can't leave it stuck.
+			local kick = currentKick()
+			if kick ~= Vector3.zero or humanoid.CameraOffset ~= Vector3.zero then
+				humanoid.CameraOffset = kick
+			end
 		end
 		return
 	end
