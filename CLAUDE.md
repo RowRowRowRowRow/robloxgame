@@ -13,6 +13,7 @@ lune run tests/run                  # all unit tests (Lune, outside Studio)
 selene src                          # lint
 rojo build -o build/BombRush.rbxl   # rebuild the committed place file
 rojo serve                          # live sync to Studio via the Rojo plugin
+python tools/agent_dashboard.py     # read-only Claude + Codex dashboard on http://127.0.0.1:8770
 ```
 
 - **Tests:** `tests/run.luau` is one file of `suite(...)` / `test(name, fn)` blocks using the `eq`/`near` helpers. There's no filter flag. To focus on one test while iterating, temporarily comment out the others or run its body in a scratch Lune script.

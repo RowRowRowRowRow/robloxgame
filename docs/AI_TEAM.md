@@ -51,6 +51,13 @@ Rule of thumb: if the brief can say exactly what "done" looks like without seein
 4. **No reverting.** Neither agent reverts, overwrites or "cleans up" the other's changes. If one disagrees with the other's code, it writes the disagreement in its report, and Claude decides (asking the user if it's a design question).
 5. **Reviews are read-only.** When reviewing, the reviewer edits nothing and only reports.
 
+## Watching both agents
+
+`python tools/agent_dashboard.py` serves a read-only page at http://127.0.0.1:8770 that refreshes every 3 s. It shows Claude's checkout (branch, uncommitted changes with how recently each was written, recent commits, handoff briefs and whether Codex has reported), and Codex's side (any extra git worktree with its changes and commits, a running `codex exec` / `codex review` job, and the tail of the newest Codex logs).
+
+So the logs show up there, Claude runs every Codex task with its output sent to `.agent-logs/<task>.log` (git-ignored), for example:
+`codex exec --sandbox workspace-write -C ../robloxgame-codex "<prompt>" > .agent-logs/<task>.log 2>&1`
+
 ## Task brief (Claude → Codex)
 
 Claude writes each brief to `docs/handoff/<task>.md` and commits it before Codex starts:
