@@ -11,7 +11,7 @@ Player-facing rules: README "Lobby vote" and "AFK". This file covers the impleme
 - `VoteRules.decided` locks the vote early once no remaining voter can change the winner; the match starts `LockedDelay` seconds after the lock.
 - `VoteRules.winner` picks the top mode; on a tie it leaves out last game's mode and picks randomly (random among all tied modes on the first game). Randomness is injectable for tests.
 - `Match:start(mode, players)` takes up to the mode's `maxPlayers`; bots fill empty slots.
-- Practice room: players in it still count as present (a vote opens), but `VoteRules.matchPlayers` drops any practising player who didn't vote, so practice is never interrupted. Their vote panel is hidden (no top-of-screen text in practice); leaving through the exit portal brings it back. If everyone left is practising and nobody voted, no match starts and the vote reopens on the next poll. `Match.beforeStart` pulls voting practice players out of practice before they're placed.
+- Practice room: players in it still count as present (a vote opens), but `VoteRules.matchPlayers` drops any practising player who didn't vote, so practice is never interrupted. The vote panel shows in practice too, and frees the mouse while it's open; clicks on its buttons take priority over the practice swing. Once a vote locks, the ballot and winner are fixed (leavers' votes stay), and casting closes exactly at the deadline on both server and client (`VoteRules.canCast`). A rejected vote doesn't clear the AFK flag; walking does. If everyone left is practising and nobody voted, no match starts and the vote reopens on the next poll. `Match.beforeStart` pulls voting practice players out of practice before they're placed.
 
 ## AFK
 

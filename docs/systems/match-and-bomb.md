@@ -9,7 +9,8 @@ Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the 
 `Idle → Countdown → Live ⇄ GoalPause → Results → Idle`
 
 - Sides are team names (team modes) or combatant ids (FFA).
-- The live clock only runs in `Live`; it pauses for goal pauses.
+- The live clock only runs in `Live`; it pauses for goal pauses. The winning goal also goes through `GoalPause` (`MatchRules.pendingWinner`) so the goal can be seen before Results. A goal scored with 1.5 s or less of fuse left plays a PHOTO FINISH banner.
+- In FFA, a player who leaves is removed from the standings (`MatchRules.removeSide`).
 - Ends on `GoalsToWin`, on time (leader wins; a tie goes to sudden death, next goal wins) or by forfeit when the last human leaves (the match goes straight to `Idle`, no results screen).
 - Events: `LiveStarted`, `Goal`, `SuddenDeath`, `MatchEnded{winner, reason}`, `PauseEnded`, `ResultsEnded`. `Match:_handleRuleEvents` turns them into messages, sounds, respawns and lobby returns.
 

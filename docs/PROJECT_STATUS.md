@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-29._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-03._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -12,6 +12,8 @@ Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `mai
 
 Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that eliminate, parry stun with a costly missed parry, whiff recovery, dash i-frames, spawn protection, enemy-only telegraphs), bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, always-on over-the-shoulder camera, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Fuse Burn (carrier ability: spend fuse to sprint).
 
+2026-12-03 autonomous polish session (Claude leading, Codex auditing and implementing; log in `.agent-logs/`): health bars hidden, three Codex audits' worth of fixes (bot routing on the plus arena, swings blocked by walls, skid/dash/landing input fixes, respawn countdown from the server, facing held through the swing, anti-cheat that allows knockback and dash impulses, winning goal pause, FFA leaver standings, vote locking and deadline, effect-tracking leaks), plus new polish: bots skid, practice sparring switch, slide-jump CHAIN counter, PHOTO FINISH banner, practice K.O.s kept out of the match kill feed.
+
 ## Known issues and untested areas
 
 - Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Fuse Burn's balance (tuned against bots) holds with humans choosing when to burn, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
@@ -21,8 +23,9 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Anti-cheat only drops the bomb and logs; no kick or server correction. Carrier teleports into a goal are blocked (per-frame check).
 - Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.
 - Practice room tested in Studio by script (joining, dummy K.O. and respawn, pickup, free Fuse Burn, goal and bomb return, exit, practice surviving a vote cycle). Not checked by eye: the look of the portals and room.
-- Skid prototype (`docs/systems/movement.md`) was tested in Studio by script and simulated keys only; nobody has played it by hand. Check feel, the slide pose (and how it looks on other players), and touch steering. Bots don't skid yet.
+- Skid prototype (`docs/systems/movement.md`) was tested in Studio by script and simulated keys only; nobody has played it by hand. Check feel, the slide pose (and how it looks on other players), and touch steering. Bots skid (Studio bot match: skid cues fire, no leftover skid state).
 - Visual pass (`docs/art-direction.md`: Orange vs Blue, scrap-tech arena, palette UI) was checked by script only (geometry, collision, colours, orientations); nobody has looked at it yet. Judge the floor tint (team colour 70% towards gunmetal), lighting and bloom by eye.
+- Checked by script only, not by eye or hand: the sparring switch, the PHOTO FINISH banner, the winning-goal pause (unit-tested), the CHAIN counter, and the impulse-aware anti-cheat under real latency.
 - Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
 
 ## Observations for the next decision

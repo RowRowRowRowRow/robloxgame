@@ -10,7 +10,7 @@ Combat hooks: a parry ends the skid (speed is offense and escape; planting your 
 
 ## Practice room
 
-A violet PRACTICE portal on the lobby's west wall leads to a small room (`World.buildPractice`, `server/Practice.luau`, origin (-250, 0, 250)) with one goal, a bomb with no fuse, and a training dummy. `Practice` implements Combat's `MatchContext`, so swing, parry, dash, skid and Fuse Burn (no fuse cost) behave as in a match. The dummy stands still (anchored) and never attacks (`Config.Practice.DummySwings` false). It can be K.O.'d and respawns after 2 s. A goal returns the bomb to its spot after 1.5 s. The exit portal returns you to the lobby. Practice state reaches the client as `Practice_State`. Players in practice never enter the match roster or snapshots.
+A violet PRACTICE portal on the lobby's west wall leads to a small room (`World.buildPractice`, `server/Practice.luau`, origin (-250, 0, 250)) with one goal, a bomb with no fuse, and a training dummy. `Practice` implements Combat's `MatchContext`, so swing, parry, dash, skid and Fuse Burn (no fuse cost) behave as in a match. The dummy stands still (anchored). It doesn't attack until you switch sparring on at the pedestal next to it (a ProximityPrompt; a SPARRING billboard shows over the dummy while it's on). It can be K.O.'d and respawns after 2 s. A goal returns the bomb to its spot after 1.5 s. The exit portal returns you to the lobby. Practice state reaches the client as `Practice_State`. Players in practice never enter the match roster or snapshots.
 
 ## Skid (prototype)
 
@@ -35,7 +35,7 @@ Hold Ctrl / C (gamepad B) while moving. On touch-only devices the SKID button to
   - **Remote:** `Move_Skid(active, phase?)`: `(true)` start, `(false)` end, `(true, "jump")`, `(true, "land")`. Invalid phases are dropped; a phase the server rejects ends the skid. Rate limit 16/s.
   - **Look:** a white ring and a lighter whoosh on takeoff (no sparks in the air), a gold ring, a puff and the scrape on a chained landing. The view widens by 3° during a dash.
   - **Measured in Studio** (practice room, keys W, C, Space): walk 18 → slide 25 → about 24 through the first jump → 26 after a held landing → about 24 through the second jump → released mid-air: the slide ended on landing and speed returned to 18. A swing fired at the server mid-air was refused. No errors. Not yet felt by a person, and touch is untested.
-- **Bots** don't skid yet. The state lives on `Combatant`, so adding them later needs no combat changes.
+- **Bots** skid toward far, straight-ahead targets (`BotRules.shouldSkid`, `Config.Bots` skid keys); the server simulates their slide.
 
 ### Look
 
