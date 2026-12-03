@@ -29,7 +29,13 @@ Reviews: every Claude change to `src/shared/**` or `src/server/**` before Claude
 
 Codex does not plan features, change design or tuning values on its own initiative, edit docs, drive Studio, or talk to the user about direction. It reports disagreements instead.
 
-## How to split work to save usage limits
+## How Claude assigns work
+
+**Claude first by default.** Claude orchestrates every task: it plans, then decides for each piece whether Claude or Codex executes it, based on which is stronger at that piece. Codex gets a piece only when it plays to Codex's strengths and Claude says why in its plan (for example "well-specified server mechanic with tests: Codex"). Codex still reviews every Claude change to `src/shared/**` or `src/server/**`.
+
+**Studio checks are numeric first.** Verify with `execute_luau` measurements (positions, distances, states, event logs). Take a screenshot or video only when the result has to be judged by eye (a pose, a look, an effect), one per thing being judged.
+
+## What each agent is stronger at
 
 | Send to Codex | Keep in Claude Code |
 |---|---|
@@ -39,7 +45,7 @@ Codex does not plan features, change design or tuning values on its own initiati
 | Hunting a failing test or a reproducible bug | Docs, `PROJECT_STATUS.md`, commit messages, PRs |
 | Reviewing a diff | Merging, resolving conflicts, final checks |
 
-Rule of thumb: if the brief can say exactly what "done" looks like without seeing the game, Codex can do it. If it needs the game running, the whole repo in mind, or a taste call, Claude keeps it.
+Rule of thumb: Claude does the work unless a piece is self-contained, can be specified exactly without seeing the game, and is the kind Codex does well (left column). Anything needing the game running, the whole repo in mind, this conversation's context, or a taste call stays with Claude.
 
 ## Never undoing each other's work
 
