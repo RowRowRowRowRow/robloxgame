@@ -173,6 +173,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
 	if self.humanoid then
 		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece
+		self.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff -- no overhead bars
 	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
