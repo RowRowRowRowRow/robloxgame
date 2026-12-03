@@ -36,6 +36,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - Only enemy wind-ups flash; teammates' don't.
   - **Dash:** a 3 s cooldown burst in your move direction, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
   - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. Parrying, swinging or dashing ends it.
+  - **Slide-jump:** jump during a slide to keep all your speed through the air. Land with Ctrl held (or press it just after landing) and the slide continues with a small boost: chain slide, jump, slide, jump. Land without it and you're back to walking pace. You can't swing or parry in the air: land first.
 - **Match**
   - 3-second countdown.
   - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
@@ -59,7 +60,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Swing | Left click (aims at camera direction) | R2 | SWING button |
 | Parry | F | L2 | PARRY button |
 | Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
-| Skid (hold) | Ctrl / C | B | SKID button |
+| Skid (hold; touch: tap to toggle) | Ctrl / C | B | SKID button |
+| Slide-jump | Space while skidding | A while skidding | JUMP while skidding |
 
 **Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. Practice isn't interrupted by matches: to play, walk back out through the portal (or vote).
 | Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |

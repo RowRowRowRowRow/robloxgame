@@ -1,7 +1,13 @@
 --!strict
 -- Predicted Skid driver for our own character. The server only validates and times it; we own our
 -- physics, so we run MovementRules.skidStep each frame and apply it with a planar LinearVelocity
--- (XZ plane, so gravity, slopes and edges still work). SkidPose lowers the body.
+-- (XZ plane, so gravity, slopes, edges and jumps still work). SkidPose lowers the body.
+--
+-- Slide-jump chain: jumping mid-slide (after Skid.JumpCooldown) keeps the horizontal speed through
+-- the air (no friction, slower steering). Landing with the slide key held, or pressing it within
+-- Skid.LandWindow of landing, continues the slide with Skid.LandBoost and a fresh duration. Landing
+-- without it ends the skid: back to walking pace. The server is told of each takeoff and landing
+-- (Move_Skid phases "jump" / "land") so it can refuse swings and parries mid-air.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,9 +36,12 @@ type Vec = { X: number, Z: number }
 local SkidClient = {}
 
 local active = false
+local airborne = false -- mid slide-jump
+local held = false -- the slide key (or the touch toggle) is down
+local landedAt: number? = nil -- landed without the key: the land window is open since then
 local speed = 0
 local dir: Vec = { X = 0, Z = -1 }
-local startedAt = 0
+local startedAt = 0 -- the slide's start, or its last landing (duration and jump cooldown count from here)
 local lv: LinearVelocity? = nil
 local rootPart: BasePart? = nil
 local humanoidRef: Humanoid? = nil
@@ -89,13 +98,24 @@ function SkidClient.isSkidding(): boolean
 	return active
 end
 
+-- Mid slide-jump (the server refuses swings and parries until we land).
+function SkidClient.isAirborne(): boolean
+	return active and airborne
+end
+
+-- Landed without the slide key, and a press now would still continue the chain.
+function SkidClient.inLandWindow(): boolean
+	local at = landedAt
+	return active and at ~= nil and MovementRules.inLandWindow(os.clock() - at, cfg)
+end
+
 -- End the skid. The root keeps its horizontal velocity so momentum carries on.
 -- `notifyServer` is false when the server is the one that ended it.
 function SkidClient.stop(notifyServer: boolean)
 	if not active then
 		return
 	end
-	active = false
+	active, airborne, landedAt = false, false, nil
 	if stateConn then
 		stateConn:Disconnect()
 		stateConn = nil
@@ -117,6 +137,66 @@ function SkidClient.stop(notifyServer: boolean)
 	end
 	if notifyServer then
 		SkidRemote:FireServer(false)
+	end
+end
+
+-- Landed into a continued slide: boost, fresh duration, tell the server.
+local function continueChain()
+	landedAt = nil
+	speed = MovementRules.skidLand(speed, State.amCarrier(), cfg)
+	startedAt = os.clock()
+	if hipModel then
+		SkidPose.set(hipModel, true) -- a fresh slide: renews the pose's safety cap
+	end
+	SkidRemote:FireServer(true, "land")
+end
+
+local function onJump()
+	if not active or airborne then
+		return
+	end
+	local kept = MovementRules.skidJump(speed, os.clock() - startedAt, State.amCarrier(), cfg)
+	if not kept then
+		SkidClient.stop(true) -- too soon after the slide started: a plain jump ends it
+		return
+	end
+	speed, airborne, landedAt = kept, true, nil
+	SkidRemote:FireServer(true, "jump")
+end
+
+local function onLanded()
+	if not active or not airborne then
+		return
+	end
+	airborne = false
+	if held then
+		continueChain()
+	else
+		landedAt = os.clock() -- keep sliding for the land window; a press continues the chain
+	end
+end
+
+-- The slide key went down. Starts a skid, continues a chain in the land window, or (mid-air) marks
+-- the key as held so the landing continues the chain. True if a skid is now running.
+function SkidClient.press(): boolean
+	held = true
+	if active then
+		if airborne then
+			return true
+		end
+		if SkidClient.inLandWindow() then
+			continueChain()
+		end
+		return true
+	end
+	return SkidClient.begin()
+end
+
+-- The slide key came up. Mid-air the skid carries on (the landing decides); on the ground it ends.
+function SkidClient.release()
+	held = false
+	if active and not airborne then
+		SkidClient.stop(true)
 	end
 end
 
@@ -174,11 +254,17 @@ function SkidClient.begin(): boolean
 	c.MaxForce = math.huge
 	c.Parent = root
 
-	active, speed, dir, startedAt = true, entry, startDir, os.clock()
+	active, airborne, landedAt = true, false, nil
+	speed, dir, startedAt = entry, startDir, os.clock()
 	lv, rootPart, humanoidRef = c, root, humanoid
 	stateConn = humanoid.StateChanged:Connect(function(_, new)
 		if new == Enum.HumanoidStateType.Jumping then
-			SkidClient.stop(true)
+			onJump()
+		elseif new == Enum.HumanoidStateType.Landed
+			or new == Enum.HumanoidStateType.Running
+			or new == Enum.HumanoidStateType.RunningNoPhysics
+		then
+			onLanded()
 		end
 	end)
 	SkidPose.set(character, true)
@@ -202,11 +288,16 @@ function SkidClient.start()
 				SkidClient.stop(true)
 			else
 				local carrier = State.amCarrier()
-				speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg)
-				if MovementRules.skidOver(speed, os.clock() - startedAt, cfg) then
-					SkidClient.stop(true)
+				local at = landedAt
+				if at and not MovementRules.inLandWindow(os.clock() - at, cfg) then
+					SkidClient.stop(true) -- landed without the slide key: the chain is broken
 				else
-					c.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
+					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, airborne)
+					if MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, airborne) then
+						SkidClient.stop(true)
+					else
+						c.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
+					end
 				end
 			end
 		end

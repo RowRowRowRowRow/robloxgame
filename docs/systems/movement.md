@@ -14,20 +14,27 @@ A violet PRACTICE portal on the lobby's west wall leads to a small room (`World.
 
 ## Skid (prototype)
 
-Hold Ctrl / C (gamepad B, touch SKID) while moving.
+Hold Ctrl / C (gamepad B) while moving. On touch-only devices the SKID button toggles it (tap on, tap off).
 
-- **Start:** you must be moving horizontally at `MinEntrySpeed` (12) or more, and the Skid cooldown must be ready. The entry speed is your current horizontal speed, plus `Boost` (8) if SkidBoost is ready (`BoostCooldown` 2 s), capped at `MaxSpeed` (38; `CarrierMaxSpeed` 26 for the carrier). A skid started during a dash takes over the dash velocity, so dash→skid is the momentum chain.
+- **Start:** you must be moving horizontally at `MinEntrySpeed` (10) or more, and the Skid cooldown must be ready. The entry speed is your current horizontal speed, plus `Boost` (8; carrier `CarrierBoost` 4) if SkidBoost is ready (`BoostCooldown` 2 s), capped at `MaxSpeed` (40; `CarrierMaxSpeed` 26 for the carrier). A skid started during a dash takes over the dash velocity, so dash→skid is the momentum chain.
 - **Each frame** (`MovementRules.skidStep`):
   - **Steering:** the skid steers towards the flat camera look (touch: move direction) at `TurnRate` 110°/s (carrier 70°/s).
-  - **Friction:** it loses `Friction` 12 studs/s per second.
+  - **Friction:** it loses `Friction` 7 studs/s per second.
   - **Turn cost:** it loses `TurnSpeedLoss` 30% of speed per 90° turned.
 - **End:**
-  - **Triggers:** speed falls under `EndSpeed` 13, `MaxDuration` 1.5 s passes, you release the key or jump, or the server ends it. The server ends it on a swing, parry, dash, stun, elimination, explosion knockback, round reset or match end, and when its timer runs out (`MaxDuration + ServerGrace`).
+  - **Triggers:** on the ground, speed falls under `EndSpeed` 13 or `MaxDuration` 2.2 s passes (carrier `CarrierMaxDuration` 1.5 s); you release the key on the ground; you jump within `JumpCooldown` of the slide starting; you land from a slide-jump without the key; or the server ends it. The server ends it on a swing, parry, dash, stun, elimination, explosion knockback, round reset or match end, and when its timer runs out (`MaxDuration + ServerGrace`).
   - **After it ends:** your velocity carries on, and the `Cooldown` of 0.35 s starts.
 - **Authority:**
   - **Client:** it owns the physics, through a Plane-mode LinearVelocity, so gravity still applies.
   - **Server:** it gates state and cooldowns (`Move_Skid`), refuses with `Move_SkidEnd`, and sends the `skid` cue on `Fx_Cue` so everyone sees sparks.
-  - **Anti-cheat:** the existing speed caps cover the skid (38 is under 110, and the carrier's 26 is under 40).
+  - **Anti-cheat:** the existing speed caps cover the skid (40 is under 110, and the carrier's 26 is under 40).
+- **Slide-jump** (Pass B of `docs/proposals/combat-movement-overhaul.md`; rules and server by Codex, client by Claude Code):
+  - **Takeoff:** jump during a slide, at least `JumpCooldown` 0.15 s (carrier 0.3) after it started or last landed. You keep `JumpRetention` (100%) of your horizontal speed. In the air there's no friction and you steer at `AirTurnRate` 40°/s (carrier 30°/s). Jumping earlier ends the skid, as before.
+  - **Landing:** with the key held, or pressed within `LandWindow` 0.25 s of touching down, the slide continues with `LandBoost` +4 (carrier +2; it ignores `BoostCooldown`) and a fresh duration, so the chain goes on. Otherwise the skid ends and you drop to walking pace.
+  - **Combat:** no swing or parry while airborne in a slide-jump (the client blocks the input; the server refuses it via `Combatant:isSlideAirborne`, from its own flag or a floor raycast, and keeps refusing after a mid-air release until you're back on the ground, capped at `MaxAirTime` 2 s). Dash is still allowed.
+  - **Remote:** `Move_Skid(active, phase?)`: `(true)` start, `(false)` end, `(true, "jump")`, `(true, "land")`. Invalid phases are dropped; a phase the server rejects ends the skid. Rate limit 16/s.
+  - **Look:** a white ring and a lighter whoosh on takeoff (no sparks in the air), a gold ring, a puff and the scrape on a chained landing. The view widens by 3° during a dash.
+  - **Measured in Studio** (practice room, keys W, C, Space): walk 18 → slide 25 → about 24 through the first jump → 26 after a held landing → about 24 through the second jump → released mid-air: the slide ended on landing and speed returned to 18. A swing fired at the server mid-air was refused. No errors. Not yet felt by a person, and touch is untested.
 - **Bots** don't skid yet. The state lives on `Combatant`, so adding them later needs no combat changes.
 
 ### Look

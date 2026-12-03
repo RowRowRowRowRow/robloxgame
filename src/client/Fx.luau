@@ -598,6 +598,24 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if typeof(model) ~= "Instance" or not model:IsA("Model") then
 			return
 		end
+		local phase = extra.phase
+		if phase == "jump" then
+			-- Slide-jump takeoff: no sparks in the air, a puff and a lighter whoosh.
+			stopSkidSparks(model)
+			ring(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 7, 0.25)
+			playSound("Dash", pos, 1.25, 0.45)
+			return
+		elseif phase == "land" then
+			-- Landed into the slide: the chain continues.
+			ring(pos - Vector3.new(0, 2.5, 0), Palette.CoreGold, 9, 0.3)
+			burst(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 1.5, 5, 0.25)
+			startSkidSparks(model, pos)
+			playSound("Dash", pos, 0.7, 0.5)
+			if model ~= Players.LocalPlayer.Character then
+				SkidPose.set(model, true) -- a fresh slide: renews the pose's safety cap
+			end
+			return
+		end
 		if extra.active then
 			startSkidSparks(model, pos)
 		else

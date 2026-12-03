@@ -56,4 +56,4 @@ The main session is the project manager; specialist subagents are in `.claude/ag
 - **Stay inside the assignment.** Report anything out of scope instead of doing it.
 - **Studio is one shared instance.** Only one agent drives it at a time; stop playtests when done.
 - **Reports are short:** changed files, decisions, test/lint results, unresolved issues.
-- **Codex reviews gameplay changes.** OpenAI Codex is connected as the `codex` MCP server and reviews (read-only) every change to `src/shared/**` or `src/server/**` before it is committed; see step 6b in `docs/TEAM_WORKFLOW.md`.
+- **Codex reviews gameplay changes.** OpenAI Codex (the Codex plugin, or the `codex` CLI from Git Bash; there is no `codex` MCP server) reviews (read-only) every change to `src/shared/**` or `src/server/**` before it is committed; see step 6b in `docs/TEAM_WORKFLOW.md`.

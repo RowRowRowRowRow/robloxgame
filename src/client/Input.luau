@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local CameraController = require(script.Parent.CameraController)
 local SkidClient = require(script.Parent.SkidClient)
 local SwingAnim = require(script.Parent.SwingAnim)
 
@@ -19,6 +20,7 @@ local ParryRemote = Net.event("Combat_Parry")
 local DashRemote = Net.event("Combat_Dash")
 
 local player = Players.LocalPlayer
+local DASH_FOV_PUSH = 3 -- degrees, for the dash's duration
 
 local Input = {}
 
@@ -32,6 +34,11 @@ end
 
 local function locked(): boolean
 	return os.clock() < committedUntil or recovering()
+end
+
+-- Touch-only devices: the SKID button toggles the slide instead of being held.
+local function touchOnly(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
 local function root(): BasePart?
@@ -76,8 +83,8 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() then
-		return Enum.ContextActionResult.Sink
+	if locked() or SkidClient.isAirborne() then
+		return Enum.ContextActionResult.Sink -- no swinging mid slide-jump: land first
 	end
 	SkidClient.stop(true) -- a swing ends the skid first: normal wind-up speed, no lunge
 	local dir = aimDirection()
@@ -101,8 +108,8 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() then
-		return Enum.ContextActionResult.Sink
+	if locked() or SkidClient.isAirborne() then
+		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump: land first
 	end
 	if SkidClient.isSkidding() then
 		-- A parry now breaks the skid, but only if it looks usable; otherwise keep sliding.
@@ -115,20 +122,28 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	return Enum.ContextActionResult.Sink
 end
 
--- Hold to skid: starts on press (if the local checks pass), ends on release.
+-- Hold to skid (touch: tap to toggle). A press starts a skid, or continues a slide-jump chain when
+-- held through a landing or pressed just after it; a release ends a skid on the ground.
 local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	local toggle = touchOnly()
 	if inputState ~= Enum.UserInputState.Begin then
-		SkidClient.stop(true) -- release or cancel; no-op when not skidding
+		if not toggle then
+			SkidClient.release() -- no-op when not skidding; mid-air the landing decides
+		end
 		return Enum.ContextActionResult.Pass
 	end
 	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
+	if toggle and SkidClient.isSkidding() and not SkidClient.inLandWindow() then
+		SkidClient.release() -- second tap: let go
+		return Enum.ContextActionResult.Sink
+	end
 	local m = State.match
 	if locked() or not (State.inPractice() or (m and m.state == "Live")) then
 		return Enum.ContextActionResult.Sink
 	end
-	SkidClient.begin() -- checks speed and cooldown, tells the server
+	SkidClient.press() -- checks speed and cooldown, tells the server
 	return Enum.ContextActionResult.Sink
 end
 
@@ -144,6 +159,15 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
 	DashRemote:FireServer(moveDir or aimDirection())
+	-- A short FOV push when the dash will be accepted (the carrier's Q is Fuse Burn instead).
+	if not State.amCarrier() and (State.cooldownReadyAt.Dash or 0) <= Workspace:GetServerTimeNow() then
+		CameraController.setFovPush(DASH_FOV_PUSH)
+		task.delay(Config.Combat.DashDuration + 0.1, function()
+			if not SkidClient.isSkidding() then -- a skid out of the dash keeps its own push
+				CameraController.setFovPush(0)
+			end
+		end)
+	end
 	return Enum.ContextActionResult.Sink
 end
 

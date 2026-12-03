@@ -16,10 +16,11 @@ Only combatants in the match roster are recorded, so the practice room adds noth
 
 - **Top level:** `mode`, `completed`, `winner`, `duration` (seconds from the start of the match), `players`, `bots`.
 - **`counts` (everyone) and `humanCounts` (humans only):**
-  - By the actor: `swings`, `swingsHit`, `swingsWhiff`, `swingsParried`, `victimsHit`, `kills`, `parries`, `parryBlocks`, `parryMisses`, `counterKills` (the parrier kills the attacker it parried within 1 s), `dashes`, `dashDodges` (a swing target in the cone during its dash invulnerability), `skids`, `goals`, `fastTime` (seconds above 22 studs/s), `aliveTime`.
+  - By the actor: `swings`, `swingsHit`, `swingsWhiff`, `swingsParried`, `victimsHit`, `kills`, `parries`, `parryBlocks`, `parryMisses`, `counterKills` (the parrier kills the attacker it parried within 1 s), `dashes`, `dashDodges` (a swing target in the cone during its dash invulnerability), `skids`, `slideJumps`, `slideLands`, `goals`, `fastTime` (seconds above 22 studs/s), `aliveTime`.
   - By the victim: `deaths`, `explosionDeaths`, `victim_<class>` for hammer deaths (`winding`, `recovering`, `stunned`, `parryLocked`, `parrySlowed`, `parryCooldown`, `carrying`, `exposed` = free to act), `missesPunished` (hammer death within 2 s of a missed parry), `spawnCampDeaths` (hammer death within 3 s of spawn protection ending).
   - `holdEnd_<cause>`: how each carry ended (`drop`, `goal`, `explosion`, `eliminated`, `matchEnd`).
 - **`rates` / `humanRates`:** `hitRate`, `whiffRate`, `parriedRate`, `killsPerSwing`, `parryBlockRate`, `parryMissRate`, `missPunishRate`, `counterKillRate`, `exposedKillShare`, `spawnCampShare`, `fastTimeShare`, `dashDodgeRate`. A rate with nothing to divide by is left out.
+- **`chainMedian`, `chainMax` (and `humanChainMedian`, `humanChainMax`):** chained landings per skid, from start to end (a skid with no slide-jump counts 0).
 - **`holds`:** number of carries and median carry time, for everyone and humans.
 - **`combatants[]`:** per combatant `id`, `isBot`, `swings`, `kills`, `deaths`, `fastTime`, `aliveTime`, `avgPingMs` (humans).
 
