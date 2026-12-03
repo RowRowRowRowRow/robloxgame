@@ -9,12 +9,28 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CombatRules = require(Shared.Rules.CombatRules)
 local BotRules = require(Shared.Rules.BotRules)
+local MovementRules = require(Shared.Rules.MovementRules)
+local Net = require(Shared.Net)
 local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
+
+local Telemetry = require(script.Parent.Telemetry)
+local CueRemote = Net.event("Fx_Cue")
+
+type Skid = {
+	root: BasePart,
+	attachment: Attachment,
+	constraint: LinearVelocity,
+	speed: number,
+	dir: MovementRules.Dir,
+	lastStepAt: number,
+}
 
 type Combatant = Combatant.Combatant
 
 type Brain = {
+	moveTarget: Vector3?,
+	skid: Skid?,
 	nextThink: number,
 	targetId: string?,
 	reactAt: number,
@@ -85,14 +101,25 @@ function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	return c
 end
 
+local function clearSkidDriver(brain: Brain?)
+	local skid = brain and brain.skid
+	if brain and skid then
+		skid.constraint:Destroy()
+		skid.attachment:Destroy()
+		brain.skid = nil
+	end
+end
+
 -- Replace a dead bot's body with a new one (players are respawned by Roblox instead).
 function Bots.respawn(c: Combatant, folder: Folder)
+	clearSkidDriver(brains[c])
 	if c.model then
 		c.model:Destroy()
 	end
 	giveBody(c, folder)
 	local brain = brains[c]
 	if brain then
+		brain.moveTarget = nil
 		brain.targetId = nil
 		brain.reactions = {}
 		brain.counterAt, brain.counterTarget = nil, nil
@@ -100,6 +127,7 @@ function Bots.respawn(c: Combatant, folder: Folder)
 end
 
 function Bots.despawn(c: Combatant)
+	clearSkidDriver(brains[c])
 	brains[c] = nil
 	if c.model then
 		c.model:Destroy()
@@ -126,14 +154,99 @@ local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 	return best
 end
 
-local function moveTo(match: any, humanoid: Humanoid, pos: Vector3, target: Vector3)
+local function moveTo(match: any, brain: Brain, humanoid: Humanoid, pos: Vector3, target: Vector3)
 	local pitch = match.pitch
 	if pitch.plusHalfWidth and pitch.plusHalfLength then
 		local waypoint = BotRules.plusWaypoint(pitch.centre, pitch.plusHalfWidth, pitch.plusHalfLength, pos, pitch.clamp(target))
-		humanoid:MoveTo(Vector3.new(waypoint.X, pos.Y, waypoint.Z))
-	else
-		humanoid:MoveTo(Vector3.new(target.X, pos.Y, target.Z))
+		target = Vector3.new(waypoint.X, pos.Y, waypoint.Z)
 	end
+	local moveTarget = Vector3.new(target.X, pos.Y, target.Z)
+	brain.moveTarget = moveTarget
+	humanoid:MoveTo(moveTarget)
+end
+
+local function stepSkid(match: any, c: Combatant, brain: Brain, t: number)
+	local skid = brain.skid
+	if not skid then
+		return
+	end
+	local root = skid.root
+	if not c:isSkidding(t) or not match:isLive() or not c:isValid() or c:isStunned(t)
+		or c.root ~= root or root.Anchored or skid.constraint.Parent ~= root
+		or root:FindFirstChild("KnockbackVelocity") or match:carrier() == c
+	then
+		clearSkidDriver(brain)
+		match:endSkid(c, t, true)
+		return
+	end
+
+	local target = brain.moveTarget
+	local offset = if target then flat(target - root.Position) else Vector3.zero
+	local wantDir = if offset.Magnitude > 0 then offset.Unit else nil
+	local cfg = Config.Skid
+	skid.speed, skid.dir = MovementRules.skidStep(skid.speed, skid.dir, wantDir, t - skid.lastStepAt, false, cfg)
+	skid.lastStepAt = t
+	if MovementRules.skidOver(skid.speed, t - c.skidStartedAt, cfg) then
+		clearSkidDriver(brain)
+		match:endSkid(c, t, true)
+	else
+		skid.constraint.PlaneVelocity = Vector2.new(skid.dir.X * skid.speed, skid.dir.Z * skid.speed)
+	end
+end
+
+-- Match.playerSkid is a player remote handler. Use the same Combatant transition locally.
+local function tryStartSkid(c: Combatant, brain: Brain, pos: Vector3, isCarrier: boolean, t: number)
+	local root, target = c.root, brain.moveTarget
+	if not root or not target or c.skidUntil > 0 or root.Anchored or root:FindFirstChild("KnockbackVelocity")
+		or c:isWindingUp() or c:isRecovering(t) or c:isParryLocked(t) or c:isParrying(t)
+	then
+		return
+	end
+
+	local cfg = Config.Skid
+	local velocity = flat(root.AssemblyLinearVelocity)
+	local offset = flat(target - pos)
+	local speed, distance = velocity.Magnitude, offset.Magnitude
+	local alignment = if speed > 0 and distance > 0 then velocity.Unit:Dot(offset.Unit) else -1
+	if not BotRules.shouldSkid(
+		isCarrier, c.cooldowns:ready("Skid", t), speed, distance, alignment, rng:NextNumber(), cfg.MinEntrySpeed, Config.Bots
+	) then
+		return
+	end
+
+	local entry, boosted = MovementRules.skidEntry(speed, c.cooldowns:ready("SkidBoost", t), false, cfg)
+	if not entry then
+		return
+	end
+	local dir = velocity.Unit
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "SkidAttachment"
+	attachment.Parent = root
+	local constraint = Instance.new("LinearVelocity")
+	constraint.Name = "SkidVelocity"
+	constraint.Attachment0 = attachment
+	constraint.RelativeTo = Enum.ActuatorRelativeTo.World
+	constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	constraint.PrimaryTangentAxis = Vector3.xAxis
+	constraint.SecondaryTangentAxis = Vector3.zAxis
+	constraint.PlaneVelocity = Vector2.new(dir.X * entry, dir.Z * entry)
+	constraint.MaxForce = math.huge
+	constraint.Parent = root
+	brain.skid = {
+		root = root,
+		attachment = attachment,
+		constraint = constraint,
+		speed = entry,
+		dir = { X = dir.X, Z = dir.Z },
+		lastStepAt = t,
+	}
+
+	c:startGroundSkid(t, false)
+	if boosted then
+		c.cooldowns:use("SkidBoost", t, cfg.BoostCooldown)
+	end
+	Telemetry.skid(c)
+	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 
 local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant?, number)
@@ -335,6 +448,7 @@ function Bots.think(match: any, t: number)
 		end
 		defend(match, c, brain, t)
 		counterAttack(match, c, brain, t)
+		stepSkid(match, c, brain, t)
 		if t < brain.nextThink then
 			continue
 		end
@@ -355,17 +469,18 @@ function Bots.think(match: any, t: number)
 		local prey = if carrier ~= c then punishTarget(match, c, pos, t) else nil
 		maybeSpamParry(match, c, enemyDist, t)
 
+		brain.moveTarget = nil
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.
 			local ppos = prey:position() or pos
-			moveTo(match, humanoid, pos, ppos)
+			moveTo(match, brain, humanoid, pos, ppos)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
-			moveTo(match, humanoid, pos, goal)
+			moveTo(match, brain, humanoid, pos, goal)
 			maybeBurn(match, c, brain, enemyDist, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
-			moveTo(match, humanoid, pos, bombPos)
+			moveTo(match, brain, humanoid, pos, bombPos)
 		elseif match:isEnemy(c, carrier) then
 			local cpos = carrier:position()
 			if cpos then
@@ -373,7 +488,7 @@ function Bots.think(match: any, t: number)
 				local lead = goalFor(match, carrier, cpos)
 				local offset = flat(lead - cpos)
 				local intercept = if offset.Magnitude > 0 then cpos + offset.Unit * 3 else cpos
-				moveTo(match, humanoid, pos, intercept)
+				moveTo(match, brain, humanoid, pos, intercept)
 			end
 		else
 			-- Escort: body-block the enemy closest to our carrier.
@@ -381,7 +496,7 @@ function Bots.think(match: any, t: number)
 			local threat = nearestEnemy(match, carrier, cpos)
 			local tpos = if threat then threat:position() else nil
 			local goTo = tpos or cpos
-			moveTo(match, humanoid, pos, goTo)
+			moveTo(match, brain, humanoid, pos, goTo)
 		end
 
 		if carrier == c then
@@ -393,6 +508,12 @@ function Bots.think(match: any, t: number)
 			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange)
 			trySwingAt(match, c, brain, target, t)
 		end
+
+		-- Think-tick combat may have ended the skid after the frame step above.
+		if c.skidUntil == 0 then
+			clearSkidDriver(brain)
+		end
+		tryStartSkid(c, brain, pos, carrier == c, t)
 	end
 end
 

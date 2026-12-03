@@ -38,4 +38,22 @@ function BotRules.attackTarget<T>(carrier: T?, carrierDistance: number, nearest:
 	return if nearestDistance <= range then nearest else nil
 end
 
+function BotRules.shouldSkid(
+	isCarrier: boolean,
+	cooldownReady: boolean,
+	speed: number,
+	distance: number,
+	alignment: number,
+	roll: number,
+	minSpeed: number,
+	cfg: { SkidMinDistance: number, SkidMaxTurn: number, SkidChance: number }
+): boolean
+	return not isCarrier
+		and cooldownReady
+		and speed >= minSpeed
+		and distance > cfg.SkidMinDistance
+		and alignment >= math.cos(cfg.SkidMaxTurn)
+		and roll < cfg.SkidChance
+end
+
 return BotRules

@@ -200,6 +200,9 @@ Config.RateLimit = {
 }
 
 Config.Bots = {
+	SkidMinDistance = 18,
+	SkidMaxTurn = math.rad(30),
+	SkidChance = 0.35,
 	ThinkInterval = 0.2,
 	ReactionTime = { 0.15, 0.35 }, -- seconds; a reaction slower than Combat.SwingWindup (0.35) is too late; the upper end only just makes it
 	-- Defence: when an enemy within Combat.SwingRange + DefendRangeMargin starts a wind-up aimed at

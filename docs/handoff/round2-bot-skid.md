@@ -26,3 +26,12 @@ Context to read: `CLAUDE.md`, `AGENTS.md`, `docs/AI_TEAM.md`, `docs/systems/move
 Checks: `lune run tests/run`, `selene src`, `rojo build -o build/BombRush.rbxl` (toolchain in `C:/Users/row2r/.rokit/bin`). Don't commit the build file.
 
 Report: append `## Codex report` here (under 20 lines), including anything you needed from files you couldn't touch. Commit on `codex/round2-bot-skid` if your sandbox allows it; otherwise leave the changes and say so.
+
+## Codex report
+
+- `src/server/Bots.luau` drives and steers the bot skid each frame using the routed movement target. It uses the shared skid state, cooldowns, telemetry and model cue, and removes the driver after interruption or body replacement.
+- `src/shared/Config.luau` adds the three bot skid tunables. `src/shared/Rules/BotRules.luau` implements eligibility, with boundary cases covered in `tests/run.luau`.
+- Decisions. Alignment uses actual planar velocity. Active knockback takes priority, and bomb pickup ends the bot skid. The player-only start gate is mirrored in Bots using `Combatant.startGroundSkid` and `Match.endSkid`. No additional helper needed.
+- Results. Lune 109 passed, 0 failed. Selene 0 errors, warnings or parse errors. Rojo build passed to a temporary place file to preserve the tracked build. The Rokit shims returned OS error 3, so the checks used the pinned executables directly.
+- Open issues. Studio bot-only cues and physics await live verification. Changes are ready for Claude to commit on `codex/round2-bot-skid`.
+- Disagreements. None.
