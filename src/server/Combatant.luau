@@ -1,6 +1,7 @@
 --!strict
 -- One interface over human players and bots so match/combat code never branches on "who".
 
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,9 +11,20 @@ local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
 local MovementRules = require(Shared.Rules.MovementRules)
 
+-- Collision groups: live characters are "Characters"; knocked-out bodies become "Ragdoll", which
+-- still lands on the map but never touches a live character (a corpse can't shove the carrier).
+local CHARACTERS, RAGDOLL = "Characters", "Ragdoll"
+for _, group in { CHARACTERS, RAGDOLL } do
+	if not PhysicsService:IsCollisionGroupRegistered(group) then
+		PhysicsService:RegisterCollisionGroup(group)
+	end
+end
+PhysicsService:CollisionGroupSetCollidable(RAGDOLL, CHARACTERS, false)
+
 local skidRayParams = RaycastParams.new()
 skidRayParams.FilterType = Enum.RaycastFilterType.Exclude
 skidRayParams.RespectCanCollide = true
+skidRayParams.CollisionGroup = CHARACTERS -- corpses on the floor don't count as ground
 
 local KnockbackRemote = Net.event("Knockback")
 local CooldownRemote = Net.event("Cooldown")
@@ -144,11 +156,12 @@ local function buildHammer(model: Model, sideColor: Color3)
 	local w1 = Instance.new("WeldConstraint")
 	w1.Part0, w1.Part1 = handle, head
 	w1.Parent = head
-	handle.CFrame = (hand :: BasePart).CFrame * CFrame.new(0, -0.3, -0.6) * CFrame.Angles(math.rad(90), 0, 0)
+	handle.CFrame = (hand :: BasePart).CFrame * Config.Hammer.Grip -- held in both hands (SwingAnim)
 	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
 	local w2 = Instance.new("WeldConstraint")
 	w2.Part0, w2.Part1 = hand :: BasePart, handle
 	w2.Parent = handle
+	hammer:AddTag("Hammer") -- clients pose every hammer holder (SwingAnim)
 	hammer.Parent = model
 end
 
@@ -158,6 +171,19 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
+	if self.humanoid then
+		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = CHARACTERS
+		end
+	end
+	model.DescendantAdded:Connect(function(part)
+		if part:IsA("BasePart") and part.CollisionGroup ~= RAGDOLL then
+			part.CollisionGroup = CHARACTERS
+		end
+	end)
 	buildHammer(model, self.color)
 
 	if not model:FindFirstChild("SideHighlight") then
@@ -408,10 +434,123 @@ function Combatant.ping(self: Combatant): number
 	return 0
 end
 
-function Combatant.kill(self: Combatant)
+function Combatant.kill(self: Combatant, fling: Vector3?)
 	local humanoid = self.humanoid
 	if humanoid and humanoid.Health > 0 then
+		humanoid.BreakJointsOnDeath = false
 		humanoid.Health = 0
+		if fling then
+			self:ragdoll(fling)
+		end
+	end
+end
+
+-- Knocked out: the limbs go loose and the body is thrown with `fling` plus a tumble, then lies where
+-- it lands until the respawn replaces it. Cosmetic only. Upgraded rigs already pair each
+-- AnimationConstraint joint with a limited "<Joint>BallSocket" that the kinematic joint overrides;
+-- switching the joint off hands the limb to its socket. Classic Motor6D joints get a new socket.
+-- The root joint stays, so the root rides the pelvis. The server takes over the physics (players
+-- own their characters while alive), and the dead humanoid's state machine is switched off so it
+-- stops managing the limbs' collisions.
+function Combatant.ragdoll(self: Combatant, fling: Vector3)
+	local model, humanoid = self.model, self.humanoid
+	if not model then
+		return
+	end
+	local R = Config.Ragdoll
+	local function isRoot(part: Instance?): boolean
+		return part ~= nil and part.Name == "HumanoidRootPart"
+	end
+	for _, joint in model:GetDescendants() do
+		-- The root joint (R15 "Root", R6 "RootJoint") stays: found by the parts it connects.
+		if joint:IsA("Motor6D") and (isRoot(joint.Part0) or isRoot(joint.Part1)) then
+			continue
+		end
+		if joint:IsA("AnimationConstraint") then
+			local c = joint :: any
+			local a0, a1 = c.Attachment0, c.Attachment1
+			if (a0 and isRoot(a0.Parent)) or (a1 and isRoot(a1.Parent)) then
+				continue
+			end
+		end
+		if joint:IsA("AnimationConstraint") then
+			local own = joint.Parent and joint.Parent:FindFirstChild(joint.Name .. "BallSocket")
+			local c = joint :: any
+			c.Enabled = false
+			if own and own:IsA("BallSocketConstraint") then
+				own.Enabled = true
+				continue
+			end
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Name = "RagdollSocket"
+			socket.Attachment0, socket.Attachment1 = c.Attachment0, c.Attachment1
+			socket.LimitsEnabled = true
+			socket.UpperAngle = R.JointAngle
+			socket.TwistLimitsEnabled = true
+			socket.TwistLowerAngle = -R.TwistAngle
+			socket.TwistUpperAngle = R.TwistAngle
+			socket.Parent = joint.Parent
+		elseif joint:IsA("Motor6D") then
+			local p0, p1 = joint.Part0, joint.Part1
+			if not p0 or not p1 then
+				continue
+			end
+			local x0 = Instance.new("Attachment")
+			x0.Name = "RagdollA0"
+			x0.CFrame = joint.C0
+			x0.Parent = p0
+			local x1 = Instance.new("Attachment")
+			x1.Name = "RagdollA1"
+			x1.CFrame = joint.C1
+			x1.Parent = p1
+			joint.Enabled = false
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Name = "RagdollSocket"
+			socket.Attachment0, socket.Attachment1 = x0, x1
+			socket.LimitsEnabled = true
+			socket.UpperAngle = R.JointAngle
+			socket.TwistLimitsEnabled = true
+			socket.TwistLowerAngle = -R.TwistAngle
+			socket.TwistUpperAngle = R.TwistAngle
+			socket.Parent = p1
+		end
+	end
+	local hammer = model:FindFirstChild("Hammer")
+	for _, part in model:GetDescendants() do
+		if not part:IsA("BasePart") or part.Anchored then
+			continue
+		end
+		-- Limbs land on the floor instead of sinking through it. The hammer stays welded and
+		-- non-colliding; the root rides the pelvis (colliding, it would prop the body up).
+		local inHammer = hammer ~= nil and part:IsDescendantOf(hammer)
+		part.CanCollide = not inHammer and part.Name ~= "HumanoidRootPart"
+		part.CollisionGroup = RAGDOLL
+		pcall(function()
+			part:SetNetworkOwner(nil)
+		end)
+		part.AssemblyLinearVelocity = fling
+	end
+	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") and not torso.Anchored then
+		local axis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+		if axis.Magnitude > 1e-3 then
+			torso.AssemblyAngularVelocity = axis.Unit * R.Spin
+		end
+	end
+	-- Once the death has registered (players respawn from it), stop the humanoid fighting the ragdoll.
+	if humanoid then
+		local function freeze()
+			if humanoid.Parent then
+				humanoid.EvaluateStateMachine = false
+			end
+		end
+		if humanoid:GetState() == Enum.HumanoidStateType.Dead then
+			task.defer(freeze)
+		else
+			humanoid.Died:Once(function()
+				task.defer(freeze)
+			end)
+		end
 	end
 end
 

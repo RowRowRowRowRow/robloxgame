@@ -176,7 +176,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   Fx.luau              grey-box effects + bomb fuse billboard
   Hud.luau             HUD
   CameraController.luau over-the-shoulder camera, always on (fixed zoom and FOV)
-  SwingAnim.luau       procedural hammer swing and two-handed bomb carry pose (no animation assets)
+  SwingAnim.luau       two-handed hammer stance (left hand on the handle by IK), procedural swing, and the bomb carry pose (no animation assets)
   SkidClient.luau      predicted skid driver for your own character (lowers your body)
   SkidPose.luau        slide pose for skidding characters
   VoteUi.luau          lobby vote panel at the top of the screen

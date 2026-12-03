@@ -676,7 +676,9 @@ function Match.eliminate(
 	end
 	self:endSkid(c, t, true)
 	c:resetCombatState()
-	c:kill()
+	local source = if by then by:position() else nil
+	local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll)
+	c:kill(Vector3.new(fx, fy, fz))
 	local delay = Config.Match.RespawnDelay
 	if c.player then
 		local text = if cause == "explosion"

@@ -329,7 +329,12 @@ function Practice.eliminate(
 
 	if c == self.dummy then
 		self.dummyDown = true
-		c:kill()
+		if c.root then
+			c.root.Anchored = false -- the dummy stands anchored; let it fall
+		end
+		local source = if by then by:position() else nil
+		local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll)
+		c:kill(Vector3.new(fx, fy, fz))
 		task.delay(PC.DummyRespawn, function()
 			self:_respawnDummy()
 		end)

@@ -113,6 +113,18 @@ Config.Combat = {
 	KnockbackDuration = 0.2,
 }
 
+-- Knocked-out bodies go limp (joints become ball sockets) and are flung, then lie where they land
+-- until the respawn removes them. Cosmetic: elimination itself is decided before this.
+Config.Ragdoll = {
+	HitFling = 42, -- studs/s away from the attacker on a hammer K.O.
+	HitLift = 26, -- studs/s up on a hammer K.O.
+	ExplosionFling = 20, -- studs/s outward when the bomb goes off in your hands
+	ExplosionLift = 60, -- studs/s up
+	Spin = 9, -- radians/s of tumble on the torso
+	JointAngle = 70, -- degrees each limb can swing from its rest pose
+	TwistAngle = 35, -- degrees each limb can twist
+}
+
 -- The Skid: hold a key while moving to slide, keeping (and with a boost, raising) speed while friction
 -- bleeds it off. Simulated by the owning client with Rules/MovementRules; the server gates start and end.
 -- A parry (or swing or dash) ends the skid.
@@ -228,13 +240,27 @@ Config.Camera = {
 }
 
 Config.Swing = {
-	-- Cosmetic hammer swing (client-only). Times are seconds from the start of the swing.
-	WindupTime = 0.23, -- arm up and back
+	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
+	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down
+	-- and settles back. Times are seconds from the swing start.
+	WindupTime = 0.23, -- ready -> raised overhead
 	StrikeTime = 0.35, -- the smash lands here; must equal Combat.SwingWindup so it lands on the server resolve
-	RecoverTime = 0.65, -- back to rest
-	WindupAngle = math.rad(200), -- shoulder pitch at the top of the wind-up
-	StrikeAngle = math.rad(50), -- follow-through, hammer head below horizontal
-	WaistTwist = math.rad(18), -- torso coils back on the wind-up and unwinds into the strike
+	ImpactHold = 0.08, -- a beat on the ground after the smash
+	RecoverTime = 0.65, -- back to the ready stance
+	HoldBlend = 0.2, -- seconds to blend the ready stance in or out (picking up or dropping the bomb)
+	LeftGrip = 0.1, -- studs along the handle from its centre where the left hand holds
+	-- Poses: degrees { pitch, yaw, roll } for each joint's Transform. Solved in Studio for the hand
+	-- and hammer-head positions (ready: hands at the chest, head by the left shoulder; raised: head
+	-- above and behind the head; smash: leaning in, head near the ground ahead).
+	Ready = { Shoulder = { 25, 80, 0 }, Elbow = { 30, 0, 0 }, Wrist = { 0, 0, 0 }, Waist = { 0, 0, 0 } },
+	Raised = { Shoulder = { 160, 30, 0 }, Elbow = { 45, 0, 0 }, Wrist = { -60, 0, 0 }, Waist = { -12, 0, 0 } },
+	Smash = { Shoulder = { 15, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -95, 0, 0 }, Waist = { 30, 0, 0 } },
+}
+
+-- The hammer as built on the server: welded to the right hand at this offset (hand space, to the
+-- handle's centre), so in the ready stance the handle runs up across the chest to the left shoulder.
+Config.Hammer = {
+	Grip = CFrame.new(0.114, 0.344, -0.932) * CFrame.fromEulerAnglesXYZ(math.rad(-84.6), math.rad(-65.9), math.rad(-16.3)),
 }
 
 -- Cosmetic carry pose (client-only): the carrier hugs the heavy bomb in both arms.

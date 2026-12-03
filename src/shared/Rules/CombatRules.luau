@@ -142,6 +142,21 @@ function CombatRules.knockbackVector(source: Vec, target: Vec, horizontal: numbe
 	return dx / len * horizontal, up, dz / len * horizontal
 end
 
+-- The velocity a body is flung with when it's knocked out (cosmetic ragdoll). A hammer hit throws
+-- it away from the attacker; an explosion (no source, or the body at the blast centre) throws it
+-- mostly up. cfg: Config.Ragdoll.
+function CombatRules.deathFling(
+	victim: Vec,
+	source: Vec?,
+	cause: string,
+	cfg: { HitFling: number, HitLift: number, ExplosionFling: number, ExplosionLift: number }
+): (number, number, number)
+	if cause == "explosion" then
+		return CombatRules.knockbackVector(source or victim, victim, cfg.ExplosionFling, cfg.ExplosionLift)
+	end
+	return CombatRules.knockbackVector(source or victim, victim, cfg.HitFling, cfg.HitLift)
+end
+
 ----------------------------------------------------------------------------
 -- Cooldowns: per-key ready times.
 

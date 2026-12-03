@@ -2,7 +2,7 @@
 
 Player-facing rules: README "Combat". This file covers the implementation.
 
-**Files:** `Rules/CombatRules.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `server/Match.luau` (`eliminate`), client `Input`, `SwingAnim`, `Fx` (telegraph, miss and stun tints), `CombatCues` (off-screen attacker arrow, own-miss vignette, KO toast), `Hud`. **Config:** `Combat`, `Match.RespawnDelay`, `RateLimit`, `Bots`, `Swing`.
+**Files:** `Rules/CombatRules.luau` (pure, tested), `server/Combat.luau`, `server/Combatant.luau`, `server/Bots.luau`, `server/Match.luau` (`eliminate`), client `Input`, `SwingAnim`, `Fx` (telegraph, miss and stun tints), `CombatCues` (off-screen attacker arrow, own-miss vignette, KO toast), `Hud`. **Config:** `Combat`, `Match.RespawnDelay`, `RateLimit`, `Bots`, `Swing`, `Hammer`, `Ragdoll`.
 
 ## Design intent
 
@@ -20,6 +20,13 @@ A hammer hit eliminates, so a hit must be earned. Every swing is a readable comm
 ## Elimination (`Match:eliminate`)
 
 Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (5 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.
+
+**K.O. ragdoll** (cosmetic, `Combatant:kill(fling)` / `Combatant:ragdoll`; also the practice dummy):
+- **Limbs go loose:** every joint except the root (found by the parts it connects) is switched off. On the upgraded R15 rigs each `AnimationConstraint` already has a limited `<Joint>BallSocket` partner, which takes over; classic Motor6D joints get a new limited socket (`Ragdoll.JointAngle`, `TwistAngle`).
+- **Thrown:** the server takes network ownership of every part and sets its velocity from `CombatRules.deathFling` (tested): away from the attacker on a hammer K.O. (`HitFling` 42, `HitLift` 26), mostly up when the bomb goes off in your hands (`ExplosionLift` 60), plus a tumble (`Spin`).
+- **Lands and stays:** limbs collide (the root doesn't), and the dead humanoid's state machine is switched off once the death has registered, so it stops resetting the limbs' collisions (bodies fell through the floor after ~2.5 s without it). The body lies there until the respawn replaces it.
+- **Collision groups:** live characters are `Characters`, bodies become `Ragdoll`. A body hits the map but never a live character, so a corpse can't shove the carrier, and the server's slide-airborne raycast ignores bodies (found in Codex's review).
+- **Measured in Studio:** a bot K.O. threw the body about 21 studs; it settled lying flat at floor level and stayed there.
 
 ## Parry and dash
 

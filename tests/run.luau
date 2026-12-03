@@ -819,6 +819,31 @@ test("spam-skidding without the boost can't beat walking", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("CombatRules.deathFling")
+
+local RAGDOLL = { HitFling = 40, HitLift = 20, ExplosionFling = 10, ExplosionLift = 60 }
+
+test("a hammer K.O. throws the body away from the attacker and up", function()
+	local x, y, z = CombatRules.deathFling(v(10, 0, 0), v(0, 0, 0), "hammer", RAGDOLL)
+	near(x, 40)
+	near(y, 20)
+	near(z, 0)
+end)
+
+test("an explosion throws mostly up", function()
+	local x, y, z = CombatRules.deathFling(v(0, 0, 5), v(0, 0, 0), "explosion", RAGDOLL)
+	near(x, 0)
+	near(y, 60)
+	near(z, 10)
+end)
+
+test("no source still gives a finite fling", function()
+	local x, y, z = CombatRules.deathFling(v(3, 0, 3), nil, "hammer", RAGDOLL)
+	near(math.sqrt(x * x + z * z), 40)
+	near(y, 20)
+end)
+
+----------------------------------------------------------------------------
 suite("SoundRules.pickOffset")
 
 test("no previous play: any offset in [-1, 1]", function()
