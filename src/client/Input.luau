@@ -21,11 +21,16 @@ local DashRemote = Net.event("Combat_Dash")
 
 local player = Players.LocalPlayer
 local DASH_FOV_PUSH = 3 -- degrees, for the dash's duration
+local SWING_CUE_TIMEOUT = 0.25
 
 local Input = {}
 
 -- After a swing press you're committed for the wind-up: no swing, parry or dash.
 local committedUntil = 0
+local awaitingSwingCue = false
+local dashUntil = 0
+local parryUntil = 0
+local parryBlocked = false
 
 -- True while the server says we're recovering (whiffed, or stunned by a parry).
 local function recovering(): boolean
@@ -76,6 +81,15 @@ local function inPlay(): boolean
 	return State.inMatch() or State.inPractice()
 end
 
+local function inLivePlay(): boolean
+	local m = State.match
+	return State.inPractice() or (m ~= nil and m.state == "Live")
+end
+
+local function cooldownReady(action: string, now: number): boolean
+	return (State.cooldownReadyAt[action] or 0) <= now
+end
+
 local function onSwing(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
@@ -83,23 +97,28 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() or SkidClient.isAirborne() then
-		return Enum.ContextActionResult.Sink -- no swinging mid slide-jump: land first
+	local now = os.clock()
+	if locked() or not inLivePlay() or not cooldownReady("Swing", Workspace:GetServerTimeNow())
+		or (State.amCarrier() and not Config.Combat.CarrierCanSwing)
+		or now < dashUntil or (now < parryUntil and not parryBlocked) or SkidClient.isAirborne()
+	then
+		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.stop(true) -- a swing ends the skid first: normal wind-up speed, no lunge
 	local dir = aimDirection()
 	if dir then
 		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
 	end
-	-- Animate our own swing immediately when the server will accept it (live play, not carrying,
-	-- off cooldown), so the hammer responds without waiting a round trip.
-	local m = State.match
-	local readyAt = State.cooldownReadyAt.Swing or 0
-	local live = State.inPractice() or (m ~= nil and m.state == "Live")
-		if live and not State.amCarrier() and Workspace:GetServerTimeNow() >= readyAt then
-		SwingAnim.play(player.Character)
-		committedUntil = os.clock() + Config.Combat.SwingWindup
-	end
+	SwingAnim.play(player.Character)
+	local deadline = now + Config.Combat.SwingWindup
+	committedUntil = deadline
+	awaitingSwingCue = true
+	task.delay(SWING_CUE_TIMEOUT, function()
+		if awaitingSwingCue and committedUntil == deadline then
+			awaitingSwingCue = false
+			committedUntil = 0
+		end
+	end)
 	SwingRemote:FireServer(dir)
 	return Enum.ContextActionResult.Sink
 end
@@ -111,12 +130,18 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if locked() or SkidClient.isAirborne() then
 		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump: land first
 	end
+	local ready = cooldownReady("Parry", Workspace:GetServerTimeNow())
 	if SkidClient.isSkidding() then
 		-- A parry now breaks the skid, but only if it looks usable; otherwise keep sliding.
-		if (State.cooldownReadyAt.Parry or 0) > Workspace:GetServerTimeNow() then
+		if not ready then
 			return Enum.ContextActionResult.Sink
 		end
 		SkidClient.stop(true)
+	end
+	local now = os.clock()
+	if ready and inLivePlay() and now >= parryUntil then
+		parryUntil = now + Config.Combat.ParryWindow
+		parryBlocked = false
 	end
 	ParryRemote:FireServer()
 	return Enum.ContextActionResult.Sink
@@ -139,8 +164,7 @@ local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextA
 		SkidClient.release() -- second tap: let go
 		return Enum.ContextActionResult.Sink
 	end
-	local m = State.match
-	if locked() or not (State.inPractice() or (m and m.state == "Live")) then
+	if locked() or not inLivePlay() then
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.press() -- checks speed and cooldown, tells the server
@@ -151,16 +175,26 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() then
+	local carrying = State.amCarrier()
+	local now = Workspace:GetServerTimeNow()
+	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Burn" else "Dash", now) then
 		return Enum.ContextActionResult.Sink
 	end
-	SkidClient.stop(true) -- a dash ends the skid
+	if carrying and not State.inPractice() then
+		local b = State.bomb
+		local fuseEndsAt = b and b.fuseEndsAt
+		if not fuseEndsAt or fuseEndsAt - now < Config.Burn.FuseCost + Config.Burn.MinFuseAfter then
+			return Enum.ContextActionResult.Sink
+		end
+	end
+	SkidClient.stop(true) -- an accepted dash or Burn ends the skid
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
 	DashRemote:FireServer(moveDir or aimDirection())
 	-- A short FOV push when the dash will be accepted (the carrier's Q is Fuse Burn instead).
-	if not State.amCarrier() and (State.cooldownReadyAt.Dash or 0) <= Workspace:GetServerTimeNow() then
+	if not carrying then
+		dashUntil = os.clock() + Config.Combat.DashDuration
 		CameraController.setFovPush(DASH_FOV_PUSH)
 		task.delay(Config.Combat.DashDuration + 0.1, function()
 			if not SkidClient.isSkidding() then -- a skid out of the dash keeps its own push
@@ -172,6 +206,32 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 end
 
 function Input.start()
+	player.CharacterAdded:Connect(function()
+		committedUntil, dashUntil, parryUntil = 0, 0, 0
+		parryBlocked = false
+		awaitingSwingCue = false
+	end)
+	Net.event("Fx_Cue").OnClientEvent:Connect(function(kind: string, _: Vector3, extra: any)
+		local character = player.Character
+		if not character or typeof(extra) ~= "table" then
+			return
+		end
+		if kind == "parry" and extra.parrier == character then
+			parryBlocked = true
+		elseif extra.model == character then
+			if kind == "parryStart" then
+				local window = if typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
+				parryUntil = os.clock() + window
+				parryBlocked = false
+			elseif kind == "parryMiss" then
+				parryUntil = 0
+			elseif kind == "swing" then
+				awaitingSwingCue = false
+				parryUntil = 0
+			end
+		end
+	end)
+
 	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
 	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
 	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)

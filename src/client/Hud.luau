@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Net = require(Shared.Net)
 local Palette = Config.Palette
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
@@ -158,8 +159,9 @@ function Hud.start()
 	respawn.Font = Enum.Font.FredokaOne
 	respawn.TextColor3 = Palette.DangerRed
 	local deadAt: number? = nil
+	local respawnAt: number? = nil
 	local function watchCharacter(character: Model)
-		deadAt = nil
+		deadAt, respawnAt = nil, nil
 		-- A new life starts clean: no stale MISSED / RECOVERING from before death.
 		State.cooldownReadyAt.ParrySlow = nil
 		State.cooldownReadyAt.Recovery = nil
@@ -167,7 +169,7 @@ function Hud.start()
 		if humanoid then
 			humanoid.Died:Connect(function()
 				if player.Character == character then
-					deadAt = os.clock()
+					deadAt = deadAt or os.clock()
 				end
 			end)
 		end
@@ -176,6 +178,16 @@ function Hud.start()
 	if player.Character then
 		task.spawn(watchCharacter, player.Character)
 	end
+
+	Net.event("Fx_Cue").OnClientEvent:Connect(function(kind: string, _: Vector3, extra: any)
+		local character = player.Character
+		if kind == "eliminate" and character and typeof(extra) == "table"
+			and extra.model == character and typeof(extra.respawnAt) == "number"
+		then
+			respawnAt = extra.respawnAt
+			deadAt = deadAt or os.clock()
+		end
+	end)
 
 	-- Kill feed (top-right, under the Roblox top bar): newest first, 4 lines, each fades after ~4 s.
 	local FEED_MAX, FEED_LIFE = 4, 4
@@ -467,6 +479,11 @@ function Hud.start()
 		for action, l in cdLabels do
 			-- Carriers get a Burn row in the Dash slot (same key).
 			local shown = if action == "Dash" and carrying then "Burn" else action
+			if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then
+				l.Text = "SWING  CARRYING"
+				l.TextColor3 = Color3.fromRGB(160, 160, 160)
+				continue
+			end
 			if recoverLeft > 0.05 then
 				l.Text = ("%s  RECOVERING %.1f"):format(string.upper(shown), recoverLeft)
 				l.TextColor3 = Palette.DangerRed
@@ -502,7 +519,8 @@ function Hud.start()
 
 		-- Respawn countdown
 		if deadAt then
-			local left = Config.Match.RespawnDelay - (os.clock() - deadAt)
+			local left = if respawnAt then respawnAt - nowServer
+				else Config.Match.RespawnDelay - (os.clock() - deadAt)
 			local main = if left > 0 then ("RESPAWNING IN %d"):format(math.ceil(left)) else "RESPAWNING..."
 			local k = State.lastKill
 			local why = ""

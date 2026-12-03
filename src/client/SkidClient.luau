@@ -293,7 +293,7 @@ function SkidClient.start()
 					SkidClient.stop(true) -- landed without the slide key: the chain is broken
 				else
 					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, airborne)
-					if MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, airborne) then
+					if not at and MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, airborne) then
 						SkidClient.stop(true)
 					else
 						c.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
