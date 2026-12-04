@@ -424,16 +424,25 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 			continue
 		end
 		local pos = c:position()
+		local slamAt = if attacker.swingKind == "slam" then to else nil
 		local threatened = pos ~= nil
-			and (if from and to
+			and (if slamAt
+				then CombatRules.inSlamRadius(slamAt, pos :: Vector3, Config.Combat.SlamRadius + Config.Bots.DefendRangeMargin, Config.Combat.SlamHeight)
+			elseif from and to
 				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle) ~= nil
 				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle))
 		if threatened then
 			if rng:NextNumber() < BotRules.bySkill(Config.Bots.LapseChance, brain.skill) then
 				continue -- didn't see it coming
 			end
+			-- A slam's wind-up is long: parry near its end, not the moment it starts (the parry
+			-- window would run out first). Aim for the middle of the window at the impact.
+			local at = t + reactionDelay(brain)
+			if slamAt then
+				at = math.max(at, attacker.swingResolveAt - Config.Combat.ParryWindow * 0.5)
+			end
 			table.insert(brain.reactions, {
-				at = t + reactionDelay(brain),
+				at = at,
 				attacker = attacker,
 				swingAt = attacker.swingResolveAt,
 			})

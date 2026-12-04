@@ -21,7 +21,7 @@ local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -128,13 +128,101 @@ local function momentumStart(match: MatchContext, c: Combatant, root: BasePart, 
 end
 
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
+-- Slam: a swing pressed while airborne in a slide-jump. Lifts the attacker, and comes down
+-- Combat.SlamWindup later on a point fixed now, killing everyone within SlamRadius of it.
+local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
+	if not canAct(match, attacker, now)
+		or (attacker:isParrying(now) and not attacker.parryRefunded)
+		or attacker:isDashing(now)
+		or (match:carrier() == attacker and not CC.CarrierCanSwing)
+	then
+		return false
+	end
+	if not attacker.cooldowns:use("Swing", now, CC.SlamCooldown) then
+		return false
+	end
+	attacker:sendCooldown("Swing", now)
+	if attacker:isParrying(now) then
+		attacker.parryUntil = now
+		attacker.parryPending = false
+	end
+	match:endSkid(attacker, now, true)
+	attacker:unprotect()
+	Telemetry.swing(attacker)
+	local root = attacker.root :: BasePart
+	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+	-- Where it lands: from the lag-compensated position, the forward drift of the lift (stopped short
+	-- of a wall), then down to the floor.
+	local arena = arenaRayParams(match)
+	local from = momentumStart(match, attacker, root, now)
+	local drift = CC.SlamForward * CC.SlamLiftTime
+	local wall = workspace:Raycast(from, aim * (drift + 1.5), arena)
+	local ahead = from + aim * (if wall then math.max(0, wall.Distance - 1.5) else drift)
+	local floor = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -60, 0), arena)
+	local standing = (attacker.humanoid and attacker.humanoid.HipHeight or 2) + root.Size.Y / 2
+	local landing = if floor then Vector3.new(ahead.X, floor.Position.Y + standing, ahead.Z) else ahead
+	attacker.swingDir = aim
+	attacker.swingKind = "slam"
+	attacker.swingFrom, attacker.swingOrigin = nil, landing
+	attacker.swingResolveAt = now + CC.SlamWindup
+	attacker:knockback(now, aim * CC.SlamForward + Vector3.new(0, CC.SlamLift, 0), CC.SlamLiftTime, true)
+	-- Then the drive down: SlamDropTime before it resolves, straight down fast enough to cover the
+	-- worst-case height (start above the landing, the lift, the coast after it, plus a margin), so the
+	-- attacker reaches the floor by impact. Hitting the floor early just stops them there.
+	local resolveAt = attacker.swingResolveAt
+	local dropDelay = CC.SlamWindup - CC.SlamDropTime
+	local coast = math.max(0, dropDelay - CC.SlamLiftTime)
+	local coastRise = math.max(0, CC.SlamLift * coast - 0.5 * workspace.Gravity * coast * coast)
+	local height = math.max(0, from.Y - landing.Y) + CC.SlamLift * CC.SlamLiftTime + coastRise
+	-- A player's client gets the drop up to SlamDropLatency late, so the speed covers it in what's left.
+	local dropSpeed = (height + CC.SlamDropMargin) / math.max(0.05, CC.SlamDropTime - CC.SlamDropLatency)
+	task.delay(dropDelay, function()
+		if attacker.swingKind == "slam" and attacker.swingResolveAt == resolveAt and attacker:isValid() then
+			attacker:knockback(now + dropDelay, Vector3.new(0, -dropSpeed, 0), CC.SlamDropTime, true)
+		end
+	end)
+	fx("swing", root.Position, {
+		dir = aim,
+		model = attacker.model,
+		windup = CC.SlamWindup,
+		side = attacker.side,
+		kind = "slam",
+		landing = landing,
+		floorY = landing.Y - standing, -- where to draw the warning (a client ray could hit a character)
+		radius = CC.SlamRadius,
+	})
+	if Combat.onWindup then
+		Combat.onWindup(match, attacker, aim, now)
+	end
+	return true
+end
+
+-- Drop a wind-up in progress (a fall-rescue teleport) and tell clients, so its telegraph and any
+-- slam warning go away. A slam's lift is stopped too, so it can't carry on after a teleport.
+function Combat.cancelWindup(c: Combatant, now: number)
+	if not c:isWindingUp() then
+		return
+	end
+	if c.swingKind == "slam" then
+		c:knockback(now, Vector3.zero, 0, true)
+	end
+	c:cancelSwing()
+	local pos = c:position()
+	if pos then
+		fx("swingCancel", pos, { model = c.model })
+	end
+end
+
 function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
+	if attacker:isSlamAirborne(now) then
+		return slam(match, attacker, lookDir, now) -- out of a slide-jump: the big slam
+	end
 	-- An active parry window must not cover your own wind-up, and a swing can't ride a dash
 	-- (the dash outlasts its own invulnerability), so the telegraphed reach is the real one.
 	if not canAct(match, attacker, now)
 		or (attacker:isParrying(now) and not attacker.parryRefunded)
 		or attacker:isDashing(now)
-		or attacker:isSlideAirborne(now)
+		or attacker:isSlideAirborne(now) -- a stale jump flag the server can't confirm: no swing
 	then
 		return false
 	end
@@ -188,7 +276,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 	-- middle, end), fixed at the press: the attacker's own client moves it, so the server's view of
 	-- it still lags behind the lunge when it resolves.
 	local from, to = attacker.swingFrom, attacker.swingOrigin
-	local lunge = from ~= nil and to ~= nil -- a bash, or a hammer swing with momentum
+	local lunge = from ~= nil and to ~= nil -- a bash, or a hammer swing with momentum (a slam has only `to`)
 	local here = (attacker.root :: BasePart).Position
 	local range = if bash then CB.Range else CC.SwingRange
 	local halfAngle = if bash then CB.HalfAngle else CC.SwingHalfAngle
@@ -201,7 +289,13 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 		end
 		local current = troot.Position
 		local origin: Vector3? = nil
-		if lunge then
+		if attacker.swingKind == "slam" then
+			-- All round the landing point (checked from a little above it for walls).
+			local landing = to :: Vector3
+			if CombatRules.inSlamRadius(landing, current, CC.SlamRadius, CC.SlamHeight) then
+				origin = landing + Vector3.new(0, 1, 0)
+			end
+		elseif lunge then
 			local o = CombatRules.lungeConeOrigin(from :: Vector3, to :: Vector3, aim, current, range, halfAngle)
 			origin = if o then Vector3.new(o.X, o.Y, o.Z) else nil -- the midpoint comes back as a plain table
 		elseif CombatRules.inSwingCone(here, aim, current, range, halfAngle) then
@@ -224,7 +318,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			})
 		end
 	end
-	return targets, { attacker = attacker.id, targets = infos, lethal = not bash }
+	return targets, { attacker = attacker.id, targets = infos, lethal = not bash } -- a slam is lethal
 end
 
 -- Cancel wind-ups that can no longer land, then resolve every due one together.
@@ -289,7 +383,8 @@ local function resolveSwings(match: MatchContext, now: number)
 			-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
 			local parrier = byId[result.parrier :: string]
 			local current = (parrier.root :: BasePart).Position
-			attacker:stun(now, CC.ParryStun)
+			local isSlam = attacker.swingKind == "slam"
+			attacker:stun(now, if isSlam then CC.SlamParryStun else CC.ParryStun)
 			attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
 			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
 			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
@@ -305,7 +400,7 @@ local function resolveSwings(match: MatchContext, now: number)
 					parrier:sendCooldown("Parry", now)
 				end
 			end
-			fx("parry", current, { parrier = parrier.model, attacker = attacker.model, stun = CC.ParryStun })
+			fx("parry", current, { parrier = parrier.model, attacker = attacker.model, stun = if isSlam then CC.SlamParryStun else CC.ParryStun })
 			if Combat.onParried then
 				Combat.onParried(match, parrier, attacker, now)
 			end
@@ -313,7 +408,9 @@ local function resolveSwings(match: MatchContext, now: number)
 			if not isBash then
 				Telemetry.swingOutcome(attacker, "whiff", 0)
 			end
-			attacker.recoveryUntil = now + (if isBash then CB.WhiffRecovery else CC.WhiffRecovery)
+			attacker.recoveryUntil = now + (if isBash then CB.WhiffRecovery
+				elseif attacker.swingKind == "slam" then CC.SlamWhiffRecovery
+				else CC.WhiffRecovery)
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
 			fx("whiff", origin, { model = attacker.model })
 		elseif result.outcome == "hit" then
@@ -329,6 +426,19 @@ local function resolveSwings(match: MatchContext, now: number)
 					hitBy[info.id] = attacker
 				end
 			end
+		end
+	end
+
+	-- Slam impacts land on the ground whatever happened (unless parried): everyone sees them.
+	for i, attacker in due do
+		if attacker.swingKind == "slam" and outcomes[i].outcome ~= "parried" and attacker.swingOrigin then
+			local humanoid, root = attacker.humanoid, attacker.root
+			local standing = if humanoid and root then humanoid.HipHeight + root.Size.Y / 2 else 3
+			fx("slamImpact", attacker.swingOrigin, {
+				model = attacker.model,
+				radius = CC.SlamRadius,
+				floorY = attacker.swingOrigin.Y - standing,
+			})
 		end
 	end
 

@@ -348,6 +348,7 @@ function Match._respawnAll(self: Match, t: number)
 			continue
 		end
 		local pos, look = self:_spawnPoint(c, idx)
+		Combat.cancelWindup(c, t) -- clients drop its telegraph and any slam warning
 		self:endSkid(c, t, true)
 		self:_teleport(c, t, pos, look)
 		c:resetCombatState()
@@ -992,6 +993,7 @@ function Match.update(self: Match, dt: number)
 					self:dropBomb(t)
 				end
 				local spawnPos, look = self:_spawnPoint(c, 1)
+				Combat.cancelWindup(c, t)
 				self:_teleport(c, t, spawnPos, look)
 				c:forgetMomentum()
 			end

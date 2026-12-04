@@ -144,6 +144,30 @@ Config.Combat = {
 	-- velocity by MomentumLagComp seconds, at most MomentumLagMax studs.
 	MomentumLagComp = 0.2,
 	MomentumLagMax = 6,
+
+	-- Slam: swing while airborne in a slide-jump. A big, slow, readable hammer slam: the attacker
+	-- is lifted (SlamLift up, SlamForward along the aim, for SlamLiftTime), hangs, and comes down
+	-- SlamWindup after the press, killing everyone within SlamRadius (any direction, SlamHeight up
+	-- or down) of where it lands. Easy to parry (long wind-up and a ground warning circle); a parried
+	-- slam stuns for SlamParryStun and a miss costs SlamWhiffRecovery. SlamCooldown replaces the
+	-- swing cooldown for it. The landing point is fixed at the press, projected ahead for lag.
+	SlamWindup = 0.6,
+	SlamRadius = 10,
+	SlamHeight = 8,
+	SlamLift = 28,
+	SlamForward = 14,
+	SlamLiftTime = 0.3,
+	SlamParryStun = 0.9,
+	SlamWhiffRecovery = 1.0,
+	SlamCooldown = 2.5,
+	-- The descent: SlamDropTime before impact the attacker is driven straight down, fast enough to
+	-- reach the floor (plus SlamDropMargin studs) within SlamDropTime - SlamDropLatency, so a player
+	-- whose client gets the order late still lands by impact. SlamJumpGrace: how soon after the server
+	-- accepts a slide-jump a swing counts as airborne before the server sees the height (lag).
+	SlamDropTime = 0.25,
+	SlamDropLatency = 0.1,
+	SlamDropMargin = 3,
+	SlamJumpGrace = 0.3,
 }
 
 -- Knocked-out bodies go limp (joints become ball sockets) and are flung, then lie where they land
@@ -337,6 +361,15 @@ Config.Swing = {
 	Ready = { Shoulder = { 25, 80, 0 }, Elbow = { 30, 0, 0 }, Wrist = { 0, 0, 0 }, Waist = { 0, 0, 0 } },
 	Raised = { Shoulder = { 160, 30, 0 }, Elbow = { 45, 0, 0 }, Wrist = { -60, 0, 0 }, Waist = { -12, 0, 0 } },
 	Smash = { Shoulder = { 15, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -95, 0, 0 }, Waist = { 30, 0, 0 } },
+	-- The slam (Combat.SlamWindup): hammer raised high over the head with the back arched, held,
+	-- then driven down deeper. Times from the press; SlamStrikeTime must equal Combat.SlamWindup.
+	SlamRaiseTime = 0.25,
+	SlamHoldUntil = 0.48,
+	SlamStrikeTime = 0.6,
+	SlamImpactHold = 0.15,
+	SlamRecoverTime = 1.05,
+	SlamRaised = { Shoulder = { 175, 25, 0 }, Elbow = { 35, 0, 0 }, Wrist = { -70, 0, 0 }, Waist = { -28, 0, 0 } },
+	SlamSmash = { Shoulder = { 5, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -100, 0, 0 }, Waist = { 48, 0, 0 } },
 }
 
 -- The hammer as built on the server: welded to the right hand at this offset (hand space, to the

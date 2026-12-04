@@ -48,6 +48,12 @@ function CombatRules.lungeConeOrigin(from: Vec, to: Vec, look: Vec, targetPos: V
 	return best
 end
 
+-- A slam hits all round where it lands: within `radius` horizontally and `height` vertically.
+function CombatRules.inSlamRadius(center: Vec, target: Vec, radius: number, height: number): boolean
+	local dx, dz = target.X - center.X, target.Z - center.Z
+	return math.abs(target.Y - center.Y) <= height and dx * dx + dz * dz <= radius * radius
+end
+
 -- invulnerable: dashing, spawn-protected or dead at resolve time (the swing passes through them).
 export type SwingTarget = { parrying: boolean, distance: number, invulnerable: boolean? }
 export type SwingOutcome = "parried" | "eliminated" | "whiff"

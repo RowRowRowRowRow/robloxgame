@@ -344,6 +344,41 @@ local function screenFlash(color: Color3, transparency: number, duration: number
 	end
 end
 
+-- A slam's landing warning: a red disc on the floor that fills in over the wind-up, then goes.
+-- One per attacker, removed early if the slam is cancelled.
+local slamDiscs: { [Model]: BasePart } = {}
+local function clearSlamWarning(model: Model)
+	local disc = slamDiscs[model]
+	if disc then
+		slamDiscs[model] = nil
+		disc:Destroy()
+	end
+end
+local function slamWarning(model: Model, landing: Vector3, floorY: number, radius: number, duration: number)
+	clearSlamWarning(model)
+	local y = floorY + 0.05
+	local disc = Instance.new("Part")
+	disc.Name = "SlamWarning"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = Palette.DangerRed
+	disc.Transparency = 0.85
+	disc.Size = Vector3.new(0.1, radius * 2, radius * 2)
+	disc.CFrame = CFrame.new(landing.X, y, landing.Z) * CFrame.Angles(0, 0, math.rad(90))
+	disc.Parent = folder
+	TweenService:Create(disc, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 0.45 }):Play()
+	slamDiscs[model] = disc
+	task.delay(duration + 0.05, function()
+		if slamDiscs[model] == disc then
+			clearSlamWarning(model)
+		end
+	end)
+end
+
 local function selfParryFeel()
 	screenFlash(Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6), 0.6, 0.25)
 	CameraController.kick(Vector3.new(0, -0.5, 0.6), 0.2)
@@ -498,6 +533,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			stopState("telegraph", model)
 			CombatCues.clearMarker(model)
 			SwingAnim.stopBash(model)
+			clearSlamWarning(model)
 		end
 	end,
 	swing = function(pos, extra)
@@ -516,7 +552,19 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			end
 			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
 			local bash = typeof(extra) == "table" and extra.kind == "bash"
-			if bash then
+			local slam = typeof(extra) == "table" and extra.kind == "slam"
+			if slam then
+				-- The big overhead slam, and a warning circle where it will land (for everyone).
+				if not (mine and SwingAnim.startedRecently(model, 0.5, true)) then
+					SwingAnim.play(model, true)
+				end
+				if typeof(extra.landing) == "Vector3" then
+					local radius = if typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius
+					local windupT = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SlamWindup
+					local floorY = if typeof(extra.floorY) == "number" then extra.floorY else extra.landing.Y - 3
+					slamWarning(model, extra.landing, floorY, radius, windupT)
+				end
+			elseif bash then
 				-- The shoulder ram (our own already started on the key press, in Input), and its whoosh
 				-- for everyone, so a bash never sounds like a hammer swing.
 				if not (mine and SwingAnim.bashStartedRecently(model, 0.5)) then
@@ -524,7 +572,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				end
 				playSound("BashWhoosh", pos)
 			else
-				if mine and SwingAnim.startedRecently(model, 0.5) then
+				if mine and SwingAnim.startedRecently(model, 0.5, false) then
 					return -- already animated the moment we clicked (Input)
 				end
 				SwingAnim.play(model)
@@ -535,7 +583,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			if not mine and not friendly then
 				local aim = if typeof(dir) == "Vector3" then dir else nil
 				-- Warnings (loud charge, off-screen arrow) measured from where a lunging strike lands.
-				local landing = if aim then pos + aim * lunge else pos
+				local landing = if slam and typeof(extra.landing) == "Vector3" then extra.landing
+					elseif aim then pos + aim * lunge
+					else pos
 				telegraph(model, windup, landing, aim, not bash)
 				if aim then
 					CombatCues.attackerMarker(model, landing, aim, windup)
@@ -553,6 +603,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			stopAllStates(model)
 			stopSkidSparks(model)
 			CombatCues.clearMarker(model)
+			clearSlamWarning(model)
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
 		if typeof(extra) == "table" and not explosion and typeof(extra.by) == "string" and typeof(extra.victim) == "string" then
@@ -638,6 +689,21 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 		if typeof(parrier) == "Instance" and parrier == Players.LocalPlayer.Character then
 			selfParryFeel()
+		end
+	end,
+	-- A slam came down: shockwave on the ground, a heavy boom, and the camera shakes for anyone close.
+	slamImpact = function(pos, extra)
+		local radius = if typeof(extra) == "table" and typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius
+		local floorY = if typeof(extra) == "table" and typeof(extra.floorY) == "number" then extra.floorY else pos.Y - 3
+		local floorPos = Vector3.new(pos.X, floorY + 0.5, pos.Z)
+		ring(floorPos, Palette.WarmWhite, radius * 2.2, 0.35)
+		ring(floorPos, Palette.DangerRed, radius * 2.8, 0.5)
+		burst(floorPos, Color3.fromRGB(190, 175, 150), 3, radius * 1.6, 0.45)
+		playSound("HammerHit", pos, 0.55, 1.6)
+		playSound("KOImpact", pos, 0.7, 0.8)
+		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - pos).Magnitude <= radius * 2.5 then
+			CameraController.shake(1.4, 0.35)
 		end
 	end,
 	-- Picked up the bomb mid-window (carriers can't parry): the guard just ends.

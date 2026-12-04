@@ -63,6 +63,7 @@ export type Combatant = typeof(setmetatable(
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
 		skidStartedAt: number, -- start or last continued landing
+		skidJumpAt: number, -- when the current slide-jump was accepted
 		skidEndedAt: number, -- when the last skid ended (momentum for a swing just after it)
 		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
 		skidAir: boolean, -- waiting for a slide-jump landing
@@ -110,6 +111,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		dashUntil = 0,
 		skidUntil = 0,
 		skidStartedAt = 0,
+		skidJumpAt = 0,
 		skidEndedAt = 0,
 		dashEndPos = nil,
 		skidAir = false,
@@ -331,6 +333,7 @@ function Combatant.continueSkid(self: Combatant, now: number, isCarrier: boolean
 		return false
 	end
 	self.skidAir = true
+	self.skidJumpAt = now
 	self.skidUntil = math.max(self.skidUntil, now + cfg.MaxAirTime)
 	return true
 end
@@ -371,6 +374,20 @@ end
 function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
 	return self:updateEndedSkidAir(now)
 		or (self:isSkidding(now) and (self.skidAir or isAboveSkidGround(self)))
+end
+
+-- Airborne enough for a slam: the server sees them off the ground, or the slide-jump was accepted
+-- moments ago (Combat.SlamJumpGrace covers the lag before the jump shows on the server). Unlike
+-- isSlideAirborne, a stale jump flag on a grounded skid doesn't count.
+function Combatant.isSlamAirborne(self: Combatant, now: number): boolean
+	if self:updateEndedSkidAir(now) then
+		return true
+	end
+	if not self:isSkidding(now) then
+		return false
+	end
+	return isAboveSkidGround(self)
+		or (self.skidAir and now - self.skidJumpAt <= Config.Combat.SlamJumpGrace)
 end
 
 function Combatant.isParrySlowed(self: Combatant, now: number): boolean

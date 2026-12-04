@@ -100,8 +100,27 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	local now = os.clock()
 	if locked() or not inLivePlay() or not cooldownReady("Swing", Workspace:GetServerTimeNow())
 		or (State.amCarrier() and not Config.Combat.CarrierCanSwing)
-		or now < dashUntil or (now < parryUntil and not parryBlocked) or SkidClient.isAirborne()
+		or now < dashUntil or (now < parryUntil and not parryBlocked)
 	then
+		return Enum.ContextActionResult.Sink
+	end
+	if SkidClient.isAirborne() then
+		-- Mid slide-jump: the big slam. The server lifts us and ends the skid.
+		local dir = aimDirection()
+		if dir then
+			faceDirection(dir)
+		end
+		SwingAnim.play(player.Character, true)
+		local deadline = now + Config.Combat.SlamWindup
+		committedUntil = deadline
+		awaitingSwingCue = true
+		task.delay(SWING_CUE_TIMEOUT, function()
+			if awaitingSwingCue and committedUntil == deadline then
+				awaitingSwingCue = false
+				committedUntil = 0
+			end
+		end)
+		SwingRemote:FireServer(dir)
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.stop(true) -- a swing ends the skid first: normal wind-up speed, no lunge

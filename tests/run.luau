@@ -458,6 +458,13 @@ test("momentum: mid-skid, or just after a skid or dash ends", function()
 	eq(CombatRules.hasMomentum(false, 10, 0, 0, 0.3), false) -- standing
 end)
 
+test("slam radius: all round the landing point, limited in height", function()
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(-9, 0, 0), 10, 8), true) -- behind counts too
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(7, 0, 7), 10, 8), true)
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(8, 0, 7), 10, 8), false)
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(2, 9, 0), 10, 8), false) -- too high
+end)
+
 ----------------------------------------------------------------------------
 suite("CombatRules.resolveSwing")
 

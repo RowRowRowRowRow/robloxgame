@@ -95,6 +95,7 @@ local function toPose(def: { [string]: { number } }): Pose
 end
 
 local READY, RAISED, SMASH = toPose(S.Ready), toPose(S.Raised), toPose(S.Smash)
+local SLAM_RAISED, SLAM_SMASH = toPose(S.SlamRaised), toPose(S.SlamSmash)
 
 local function mix(a: Pose, b: Pose, k: number): Pose
 	local out: Pose = {}
@@ -125,6 +126,26 @@ function SwingAnim.poseAt(t: number): Pose?
 	return nil
 end
 
+-- The slam's pose `t` seconds after the press: raised high over the head (back arched), held,
+-- driven down deeper than a swing, a long beat on the ground, back to ready. nil once over.
+function SwingAnim.slamPoseAt(t: number): Pose?
+	if t < 0 then
+		return READY
+	elseif t < S.SlamRaiseTime then
+		return mix(READY, SLAM_RAISED, easeOutCubic(t / S.SlamRaiseTime))
+	elseif t < S.SlamHoldUntil then
+		return SLAM_RAISED
+	elseif t < S.SlamStrikeTime then
+		return mix(SLAM_RAISED, SLAM_SMASH, easeInQuad((t - S.SlamHoldUntil) / (S.SlamStrikeTime - S.SlamHoldUntil)))
+	elseif t < S.SlamStrikeTime + S.SlamImpactHold then
+		return SLAM_SMASH
+	elseif t < S.SlamRecoverTime then
+		local from = S.SlamStrikeTime + S.SlamImpactHold
+		return mix(SLAM_SMASH, READY, easeInOutCubic((t - from) / (S.SlamRecoverTime - from)))
+	end
+	return nil
+end
+
 ----------------------------------------------------------------------------
 -- Hammer holders
 
@@ -135,6 +156,7 @@ type Holder = {
 	grip: Attachment?,
 	trail: Trail?,
 	swingStartedAt: number?, -- os.clock() of the current swing
+	slam: boolean, -- the current swing is a slam (its own, longer timeline)
 }
 
 local holders: { [Model]: Holder } = {}
@@ -192,6 +214,7 @@ local function findHolder(model: Model): Holder?
 		grip = nil,
 		trail = ensureTrail(model),
 		swingStartedAt = nil,
+		slam = false,
 	}
 	-- Left hand on the handle: a local IKControl (each client poses every character itself).
 	local hammer = model:FindFirstChild("Hammer")
@@ -232,8 +255,8 @@ local function dropHolder(model: Model, holder: Holder)
 	holders[model] = nil
 end
 
--- Start (or restart) a swing on `model`.
-function SwingAnim.play(model: Model?)
+-- Start (or restart) a swing on `model`; `slam` plays the big overhead slam instead.
+function SwingAnim.play(model: Model?, slam: boolean?)
 	if not model or not model.Parent then
 		return
 	end
@@ -246,14 +269,16 @@ function SwingAnim.play(model: Model?)
 		holders[model] = holder
 	end
 	holder.swingStartedAt = os.clock()
+	holder.slam = slam == true
 end
 
--- True if `model` started a swing within the last `window` seconds (used to skip the server's echo
--- of a swing the local player already animated on input).
-function SwingAnim.startedRecently(model: Model, window: number): boolean
+-- True if `model` started a swing of the same kind (`slam` or not) within the last `window` seconds
+-- (used to skip the server's echo of a swing the local player already animated on input; a
+-- predicted slam the server turned into a normal swing, or the reverse, still gets replayed).
+function SwingAnim.startedRecently(model: Model, window: number, slam: boolean?): boolean
 	local holder = holders[model]
 	local at = holder and holder.swingStartedAt
-	return at ~= nil and os.clock() - at < window
+	return at ~= nil and os.clock() - at < window and holder.slam == (slam == true)
 end
 
 local function stepHolders(dt: number)
@@ -284,7 +309,7 @@ local function stepHolders(dt: number)
 		local pose: Pose = READY
 		local swingT = if holder.swingStartedAt then now - holder.swingStartedAt else nil
 		if swingT then
-			local p = SwingAnim.poseAt(swingT)
+			local p = if holder.slam then SwingAnim.slamPoseAt(swingT) else SwingAnim.poseAt(swingT)
 			if p then
 				pose = p
 			else
@@ -292,7 +317,9 @@ local function stepHolders(dt: number)
 			end
 		end
 		if holder.trail then
-			holder.trail.Enabled = swingT ~= nil and swingT >= S.WindupTime and swingT < S.StrikeTime + 0.04
+			local strikeFrom = if holder.slam then S.SlamHoldUntil else S.WindupTime
+			local strikeTo = if holder.slam then S.SlamStrikeTime else S.StrikeTime
+			holder.trail.Enabled = swingT ~= nil and swingT >= strikeFrom and swingT < strikeTo + 0.04
 		end
 
 		local w = holder.weight

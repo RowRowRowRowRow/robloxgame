@@ -664,6 +664,7 @@ function Practice.update(self: Practice, _dt: number)
 				if self.carrierC == c then
 					self:dropBomb(t)
 				end
+				Combat.cancelWindup(c, t)
 				place(c, t, self.room.spawn, self.room.goal.center)
 				c:forgetMomentum()
 			end
