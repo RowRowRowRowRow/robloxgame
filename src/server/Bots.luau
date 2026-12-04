@@ -322,7 +322,9 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 		return
 	end
 	local bash = attacker.swingKind == "bash"
-	local reach = (if bash then Config.Bash.Range else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
+	-- A bash reaches its lunge plus its cone.
+	local lungeReach = Config.Bash.LungeSpeed * Config.Bash.LungeDuration
+	local reach = (if bash then Config.Bash.Range + lungeReach else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
 	local halfAngle = if bash then Config.Bash.HalfAngle else Config.Combat.SwingHalfAngle
 	for _, c in match:combatants() do
 		local brain = brains[c]

@@ -13,7 +13,7 @@
 -- on the server.
 --
 -- Carry pose: the bomb carrier (server tag "BombCarrier") hugs the bomb in both arms instead; the
--- hammer is hidden then.
+-- hammer is hidden then. Bomb Bash adds a shoulder ram on the waist over the carry pose.
 --
 -- Joints may be classic Motor6Ds or the newer AnimationConstraints (avatar joint upgrade); both
 -- expose a writable `Transform`. The Animator writes Transform each frame before physics, so poses
@@ -321,9 +321,52 @@ end
 -- arms, back for the waist); yaw: about its Y (turns a forward-pointing arm across the body).
 -- `hold`: replace the Animator's pose instead of adding to it, so the arms stay locked on the bomb
 -- while walking, jumping or skidding.
-type Posed = { joint: Joint, pitch: number, yaw: number, hold: boolean }
+type Posed = { joint: Joint, pitch: number, yaw: number, hold: boolean, waist: boolean }
 type Carry = { weight: number, joints: { Posed } }
 local carrying: { [Model]: Carry } = {}
+
+-- Bomb Bash rams in progress: os.clock() each started.
+local bashStartedAt: { [Model]: number } = {}
+
+-- The shoulder ram's extra waist (pitch, yaw) in radians `t` seconds after the press; nil once over.
+-- Load (twist away, rock back) -> ram (shoulder in, drive forward, accelerating) -> hold -> recover.
+function SwingAnim.bashOffsetAt(t: number): (number?, number?)
+	local loadT, ramT = C.BashLoadTime, C.BashRamTime
+	local holdEnd = ramT + C.BashHold
+	if t < 0 then
+		return 0, 0
+	elseif t < loadT then
+		local k = easeOutCubic(t / loadT)
+		return C.BashLoadPitch * k, C.BashLoadYaw * k
+	elseif t < ramT then
+		local k = easeInQuad((t - loadT) / (ramT - loadT))
+		return C.BashLoadPitch + (C.BashRamPitch - C.BashLoadPitch) * k, C.BashLoadYaw + (C.BashRamYaw - C.BashLoadYaw) * k
+	elseif t < holdEnd then
+		return C.BashRamPitch, C.BashRamYaw
+	elseif t < C.BashRecoverTime then
+		local k = 1 - easeInOutCubic((t - holdEnd) / (C.BashRecoverTime - holdEnd))
+		return C.BashRamPitch * k, C.BashRamYaw * k
+	end
+	return nil, nil
+end
+
+-- Start a Bomb Bash shoulder ram on `model` (a carrier; ignored otherwise).
+function SwingAnim.playBash(model: Model?)
+	if model and model.Parent then
+		bashStartedAt[model] = os.clock()
+	end
+end
+
+-- Stop a ram (the server cancelled the bash: stunned, dropped the bomb, ...).
+function SwingAnim.stopBash(model: Model)
+	bashStartedAt[model] = nil
+end
+
+-- True if `model` started a ram within the last `window` seconds (skips the echo of our own).
+function SwingAnim.bashStartedRecently(model: Model, window: number): boolean
+	local at = bashStartedAt[model]
+	return at ~= nil and os.clock() - at < window
+end
 
 local function findCarryRig(model: Model): Carry?
 	local joints: { Posed } = {}
@@ -332,7 +375,7 @@ local function findCarryRig(model: Model): Carry?
 		local j = part and part:FindFirstChild(jointName)
 		if j and isJoint(j) then
 			-- Own Joint records: the hammer stance's base/written bookkeeping stays separate.
-			table.insert(joints, { joint = joint(j), pitch = pitch, yaw = yaw, hold = hold })
+			table.insert(joints, { joint = joint(j), pitch = pitch, yaw = yaw, hold = hold, waist = jointName == "Waist" })
 		end
 	end
 	add("RightUpperArm", "RightShoulder", C.ShoulderAngle, C.ArmsIn, true)
@@ -360,6 +403,7 @@ local function stepCarry(dt: number)
 	for model, entry in carrying do
 		if not model.Parent or not entry.joints[1].joint.instance.Parent then
 			carrying[model] = nil
+			bashStartedAt[model] = nil
 			continue
 		end
 		local target = if model:HasTag("BombCarrier") then 1 else 0
@@ -375,6 +419,17 @@ local function stepCarry(dt: number)
 			continue
 		end
 		local k = easeInOutCubic(entry.weight)
+		-- Shoulder ram on top of the waist lean while a bash plays.
+		local bashPitch, bashYaw = 0, 0
+		local started = bashStartedAt[model]
+		if started then
+			local bp, by = SwingAnim.bashOffsetAt(os.clock() - started)
+			if bp and by then
+				bashPitch, bashYaw = bp, by
+			else
+				bashStartedAt[model] = nil
+			end
+		end
 		for _, p in entry.joints do
 			if p.hold then
 				local held = CFrame.Angles(0, p.yaw, 0) * CFrame.Angles(p.pitch, 0, 0)
@@ -382,7 +437,9 @@ local function stepCarry(dt: number)
 					return base:Lerp(held, k)
 				end)
 			else
-				local rotation = CFrame.Angles(0, p.yaw * k, 0) * CFrame.Angles(p.pitch * k, 0, 0)
+				local extraPitch = if p.waist then bashPitch else 0
+				local extraYaw = if p.waist then bashYaw else 0
+				local rotation = CFrame.Angles(0, p.yaw * k + extraYaw, 0) * CFrame.Angles(p.pitch * k + extraPitch, 0, 0)
 				poseWith(p.joint, function(base)
 					return rotation * base
 				end)

@@ -67,6 +67,22 @@ local function canAct(match: MatchContext, c: Combatant, now: number): boolean
 		and not c:isParryLocked(now)
 end
 
+-- Raycast params hitting only the arena's solid parts (direct children; character rigs are
+-- separate models): walls block swings and stop a bash lunge.
+local function arenaRayParams(match: MatchContext): RaycastParams
+	local solids: { Instance } = {}
+	for _, child in match:arenaModel():GetChildren() do
+		if child:IsA("BasePart") and child.CanCollide then
+			table.insert(solids, child)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = solids
+	params.RespectCanCollide = true
+	return params
+end
+
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
 function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
 	-- An active parry window must not cover your own wind-up, and a swing can't ride a dash
@@ -100,6 +116,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	attacker.swingDir = aim
 	attacker.swingKind = "hammer"
+	attacker.swingFrom, attacker.swingOrigin = nil, nil
 	attacker.swingResolveAt = now + CC.SwingWindup
 	-- The telegraph: everyone sees the wind-up start, so a defender can answer it.
 	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup, side = attacker.side })
@@ -113,9 +130,13 @@ end
 -- the press, targets at their current server positions). No rewind: the locked aim already absorbs
 -- attacker lag, and rewinding would let a swing land on a defender who already walked out of the cone.
 local function gather(match: MatchContext, attacker: Combatant, now: number, arenaRay: RaycastParams): ({ Combatant }, CombatRules.SimSwing)
-	local origin = (attacker.root :: BasePart).Position
 	local aim = attacker.swingDir
 	local bash = attacker.swingKind == "bash"
+	-- A bash checks along its lunge (start, middle, end), fixed at the press: the carrier's own client
+	-- moves it, so the server's view of the carrier still lags behind the lunge when it resolves.
+	local from, to = attacker.swingFrom, attacker.swingOrigin
+	local lunge = bash and from ~= nil and to ~= nil
+	local here = (attacker.root :: BasePart).Position
 	local range = if bash then CB.Range else CC.SwingRange
 	local halfAngle = if bash then CB.HalfAngle else CC.SwingHalfAngle
 	local targets: { Combatant } = {}
@@ -126,7 +147,14 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			continue
 		end
 		local current = troot.Position
-		if CombatRules.inSwingCone(origin, aim, current, range, halfAngle) then
+		local origin: Vector3? = nil
+		if lunge then
+			local o = CombatRules.lungeConeOrigin(from :: Vector3, to :: Vector3, aim, current, range, halfAngle)
+			origin = if o then Vector3.new(o.X, o.Y, o.Z) else nil -- the midpoint comes back as a plain table
+		elseif CombatRules.inSwingCone(here, aim, current, range, halfAngle) then
+			origin = here
+		end
+		if origin then
 			if workspace:Raycast(origin, current - origin, arenaRay) then
 				continue
 			end
@@ -181,17 +209,7 @@ local function resolveSwings(match: MatchContext, now: number)
 	local byId: { [string]: Combatant } = {}
 	for _, attacker in due do
 		if not arenaRay then
-			-- Arena solids are direct children. Character rigs are separate models.
-			local solids: { Instance } = {}
-			for _, child in match:arenaModel():GetChildren() do
-				if child:IsA("BasePart") and child.CanCollide then
-					table.insert(solids, child)
-				end
-			end
-			arenaRay = RaycastParams.new()
-			arenaRay.FilterType = Enum.RaycastFilterType.Include
-			arenaRay.FilterDescendantsInstances = solids
-			arenaRay.RespectCanCollide = true
+			arenaRay = arenaRayParams(match)
 		end
 		local targets, swing = gather(match, attacker, now, arenaRay)
 		table.insert(swings, swing)
@@ -356,6 +374,15 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 	c.swingDir = aim
 	c.swingKind = "bash"
 	c.swingResolveAt = now + CB.Windup
+	-- The shoulder-first lunge, stopped short of a wall; the bash resolves from where it ends.
+	local reach = CB.LungeSpeed * CB.LungeDuration
+	local wall = workspace:Raycast(root.Position, aim * (reach + 1.5), arenaRayParams(match))
+	local lunge = if wall then math.max(0, wall.Distance - 1.5) else reach
+	c.swingFrom = root.Position
+	c.swingOrigin = root.Position + aim * lunge
+	if lunge > 0.05 then
+		c:knockback(now, aim * CB.LungeSpeed, lunge / CB.LungeSpeed) -- shortened at a wall
+	end
 	fx("swing", root.Position, { dir = aim, model = c.model, windup = CB.Windup, side = c.side, kind = "bash" })
 	if Combat.onWindup then
 		Combat.onWindup(match, c, aim, now)

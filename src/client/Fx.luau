@@ -457,6 +457,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopState("telegraph", model)
 			CombatCues.clearMarker(model)
+			SwingAnim.stopBash(model)
 		end
 	end,
 	swing = function(pos, extra)
@@ -474,7 +475,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			end
 			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
 			local bash = typeof(extra) == "table" and extra.kind == "bash"
-			if not bash then
+			if bash then
+				-- The shoulder ram (our own already started on the key press, in Input).
+				if not (mine and SwingAnim.bashStartedRecently(model, 0.5)) then
+					SwingAnim.playBash(model)
+				end
+			else
 				if mine and SwingAnim.startedRecently(model, 0.5) then
 					return -- already animated the moment we clicked (Input)
 				end

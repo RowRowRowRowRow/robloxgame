@@ -192,6 +192,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 			faceDirection(dir)
 		end
 		committedUntil = os.clock() + Config.Bash.Windup
+		SwingAnim.playBash(player.Character) -- the shoulder ram starts now; the server sends the lunge
 		DashRemote:FireServer(dir)
 		return Enum.ContextActionResult.Sink
 	end

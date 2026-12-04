@@ -399,6 +399,20 @@ test("rate limiter allows bursts up to the limit then refills", function()
 	eq(rl:allow("k", 4, 0.3), true) -- 0.3s * 4/s = 1.2 tokens
 end)
 
+test("lunge cone: a target right in front at the press is still hit", function()
+	-- Lunge 4 studs along -X from the origin; range 6, 65 degrees.
+	local o = CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-2, 0, 0), 6, math.rad(65))
+	eq(o ~= nil, true)
+	near((o :: any).X, 0) -- found from the start (the end and middle have it behind or on top)
+end)
+
+test("lunge cone: reach extends to the end point plus range, not beyond", function()
+	local half = math.rad(65)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-9.5, 0, 0), 6, half) ~= nil, true)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-10.5, 0, 0), 6, half), nil)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(3, 0, 0), 6, half), nil) -- behind
+end)
+
 ----------------------------------------------------------------------------
 suite("CombatRules.resolveSwing")
 

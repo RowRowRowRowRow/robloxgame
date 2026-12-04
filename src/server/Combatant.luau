@@ -57,6 +57,8 @@ export type Combatant = typeof(setmetatable(
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
 		swingDir: Vector3, -- aim locked at the swing press
 		swingKind: string, -- "hammer" (lethal swing) or "bash" (the carrier's Bomb Bash)
+		swingFrom: Vector3?, -- a bash's lunge, start and end (set at the press): it resolves along it
+		swingOrigin: Vector3?,
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
@@ -98,6 +100,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		swingResolveAt = 0,
 		swingDir = Vector3.new(0, 0, -1),
 		swingKind = "hammer",
+		swingFrom = nil,
+		swingOrigin = nil,
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
 		dashUntil = 0,

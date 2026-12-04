@@ -28,6 +28,26 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 	return cosAngle >= math.cos(halfAngle)
 end
 
+-- A strike that moves the attacker (Bomb Bash's lunge from `from` to `to`): is `targetPos` in the
+-- cone checked from the start, middle or end of the lunge? Checking only the end would miss a
+-- defender standing right in front at the press (behind the end point). Returns the origin it was
+-- found from (the nearest one), or nil.
+function CombatRules.lungeConeOrigin(from: Vec, to: Vec, look: Vec, targetPos: Vec, range: number, halfAngle: number): Vec?
+	local mid = { X = (from.X + to.X) / 2, Y = (from.Y + to.Y) / 2, Z = (from.Z + to.Z) / 2 }
+	local best: Vec? = nil
+	local bestDist = math.huge
+	for _, origin in { from, mid, to } do
+		if CombatRules.inSwingCone(origin, look, targetPos, range, halfAngle) then
+			local dx, dz = targetPos.X - origin.X, targetPos.Z - origin.Z
+			local d = dx * dx + dz * dz
+			if d < bestDist then
+				best, bestDist = origin, d
+			end
+		end
+	end
+	return best
+end
+
 -- invulnerable: dashing, spawn-protected or dead at resolve time (the swing passes through them).
 export type SwingTarget = { parrying: boolean, distance: number, invulnerable: boolean? }
 export type SwingOutcome = "parried" | "eliminated" | "whiff"

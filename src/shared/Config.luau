@@ -62,7 +62,11 @@ Config.Bomb = {
 -- any parried attacker) and a miss leaves a short recovery.
 Config.Bash = {
 	Windup = 0.2, -- press -> resolve; shorter than the hammer's so it works as a panic button
-	Range = 7,
+	-- The carrier lunges forward through the wind-up, shoulder first (~4 studs), so the cone checks
+	-- from where the ram lands: about Range + 4 studs of reach from the press.
+	LungeSpeed = 24, -- studs/s along the aim (under AntiCheat.CarrierMaxSpeed)
+	LungeDuration = 0.16,
+	Range = 6,
 	HalfAngle = math.rad(65), -- wider than the hammer's cone: a shove, not a precise strike
 	Cooldown = 4, -- seconds from the press
 	Knockback = 55, -- studs/s, horizontal, away from the carrier (~14 studs over KnockbackDuration)
@@ -288,6 +292,16 @@ Config.CarryPose = {
 	ElbowAngle = math.rad(10), -- forearms bent a little up under it
 	WaistLean = math.rad(8), -- upper body leans back against the weight
 	BlendTime = 0.2, -- seconds to raise or lower the arms
+	-- Bomb Bash shoulder ram (client-only, on the waist, over the carry pose): load (twist away and
+	-- rock back), ram (twist the shoulder in and drive forward), hold, recover. Seconds from the press.
+	BashLoadTime = 0.07,
+	BashRamTime = 0.2, -- lands with the server's Bash.Windup
+	BashHold = 0.12,
+	BashRecoverTime = 0.5,
+	BashLoadPitch = math.rad(12), -- positive rocks back
+	BashLoadYaw = math.rad(30),
+	BashRamPitch = math.rad(-32), -- negative drives forward
+	BashRamYaw = math.rad(-50), -- the lead shoulder turns into the hit
 }
 
 -- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
