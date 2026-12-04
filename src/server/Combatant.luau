@@ -67,6 +67,7 @@ export type Combatant = typeof(setmetatable(
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
+		knockedOut: boolean, -- since kill(); cleared when a new body is attached
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -110,6 +111,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		skidAir = false,
 		endedSkidAirUntil = 0,
 		spawnProtectUntil = 0,
+		knockedOut = false,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -175,6 +177,7 @@ end
 -- Bind (or re-bind after respawn) the physical character.
 function Combatant.attach(self: Combatant, model: Model)
 	self.model = model
+	self.knockedOut = false
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
@@ -270,9 +273,12 @@ function Combatant.detachVisuals(self: Combatant)
 	end
 end
 
+-- Alive and in play. `knockedOut` matters: Roblox's default Health script keeps regenerating a dead
+-- humanoid, so about a second after a K.O. its Health is above 0 again (the goal reset then took a
+-- knocked-out player for alive and teleported the body instead of respawning them).
 function Combatant.isValid(self: Combatant): boolean
 	local root, humanoid = self.root, self.humanoid
-	return root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
+	return not self.knockedOut and root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
 end
 
 function Combatant.position(self: Combatant): Vector3?
@@ -445,6 +451,12 @@ end
 function Combatant.kill(self: Combatant, fling: Vector3?)
 	local humanoid = self.humanoid
 	if humanoid and humanoid.Health > 0 then
+		self.knockedOut = true
+		-- Stop the default Health script reviving the body's Health (see isValid).
+		local regen = self.model and self.model:FindFirstChild("Health")
+		if regen and regen:IsA("Script") then
+			regen:Destroy()
+		end
 		humanoid.BreakJointsOnDeath = false
 		humanoid.Health = 0
 		if fling then
