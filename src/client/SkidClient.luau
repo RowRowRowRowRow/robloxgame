@@ -126,11 +126,13 @@ function SkidClient.stop(notifyServer: boolean)
 		stateConn = nil
 	end
 	local root = rootPart
+	local alive = humanoidRef ~= nil and humanoidRef.Health > 0
 	if lv then
 		lv:Destroy()
 		lv = nil
 	end
-	if root and root.Parent then
+	-- Not on death: the server's K.O. ragdoll flings the body, and a write here would fight it.
+	if root and root.Parent and alive then
 		local v = root.AssemblyLinearVelocity
 		root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, v.Y, dir.Z * speed)
 	end

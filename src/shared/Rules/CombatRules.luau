@@ -152,18 +152,26 @@ function CombatRules.knockbackVector(source: Vec, target: Vec, horizontal: numbe
 end
 
 -- The velocity a body is flung with when it's knocked out (cosmetic ragdoll). A hammer hit throws
--- it away from the attacker; an explosion (no source, or the body at the blast centre) throws it
--- mostly up. cfg: Config.Ragdoll.
+-- it away from the attacker; an explosion throws it up and out. With no usable direction (no
+-- source, or the body at the source, as for the carrier the bomb goes off on) the horizontal part
+-- goes along `angle` (radians in the XZ plane; the caller passes a random one), default +X.
+-- cfg: Config.Ragdoll.
 function CombatRules.deathFling(
 	victim: Vec,
 	source: Vec?,
 	cause: string,
-	cfg: { HitFling: number, HitLift: number, ExplosionFling: number, ExplosionLift: number }
+	cfg: { HitFling: number, HitLift: number, ExplosionFling: number, ExplosionLift: number },
+	angle: number?
 ): (number, number, number)
-	if cause == "explosion" then
-		return CombatRules.knockbackVector(source or victim, victim, cfg.ExplosionFling, cfg.ExplosionLift)
+	local horizontal = if cause == "explosion" then cfg.ExplosionFling else cfg.HitFling
+	local up = if cause == "explosion" then cfg.ExplosionLift else cfg.HitLift
+	local dx = if source then victim.X - source.X else 0
+	local dz = if source then victim.Z - source.Z else 0
+	if dx * dx + dz * dz < 1e-6 then
+		local a = angle or 0
+		return math.cos(a) * horizontal, up, math.sin(a) * horizontal
 	end
-	return CombatRules.knockbackVector(source or victim, victim, cfg.HitFling, cfg.HitLift)
+	return CombatRules.knockbackVector(source :: Vec, victim, horizontal, up)
 end
 
 ----------------------------------------------------------------------------

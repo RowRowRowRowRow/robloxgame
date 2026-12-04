@@ -965,6 +965,17 @@ test("no source still gives a finite fling", function()
 	near(y, 20)
 end)
 
+test("the carrier's own explosion throws it out along the given angle", function()
+	local x, y, z = CombatRules.deathFling(v(3, 0, 3), nil, "explosion", RAGDOLL, math.pi / 2)
+	near(x, 0)
+	near(y, 60)
+	near(z, 10)
+	-- Source at the body (the blast centre is the carrier): same as no source.
+	local x2, _, z2 = CombatRules.deathFling(v(3, 0, 3), v(3, 0, 3), "explosion", RAGDOLL, math.pi)
+	near(x2, -10)
+	near(z2, 0)
+end)
+
 ----------------------------------------------------------------------------
 suite("SoundRules.pickOffset")
 

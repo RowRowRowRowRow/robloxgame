@@ -462,18 +462,43 @@ function Combatant.ragdoll(self: Combatant, fling: Vector3)
 		return
 	end
 	local R = Config.Ragdoll
+	-- Forced velocities (knockback, a bot's skid driver) would fight the fling; drop them.
+	local root = self.root
+	if root then
+		for _, name in { "KnockbackVelocity", "SkidVelocity" } do
+			local lv = root:FindFirstChild(name)
+			if lv then
+				lv:Destroy()
+			end
+		end
+	end
 	local function isRoot(part: Instance?): boolean
 		return part ~= nil and part.Name == "HumanoidRootPart"
 	end
+	-- The root joint (R15 "Root", R6 "RootJoint", found by the parts it connects) becomes a rigid
+	-- weld: the AnimationConstraint is too weak to hold a flung body, so the non-colliding root came
+	-- apart from it, sank through the floor and dragged the torso in after it.
+	local function weldRoot(joint: Instance, other: Instance?)
+		if root and other and other:IsA("BasePart") then
+			(joint :: any).Enabled = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "RagdollRootWeld"
+			weld.Part0 = root
+			weld.Part1 = other
+			weld.Parent = root
+			root.Massless = true
+		end
+	end
 	for _, joint in model:GetDescendants() do
-		-- The root joint (R15 "Root", R6 "RootJoint") stays: found by the parts it connects.
 		if joint:IsA("Motor6D") and (isRoot(joint.Part0) or isRoot(joint.Part1)) then
+			weldRoot(joint, if isRoot(joint.Part0) then joint.Part1 else joint.Part0)
 			continue
 		end
 		if joint:IsA("AnimationConstraint") then
 			local c = joint :: any
 			local a0, a1 = c.Attachment0, c.Attachment1
 			if (a0 and isRoot(a0.Parent)) or (a1 and isRoot(a1.Parent)) then
+				weldRoot(joint, if a0 and isRoot(a0.Parent) then (a1 and a1.Parent) else (a0 and a0.Parent))
 				continue
 			end
 		end

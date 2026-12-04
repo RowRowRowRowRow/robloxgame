@@ -719,12 +719,14 @@ function Match._explode(self: Match, carrierId: string, t: number)
 	for _, c in self.roster do
 		local pos = c:position()
 		if pos and (pos - center).Magnitude <= Config.Bomb.ExplosionRadius then
-			local x, y, z = CombatRules.knockbackVector(center, pos, Config.Bomb.ExplosionKnockback * 0.6, 45)
-			if c == carrier then
-				x, y, z = 0, 60, 0
-			end
 			self:endSkid(c, t, true) -- the blast takes over their movement
-			c:knockback(t, Vector3.new(x, y, z), Config.Combat.KnockbackDuration)
+			-- The carrier is knocked out below and its body flung by the K.O. ragdoll. A knockback here
+			-- (forced velocity on the root) fought the ragdoll: it tore the root from the body, which
+			-- then fell through the floor.
+			if c ~= carrier and c:isValid() then -- a body already knocked out is the ragdoll's
+				local x, y, z = CombatRules.knockbackVector(center, pos, Config.Bomb.ExplosionKnockback * 0.6, 45)
+				c:knockback(t, Vector3.new(x, y, z), Config.Combat.KnockbackDuration)
+			end
 		end
 	end
 	if carrier then
@@ -771,7 +773,7 @@ function Match.eliminate(
 	self:endSkid(c, t, true)
 	c:resetCombatState()
 	local source = if by then by:position() else nil
-	local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll)
+	local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll, math.random() * 2 * math.pi)
 	c:kill(Vector3.new(fx, fy, fz))
 	if c.player then
 		local text = if cause == "explosion"
