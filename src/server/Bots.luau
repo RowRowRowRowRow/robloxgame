@@ -344,7 +344,19 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 end
 
 -- Answer one wind-up: parry (ParryChance), else dash sideways out of the cone (DodgeChance), else nothing.
+-- A carrier can do neither (by default): it bashes the attacker instead, which lands first and cancels
+-- the swing if the attacker is in reach.
 local function react(match: any, c: Combatant, attacker: Combatant, t: number)
+	if match:carrier() == c then
+		local pos, apos = c:position(), attacker:position()
+		if pos and apos and rng:NextNumber() < Config.Bots.ParryChance and Combat.bash(match, c, apos - pos, t) then
+			return
+		end
+		-- Bash not available: a carrier may still parry if the switches allow it (Combat.parry
+		-- checks); it can't dash.
+		Combat.parry(match, c, t)
+		return
+	end
 	-- A parry roll that fails on cooldown falls through to the dodge roll.
 	if rng:NextNumber() < Config.Bots.ParryChance and Combat.parry(match, c, t) then
 		return

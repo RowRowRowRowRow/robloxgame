@@ -311,6 +311,7 @@ function Practice._updateBomb(self: Practice, t: number)
 	end
 	if best then
 		self.bombState = "Carried"
+		Combat.onPickup(best, t)
 		self:_attachBomb(best)
 		self:_setCarrier(best)
 		FxRemote:FireAllClients("pickup", bombPos, best.color)

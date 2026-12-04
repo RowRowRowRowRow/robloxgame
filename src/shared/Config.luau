@@ -61,14 +61,16 @@ Config.Bomb = {
 -- It goes through the swing pipeline: a parry blocks it (the carrier is stunned and bounced, like
 -- any parried attacker) and a miss leaves a short recovery.
 Config.Bash = {
-	Windup = 0.2, -- press -> resolve; shorter than the hammer's so it works as a panic button
+	-- press -> resolve. Well under the hammer's 0.35 s: a bash started up to ~0.2 s after a hunter's
+	-- swing still lands first, and its stun cancels the swing.
+	Windup = 0.15,
 	-- The carrier lunges forward through the wind-up, shoulder first (~4 studs), so the cone checks
 	-- from where the ram lands: about Range + 4 studs of reach from the press.
-	LungeSpeed = 24, -- studs/s along the aim (under AntiCheat.CarrierMaxSpeed)
-	LungeDuration = 0.16,
+	LungeSpeed = 28, -- studs/s along the aim (under AntiCheat.CarrierMaxSpeed)
+	LungeDuration = 0.14,
 	Range = 6,
 	HalfAngle = math.rad(65), -- wider than the hammer's cone: a shove, not a precise strike
-	Cooldown = 4, -- seconds from the press
+	Cooldown = 2.5, -- seconds from the press; short enough to answer a second chaser
 	Knockback = 55, -- studs/s, horizontal, away from the carrier (~14 studs over KnockbackDuration)
 	Lift = 14, -- studs/s up
 	KnockbackDuration = 0.25,
@@ -119,6 +121,11 @@ Config.Combat = {
 	DashInvulnerability = 0.12, -- seconds from the dash start that swings pass through you (shorter than DashDuration: a dodge needs direction or timing). No swing may start until the dash ends
 	CarrierCanDash = false,
 	CarrierCanSwing = false,
+	-- Playtest switches. ParryEnabled = false removes parry for everyone. CarrierCanParry = false
+	-- leaves the carrier Bomb Bash as its only answer (2026-12-03 choice: hunters parry, the carrier
+	-- bashes). A window already open when you pick up the bomb stops blocking, without a miss penalty.
+	ParryEnabled = true,
+	CarrierCanParry = false,
 
 	KnockbackDuration = 0.2,
 }
@@ -294,8 +301,8 @@ Config.CarryPose = {
 	BlendTime = 0.2, -- seconds to raise or lower the arms
 	-- Bomb Bash shoulder ram (client-only, on the waist, over the carry pose): load (twist away and
 	-- rock back), ram (twist the shoulder in and drive forward), hold, recover. Seconds from the press.
-	BashLoadTime = 0.07,
-	BashRamTime = 0.2, -- lands with the server's Bash.Windup
+	BashLoadTime = 0.05,
+	BashRamTime = 0.15, -- lands with the server's Bash.Windup
 	BashHold = 0.12,
 	BashRecoverTime = 0.5,
 	BashLoadPitch = math.rad(12), -- positive rocks back

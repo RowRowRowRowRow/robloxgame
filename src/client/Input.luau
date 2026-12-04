@@ -130,6 +130,9 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if locked() or SkidClient.isAirborne() then
 		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump: land first
 	end
+	if not Config.Combat.ParryEnabled or (State.amCarrier() and not Config.Combat.CarrierCanParry) then
+		return Enum.ContextActionResult.Sink -- switched off (the carrier bashes instead)
+	end
 	local ready = cooldownReady("Parry", Workspace:GetServerTimeNow())
 	if SkidClient.isSkidding() then
 		-- A parry now breaks the skid, but only if it looks usable; otherwise keep sliding.
@@ -232,7 +235,7 @@ function Input.start()
 				local window = if typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
 				parryUntil = os.clock() + window
 				parryBlocked = false
-			elseif kind == "parryMiss" then
+			elseif kind == "parryMiss" or kind == "parryCancel" then
 				parryUntil = 0
 			elseif kind == "swing" then
 				awaitingSwingCue = false

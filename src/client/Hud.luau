@@ -448,6 +448,11 @@ function Hud.start()
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 				continue
 			end
+			if action == "Parry" and (not Config.Combat.ParryEnabled or (carrying and not Config.Combat.CarrierCanParry)) then
+				l.Text = if Config.Combat.ParryEnabled then "PARRY  CARRYING" else "PARRY  OFF"
+				l.TextColor3 = Color3.fromRGB(160, 160, 160)
+				continue
+			end
 			if recoverLeft > 0.05 then
 				l.Text = ("%s  RECOVERING %.1f"):format(string.upper(shown), recoverLeft)
 				l.TextColor3 = Palette.DangerRed

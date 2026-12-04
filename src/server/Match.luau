@@ -1056,6 +1056,7 @@ function Match.update(self: Match, dt: number)
 			end
 			if best then
 				self.bomb:pickUp(best.id, t)
+				Combat.onPickup(best, t)
 				Telemetry.holdStart(best, t)
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, best.color)

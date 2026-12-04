@@ -568,6 +568,13 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			selfParryFeel()
 		end
 	end,
+	-- Picked up the bomb mid-window (carriers can't parry): the guard just ends.
+	parryCancel = function(_, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopTint("guard", model)
+		end
+	end,
 	parryMiss = function(pos, extra)
 		burst(pos, Color3.new(1, 1, 1), 2, 6, 0.4)
 		playSound("HammerHit", pos, 0.5, 0.3)

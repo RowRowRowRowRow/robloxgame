@@ -21,7 +21,7 @@ local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -65,6 +65,11 @@ end
 local function canAct(match: MatchContext, c: Combatant, now: number): boolean
 	return match:isLive() and c:isValid() and not c:isStunned(now) and not c:isWindingUp() and not c:isRecovering(now)
 		and not c:isParryLocked(now)
+end
+
+-- Parry allowed at all for `c` right now (Config switches).
+local function parryAllowed(match: MatchContext, c: Combatant): boolean
+	return CC.ParryEnabled and (CC.CarrierCanParry or match:carrier() ~= c)
 end
 
 -- Raycast params hitting only the arena's solid parts (direct children; character rigs are
@@ -164,7 +169,8 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			table.insert(targets, target)
 			table.insert(infos, {
 				id = target.id,
-				parrying = target:isParrying(now),
+				-- A window opened before picking up the bomb stops blocking once you carry it.
+				parrying = target:isParrying(now) and parryAllowed(match, target),
 				distance = (current - origin).Magnitude,
 				invulnerable = target:isInvulnerable(now),
 			})
@@ -309,6 +315,9 @@ local function checkParryMisses(match: MatchContext, now: number)
 			continue
 		end
 		c.parryPending = false
+		if not parryAllowed(match, c) then
+			continue -- picked up the bomb mid-window: the window just ends, no miss penalty
+		end
 		Telemetry.parryMiss(c, now)
 		local lockoutEnd, slowEnd = CombatRules.parryMissPenalty(c.parryUntil, CC.ParryMissLockout, CC.ParryMissSlow)
 		c.parryLockUntil = lockoutEnd
@@ -330,7 +339,7 @@ end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	-- Pressing parry while your own window is open is refused, so a refund can't extend a window.
-	if not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now) then
+	if not parryAllowed(match, c) or not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now) then
 		return false
 	end
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
@@ -345,6 +354,20 @@ function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	c:sendCooldown("Parry", now)
 	fx("parryStart", (c.root :: BasePart).Position, { model = c.model, window = window })
 	return true
+end
+
+-- `c` just picked up the bomb. If carriers can't parry, an open parry window ends here (no miss
+-- penalty), so it can't block a bash or come back if the bomb is dropped again.
+function Combat.onPickup(c: Combatant, now: number)
+	if (CC.ParryEnabled and CC.CarrierCanParry) or not c:isParrying(now) then
+		return
+	end
+	c.parryUntil = now
+	c.parryPending = false
+	local pos = c:position()
+	if pos then
+		fx("parryCancel", pos, { model = c.model })
+	end
 end
 
 -- Bomb Bash (the carrier's Q): starts a short telegraphed wind-up; Combat.step resolves it.

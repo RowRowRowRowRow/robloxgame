@@ -22,8 +22,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 - **AFK**
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
-  - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
-  - **Bomb Bash** (Q while carrying): a 0.2 s telegraphed shoulder ram where you aim: you lunge about 4 studs forward, shoulder first, and the bomb hits everyone in a wide 6-stud cone along the way (about 10 studs of reach). Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 4 s cooldown. A parry blocks it like a swing (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
+  - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing, dash or parry: Bomb Bash is your answer.
+  - **Bomb Bash** (Q while carrying): a 0.15 s shoulder ram where you aim (faster than the hammer's 0.35 s wind-up, so it lands first and its stun cancels the swing): you lunge about 4 studs forward, shoulder first, and the bomb hits everyone in a wide 6-stud cone along the way (about 10 studs of reach). Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 2.5 s cooldown. A parry blocks it like a swing (in practice it's too fast to parry on reaction: read it early or keep your distance) (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 5 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
