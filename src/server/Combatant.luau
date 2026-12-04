@@ -279,6 +279,7 @@ end
 function Combatant.isValid(self: Combatant): boolean
 	local root, humanoid = self.root, self.humanoid
 	return not self.knockedOut and root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Dead -- a death outside kill() (same regen issue)
 end
 
 function Combatant.position(self: Combatant): Vector3?

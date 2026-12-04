@@ -123,10 +123,11 @@ function Practice.new(room: World.PracticeRoom): Practice
 		end
 	end)
 
-	-- Building the rig yields, so don't hold up server start.
+	-- Building the rig yields, so don't hold up server start. Same path as a respawn, so a rig that
+	-- fails to build is retried.
+	self.dummyDown = true
 	task.spawn(function()
-		Bots.giveBody(dummy, folder)
-		self:_standDummy()
+		self:_respawnDummy()
 	end)
 	return self
 end
@@ -404,6 +405,13 @@ function Practice._respawnDummy(self: Practice)
 	local dummy = self.dummy
 	self.sparringBillboard.Parent = nil -- keep it when the old rig is destroyed
 	Bots.respawn(dummy, self.botFolder) -- yields while the new body builds
+	if not dummy:isValid() then
+		-- The rig failed to build: try again shortly (dummyDown stays set) rather than lose the dummy.
+		task.delay(1, function()
+			self:_respawnDummy()
+		end)
+		return
+	end
 	self:_standDummy()
 	dummy:resetCombatState()
 	dummy:protect(now(), Config.Combat.SpawnProtection)
