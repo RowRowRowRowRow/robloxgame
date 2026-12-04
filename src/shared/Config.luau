@@ -364,6 +364,25 @@ Config.CarryPose = {
 	BashRamYaw = math.rad(-50), -- the lead shoulder turns into the hit
 }
 
+-- K.O. and goal "juice" (client-only feel, no gameplay effect). Freeze: the camera holds still for a
+-- few frames (an impact freeze). Shake: degrees of random camera wobble, decaying over its time.
+-- Flash: a full-screen tint fading from this transparency.
+Config.Juice = {
+	KillerFreeze = 0.06,
+	KillerShake = { 1.2, 0.25 }, -- { degrees, seconds }
+	KillerFlash = 0.55,
+	VictimFreeze = 0.1,
+	VictimShake = { 2.2, 0.35 },
+	VictimFlash = 0.35,
+	NearbyRange = 35, -- studs: others this close to a K.O. feel a small shake
+	NearbyShake = { 0.5, 0.2 },
+	GoalShake = { 0.9, 0.35 },
+	GoalFlash = 0.7,
+	PhotoFinishFov = 7, -- degrees of FOV punch
+	PhotoFinishTime = 0.7, -- seconds of the desaturated "freeze-frame" look
+	PhotoFinishSaturation = -0.6,
+}
+
 -- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
 -- both usable in any experience.
 -- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
@@ -376,6 +395,7 @@ Config.Sounds = {
 	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
 	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
 	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
+	KOImpact = { id = "rbxassetid://9118270350", volume = 0.85, speed = 0.9, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 1.0, hearDistance = 160 }, -- K.O.: heavy metal body bang, layered under the hammer clang
 	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, volumeJitter = 0.1, maxDuration = 0.8 }, -- comic metal clang/clunk
 	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
 	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding

@@ -310,10 +310,11 @@ end
 -- Brief white flash over the screen plus a small camera nudge, for your own successful parry.
 local flashGui: ScreenGui? = nil
 local flashFrame: Frame? = nil
-local function selfParryFeel()
+-- The full-screen flash frame (created on first use).
+local function ensureFlash(): Frame?
 	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not pg then
-		return
+		return nil
 	end
 	if not flashGui or not flashGui.Parent then
 		local g = Instance.new("ScreenGui")
@@ -330,10 +331,45 @@ local function selfParryFeel()
 		g.Parent = pg
 		flashGui, flashFrame = g, f
 	end
-	local f = flashFrame :: Frame
-	f.BackgroundTransparency = 0.6
-	TweenService:Create(f, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+	return flashFrame
+end
+
+-- Tint the whole screen `color`, fading out from `transparency` over `duration` seconds.
+local function screenFlash(color: Color3, transparency: number, duration: number)
+	local f = ensureFlash()
+	if f then
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transparency
+		TweenService:Create(f, TweenInfo.new(duration), { BackgroundTransparency = 1 }):Play()
+	end
+end
+
+local function selfParryFeel()
+	screenFlash(Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6), 0.6, 0.25)
 	CameraController.kick(Vector3.new(0, -0.5, 0.6), 0.2)
+end
+
+-- Photo finish: a brief desaturated "freeze-frame" look (Lighting ColorCorrection, eased out).
+local photoCC: ColorCorrectionEffect? = nil
+local function photoFinishLook()
+	local J = Config.Juice
+	if not photoCC or not photoCC.Parent then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "BR_PhotoFinish"
+		cc.Parent = game:GetService("Lighting")
+		photoCC = cc
+	end
+	local cc = photoCC :: ColorCorrectionEffect
+	cc.Saturation = J.PhotoFinishSaturation
+	cc.Contrast = 0.15
+	TweenService:Create(cc, TweenInfo.new(J.PhotoFinishTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Saturation = 0,
+		Contrast = 0,
+	}):Play()
+	CameraController.setFovPush(J.PhotoFinishFov)
+	task.delay(J.PhotoFinishTime * 0.6, function()
+		CameraController.setFovPush(0)
+	end)
 end
 
 local function ring(position: Vector3, color: Color3, toSize: number, duration: number)
@@ -545,6 +581,33 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if not explosion then
 			playSound("HammerHit", pos, 0.7, 1.5)
 		end
+
+		-- Juice: everyone sees a shockwave; the killer, the victim and anyone close feel it.
+		if typeof(extra) == "table" and not (extra.practice == true and not State.inPractice()) then
+			local J = Config.Juice
+			ring(pos, Palette.DangerRed, 22, 0.4)
+			ring(pos, Palette.WarmWhite, 14, 0.25)
+			if not explosion then
+				playSound("KOImpact", pos)
+			end
+			local me = Players.LocalPlayer
+			local victimIsMe = typeof(model) == "Instance" and model == me.Character
+			local killerIsMe = typeof(extra.byUserId) == "number" and extra.byUserId == me.UserId and not victimIsMe
+			if victimIsMe then
+				CameraController.freeze(J.VictimFreeze)
+				CameraController.shake(J.VictimShake[1], J.VictimShake[2])
+				screenFlash(Palette.DangerRed, J.VictimFlash, 0.5)
+			elseif killerIsMe then
+				CameraController.freeze(J.KillerFreeze)
+				CameraController.shake(J.KillerShake[1], J.KillerShake[2])
+				screenFlash(Palette.WarmWhite, J.KillerFlash, 0.3)
+			else
+				local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and (root.Position - pos).Magnitude <= J.NearbyRange then
+					CameraController.shake(J.NearbyShake[1], J.NearbyShake[2])
+				end
+			end
+		end
 	end,
 	whiff = function(pos)
 		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
@@ -673,8 +736,30 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local c = if typeof(color) == "Color3" then color else Palette.CoreGold
 		burst(pos, c, 4, 30, 0.8)
 		burst(pos, Palette.CoreGold, 2, 16, 0.5)
+		ring(pos, c, 36, 0.6)
 		floatingText(pos, "GOAL!", Palette.CoreGold)
 		playSound("Goal", pos)
+		-- Confetti in the scorer's colour and gold.
+		for i = 1, 24 do
+			local piece = Instance.new("Part")
+			piece.Anchored = false
+			piece.CanCollide = false
+			piece.CanQuery = false
+			piece.CanTouch = false
+			piece.Massless = true
+			piece.Size = Vector3.new(0.5, 0.08, 0.35)
+			piece.Material = Enum.Material.Neon
+			piece.Color = if i % 3 == 0 then Palette.CoreGold else c
+			piece.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+			piece.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 50, 35 + math.random() * 30, (math.random() - 0.5) * 50)
+			piece.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
+			piece.Parent = folder
+			Debris:AddItem(piece, 2.5)
+		end
+		-- Everyone feels a goal.
+		local J = Config.Juice
+		CameraController.shake(J.GoalShake[1], J.GoalShake[2])
+		screenFlash(c:Lerp(Palette.WarmWhite, 0.3), J.GoalFlash, 0.6)
 	end,
 	-- A goal scored with the fuse nearly out (server: Config.Match.PhotoFinishFuse).
 	photoFinish = function(pos, extra)
@@ -685,6 +770,8 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		ring(pos, color, 40, 0.6)
 		ring(pos, Palette.CoreGold, 28, 0.45)
 		CameraController.kick(Vector3.new(0, 0.4, 0.8), 0.3)
+		CameraController.freeze(0.12)
+		photoFinishLook()
 	end,
 	-- The practice room's sparring switch (server: Practice).
 	sparring = function(_pos, extra)

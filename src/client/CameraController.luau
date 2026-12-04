@@ -20,6 +20,11 @@ local player = Players.LocalPlayer
 
 local CameraController = {}
 
+-- Impact freeze and shake (K.O.s, goals): applied after the camera has moved each frame, straight
+-- to the camera, so they also work while dead or with the default camera.
+local freezeUntil, freezeCFrame = 0, nil :: CFrame?
+local shakeDegrees, shakeStart, shakeDuration = 0, 0, 0
+
 -- A short camera kick (e.g. on a parry), added on top of the shoulder offset and eased out.
 local kickOffset, kickStart, kickDuration = Vector3.zero, 0, 0
 
@@ -144,6 +149,47 @@ function CameraController.setZoomPush(amount: number)
 	zoomPushTarget = math.clamp(amount, 0, 6)
 end
 
+-- Hold the camera still for `duration` seconds (a few frames: an impact freeze).
+function CameraController.freeze(duration: number)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		freezeUntil = os.clock() + duration
+		freezeCFrame = camera.CFrame
+	end
+end
+
+-- Random camera wobble of up to `degrees`, decaying over `duration` seconds, starting once any
+-- freeze ends (a frozen frame, then the shake). A stronger shake replaces a weaker one still running.
+function CameraController.shake(degrees: number, duration: number)
+	local now = os.clock()
+	local left = if shakeDuration > 0 then math.max(0, 1 - (now - shakeStart) / shakeDuration) else 0
+	if degrees >= shakeDegrees * left * left then
+		shakeDegrees, shakeStart, shakeDuration = degrees, math.max(now, freezeUntil), duration
+	end
+end
+
+local function postEffects()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local now = os.clock()
+	if freezeCFrame and now < freezeUntil then
+		camera.CFrame = freezeCFrame
+	else
+		freezeCFrame = nil
+	end
+	if shakeDuration > 0 and now >= shakeStart then
+		local t = (now - shakeStart) / shakeDuration
+		if t < 1 then
+			local m = math.rad(shakeDegrees) * (1 - t) * (1 - t)
+			camera.CFrame *= CFrame.Angles((math.random() * 2 - 1) * m, (math.random() * 2 - 1) * m, (math.random() * 2 - 1) * m * 0.5)
+		else
+			shakeDuration = 0
+		end
+	end
+end
+
 function CameraController.isShiftLocked(): boolean
 	return applied
 end
@@ -151,6 +197,7 @@ end
 function CameraController.start()
 	-- Run right after the default camera has moved this frame.
 	RunService:BindToRenderStep("BR_ShoulderCam", Enum.RenderPriority.Camera.Value + 1, update)
+	RunService:BindToRenderStep("BR_CameraJuice", Enum.RenderPriority.Camera.Value + 2, postEffects)
 end
 
 return CameraController
