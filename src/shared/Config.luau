@@ -227,6 +227,8 @@ Config.Bots = {
 
 -- Practice room (lobby portal): one goal, a bomb and a training dummy. No fuse, no match rules.
 Config.Practice = {
+	RoomLength = 120, -- studs along X (goal at the -X end, exit portal at +X)
+	RoomWidth = 70, -- studs along Z
 	DummyRespawn = 2, -- seconds the dummy stays down after a K.O.
 	DummySwings = false, -- initial sparring state
 	SparringSwitchSize = Vector3.new(2, 3, 2),

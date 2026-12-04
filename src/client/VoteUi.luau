@@ -272,7 +272,7 @@ function VoteUi.start()
 		local left = math.max(0, math.ceil(endsAt - now))
 		title.Text = ("Game Starting in %d %s"):format(left, if left == 1 then "Second" else "Seconds")
 		local winner = if v.locked then v.winner else nil
-		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) else "Vote for the next gamemode"
+		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif State.inPractice() and canCast then "Hold Alt to vote" else "Vote for the next gamemode"
 		local mine = v.votes and v.votes[tostring(player.UserId)]
 		for _, mode in modes do
 			local b = buttons[mode]

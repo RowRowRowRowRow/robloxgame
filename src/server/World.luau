@@ -507,7 +507,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	model.Name = "PracticeRoom"
 	local origin = Vector3.new(-250, 0, 250)
 	local violet = P.Violet
-	local L, W = 70, 40
+	local L, W = Config.Practice.RoomLength, Config.Practice.RoomWidth
 	local halfL, halfW = L / 2, W / 2
 
 	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet), { Material = Enum.Material.DiamondPlate })
@@ -559,7 +559,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 
 	-- Entry on the lobby's -X wall (inner face x = -40), facing into the lobby.
 	local entry = portal(lobby.model, "PracticeEntry", Vector3.new(-39, 0, 250), Vector3.new(1, 0, 0), violet)
-	-- Exit on the room's +X end wall (inner face x = -215), facing into the room.
+	-- Exit on the room's +X end wall (inner face x = origin.X + halfL), facing into the room.
 	local exit = portal(model, "PracticeExit", origin + Vector3.new(halfL - 0.9, 0, 12), Vector3.new(-1, 0, 0), violet)
 
 	local dummySpot = origin + Vector3.new(-halfL + 12, 3, 0)

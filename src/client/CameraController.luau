@@ -95,7 +95,9 @@ local function update()
 		and camera ~= nil
 		and humanoid.Health > 0
 		and not GuiService.MenuIsOpen
-		and not State.voteOpen -- free the mouse so you can click a vote button
+		-- Free the mouse so you can click a vote button. In practice the camera stays locked so you can
+		-- keep training; hold Alt to free the mouse and vote.
+		and not (State.voteOpen and (not State.inPractice() or UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)))
 		and UserInputService:GetFocusedTextBox() == nil
 	if not active then
 		release(humanoid)
