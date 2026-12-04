@@ -198,6 +198,10 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		message = nil :: string?,
 		lastBroadcast = 0,
 		acLast = {},
+		-- Bumped each time a bot's respawn is scheduled, so a superseded one (the goal reset brought
+		-- the bot back early) does nothing. botRespawning: a body is being built right now.
+		botRespawnSeq = {} :: { [Combatant]: number },
+		botRespawning = {} :: { [Combatant]: boolean },
 		sideInfo = {},
 		generation = 0,
 		onFinished = nil :: (() -> ())?,
@@ -329,17 +333,79 @@ function Match._teleport(self: Match, c: Combatant, t: number, pos: Vector3, loo
 	end
 end
 
+-- The goal reset: everyone back to a spawn. The knocked-out come back now instead of waiting
+-- out their respawn timer (their K.O. body was being teleported to the spawn instead, which
+-- looked like a bot standing where none should be, while the player sat on the K.O. screen).
 function Match._respawnAll(self: Match, t: number)
 	local counters: { [string]: number } = {}
 	for i, c in self.roster do
 		local key = if isTeamMode(self.mode) then c.side else "ffa"
 		counters[key] = (counters[key] or 0) + 1
 		local idx = if isTeamMode(self.mode) then counters[key] else i
+		if not c:isValid() then
+			self:_reviveNow(c, idx)
+			continue
+		end
 		local pos, look = self:_spawnPoint(c, idx)
 		self:endSkid(c, t, true)
 		self:_teleport(c, t, pos, look)
 		c:resetCombatState()
 	end
+end
+
+-- Bring a knocked-out combatant back immediately (goal reset). Players get a new character,
+-- which onCharacterAdded places and protects; their pending timed respawn then sees the new
+-- character and does nothing. Bots get a new body at spawn `idx`; their pending one is superseded.
+function Match._reviveNow(self: Match, c: Combatant, idx: number)
+	local player = c.player
+	if player then
+		local body = c.model
+		task.spawn(function()
+			if player.Parent and self.byPlayer[player] == c and (player.Character == body or player.Character == nil) then
+				player:LoadCharacter()
+			end
+		end)
+		return
+	end
+	if self.botRespawning[c] then
+		return -- already building a body; it's placed at a spawn when done
+	end
+	local seq = (self.botRespawnSeq[c] or 0) + 1
+	self.botRespawnSeq[c] = seq
+	task.spawn(function()
+		self:_respawnBot(c, seq, idx)
+	end)
+end
+
+-- Build a new body for a knocked-out bot and put it at a spawn (`idx`, or a random one), unless the
+-- match ended or a newer respawn superseded this one (seq). Yields while the body builds.
+function Match._respawnBot(self: Match, c: Combatant, seq: number, idx: number?)
+	if self.rules.state == "Idle" or not table.find(self.roster, c) or self.botRespawnSeq[c] ~= seq
+		or self.botRespawning[c] or c:isValid()
+	then
+		return
+	end
+	self.botRespawning[c] = true
+	Bots.respawn(c, self.pitch.botFolder)
+	self.botRespawning[c] = nil
+	-- Building the body yields: the match may have ended meanwhile, so don't leave it standing there.
+	if self.rules.state == "Idle" or not table.find(self.roster, c) then
+		Bots.despawn(c)
+		return
+	end
+	if not c:isValid() then
+		-- The rig failed to build: try again shortly rather than leave the bot out of play.
+		local retry = (self.botRespawnSeq[c] or 0) + 1
+		self.botRespawnSeq[c] = retry
+		task.delay(1, function()
+			self:_respawnBot(c, retry, idx)
+		end)
+		return
+	end
+	local spawnPos, look = self:_spawnPoint(c, idx or math.random(1, 3))
+	self:_teleport(c, now(), spawnPos, look)
+	c:resetCombatState()
+	c:protect(now(), Config.Combat.SpawnProtection)
 end
 
 -- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
@@ -460,6 +526,8 @@ function Match._cleanup(self: Match)
 	self.roster = {}
 	self.byPlayer = {}
 	self.acLast = {}
+	self.botRespawnSeq = {}
+	self.botRespawning = {}
 	self.bomb:reset()
 	self:_placeBombAtCentre()
 	self.message = nil
@@ -724,21 +792,12 @@ function Match.eliminate(
 		end)
 		return
 	end
+	-- Skipped if the match ended (or a new one started) while the bot was down, or a goal reset
+	-- already brought it back.
+	local seq = (self.botRespawnSeq[c] or 0) + 1
+	self.botRespawnSeq[c] = seq
 	task.delay(delay, function()
-		-- Skip if the match ended (or a new one started) while the bot was down.
-		if self.rules.state == "Idle" or not table.find(self.roster, c) then
-			return
-		end
-		Bots.respawn(c, self.pitch.botFolder)
-		-- Building the body yields: the match may have ended meanwhile, so don't leave it standing there.
-		if self.rules.state == "Idle" or not table.find(self.roster, c) then
-			Bots.despawn(c)
-			return
-		end
-		local spawnPos, look = self:_spawnPoint(c, math.random(1, 3))
-		self:_teleport(c, now(), spawnPos, look)
-		c:resetCombatState()
-		c:protect(now(), Config.Combat.SpawnProtection)
+		self:_respawnBot(c, seq, nil)
 	end)
 end
 
