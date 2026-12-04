@@ -9,7 +9,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 ## What's in M0
 
 - **Lobby vote**
-  - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote **Free-for-all**, **2 Teams** or **4 Teams** in a panel at the top of the screen ("Game Starting in N Seconds"). You can change your vote until it locks.
+  - **For now only 2 Teams is offered** (`Config.ModeOrder`; Free-for-all and 4 Teams still work and can be added back). With one mode the panel is a ready button: the match starts 1.5 s after someone clicks it, or when the 15 s run out.
+  - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote for a mode in a panel at the top of the screen ("Game Starting in N Seconds"). You can change your vote until it locks.
   - The mode with the most votes wins. On a tie, the mode played last game is left out and the rest are picked at random (all tied modes on the first game).
   - The vote locks early, and the match starts 1.5 s later, as soon as no remaining voter could change the result.
   - Everyone in the lobby plays (up to the mode's cap); bots fill any empty slots, so one person can test alone.

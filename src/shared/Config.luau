@@ -18,7 +18,10 @@ Config.Match = {
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
 -- "Plus": four goals). Team modes: each team defends its own goal and scores in any other.
-Config.ModeOrder = { "FFA", "Team2", "Team4" }
+-- Only 2 Teams for now (2026-12-03: prove one loop first). The other modes still work; add them back
+-- here to offer them. With one mode the vote is a ready button: it starts when someone clicks it or
+-- when the timer runs out.
+Config.ModeOrder = { "Team2" }
 Config.Modes = {
 	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
 	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 3, maxPlayers = 6 },
@@ -220,19 +223,56 @@ Config.Bots = {
 	SkidMinDistance = 18,
 	SkidMaxTurn = math.rad(30),
 	SkidChance = 0.35,
-	ThinkInterval = 0.2,
-	ReactionTime = { 0.15, 0.35 }, -- seconds; a reaction slower than Combat.SwingWindup (0.35) is too late; the upper end only just makes it
+	-- Human-like bots (2026-12-03). Each bot rolls a skill at spawn (0 clumsy .. 1 sharp); a pair
+	-- { skill 0, skill 1 } below is interpolated by it (BotRules.bySkill).
+	Skill = { 0.2, 0.85 },
+	ThinkInterval = { 0.15, 0.3 }, -- seconds between decisions, random each time (no robotic rhythm)
+	-- Reaction time to something seen (a wind-up, a target in reach, a parried attacker): around a
+	-- mean that slides from ReactionSlow (skill 0) to ReactionFast (skill 1), +/- ReactionSpread (a
+	-- standard deviation), clamped. Human visual reactions are ~0.2-0.3 s, so slow bots are often too
+	-- late for a 0.35 s hammer wind-up, and nobody reacts to a 0.15 s Bomb Bash.
+	ReactionSlow = 0.36,
+	ReactionFast = 0.24,
+	ReactionSpread = 0.05,
+	ReactionMin = 0.17,
+	ReactionMax = 0.6,
 	-- Defence: when an enemy within Combat.SwingRange + DefendRangeMargin starts a wind-up aimed at
-	-- the bot, after a reaction it parries with ParryChance, else dodges sideways with DodgeChance,
-	-- else does nothing.
-	ParryChance = 0.6,
-	DodgeChance = 0.5,
+	-- the bot, it may miss it entirely (LapseChance); otherwise after its reaction it parries with
+	-- ParryChance, else dodges sideways with DodgeChance (the wrong way with WrongDodgeChance), else
+	-- does nothing. ParryChance, DodgeChance and CounterChance are for a skill-1 bot; a skill-0 bot
+	-- uses LowSkillFactor of them.
+	LapseChance = { 0.3, 0.08 },
+	ParryChance = 0.75,
+	DodgeChance = 0.6,
+	WrongDodgeChance = { 0.3, 0.08 },
+	LowSkillFactor = 0.5,
 	DefendRangeMargin = 2,
+	-- Guessing: with an enemy close and facing it, a bot sometimes parries before any wind-up (and
+	-- eats the missed-parry penalty), at this rate per second.
+	PanicParryRate = { 0.35, 0.06 },
 	-- Testing knob: each think tick with an enemy within Combat.SwingRange + DefendRangeMargin and
 	-- parry ready, parry blindly with this chance (0 = never).
 	ParrySpamChance = 0,
-	-- After its parry blocks a swing, a bot counter-swings at the attacker (after ReactionTime) with this chance.
+	-- After its parry blocks a swing, a bot counter-swings at the attacker (after a reaction) with this chance.
 	CounterChance = 0.8,
+	-- Attacking mistakes: swing aim off by a normal error with this standard deviation (radians), and
+	-- reach misjudged by this standard deviation (studs; too long means a whiff).
+	AimError = { math.rad(16), math.rad(4) },
+	RangeError = { 1.6, 0.4 },
+	-- Movement: paths wander sideways (WanderRadius, re-picked every WanderInterval, only when the
+	-- target is further than WanderMinDistance); near an enemy that isn't the target, bots weave
+	-- sideways (StrafeAmplitude, switching direction every StrafeSwitch); they hop now and then while
+	-- moving (JumpChance per decision); hunters dash at an enemy carrier ChaseDash studs away
+	-- (ChaseDashChance per decision, skill-scaled).
+	WanderRadius = 5,
+	WanderInterval = { 0.8, 2 },
+	WanderMinDistance = 12,
+	StrafeRange = 12,
+	StrafeAmplitude = 4,
+	StrafeSwitch = { 0.35, 1.1 },
+	JumpChance = 0.04,
+	ChaseDash = { 9, 15 },
+	ChaseDashChance = 0.2,
 	SwingRange = 6.5, -- attack: swing at an enemy this close...
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BashRange = 6, -- a carrying bot bashes an enemy this close...

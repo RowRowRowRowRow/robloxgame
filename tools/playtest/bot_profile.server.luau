@@ -3,13 +3,20 @@
 -- module, so this inserts a Script, which shares the live game's Config table.
 -- Edit OVERRIDES before sending. Profiles used in docs/systems/combat.md:
 --   naive:   ParryChance = 0,   DodgeChance = 0
---   skilled: ParryChance = 0.9, DodgeChance = 0.8, ReactionTime = {0.15, 0.25}
+--   skilled: ParryChance = 0.9, DodgeChance = 0.8, ReactionTime = {0.15, 0.25} (before the
+--            2026-12-03 human-like bots; the equivalent now: Skill = {1, 1}, ReactionFast = 0.2,
+--            ReactionSpread = 0.03, LapseChance = {0, 0}, PanicParryRate = {0, 0})
 --   spammer: ParrySpamChance = 0.5 (parries whenever an enemy is near and parry is ready)
+--   human-like (default): see Config.Bots (Skill, Reaction*, LapseChance, AimError, ...)
 
 local OVERRIDES = [[
 Config.Bots.ParryChance = 0.9
 Config.Bots.DodgeChance = 0.8
-Config.Bots.ReactionTime = { 0.15, 0.25 }
+Config.Bots.Skill = { 1, 1 }
+Config.Bots.ReactionFast = 0.2
+Config.Bots.ReactionSpread = 0.03
+Config.Bots.LapseChance = { 0, 0 }
+Config.Bots.PanicParryRate = { 0, 0 }
 ]]
 
 local s = Instance.new("Script")

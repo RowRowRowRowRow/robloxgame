@@ -71,6 +71,17 @@ function VoteRules.decided(counts: { [string]: number }, modes: { string }, rema
 	if remaining <= 0 then
 		return true
 	end
+	-- Nobody has voted yet: nothing is decided (with a single mode this would otherwise lock at once
+	-- and start a match nobody asked for).
+	local any = false
+	for _, mode in modes do
+		if (counts[mode] or 0) > 0 then
+			any = true
+		end
+	end
+	if not any then
+		return false
+	end
 	local tied = leaders(counts, modes)
 	if #tied ~= 1 then
 		return false

@@ -98,6 +98,42 @@ test("returns no target when all enemies are out of range", function()
 end)
 
 ----------------------------------------------------------------------------
+test("bySkill interpolates and clamps", function()
+	near(BotRules.bySkill({ 0.3, 0.1 }, 0), 0.3)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 1), 0.1)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 0.5), 0.2)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 2), 0.1)
+end)
+
+test("scaledChance: full at skill 1, lowFactor at skill 0", function()
+	near(BotRules.scaledChance(0.8, 1, 0.5), 0.8)
+	near(BotRules.scaledChance(0.8, 0, 0.5), 0.4)
+end)
+
+test("reactionDelay: mean by skill, spread by z, clamped", function()
+	local cfg = { ReactionSlow = 0.36, ReactionFast = 0.24, ReactionSpread = 0.05, ReactionMin = 0.17, ReactionMax = 0.6 }
+	near(BotRules.reactionDelay(0, 0, cfg), 0.36)
+	near(BotRules.reactionDelay(1, 0, cfg), 0.24)
+	near(BotRules.reactionDelay(1, 2, cfg), 0.34)
+	near(BotRules.reactionDelay(1, -5, cfg), 0.17) -- never superhuman
+	near(BotRules.reactionDelay(0, 10, cfg), 0.6)
+end)
+
+test("rotateFlat turns a direction about the vertical", function()
+	local r = BotRules.rotateFlat(v(1, 0, 0), math.pi / 2)
+	near(r.X, 0)
+	near(r.Z, 1)
+end)
+
+test("sidestep pushes the target sideways from the path", function()
+	local p = BotRules.sidestep(v(0, 0, 0), v(10, 0, 0), 3)
+	near(p.X, 10)
+	near(p.Z, 3)
+	local same = BotRules.sidestep(v(0, 0, 0), v(0, 0, 0), 3)
+	near(same.X, 0)
+end)
+
+----------------------------------------------------------------------------
 suite("BombRules")
 
 local bombCfg = { FuseDuration = 12, FuseResetsOnPickup = false, RepickupCooldown = 1, RespawnDelay = 2 }
@@ -724,6 +760,11 @@ test("first game tie is random between all tied modes", function()
 	eq(VoteRules.winner(none, MODES, nil, pickFirst), "FFA")
 	eq(VoteRules.winner(none, MODES, nil, pickLast), "Team4")
 	eq(VoteRules.winner({ FFA = 0, Team2 = 1, Team4 = 1 }, MODES, nil, pickFirst), "Team2")
+end)
+
+test("decided: a single mode is not decided until someone votes", function()
+	eq(VoteRules.decided({}, { "Team2" }, 3, nil), false)
+	eq(VoteRules.decided({ Team2 = 1 }, { "Team2" }, 2, nil), true)
 end)
 
 test("decided: everyone has voted", function()

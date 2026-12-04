@@ -1,6 +1,9 @@
 --!strict
 -- Simple server-side bots: fill empty slots so matches work with 1 human.
 -- Deliberately beatable; they exist for testing and low-population servers.
+-- Human-like (Config.Bots): each bot has a skill; reactions take human time and vary; they lapse,
+-- misaim, misjudge reach, dodge the wrong way and guess-parry; paths wander, they weave near enemies,
+-- hop, and dash to chase the carrier.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +32,13 @@ type Skid = {
 type Combatant = Combatant.Combatant
 
 type Brain = {
+	skill: number, -- 0 clumsy .. 1 sharp, rolled at spawn
+	wanderSide: number, -- current sideways drift of the path, studs
+	wanderAt: number, -- when to pick a new drift
+	strafeSign: number, -- weaving direction near an enemy (+1 / -1)
+	strafeAt: number, -- when to switch it
+	reachGuess: number, -- the reach this bot believes it has against its current target
+	reachAt: number, -- when to judge it again
 	moveTarget: Vector3?,
 	skid: Skid?,
 	nextThink: number,
@@ -97,7 +107,20 @@ function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	local name = names[((counter - 1) % #names) + 1] .. " (bot)"
 	local c = Combatant.new("B" .. counter, name, nil, side, color)
 	giveBody(c, folder)
-	brains[c] = { nextThink = 0, targetId = nil, reactAt = 0, reactions = {} }
+	local B = Config.Bots
+	brains[c] = {
+		skill = rng:NextNumber(B.Skill[1], B.Skill[2]),
+		wanderSide = 0,
+		wanderAt = 0,
+		strafeSign = if rng:NextNumber() < 0.5 then -1 else 1,
+		strafeAt = 0,
+		reachGuess = Config.Bots.SwingRange,
+		reachAt = 0,
+		nextThink = 0,
+		targetId = nil,
+		reactAt = 0,
+		reactions = {},
+	}
 	return c
 end
 
@@ -138,6 +161,28 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- A standard normal draw (Box-Muller).
+local function gaussian(): number
+	local u1 = math.max(rng:NextNumber(), 1e-9)
+	return math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * rng:NextNumber())
+end
+
+-- How long this bot takes to react to something it sees.
+local function reactionDelay(brain: Brain): number
+	return BotRules.reactionDelay(brain.skill, gaussian(), Config.Bots)
+end
+
+-- A skill-scaled chance (Config gives the skill-1 value).
+local function chance(brain: Brain, base: number): number
+	return BotRules.scaledChance(base, brain.skill, Config.Bots.LowSkillFactor)
+end
+
+-- `dir` turned by this bot's aim error.
+local function misaim(brain: Brain, dir: Vector3): Vector3
+	local r = BotRules.rotateFlat(dir, gaussian() * BotRules.bySkill(Config.Bots.AimError, brain.skill))
+	return Vector3.new(r.X, r.Y, r.Z)
+end
+
 -- The nearest goal `c` can score in: any but their own team's (any at all in free-for-all).
 local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 	local best: Vector3 = match.pitch.centre
@@ -154,8 +199,35 @@ local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 	return best
 end
 
-local function moveTo(match: any, brain: Brain, humanoid: Humanoid, pos: Vector3, target: Vector3)
+-- weave: an enemy to weave sideways against while walking (nil: just a wandering path).
+local function moveTo(match: any, brain: Brain, humanoid: Humanoid, pos: Vector3, target: Vector3, t: number?, weave: Vector3?)
 	local pitch = match.pitch
+	if t then
+		local B = Config.Bots
+		local side = 0
+		if weave and flat(weave - pos).Magnitude <= B.StrafeRange then
+			-- Near an enemy: weave left and right instead of walking a straight line at it.
+			if t >= brain.strafeAt then
+				brain.strafeSign = -brain.strafeSign
+				brain.strafeAt = t + rng:NextNumber(B.StrafeSwitch[1], B.StrafeSwitch[2])
+			end
+			side = brain.strafeSign * B.StrafeAmplitude
+		elseif flat(target - pos).Magnitude > B.WanderMinDistance then
+			-- Far away: a path that drifts a little, like someone steering with a thumb or a mouse.
+			if t >= brain.wanderAt then
+				brain.wanderSide = rng:NextNumber(-B.WanderRadius, B.WanderRadius)
+				brain.wanderAt = t + rng:NextNumber(B.WanderInterval[1], B.WanderInterval[2])
+			end
+			side = brain.wanderSide
+		end
+		if side ~= 0 then
+			local p = BotRules.sidestep(pos, target, side)
+			target = Vector3.new(p.X, target.Y, p.Z)
+			if pitch.clamp then
+				target = pitch.clamp(target)
+			end
+		end
+	end
 	if pitch.plusHalfWidth and pitch.plusHalfLength then
 		local waypoint = BotRules.plusWaypoint(pitch.centre, pitch.plusHalfWidth, pitch.plusHalfLength, pos, pitch.clamp(target))
 		target = Vector3.new(waypoint.X, pos.Y, waypoint.Z)
@@ -277,20 +349,35 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 		return
 	end
 	local offset = flat(tpos - pos)
-	if offset.Magnitude > Config.Bots.SwingRange or offset.Magnitude < 1e-3 then
-		brain.targetId = nil
+	-- A new target: see it, react, and judge the reach (sometimes too long: a whiff).
+	if brain.targetId ~= target.id then
+		if offset.Magnitude > Config.Bots.SwingRange + 3 or offset.Magnitude < 1e-3 then
+			brain.targetId = nil
+			return
+		end
+		brain.targetId = target.id
+		brain.reactAt = t + reactionDelay(brain)
+		brain.reachGuess = Config.Bots.SwingRange + gaussian() * BotRules.bySkill(Config.Bots.RangeError, brain.skill)
+		brain.reachAt = t + rng:NextNumber(0.6, 1.2)
 		return
 	end
-	if brain.targetId ~= target.id then
-		brain.targetId = target.id
-		local r = Config.Bots.ReactionTime
-		brain.reactAt = t + rng:NextNumber(r[1], r[2])
+	if offset.Magnitude > brain.reachGuess or offset.Magnitude < 1e-3 then
+		if offset.Magnitude > Config.Bots.SwingRange + 3 then
+			brain.targetId = nil
+		elseif t >= brain.reachAt then
+			-- Judge the distance again (a short guess must not stop it swinging for good).
+			brain.reachGuess = Config.Bots.SwingRange + gaussian() * BotRules.bySkill(Config.Bots.RangeError, brain.skill)
+			brain.reachAt = t + rng:NextNumber(0.6, 1.2)
+		end
 		return
 	end
 	local facing = flat(root.CFrame.LookVector)
 	local inFront = facing.Magnitude > 1e-3 and facing.Unit:Dot(offset.Unit) >= math.cos(Config.Bots.AttackAngle)
 	if t >= brain.reactAt and inFront and not target:isInvulnerable(t) then
-		Combat.swing(match, c, offset, t)
+		if Combat.swing(match, c, misaim(brain, offset.Unit), t) then
+			-- Next swing at this target needs a fresh look.
+			brain.targetId = nil
+		end
 	end
 end
 
@@ -333,9 +420,11 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 		end
 		local pos = c:position()
 		if pos and CombatRules.inSwingCone(apos, aim, pos, reach, halfAngle) then
-			local r = Config.Bots.ReactionTime
+			if rng:NextNumber() < BotRules.bySkill(Config.Bots.LapseChance, brain.skill) then
+				continue -- didn't see it coming
+			end
 			table.insert(brain.reactions, {
-				at = t + rng:NextNumber(r[1], r[2]),
+				at = t + reactionDelay(brain),
 				attacker = attacker,
 				swingAt = attacker.swingResolveAt,
 			})
@@ -346,10 +435,12 @@ end
 -- Answer one wind-up: parry (ParryChance), else dash sideways out of the cone (DodgeChance), else nothing.
 -- A carrier can do neither (by default): it bashes the attacker instead, which lands first and cancels
 -- the swing if the attacker is in reach.
-local function react(match: any, c: Combatant, attacker: Combatant, t: number)
+local function react(match: any, c: Combatant, brain: Brain, attacker: Combatant, t: number)
 	if match:carrier() == c then
 		local pos, apos = c:position(), attacker:position()
-		if pos and apos and rng:NextNumber() < Config.Bots.ParryChance and Combat.bash(match, c, apos - pos, t) then
+		if pos and apos and rng:NextNumber() < chance(brain, Config.Bots.ParryChance)
+			and Combat.bash(match, c, misaim(brain, flat(apos - pos)), t)
+		then
 			return
 		end
 		-- Bash not available: a carrier may still parry if the switches allow it (Combat.parry
@@ -358,10 +449,10 @@ local function react(match: any, c: Combatant, attacker: Combatant, t: number)
 		return
 	end
 	-- A parry roll that fails on cooldown falls through to the dodge roll.
-	if rng:NextNumber() < Config.Bots.ParryChance and Combat.parry(match, c, t) then
+	if rng:NextNumber() < chance(brain, Config.Bots.ParryChance) and Combat.parry(match, c, t) then
 		return
 	end
-	if rng:NextNumber() >= Config.Bots.DodgeChance then
+	if rng:NextNumber() >= chance(brain, Config.Bots.DodgeChance) then
 		return
 	end
 	local pos, apos = c:position(), attacker:position()
@@ -372,6 +463,9 @@ local function react(match: any, c: Combatant, attacker: Combatant, t: number)
 	local side = Vector3.new(-aim.Z, 0, aim.X)
 	local offset = (pos - apos):Dot(side)
 	local sign = if math.abs(offset) > 0.1 then math.sign(offset) else (if rng:NextNumber() < 0.5 then -1 else 1)
+	if rng:NextNumber() < BotRules.bySkill(Config.Bots.WrongDodgeChance, brain.skill) then
+		sign = -sign -- panicked the wrong way
+	end
 	Combat.dash(match, c, side * sign, t)
 end
 
@@ -395,7 +489,7 @@ local function defend(match: any, c: Combatant, brain: Brain, t: number)
 			i += 1
 		else
 			table.remove(list, i)
-			react(match, c, r.attacker, t)
+			react(match, c, brain, r.attacker, t)
 		end
 	end
 end
@@ -403,11 +497,10 @@ end
 -- A bot's parry blocked a swing: like a human, counter straight away instead of waiting for a think tick.
 Combat.onParried = function(_match: any, parrier: Combatant, attacker: Combatant, t: number)
 	local brain = brains[parrier]
-	if parrier.player or not brain or rng:NextNumber() >= Config.Bots.CounterChance then
+	if parrier.player or not brain or rng:NextNumber() >= chance(brain, Config.Bots.CounterChance) then
 		return
 	end
-	local r = Config.Bots.ReactionTime
-	brain.counterAt = t + rng:NextNumber(r[1], r[2])
+	brain.counterAt = t + reactionDelay(brain)
 	brain.counterTarget = attacker
 end
 
@@ -420,18 +513,18 @@ local function counterAttack(match: any, c: Combatant, brain: Brain, t: number)
 	end
 	brain.counterAt, brain.counterTarget = nil, nil
 	local pos, tpos = c:position(), target and target:position()
-	if target and target:isValid() and pos and tpos then
-		Combat.swing(match, c, tpos - pos, t)
+	if target and target:isValid() and pos and tpos and flat(tpos - pos).Magnitude > 1e-3 then
+		Combat.swing(match, c, misaim(brain, flat(tpos - pos).Unit), t)
 	end
 end
 
 -- Testing knob: blind parry spam when an enemy is close and parry is ready.
 local function maybeSpamParry(match: any, c: Combatant, enemyDist: number, t: number)
-	local chance = Config.Bots.ParrySpamChance
-	if chance <= 0 or enemyDist > Config.Combat.SwingRange + Config.Bots.DefendRangeMargin then
+	local spam = Config.Bots.ParrySpamChance
+	if spam <= 0 or enemyDist > Config.Combat.SwingRange + Config.Bots.DefendRangeMargin then
 		return
 	end
-	if c.cooldowns:ready("Parry", t) and rng:NextNumber() < chance then
+	if c.cooldowns:ready("Parry", t) and rng:NextNumber() < spam then
 		Combat.parry(match, c, t)
 	end
 end
@@ -466,11 +559,61 @@ local function maybeBash(match: any, c: Combatant, brain: Brain, pos: Vector3, t
 	end
 	local reactAt = brain.bashReactAt
 	if not reactAt then
-		local r = Config.Bots.ReactionTime
-		brain.bashReactAt = t + rng:NextNumber(r[1], r[2])
+		brain.bashReactAt = t + reactionDelay(brain)
 	elseif t >= reactAt then
 		brain.bashReactAt = nil
-		Combat.bash(match, c, epos - pos, t)
+		Combat.bash(match, c, misaim(brain, flat(epos - pos)), t)
+	end
+end
+
+-- A guess: an enemy is close and squared up, so parry before seeing any wind-up. Usually wrong,
+-- and the missed parry costs (as it does a human who guesses).
+local function maybePanicParry(match: any, c: Combatant, brain: Brain, enemy: Combatant?, enemyDist: number, dt: number, t: number)
+	if not enemy or match:carrier() == c or enemyDist > Config.Combat.SwingRange + Config.Bots.DefendRangeMargin then
+		return
+	end
+	local epos, eroot, pos = enemy:position(), enemy.root, c:position()
+	if not epos or not eroot or not pos or not c.cooldowns:ready("Parry", t) then
+		return
+	end
+	local look, to = flat(eroot.CFrame.LookVector), flat(pos - epos)
+	if look.Magnitude < 1e-3 or to.Magnitude < 1e-3 or look.Unit:Dot(to.Unit) < math.cos(math.rad(45)) then
+		return -- not facing us
+	end
+	if rng:NextNumber() < BotRules.bySkill(Config.Bots.PanicParryRate, brain.skill) * dt then
+		Combat.parry(match, c, t)
+	end
+end
+
+-- Hop now and then while running, as players do.
+local function maybeHop(c: Combatant, humanoid: Humanoid, t: number)
+	if c.skidUntil > 0 or c:isWindingUp() or c:isRecovering(t) or rng:NextNumber() >= Config.Bots.JumpChance then
+		return
+	end
+	-- Velocity, not MoveDirection: that stays 0 on the server for a MoveTo-driven bot.
+	local root = c.root
+	local speed = if root then flat(root.AssemblyLinearVelocity).Magnitude else 0
+	if speed > 6 and humanoid.FloorMaterial ~= Enum.Material.Air then
+		humanoid.Jump = true
+	end
+end
+
+-- Chasing an enemy carrier that's a few studs out of reach: dash at it.
+local function maybeChaseDash(match: any, c: Combatant, brain: Brain, carrier: Combatant?, pos: Vector3, t: number)
+	if not carrier or carrier == c or not match:isEnemy(c, carrier) or not c.cooldowns:ready("Dash", t) then
+		return
+	end
+	if match.pitch.plusHalfWidth then
+		return -- the plus arena's inner corners would block a straight dash; walking routes round them
+	end
+	local cpos = carrier:position()
+	local to = if cpos then flat(cpos - pos) else Vector3.zero
+	local range = Config.Bots.ChaseDash
+	if to.Magnitude < range[1] or to.Magnitude > range[2] then
+		return
+	end
+	if rng:NextNumber() < chance(brain, Config.Bots.ChaseDashChance) then
+		Combat.dash(match, c, misaim(brain, to.Unit), t)
 	end
 end
 
@@ -489,7 +632,9 @@ function Bots.think(match: any, t: number)
 		if t < brain.nextThink then
 			continue
 		end
-		brain.nextThink = t + Config.Bots.ThinkInterval
+		local interval = Config.Bots.ThinkInterval
+		local dt = rng:NextNumber(interval[1], interval[2])
+		brain.nextThink = t + dt
 
 		local humanoid = c.humanoid
 		local pos = c:position()
@@ -505,6 +650,9 @@ function Bots.think(match: any, t: number)
 		local enemy, enemyDist = nearestEnemy(match, c, pos)
 		local prey = if carrier ~= c then punishTarget(match, c, pos, t) else nil
 		maybeSpamParry(match, c, enemyDist, t)
+		maybePanicParry(match, c, brain, enemy, enemyDist, dt, t)
+		-- An enemy nearby that isn't what we're going for: weave against it on the way.
+		local weave = if enemy and enemy ~= carrier then enemy:position() else nil
 
 		brain.moveTarget = nil
 		if prey then
@@ -513,11 +661,11 @@ function Bots.think(match: any, t: number)
 			moveTo(match, brain, humanoid, pos, ppos)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
-			moveTo(match, brain, humanoid, pos, goal)
+			moveTo(match, brain, humanoid, pos, goal, t, weave)
 			maybeBash(match, c, brain, pos, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
-			moveTo(match, brain, humanoid, pos, bombPos)
+			moveTo(match, brain, humanoid, pos, bombPos, t, weave)
 		elseif match:isEnemy(c, carrier) then
 			local cpos = carrier:position()
 			if cpos then
@@ -525,7 +673,8 @@ function Bots.think(match: any, t: number)
 				local lead = goalFor(match, carrier, cpos)
 				local offset = flat(lead - cpos)
 				local intercept = if offset.Magnitude > 0 then cpos + offset.Unit * 3 else cpos
-				moveTo(match, brain, humanoid, pos, intercept)
+				moveTo(match, brain, humanoid, pos, intercept, t, weave)
+				maybeChaseDash(match, c, brain, carrier, pos, t)
 			end
 		else
 			-- Escort: body-block the enemy closest to our carrier.
@@ -533,7 +682,7 @@ function Bots.think(match: any, t: number)
 			local threat = nearestEnemy(match, carrier, cpos)
 			local tpos = if threat then threat:position() else nil
 			local goTo = tpos or cpos
-			moveTo(match, brain, humanoid, pos, goTo)
+			moveTo(match, brain, humanoid, pos, goTo, t)
 		end
 
 		if carrier == c then
@@ -542,7 +691,8 @@ function Bots.think(match: any, t: number)
 			local enemyCarrier = if carrier and carrier:isValid() and match:isEnemy(c, carrier) then carrier else nil
 			local carrierPos = if enemyCarrier then enemyCarrier:position() else nil
 			local carrierDist = if carrierPos then flat(carrierPos - pos).Magnitude else math.huge
-			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange)
+			-- Candidates a little beyond the true reach: a misjudged reach (trySwingAt) can whiff.
+			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange + 3)
 			trySwingAt(match, c, brain, target, t)
 		end
 
@@ -551,6 +701,7 @@ function Bots.think(match: any, t: number)
 			clearSkidDriver(brain)
 		end
 		tryStartSkid(c, brain, pos, carrier == c, t)
+		maybeHop(c, humanoid, t) -- after the skid check, so a hop never starts with a ground skid
 	end
 end
 
