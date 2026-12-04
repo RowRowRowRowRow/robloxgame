@@ -1,8 +1,10 @@
 --!strict
--- Server-authoritative swing / parry / dash resolution.
+-- Server-authoritative swing / bash / parry / dash resolution.
 -- Players and bots both come through here; clients only send intents.
 -- A swing is committed: the press starts a wind-up (aim locked), and the hit resolves
 -- Combat.SwingWindup later in Combat.step. A hit eliminates; a miss leaves the attacker recovering.
+-- The carrier's Bomb Bash is the same kind of committed strike (swingKind "bash", Config.Bash):
+-- parried and missed like a swing, but a hit knocks back and stuns instead of eliminating.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,7 +21,7 @@ local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -41,6 +43,7 @@ Combat.onWindup = nil :: ((match: MatchContext, attacker: Combatant, aim: Vector
 Combat.onParried = nil :: ((match: MatchContext, parrier: Combatant, attacker: Combatant, now: number) -> ())?
 
 local CC = Config.Combat
+local CB = Config.Bash
 
 local function fx(kind: string, position: Vector3, extra: any?)
 	if CUES[kind] then
@@ -96,6 +99,7 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	local root = attacker.root :: BasePart
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	attacker.swingDir = aim
+	attacker.swingKind = "hammer"
 	attacker.swingResolveAt = now + CC.SwingWindup
 	-- The telegraph: everyone sees the wind-up start, so a defender can answer it.
 	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup, side = attacker.side })
@@ -111,6 +115,9 @@ end
 local function gather(match: MatchContext, attacker: Combatant, now: number, arenaRay: RaycastParams): ({ Combatant }, CombatRules.SimSwing)
 	local origin = (attacker.root :: BasePart).Position
 	local aim = attacker.swingDir
+	local bash = attacker.swingKind == "bash"
+	local range = if bash then CB.Range else CC.SwingRange
+	local halfAngle = if bash then CB.HalfAngle else CC.SwingHalfAngle
 	local targets: { Combatant } = {}
 	local infos: { CombatRules.SimTarget } = {}
 	for _, target in match:combatants() do
@@ -119,7 +126,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			continue
 		end
 		local current = troot.Position
-		if CombatRules.inSwingCone(origin, aim, current, CC.SwingRange, CC.SwingHalfAngle) then
+		if CombatRules.inSwingCone(origin, aim, current, range, halfAngle) then
 			if workspace:Raycast(origin, current - origin, arenaRay) then
 				continue
 			end
@@ -135,7 +142,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			})
 		end
 	end
-	return targets, { attacker = attacker.id, targets = infos }
+	return targets, { attacker = attacker.id, targets = infos, lethal = not bash }
 end
 
 -- Cancel wind-ups that can no longer land, then resolve every due one together.
@@ -149,8 +156,10 @@ local function resolveSwings(match: MatchContext, now: number)
 		if not c:isWindingUp() then
 			continue
 		end
-		-- Stunned, dead, out of Live play, or holding the bomb (carriers can't swing).
-		local carrierBlocked = not CC.CarrierCanSwing and match:carrier() == c
+		-- Stunned, dead, out of Live play, or holding the bomb (carriers can't swing). A bash needs
+		-- the bomb: it's cancelled if the carrier lost it during the wind-up.
+		local isCarrier = match:carrier() == c
+		local carrierBlocked = if c.swingKind == "bash" then not isCarrier else (not CC.CarrierCanSwing and isCarrier)
 		if not live or not c:isValid() or c:isStunned(now) or carrierBlocked then
 			c:cancelSwing()
 			-- Tell clients so the telegraph stops: defenders shouldn't parry (and risk a missed-parry
@@ -195,12 +204,16 @@ local function resolveSwings(match: MatchContext, now: number)
 	-- 2. Apply parries and whiffs.
 	local hitDistance: { [string]: number } = {}
 	local hitBy: { [string]: Combatant } = {}
+	local bashed: { { attacker: Combatant, target: Combatant } } = {}
 	for i, attacker in due do
 		attacker.swingResolveAt = 0
 		local result = outcomes[i]
 		local origin = (attacker.root :: BasePart).Position
+		local isBash = attacker.swingKind == "bash"
 		if result.outcome == "parried" then
-			Telemetry.swingOutcome(attacker, "parried", 0)
+			if not isBash then
+				Telemetry.swingOutcome(attacker, "parried", 0)
+			end
 			-- Parried: the attacker is stunned and bounced back; nobody in the swing is hit.
 			local parrier = byId[result.parrier :: string]
 			local current = (parrier.root :: BasePart).Position
@@ -225,10 +238,16 @@ local function resolveSwings(match: MatchContext, now: number)
 				Combat.onParried(match, parrier, attacker, now)
 			end
 		elseif result.outcome == "whiff" then
-			Telemetry.swingOutcome(attacker, "whiff", 0)
-			attacker.recoveryUntil = now + CC.WhiffRecovery
+			if not isBash then
+				Telemetry.swingOutcome(attacker, "whiff", 0)
+			end
+			attacker.recoveryUntil = now + (if isBash then CB.WhiffRecovery else CC.WhiffRecovery)
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
 			fx("whiff", origin, { model = attacker.model })
+		elseif result.outcome == "hit" then
+			for _, id in result.hit do
+				table.insert(bashed, { attacker = attacker, target = byId[id] })
+			end
 		else
 			Telemetry.swingOutcome(attacker, "hit", #result.eliminated)
 			-- Credit (and distance) go to the first swing that took each victim out.
@@ -241,7 +260,23 @@ local function resolveSwings(match: MatchContext, now: number)
 		end
 	end
 
-	-- 3. Eliminations last, so an attacker taken out this frame still landed its own swing.
+	-- 3. Bash hits: knocked back and stunned (skipped for anyone a hammer takes out this frame).
+	for _, b in bashed do
+		local target = b.target
+		if table.find(eliminatedIds, target.id) or not target:isValid() then
+			continue
+		end
+		local from = (b.attacker.root :: BasePart).Position
+		local at = (target.root :: BasePart).Position
+		match:endSkid(target, now, true)
+		target:stun(now, CB.Stun)
+		target:sendReadyAt("Recovery", target.stunnedUntil)
+		local x, y, z = CombatRules.knockbackVector(from, at, CB.Knockback, CB.Lift)
+		target:knockback(now, Vector3.new(x, y, z), CB.KnockbackDuration)
+		fx("bash", at, { attacker = b.attacker.model, model = target.model, stun = CB.Stun })
+	end
+
+	-- 4. Eliminations last, so an attacker taken out this frame still landed its own swing.
 	for _, id in eliminatedIds do
 		match:eliminate(byId[id], now, "hammer", hitDistance[id], hitBy[id])
 	end
@@ -291,6 +326,40 @@ function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	c.parryPending = true -- cleared by a block; otherwise Combat.step applies the miss slow at the window end
 	c:sendCooldown("Parry", now)
 	fx("parryStart", (c.root :: BasePart).Position, { model = c.model, window = window })
+	return true
+end
+
+-- Bomb Bash (the carrier's Q): starts a short telegraphed wind-up; Combat.step resolves it.
+-- lookDir: aim claimed by the client (nil for bots: use facing).
+function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: number): boolean
+	if match:carrier() ~= c
+		or not canAct(match, c, now)
+		or (c:isParrying(now) and not c.parryRefunded)
+		or c:isDashing(now) -- e.g. picked the bomb up mid-dash: no bash at dash speed
+		or c:isSlideAirborne(now)
+	then
+		return false
+	end
+	if not c.cooldowns:use("Bash", now, CB.Cooldown) then
+		return false
+	end
+	c:sendCooldown("Bash", now)
+	if c:isParrying(now) then
+		-- A counter-bash after a block closes the window, as a counter-swing does.
+		c.parryUntil = now
+		c.parryPending = false
+	end
+	match:endSkid(c, now, true)
+	c:unprotect()
+	local root = c.root :: BasePart
+	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+	c.swingDir = aim
+	c.swingKind = "bash"
+	c.swingResolveAt = now + CB.Windup
+	fx("swing", root.Position, { dir = aim, model = c.model, windup = CB.Windup, side = c.side, kind = "bash" })
+	if Combat.onWindup then
+		Combat.onWindup(match, c, aim, now)
+	end
 	return true
 end
 

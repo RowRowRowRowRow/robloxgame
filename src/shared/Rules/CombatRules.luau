@@ -60,8 +60,11 @@ function CombatRules.resolveSwing(targets: { SwingTarget }): (SwingOutcome, numb
 end
 
 export type SimTarget = { id: string, parrying: boolean, distance: number, invulnerable: boolean? }
-export type SimSwing = { attacker: string, targets: { SimTarget } }
-export type SimOutcome = { outcome: SwingOutcome, parrier: string?, eliminated: { string } }
+-- lethal = false: a non-lethal strike (the carrier's Bomb Bash). It is parried and whiffs like a
+-- swing, but the targets it reaches are only "hit" (knocked back and stunned), never eliminated.
+export type SimSwing = { attacker: string, targets: { SimTarget }, lethal: boolean? }
+-- outcome "hit" is a non-lethal strike that reached someone: `hit` holds them, `eliminated` is empty.
+export type SimOutcome = { outcome: SwingOutcome | "hit", parrier: string?, eliminated: { string }, hit: { string } }
 
 -- Resolve every swing that lands in the same frame against one snapshot (taken before any of
 -- them is applied), so roster order gives no advantage: two attackers in each other's cones both
@@ -73,17 +76,23 @@ function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome },
 	local seen: { [string]: boolean } = {}
 	for _, swing in swings do
 		local outcome, parrierIndex, hit = CombatRules.resolveSwing(swing.targets)
+		local lethal = swing.lethal ~= false
 		local ids: { string } = {}
 		for _, i in hit do
 			local id = swing.targets[i].id
 			table.insert(ids, id)
-			if not seen[id] then
+			if lethal and not seen[id] then
 				seen[id] = true
 				table.insert(eliminated, id)
 			end
 		end
 		local parrier = if parrierIndex then swing.targets[parrierIndex].id else nil
-		table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = ids })
+		if lethal then
+			table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = ids, hit = ids })
+		else
+			local kind = if outcome == "eliminated" then "hit" else outcome
+			table.insert(outcomes, { outcome = kind, parrier = parrier, eliminated = {}, hit = ids })
+		end
 	end
 	return outcomes, eliminated
 end

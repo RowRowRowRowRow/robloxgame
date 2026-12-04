@@ -56,16 +56,20 @@ Config.Bomb = {
 	ExplosionKnockback = 90,
 }
 
--- Fuse Burn: the carrier's Q. Trades fuse time for a short sprint.
-Config.Burn = {
-	FuseCost = 3, -- seconds of fuse spent per burn
-	Duration = 1.0, -- seconds the sprint lasts
-	-- Of Movement.WalkSpeed (not of the slower carrier speed). 1.45 x 1.0 s gains ~8 studs on a walking
-	-- chaser, a bit less than one dash wins back, so a saved dash always answers a burn. Playtested
-	-- with bots: 1.6 x 1.2 s and 1.6 x 1.0 s both let carriers score ~1.7x as often as without burn.
-	SpeedMultiplier = 1.45,
-	Cooldown = 4, -- seconds before the carrier can burn again
-	MinFuseAfter = 1, -- a burn is refused if less than this much fuse would remain
+-- Bomb Bash: the carrier's Q. A short, telegraphed shove with the bomb that knocks enemies in front
+-- back and stuns them. It never eliminates, so the carrier can fight back without a free kill.
+-- It goes through the swing pipeline: a parry blocks it (the carrier is stunned and bounced, like
+-- any parried attacker) and a miss leaves a short recovery.
+Config.Bash = {
+	Windup = 0.2, -- press -> resolve; shorter than the hammer's so it works as a panic button
+	Range = 7,
+	HalfAngle = math.rad(65), -- wider than the hammer's cone: a shove, not a precise strike
+	Cooldown = 4, -- seconds from the press
+	Knockback = 55, -- studs/s, horizontal, away from the carrier (~14 studs over KnockbackDuration)
+	Lift = 14, -- studs/s up
+	KnockbackDuration = 0.25,
+	Stun = 0.6, -- seconds the target can't act or move: time to run, or for a teammate to punish
+	WhiffRecovery = 0.4, -- a bash that reaches nobody leaves the carrier open this long
 }
 
 Config.Movement = {
@@ -178,12 +182,12 @@ Config.SkidPose = {
 
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
-	-- The carrier can't dash, so its cap is far lower (legit max ~26 with Fuse Burn); above it the bomb drops.
+	-- The carrier can't dash, so its cap is far lower (legit max ~26, the carrier skid cap); above it the bomb drops.
 	CarrierMaxSpeed = 40,
 	-- Per-frame carrier check (stops a teleport into a goal between samples): a move may not exceed
 	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.
 	CarrierFrameTolerance = 2, -- studs
-	-- Seconds. 0.5 (max single jump ~22 studs) so a ~0.5 s network hitch on a burning carrier
+	-- Seconds. 0.5 (max single jump ~22 studs) so a ~0.5 s network hitch on a skidding carrier
 	-- (26 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
 	CarrierFrameMaxGap = 0.5,
 	ImpulseGrace = 0.5, -- bounded time for replication and momentum after forced velocity
@@ -220,8 +224,8 @@ Config.Bots = {
 	CounterChance = 0.8,
 	SwingRange = 6.5, -- attack: swing at an enemy this close...
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
-	BurnRange = 10, -- a carrying bot burns when an enemy is this close
-	BurnMinFuseLeft = 3, -- ...and only if at least this much fuse would remain (don't blow itself up)
+	BashRange = 6, -- a carrying bot bashes an enemy this close...
+	BashAngle = math.rad(55), -- ...and within this angle of its facing
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
@@ -302,7 +306,7 @@ Config.Sounds = {
 	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
 	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
-	Burn = { id = "rbxassetid://9114374049", volume = 0.6, speed = 0.75, pitchJitter = 0.05, maxDuration = 1.2 }, -- the Dash whoosh, lower and longer
+	Bash = { id = "rbxassetid://9125819216", volume = 0.9, speed = 0.6, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.7 }, -- the hammer clang, pitched down to a heavy thud
 }
 
 -- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from

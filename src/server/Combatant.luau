@@ -56,6 +56,7 @@ export type Combatant = typeof(setmetatable(
 		acFrameT: number,
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
 		swingDir: Vector3, -- aim locked at the swing press
+		swingKind: string, -- "hammer" (lethal swing) or "bash" (the carrier's Bomb Bash)
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
@@ -64,7 +65,6 @@ export type Combatant = typeof(setmetatable(
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
-		burnUntil: number, -- Fuse Burn sprint lasts until this server time (0 = not burning)
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -97,6 +97,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		acFrameT = 0,
 		swingResolveAt = 0,
 		swingDir = Vector3.new(0, 0, -1),
+		swingKind = "hammer",
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
 		dashUntil = 0,
@@ -105,7 +106,6 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		skidAir = false,
 		endedSkidAirUntil = 0,
 		spawnProtectUntil = 0,
-		burnUntil = 0,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -394,7 +394,6 @@ function Combatant.resetCombatState(self: Combatant)
 	self.dashUntil = 0
 	self:clearSkid()
 	self.endedSkidAirUntil = 0
-	self.burnUntil = 0
 end
 
 -- Spawn protection: invulnerable for `duration`, shown by a ForceField on the body.

@@ -246,7 +246,6 @@ function Practice.dropBomb(self: Practice, t: number)
 	if not carrier then
 		return
 	end
-	carrier.burnUntil = 0
 	local pos = carrier:position() or self.room.bombSpot
 	local drop = self.room.clamp(pos)
 	drop = Vector3.new(drop.X, self.room.bombSpot.Y, drop.Z)
@@ -259,7 +258,6 @@ end
 
 function Practice._score(self: Practice, carrier: Combatant, t: number)
 	local pos = carrier:position() or self.room.goal.center
-	carrier.burnUntil = 0
 	FxRemote:FireAllClients("goal", pos, carrier.color)
 	self:_setCarrier(nil)
 	self:_clearWeld()
@@ -311,25 +309,11 @@ function Practice._updateBomb(self: Practice, t: number)
 		end
 	end
 	if best then
-		best.burnUntil = 0
 		self.bombState = "Carried"
 		self:_attachBomb(best)
 		self:_setCarrier(best)
 		FxRemote:FireAllClients("pickup", bombPos, best.color)
 	end
-end
-
--- Fuse Burn without the fuse cost: just the sprint and its cooldown.
-function Practice.tryBurn(self: Practice, c: Combatant, t: number): boolean
-	if self.carrierC ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) or c:isSlideAirborne(t) or not c.cooldowns:ready("Burn", t) then
-		return false
-	end
-	local B = Config.Burn
-	c.cooldowns:use("Burn", t, B.Cooldown)
-	c.burnUntil = t + B.Duration
-	c:sendCooldown("Burn", t)
-	FxRemote:FireAllClients("burn", c:position(), { model = c.model, duration = B.Duration })
-	return true
 end
 
 ----------------------------------------------------------------------------
@@ -535,9 +519,9 @@ function Practice.playerDash(self: Practice, player: Player, moveDir: Vector3?)
 		return
 	end
 	local t = now()
-	-- Carriers can't dash: Q is a Fuse Burn sprint instead (free here).
+	-- Carriers can't dash: Q is Bomb Bash instead.
 	if self.carrierC == c then
-		self:tryBurn(c, t)
+		Combat.bash(self :: any, c, moveDir, t)
 	else
 		Combat.dash(self :: any, c, moveDir, t)
 	end
@@ -602,7 +586,7 @@ function Practice._desiredSpeed(self: Practice, c: Combatant, t: number): number
 	end
 	local base = Config.Movement.WalkSpeed
 	if self.carrierC == c then
-		base *= if t < c.burnUntil then Config.Burn.SpeedMultiplier else Config.Movement.CarrierSpeedMultiplier
+		base *= Config.Movement.CarrierSpeedMultiplier
 	end
 	return base * CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
 end

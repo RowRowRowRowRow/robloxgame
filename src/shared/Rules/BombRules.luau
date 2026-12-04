@@ -49,7 +49,7 @@ function BombRules.new(cfg: BombConfig): Bomb
 	return self
 end
 
--- Fuse left at time `now`, accounting for time burned during the current carry.
+-- Fuse left at time `now`, counting down while carried.
 function BombRules.fuseAt(self: Bomb, now: number): number
 	if self.state == "Carried" and self.carryStartedAt then
 		return math.max(0, self.fuseRemaining - (now - self.carryStartedAt))
@@ -88,7 +88,7 @@ function BombRules.pickUp(self: Bomb, id: string, now: number): Event?
 	return { kind = "PickedUp", carrier = id }
 end
 
--- Bank burned fuse time and leave the Carried state.
+-- Bank the fuse used during this carry and leave the Carried state.
 function BombRules._endCarry(self: Bomb, now: number)
 	self.fuseRemaining = self:fuseAt(now)
 	self.carryStartedAt = nil
@@ -105,19 +105,6 @@ function BombRules.drop(self: Bomb, now: number): Event?
 	self.lastLoser = carrier
 	self.lastLoserUntil = now + self.cfg.RepickupCooldown
 	return { kind = "Dropped", carrier = carrier }
-end
-
--- Carrier spends `cost` seconds of fuse (e.g. for a speed burst). Refused unless `id` carries the
--- bomb and at least `minAfter` seconds of fuse would remain.
-function BombRules.burn(self: Bomb, id: string, cost: number, minAfter: number, now: number): boolean
-	if self.state ~= "Carried" or self.carrier ~= id then
-		return false
-	end
-	if self:fuseAt(now) - cost < minAfter then
-		return false
-	end
-	self.fuseRemaining -= cost
-	return true
 end
 
 function BombRules._startRespawn(self: Bomb, now: number)

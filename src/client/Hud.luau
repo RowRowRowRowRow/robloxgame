@@ -302,28 +302,6 @@ function Hud.start()
 	fuseFill.Parent = fuseBack
 	local fuseText = label(fuseBack, "Text", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	fuseText.ZIndex = 2
-	-- Dark segment at the right end of the fill: the fuse the next burn would spend.
-	local burnCost = Instance.new("Frame")
-	burnCost.Name = "BurnCost"
-	burnCost.AnchorPoint = Vector2.new(1, 0)
-	burnCost.BorderSizePixel = 0
-	burnCost.BackgroundColor3 = Palette.DangerRed:Lerp(Palette.Gunmetal, 0.75)
-	burnCost.BackgroundTransparency = 0.2
-	burnCost.ZIndex = 1
-	burnCost.Visible = false
-	burnCost.Parent = fuseBack
-	local burnEdge = Instance.new("Frame") -- bright line where the burn would leave the fuse
-	burnEdge.Name = "Edge"
-	burnEdge.AnchorPoint = Vector2.new(1, 0)
-	burnEdge.Position = UDim2.fromScale(0, 0)
-	burnEdge.Size = UDim2.new(0, 2, 1, 0)
-	burnEdge.BorderSizePixel = 0
-	burnEdge.BackgroundColor3 = Palette.WarmWhite
-	burnEdge.Parent = burnCost
-	local fuseStroke = Instance.new("UIStroke")
-	fuseStroke.Color = Palette.WarmWhite
-	fuseStroke.Thickness = 0
-	fuseStroke.Parent = fuseBack
 
 	-- Cooldowns (bottom-left, clear of the touch buttons).
 	local cdFrame = Instance.new("Frame")
@@ -341,7 +319,7 @@ function Hud.start()
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		cdLabels[action] = l
 	end
-	local keys = { Swing = "Click", Parry = "F", Dash = "Q", Skid = "Ctrl" }
+	local keys = { Swing = "Click", Parry = "F/RMB", Dash = "Q", Skid = "Ctrl" }
 
 	local scoreChips: { Frame } = {}
 	local lastMessage: string? = nil
@@ -420,7 +398,7 @@ function Hud.start()
 		local side = State.mySide()
 		if active and side and m then
 			if State.amCarrier() then
-				hint.Text = "YOU HAVE THE BOMB - run it into the enemy goal!  [Q] burn fuse to sprint"
+				hint.Text = "YOU HAVE THE BOMB - run it into the enemy goal!  [Q] bash enemies away"
 			elseif m.mode ~= "FFA" then
 				if #m.scores == 2 then
 					local other = if m.scores[1].side == side then m.scores[2].side else m.scores[1].side
@@ -454,20 +432,6 @@ function Hud.start()
 			fuseFill.Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1)
 			fuseFill.BackgroundColor3 = if left < 4 then Palette.DangerRed else Palette.CoreGold
 			fuseText.Text = ("FUSE %.1f"):format(left)
-			-- Next burn's cost, clipped to what's left of the fuse.
-			local duration = b.fuseDuration or 12
-			local costFrac = math.min(Config.Burn.FuseCost / duration, frac)
-			burnCost.Visible = costFrac > 0
-			burnCost.Position = UDim2.fromScale(math.clamp(frac, 0, 1), 0)
-			burnCost.Size = UDim2.fromScale(costFrac, 1)
-			-- Flash while burning.
-			if b.burnUntil ~= nil and b.burnUntil > nowServer then
-				local pulse = 0.5 + 0.5 * math.sin(os.clock() * 24)
-				fuseFill.BackgroundColor3 = fuseFill.BackgroundColor3:Lerp(Palette.WarmWhite, 0.4 + 0.5 * pulse)
-				fuseStroke.Thickness = 2 + 2 * pulse
-			else
-				fuseStroke.Thickness = 0
-			end
 		else
 			fuseBack.Visible = false
 		end
@@ -477,8 +441,8 @@ function Hud.start()
 		local carrying = State.amCarrier()
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do
-			-- Carriers get a Burn row in the Dash slot (same key).
-			local shown = if action == "Dash" and carrying then "Burn" else action
+			-- Carriers get a Bash row in the Dash slot (same key).
+			local shown = if action == "Dash" and carrying then "Bash" else action
 			if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then
 				l.Text = "SWING  CARRYING"
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
@@ -492,13 +456,9 @@ function Hud.start()
 			local readyAt = State.cooldownReadyAt[shown] or 0
 			local left = readyAt - nowServer
 			local slowLeft = if shown == "Parry" then (State.cooldownReadyAt.ParrySlow or 0) - nowServer else 0
-			local fuseAfter = if shown == "Burn" and b and b.fuseEndsAt then b.fuseEndsAt - nowServer - Config.Burn.FuseCost else nil
 			if slowLeft > 0.05 then
-				l.Text = ("PARRY [F]  MISSED %.1f"):format(slowLeft)
+				l.Text = ("PARRY [%s]  MISSED %.1f"):format(keys.Parry, slowLeft)
 				l.TextColor3 = Palette.DangerRed
-			elseif fuseAfter and fuseAfter < Config.Burn.MinFuseAfter then
-				l.Text = "BURN [Q]  LOW FUSE"
-				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 			elseif left > 0.05 then
 				l.Text = ("%s [%s]  %.1f"):format(string.upper(shown), keys[action], left)
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)

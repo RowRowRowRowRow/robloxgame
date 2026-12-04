@@ -63,7 +63,7 @@ end)
 Net.event("Practice_State").OnClientEvent:Connect(function(practice)
 	State.practice = practice
 	State.changed:Fire("practice")
-	State.changed:Fire("bomb") -- carry state may have changed (BURN title)
+	State.changed:Fire("bomb") -- carry state may have changed (BASH title)
 end)
 
 Net.event("Bomb_State").OnClientEvent:Connect(function(bomb)

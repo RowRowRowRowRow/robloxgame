@@ -180,50 +180,6 @@ test("drop when not carried is a no-op", function()
 	eq(b.state, "AtCentre")
 end)
 
-test("burn spends exactly the cost of fuse", function()
-	local b = BombRules.new(bombCfg)
-	b:pickUp("A", 0)
-	eq(b:burn("A", 3, 1, 2), true)
-	near(b:fuseAt(2), 7) -- 12 - 2 elapsed - 3 spent
-	eq(b:fuseEndsAt(2), 9)
-	near(b:fuseAt(5), 4) -- keeps burning normally afterwards
-	eq(b:update(8.9), nil)
-	local ev = b:update(9)
-	eq(ev and ev.kind, "Exploded")
-end)
-
-test("burn is refused for a non-carrier, an uncarried bomb or too little fuse", function()
-	local b = BombRules.new(bombCfg)
-	eq(b:burn("A", 3, 1, 0), false) -- at centre
-	b:pickUp("A", 0)
-	eq(b:burn("B", 3, 1, 1), false)
-	near(b:fuseAt(1), 11)
-	eq(b:burn("A", 3, 1, 9), false) -- 3 left, would leave 0
-	near(b.fuseRemaining, 12)
-	b:drop(2)
-	eq(b:burn("A", 3, 1, 2), false) -- loose
-end)
-
-test("burn boundary: allowed at exactly minAfter, refused just under", function()
-	local b = BombRules.new(bombCfg)
-	b:pickUp("A", 0)
-	eq(b:burn("A", 3, 1, 8), true) -- 4 left - 3 = 1
-	local c = BombRules.new(bombCfg)
-	c:pickUp("A", 0)
-	eq(c:burn("A", 3, 1, 8.01), false)
-end)
-
-test("a burnt fuse carries over to the next carrier when FuseResetsOnPickup=false", function()
-	local b = BombRules.new(bombCfg)
-	b:pickUp("A", 0)
-	eq(b:burn("A", 3, 1, 1), true)
-	b:drop(2) -- 12 - 2 - 3 = 7
-	b:pickUp("B", 4)
-	near(b:fuseAt(4), 7)
-	eq(b:burn("B", 3, 1, 5), true)
-	near(b:fuseAt(5), 3)
-end)
-
 ----------------------------------------------------------------------------
 suite("MatchRules")
 
@@ -581,6 +537,42 @@ test("a parried attacker can still be eliminated by another swing that frame", f
 	eq(gone[1], "A")
 end)
 
+test("a non-lethal bash hits its targets without eliminating them", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3), tgt("B", false, 5), tgt("C", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "hit")
+	eq(#outcomes[1].hit, 2)
+	eq(outcomes[1].hit[1], "A")
+	eq(outcomes[1].hit[2], "B")
+	eq(#outcomes[1].eliminated, 0)
+	eq(#gone, 0)
+end)
+
+test("a bash is parried and whiffs like a swing", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3), tgt("B", true, 5) } },
+		{ attacker = "L", lethal = false, targets = { tgt("D", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[1].parrier, "B")
+	eq(#outcomes[1].hit, 0)
+	eq(outcomes[2].outcome, "whiff")
+	eq(#gone, 0)
+end)
+
+test("a bash and a hammer in the same frame: only the hammer eliminates", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3) } },
+		{ attacker = "A", targets = { tgt("K", false, 3) } },
+	})
+	eq(outcomes[1].outcome, "hit")
+	eq(outcomes[1].hit[1], "A")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(#gone, 1)
+	eq(gone[1], "K")
+end)
+
 ----------------------------------------------------------------------------
 suite("CombatRules parry miss and speed penalty")
 
@@ -653,11 +645,11 @@ local function far(prev, cur, elapsed: number): boolean
 end
 
 test("a normal frame of carrier movement passes", function()
-	eq(far(v(0, 3, 0), v(0.45, 3, 0), 1 / 60), false) -- 26 studs/s with Fuse Burn
+	eq(far(v(0, 3, 0), v(0.45, 3, 0), 1 / 60), false) -- 26 studs/s (the carrier skid cap)
 end)
 
 test("a replication burst after a short stall passes", function()
-	eq(far(v(0, 3, 0), v(2.6, 3, 0), 0.1), false) -- 0.1 s of burn sprint arriving at once
+	eq(far(v(0, 3, 0), v(2.6, 3, 0), 0.1), false) -- 0.1 s of carrier sprint arriving at once
 end)
 
 test("a teleport in one frame is caught", function()

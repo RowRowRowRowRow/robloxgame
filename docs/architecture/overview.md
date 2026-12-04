@@ -36,7 +36,7 @@ KnockbackClient  ─► Knockback, Net
 
 ## Server frame (`Match:update`, on Heartbeat)
 
-1. For each combatant: AFK tracking, walk speed (wind-up/recovery/burn), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
+1. For each combatant: AFK tracking, walk speed (wind-up/recovery/parry-miss slows), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
 2. AFK players go back to the lobby (`Match.onAfk` tells `Vote`).
 3. `MatchRules:update` → state events (goal pause end, sudden death, match end).
 4. In `Live`: `BombRules:update` (fuse/respawn), goal check for the carrier, server-side proximity pickup.
@@ -62,8 +62,8 @@ KnockbackClient  ─► Knockback, Net
 | `Cooldown` | S→one | `(action, readyAt)` | - |
 | `Notify` | S→C | `text` | - |
 | `Afk_Warning` | S→one | `kickAt?` | - |
-| `Fx_Cue` | S→C | `(kind, position, extra?)` | gameplay cues: swing (telegraph), swingCancel, parryStart, parry, parryMiss, whiff, eliminate |
-| `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only (pickup, drop, goal, explode, burn, respawn, dash...) |
+| `Fx_Cue` | S→C | `(kind, position, extra?)` | gameplay cues: swing (telegraph; `kind = "bash"` for Bomb Bash), swingCancel, parryStart, parry, parryMiss, whiff, bash, eliminate |
+| `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only (pickup, drop, goal, explode, respawn, dash...) |
 
 `Match_State` snapshot: `{ state, mode, scores = {{side, label, score, color}}, timeLeft, liveEndsAt?, phaseEndsAt, suddenDeath, message, sidesByPlayer = {[userId]=side}, serverTime }`. Times are server time (`Workspace:GetServerTimeNow()`).
 

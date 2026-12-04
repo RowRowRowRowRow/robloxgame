@@ -293,9 +293,6 @@ function Match.dropBomb(self: Match, t: number)
 		return
 	end
 	Telemetry.holdEnd("drop", t)
-	if carrier then
-		carrier.burnUntil = 0
-	end
 	local pos = if carrier then carrier:position() else nil
 	local drop = self.pitch.clamp(pos or self.pitch.centre)
 	drop = Vector3.new(drop.X, self.pitch.floorY + 1.5, drop.Z)
@@ -450,7 +447,6 @@ end
 function Match._cleanup(self: Match)
 	Telemetry.finish(now(), false, nil) -- no-op if the match already finished with a result
 	for _, c in self.roster do
-		c.burnUntil = 0
 		local player = c.player
 		if player then
 			c:detachVisuals()
@@ -621,7 +617,6 @@ function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 	Telemetry.goal(carrier, t)
 	local fuseLeft = self.bomb:fuseAt(t)
 	self.bomb:score(t)
-	carrier.burnUntil = 0
 	local pos = carrier:position() or self.pitch.centre
 	FxRemote:FireAllClients("goal", pos, carrier.color)
 	if fuseLeft <= Config.Match.PhotoFinishFuse then
@@ -890,7 +885,7 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	end
 	local base = Config.Movement.WalkSpeed
 	if self:carrier() == c then
-		base *= if t < c.burnUntil then Config.Burn.SpeedMultiplier else Config.Movement.CarrierSpeedMultiplier
+		base *= Config.Movement.CarrierSpeedMultiplier
 	end
 	-- Committed-action slows (wind-up, whiff recovery, missed parry): the lowest one applies, no stacking.
 	return base * CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
@@ -990,7 +985,6 @@ function Match.update(self: Match, dt: number)
 			if best then
 				self.bomb:pickUp(best.id, t)
 				Telemetry.holdStart(best, t)
-				best.burnUntil = 0
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, best.color)
 				self:_broadcastBomb(t)
@@ -1072,29 +1066,8 @@ function Match._bombPayload(self: Match, t: number): { [string]: any }
 		fuseEndsAt = self.bomb:fuseEndsAt(t),
 		fuseRemaining = self.bomb:fuseAt(t),
 		fuseDuration = Config.Bomb.FuseDuration,
-		burnUntil = if carrier and t < carrier.burnUntil then carrier.burnUntil else nil,
 		serverTime = t,
 	}
-end
-
--- Fuse Burn: the carrier trades fuse time for a short sprint. Same path for players and bots.
-function Match.tryBurn(self: Match, c: Combatant, t: number): boolean
-	if not self:isLive() or self:carrier() ~= c or not c:isValid() or c:isStunned(t) or c:isParryLocked(t) then
-		return false
-	end
-	if c:isSlideAirborne(t) then
-		return false
-	end
-	local B = Config.Burn
-	if not c.cooldowns:ready("Burn", t) or not self.bomb:burn(c.id, B.FuseCost, B.MinFuseAfter, t) then
-		return false
-	end
-	c.cooldowns:use("Burn", t, B.Cooldown)
-	c.burnUntil = t + B.Duration
-	c:sendCooldown("Burn", t)
-	FxRemote:FireAllClients("burn", c:position(), { model = c.model, duration = B.Duration })
-	self:_broadcastBomb(t)
-	return true
 end
 
 -- Send current state to one player (late joiners).
@@ -1196,16 +1169,18 @@ function Match.playerSkid(self: Match, player: Player, active: boolean, phase: s
 	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 
-function Match.playerDash(self: Match, player: Player, moveDir: Vector3?)
+-- dir: the move direction for a dash, or the aim for the carrier's Bomb Bash (the client sends the
+-- one that applies; both are only a direction, validated as such).
+function Match.playerDash(self: Match, player: Player, dir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
 		local t = now()
-		-- Carriers can't dash: Q burns fuse for a sprint instead.
+		-- Carriers can't dash: Q is Bomb Bash instead.
 		if self:carrier() == c then
-			self:tryBurn(c, t)
+			Combat.bash(self :: any, c, dir, t)
 		else
-			Combat.dash(self :: any, c, moveDir, t)
+			Combat.dash(self :: any, c, dir, t)
 		end
 	end
 end

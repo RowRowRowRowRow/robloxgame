@@ -450,9 +450,6 @@ local function startSkidSparks(model: Model, pos: Vector3)
 	playSound("Dash", pos, 0.55, 0.5)
 end
 
--- Fuse Burn fires still burning; put out early when the burn ends (drop, goal, explosion).
-local burnFires: { [Instance]: boolean } = {}
-
 local handlers: { [string]: (Vector3, any) -> () } = {
 	-- The server cancelled a wind-up (attacker stunned, killed, grabbed the bomb, or play stopped).
 	swingCancel = function(_, extra)
@@ -475,10 +472,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				local windupLeft = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
 				CameraController.holdFacing(dir, windupLeft)
 			end
-			if mine and SwingAnim.startedRecently(model, 0.5) then
-				return -- already animated the moment we clicked (Input)
+			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
+			local bash = typeof(extra) == "table" and extra.kind == "bash"
+			if not bash then
+				if mine and SwingAnim.startedRecently(model, 0.5) then
+					return -- already animated the moment we clicked (Input)
+				end
+				SwingAnim.play(model)
 			end
-			SwingAnim.play(model)
 			local windup = if typeof(extra) == "table" and typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
 			local mySide = State.mySide()
 			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
@@ -582,31 +583,22 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.WarmWhite, 2, 4, 0.2)
 		playSound("Dash", pos)
 	end,
-	burn = function(pos, extra)
-		burst(pos, Palette.CoreGold, 2, 6, 0.3)
-		playSound("Burn", pos)
-		local model = if typeof(extra) == "table" then extra.model else nil
-		local duration = if typeof(extra) == "table" and typeof(extra.duration) == "number" then extra.duration else 1.2
-		if typeof(model) ~= "Instance" or not model:IsA("Model") then
-			return
+	-- A Bomb Bash reached `model`: knocked back and stunned by the carrier.
+	bash = function(pos, extra)
+		burst(pos, Palette.CoreGold, 2, 12, 0.3)
+		burst(pos, Palette.WarmWhite, 1, 6, 0.2)
+		ring(pos, Palette.CoreGold, 14, 0.35)
+		floatingText(pos, "BASH!", Palette.CoreGold)
+		playSound("Bash", pos)
+		local info = if typeof(extra) == "table" then extra else {}
+		local model = info.model
+		local stun = if typeof(info.stun) == "number" then info.stun else Config.Bash.Stun
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			startTint("stun", model, Palette.CoreGold, stun, true, true)
+			if model == Players.LocalPlayer.Character then
+				CameraController.kick(Vector3.new(0, 0.3, 0.9), 0.25)
+			end
 		end
-		local r = model:FindFirstChild("HumanoidRootPart")
-		if not r or not r:IsA("BasePart") then
-			return
-		end
-		local fire = Instance.new("Fire")
-		fire.Name = "BurnFx"
-		fire.Heat = 12
-		fire.Size = 7
-		fire.Color = Palette.CoreGold
-		fire.SecondaryColor = Palette.DangerRed
-		fire.Parent = r
-		-- Destroy is safe if the model (and these with it) is already gone.
-		Debris:AddItem(fire, duration)
-		burnFires[fire] = true
-		fire.Destroying:Connect(function()
-			burnFires[fire] = nil -- don't keep expired flames in the table
-		end)
 	end,
 	skid = function(pos, extra)
 		local model = if typeof(extra) == "table" then extra.model else nil
@@ -777,17 +769,6 @@ function Fx.start()
 	-- final whistle the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
 	State.changed.Event:Connect(function(kind: string)
-		if kind == "bomb" then
-			local b = State.bomb
-			local burning = b ~= nil and b.state == "Carried" and b.burnUntil ~= nil and b.burnUntil > workspace:GetServerTimeNow()
-			if not burning then
-				for fire in burnFires do
-					fire:Destroy()
-				end
-				table.clear(burnFires)
-			end
-			return
-		end
 		if kind ~= "match" or not State.match then
 			return
 		end

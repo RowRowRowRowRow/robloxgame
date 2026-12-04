@@ -34,7 +34,7 @@ type Brain = {
 	nextThink: number,
 	targetId: string?,
 	reactAt: number,
-	burnReactAt: number?,
+	bashReactAt: number?,
 	-- Wind-ups aimed at us, each answered at its own reaction time if that same swing is still coming.
 	reactions: { Reaction },
 	-- After a successful parry: swing back at this attacker at counterAt.
@@ -321,14 +321,16 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 	if not apos then
 		return
 	end
-	local reach = Config.Combat.SwingRange + Config.Bots.DefendRangeMargin
+	local bash = attacker.swingKind == "bash"
+	local reach = (if bash then Config.Bash.Range else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
+	local halfAngle = if bash then Config.Bash.HalfAngle else Config.Combat.SwingHalfAngle
 	for _, c in match:combatants() do
 		local brain = brains[c]
 		if c.player or not brain or c == attacker or not match:isEnemy(attacker, c) then
 			continue
 		end
 		local pos = c:position()
-		if pos and CombatRules.inSwingCone(apos, aim, pos, reach, Config.Combat.SwingHalfAngle) then
+		if pos and CombatRules.inSwingCone(apos, aim, pos, reach, halfAngle) then
 			local r = Config.Bots.ReactionTime
 			table.insert(brain.reactions, {
 				at = t + rng:NextNumber(r[1], r[2]),
@@ -420,20 +422,41 @@ local function maybeSpamParry(match: any, c: Combatant, enemyDist: number, t: nu
 	end
 end
 
--- A carrier with an enemy close behind it burns fuse to sprint, after a human-ish reaction delay.
-local function maybeBurn(match: any, c: Combatant, brain: Brain, enemyDist: number, t: number)
-	local fuseAfter = match.bomb:fuseAt(t) - Config.Burn.FuseCost
-	if enemyDist > Config.Bots.BurnRange or fuseAfter < Config.Bots.BurnMinFuseLeft or not c.cooldowns:ready("Burn", t) then
-		brain.burnReactAt = nil
+-- The nearest enemy within Bots.BashRange and Bots.BashAngle of the bot's facing.
+local function bashTarget(match: any, c: Combatant, pos: Vector3): Vector3?
+	local root = c.root
+	local look = if root then flat(root.CFrame.LookVector) else Vector3.zero
+	if look.Magnitude < 1e-3 then
+		return nil
+	end
+	local best: Vector3? = nil
+	local bestDist = Config.Bots.BashRange
+	for _, other in match:combatants() do
+		local p = if other ~= c and other:isValid() and match:isEnemy(c, other) then other:position() else nil
+		local to = if p then flat(p - pos) else Vector3.zero
+		local d = to.Magnitude
+		if p and d > 0 and d <= bestDist and look.Unit:Dot(to.Unit) >= math.cos(Config.Bots.BashAngle) then
+			best, bestDist = p, d
+		end
+	end
+	return best
+end
+
+-- A carrier with an enemy close in front of it shoves it away with Bomb Bash, after a human-ish
+-- reaction delay. Enemies behind are outrun, not bashed.
+local function maybeBash(match: any, c: Combatant, brain: Brain, pos: Vector3, t: number)
+	local epos = bashTarget(match, c, pos)
+	if not epos or not c.cooldowns:ready("Bash", t) then
+		brain.bashReactAt = nil
 		return
 	end
-	local reactAt = brain.burnReactAt
+	local reactAt = brain.bashReactAt
 	if not reactAt then
 		local r = Config.Bots.ReactionTime
-		brain.burnReactAt = t + rng:NextNumber(r[1], r[2])
+		brain.bashReactAt = t + rng:NextNumber(r[1], r[2])
 	elseif t >= reactAt then
-		brain.burnReactAt = nil
-		match:tryBurn(c, t)
+		brain.bashReactAt = nil
+		Combat.bash(match, c, epos - pos, t)
 	end
 end
 
@@ -477,7 +500,7 @@ function Bots.think(match: any, t: number)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
 			moveTo(match, brain, humanoid, pos, goal)
-			maybeBurn(match, c, brain, enemyDist, t)
+			maybeBash(match, c, brain, pos, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
 			moveTo(match, brain, humanoid, pos, bombPos)

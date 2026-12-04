@@ -23,7 +23,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
   - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing or dash, but you can parry.
-  - **Fuse Burn** (Q while carrying): spend 3 s of fuse for a 1-second sprint at 145% walk speed (4 s cooldown). It's refused if it would leave under 1 s of fuse. The spent fuse is gone for whoever carries the bomb next, so burning helps you now and hurts the next carrier, which may be you after a steal. A chaser's dash wins back about what a burn gains.
+  - **Bomb Bash** (Q while carrying): a 0.2 s telegraphed shove with the bomb in a wide 7-stud cone where you aim. Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 4 s cooldown. A parry blocks it like a swing (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 5 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by carrying it into an enemy goal. In free-for-all, any goal counts.
@@ -32,7 +32,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - **Swing:** a visible 0.35 s wind-up (enemies see you outlined in solid red, filling in; a red arrow at the screen edge warns them if you're behind them) while you move at half speed, then the hammer lands in a 50-degree, 8-stud cone in the direction you aimed when you pressed. Being close doesn't guarantee a hit: anyone who steps out of the cone, parries or dashes in time is safe. 1.2 s cooldown.
   - **Missed swing:** if nobody is in the cone, you recover for 0.8 s: slowed, and no swing, parry or dash.
   - **Parry:** a 0.25 s window with a 3 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 0.5 s and bounced a little, and your parry cooldown refunds. The window keeps blocking until it ends, so a second attacker can't catch you right after a block. After a block you can counter-swing at once (a fast counter can catch the stunned attacker); starting the swing ends your parry.
-  - **Missed parry:** if your window ends without blocking anything, you're locked out for 0.4 s (no swing, parry, dash, skid or Fuse Burn) and slowed to 60% until 1 s after the window. Opponents see you outlined in white with an "OPEN" tag; your screen edges darken during the lockout. The 3 s cooldown runs. Spamming parry leaves you open.
+  - **Missed parry:** if your window ends without blocking anything, you're locked out for 0.4 s (no swing, parry, dash, skid or Bomb Bash) and slowed to 60% until 1 s after the window. Opponents see you outlined in white with an "OPEN" tag; your screen edges darken during the lockout. The 3 s cooldown runs. Spamming parry leaves you open.
   - Only enemy wind-ups flash; teammates' don't.
   - **Dash:** a 3 s cooldown burst in your move direction, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
   - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. Parrying, swinging or dashing ends it.
@@ -44,7 +44,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 - **HUD**
   - Score, timer and centre messages.
   - Objective hint ("score in the BLUE goal").
-  - Fuse bar while you carry, with a marker for what the next burn costs.
+  - Fuse bar while you carry.
   - Cooldown readouts.
   - A fuse countdown floats over the bomb, visible through walls.
 - **Server-authoritative design**
@@ -58,8 +58,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Action | PC | Gamepad | Touch |
 |---|---|---|---|
 | Swing | Left click (aims at camera direction) | R2 | SWING button |
-| Parry | F | L2 | PARRY button |
-| Dash (Fuse Burn while carrying) | Q | X | DASH / BURN button |
+| Parry | F or right click | L2 | PARRY button |
+| Dash (Bomb Bash while carrying) | Q (bash aims at camera direction) | X | DASH / BASH button |
 | Skid (hold; touch: tap to toggle) | Ctrl / C | B | SKID button |
 | Slide-jump | Space while skidding | A while skidding | JUMP while skidding |
 

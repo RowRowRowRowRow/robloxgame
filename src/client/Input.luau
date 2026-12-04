@@ -177,23 +177,31 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	end
 	local carrying = State.amCarrier()
 	local now = Workspace:GetServerTimeNow()
-	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Burn" else "Dash", now) then
+	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Bash" else "Dash", now) then
 		return Enum.ContextActionResult.Sink
 	end
-	if carrying and not State.inPractice() then
-		local b = State.bomb
-		local fuseEndsAt = b and b.fuseEndsAt
-		if not fuseEndsAt or fuseEndsAt - now < Config.Burn.FuseCost + Config.Burn.MinFuseAfter then
+	if carrying then
+		-- Bomb Bash: a short shove where the camera looks. Committed for its wind-up, like a swing.
+		local clock = os.clock()
+		if SkidClient.isAirborne() or clock < dashUntil or (clock < parryUntil and not parryBlocked) then
 			return Enum.ContextActionResult.Sink
 		end
+		SkidClient.stop(true) -- the bash plants your feet: it ends the skid
+		local dir = aimDirection()
+		if dir then
+			faceDirection(dir)
+		end
+		committedUntil = os.clock() + Config.Bash.Windup
+		DashRemote:FireServer(dir)
+		return Enum.ContextActionResult.Sink
 	end
-	SkidClient.stop(true) -- an accepted dash or Burn ends the skid
+	SkidClient.stop(true) -- an accepted dash ends the skid
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
 	DashRemote:FireServer(moveDir or aimDirection())
-	-- A short FOV push when the dash will be accepted (the carrier's Q is Fuse Burn instead).
-	if not carrying then
+	-- A short FOV push when the dash will be accepted.
+	do
 		dashUntil = os.clock() + Config.Combat.DashDuration
 		CameraController.setFovPush(DASH_FOV_PUSH)
 		task.delay(Config.Combat.DashDuration + 0.1, function()
@@ -233,7 +241,8 @@ function Input.start()
 	end)
 
 	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
-	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
+	-- Right mouse as well as F: Studio's playtest window can swallow F before the game sees it.
+	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2)
 	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
 	ContextActionService:BindAction("BR_Skid", onSkid, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
 
@@ -241,7 +250,7 @@ function Input.start()
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
 	ContextActionService:SetTitle("BR_Dash", "DASH")
 	ContextActionService:SetTitle("BR_Skid", "SKID")
-	-- Carriers can't dash; the same key burns fuse for a sprint (the server decides which).
+	-- Carriers can't dash; the same key is Bomb Bash (the server decides which).
 	local carrying = false
 	State.changed.Event:Connect(function(kind: string)
 		if kind ~= "bomb" and kind ~= "practice" then
@@ -250,7 +259,7 @@ function Input.start()
 		local now = State.amCarrier()
 		if now ~= carrying then
 			carrying = now
-			ContextActionService:SetTitle("BR_Dash", if now then "BURN" else "DASH")
+			ContextActionService:SetTitle("BR_Dash", if now then "BASH" else "DASH")
 		end
 	end)
 	-- Touch button layout (ignored on non-touch devices).
