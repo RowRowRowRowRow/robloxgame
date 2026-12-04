@@ -223,8 +223,12 @@ end
 -- Wind-up telegraph: the swinger gets a steady red outline and a red fill that deepens across
 -- `duration` (no strobe), and a charge sound rises, so defenders can read the strike and parry or
 -- dash. The sound is louder when you're inside the swing's cone.
-local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vector3?)
+-- `charge = false` skips the rising charge sound (a Bomb Bash plays its own whoosh).
+local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vector3?, charge: boolean?)
 	local rec = startState("telegraph", model, duration)
+	if charge == false then
+		return
+	end
 	local inCone = dir ~= nil and CombatCues.inLoudCone(pos, dir)
 	local s = playSound("ParryRaise", pos, 0.6, if inCone then 1.6 else 1)
 	if s then
@@ -476,10 +480,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
 			local bash = typeof(extra) == "table" and extra.kind == "bash"
 			if bash then
-				-- The shoulder ram (our own already started on the key press, in Input).
+				-- The shoulder ram (our own already started on the key press, in Input), and its whoosh
+				-- for everyone, so a bash never sounds like a hammer swing.
 				if not (mine and SwingAnim.bashStartedRecently(model, 0.5)) then
 					SwingAnim.playBash(model)
 				end
+				playSound("BashWhoosh", pos)
 			else
 				if mine and SwingAnim.startedRecently(model, 0.5) then
 					return -- already animated the moment we clicked (Input)
@@ -491,7 +497,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
 			if not mine and not friendly then
 				local aim = if typeof(dir) == "Vector3" then dir else nil
-				telegraph(model, windup, pos, aim)
+				telegraph(model, windup, pos, aim, not bash)
 				if aim then
 					CombatCues.attackerMarker(model, pos, aim, windup)
 				end

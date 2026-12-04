@@ -327,7 +327,8 @@ Config.Sounds = {
 	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
 	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
-	Bash = { id = "rbxassetid://9125819216", volume = 0.9, speed = 0.6, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.7 }, -- the hammer clang, pitched down to a heavy thud
+	BashWhoosh = { id = "rbxassetid://9120629501", volume = 0.7, speed = 1.15, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.6 }, -- Bomb Bash lunge: fast heavy swoosh (not the hammer's rising charge)
+	Bash = { id = "rbxassetid://9113524166", volume = 0.9, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.8 }, -- Bomb Bash hit: hard body impact thump (not the hammer clang)
 }
 
 -- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
