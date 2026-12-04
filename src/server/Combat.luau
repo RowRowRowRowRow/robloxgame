@@ -88,6 +88,45 @@ local function arenaRayParams(match: MatchContext): RaycastParams
 	return params
 end
 
+-- Lunge `c` along `aim` at `speed` for `duration` (stopped 1.5 studs short of an arena wall), and
+-- record the path: the strike resolves along it (start, middle, end), fixed now, because the
+-- player's own client moves it and the server's view lags behind. Returns the lunge length.
+-- `from`: where the lunge starts (the server's view of the attacker, or a lag-compensated point).
+local function startLunge(match: MatchContext, c: Combatant, from: Vector3, aim: Vector3, speed: number, duration: number, now: number): number
+	local reach = speed * duration
+	local wall = workspace:Raycast(from, aim * (reach + 1.5), arenaRayParams(match))
+	local lunge = if wall then math.max(0, wall.Distance - 1.5) else reach
+	c.swingFrom = from
+	c.swingOrigin = from + aim * lunge
+	if lunge > 0.05 then
+		c:knockback(now, aim * speed, lunge / speed, true) -- stops where it was aimed
+	end
+	return lunge
+end
+
+-- Where a momentum lunge starts: the end of a dash that just finished (the server knows it), else
+-- the server's view pushed ahead along the replicated velocity (the client's lead over the server),
+-- capped. Wall-clamped.
+local function momentumStart(match: MatchContext, c: Combatant, root: BasePart, now: number): Vector3
+	local here = root.Position
+	if c.dashEndPos and c.dashUntil > 0 and now - c.dashUntil <= CC.MomentumGrace then
+		return c.dashEndPos
+	end
+	local v = root.AssemblyLinearVelocity
+	local ahead = Vector3.new(v.X, 0, v.Z) * CC.MomentumLagComp
+	if ahead.Magnitude > CC.MomentumLagMax then
+		ahead = ahead.Unit * CC.MomentumLagMax
+	end
+	if ahead.Magnitude < 0.05 then
+		return here
+	end
+	local wall = workspace:Raycast(here, ahead + ahead.Unit * 1.5, arenaRayParams(match))
+	if wall then
+		return here + ahead.Unit * math.max(0, wall.Distance - 1.5)
+	end
+	return here + ahead
+end
+
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
 function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
 	-- An active parry window must not cover your own wind-up, and a swing can't ride a dash
@@ -113,7 +152,10 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 		attacker.parryUntil = now
 		attacker.parryPending = false
 	end
-	match:endSkid(attacker, now, true) -- back to wind-up speed, no lunge from the skid
+	-- Momentum: out of a skid, or just after one or a dash, the swing lunges (decided before the
+	-- skid is ended below).
+	local momentum = CombatRules.hasMomentum(attacker:isSkidding(now), now, attacker.skidEndedAt, attacker.dashUntil, CC.MomentumGrace)
+	match:endSkid(attacker, now, true) -- the skid hands over to the wind-up (and its lunge)
 	attacker:unprotect() -- attacking ends spawn protection
 	Telemetry.swing(attacker)
 
@@ -123,8 +165,13 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	attacker.swingKind = "hammer"
 	attacker.swingFrom, attacker.swingOrigin = nil, nil
 	attacker.swingResolveAt = now + CC.SwingWindup
-	-- The telegraph: everyone sees the wind-up start, so a defender can answer it.
-	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup, side = attacker.side })
+	local lunge = 0
+	if momentum then
+		local from = momentumStart(match, attacker, root, now)
+		lunge = startLunge(match, attacker, from, aim, CC.MomentumLungeSpeed, CC.MomentumLungeDuration, now)
+	end
+	-- The telegraph: everyone sees the wind-up start (and how far it lunges), so a defender can answer it.
+	fx("swing", root.Position, { dir = aim, model = attacker.model, windup = CC.SwingWindup, side = attacker.side, lunge = lunge })
 	if Combat.onWindup then
 		Combat.onWindup(match, attacker, aim, now)
 	end
@@ -137,10 +184,11 @@ end
 local function gather(match: MatchContext, attacker: Combatant, now: number, arenaRay: RaycastParams): ({ Combatant }, CombatRules.SimSwing)
 	local aim = attacker.swingDir
 	local bash = attacker.swingKind == "bash"
-	-- A bash checks along its lunge (start, middle, end), fixed at the press: the carrier's own client
-	-- moves it, so the server's view of the carrier still lags behind the lunge when it resolves.
+	-- A lunging strike (a bash, or a hammer swing with momentum) checks along its lunge (start,
+	-- middle, end), fixed at the press: the attacker's own client moves it, so the server's view of
+	-- it still lags behind the lunge when it resolves.
 	local from, to = attacker.swingFrom, attacker.swingOrigin
-	local lunge = bash and from ~= nil and to ~= nil
+	local lunge = from ~= nil and to ~= nil -- a bash, or a hammer swing with momentum
 	local here = (attacker.root :: BasePart).Position
 	local range = if bash then CB.Range else CC.SwingRange
 	local halfAngle = if bash then CB.HalfAngle else CC.SwingHalfAngle
@@ -397,16 +445,9 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 	c.swingDir = aim
 	c.swingKind = "bash"
 	c.swingResolveAt = now + CB.Windup
-	-- The shoulder-first lunge, stopped short of a wall; the bash resolves from where it ends.
-	local reach = CB.LungeSpeed * CB.LungeDuration
-	local wall = workspace:Raycast(root.Position, aim * (reach + 1.5), arenaRayParams(match))
-	local lunge = if wall then math.max(0, wall.Distance - 1.5) else reach
-	c.swingFrom = root.Position
-	c.swingOrigin = root.Position + aim * lunge
-	if lunge > 0.05 then
-		c:knockback(now, aim * CB.LungeSpeed, lunge / CB.LungeSpeed) -- shortened at a wall
-	end
-	fx("swing", root.Position, { dir = aim, model = c.model, windup = CB.Windup, side = c.side, kind = "bash" })
+	-- The shoulder-first lunge; the bash resolves along it.
+	local lunge = startLunge(match, c, root.Position, aim, CB.LungeSpeed, CB.LungeDuration, now)
+	fx("swing", root.Position, { dir = aim, model = c.model, windup = CB.Windup, side = c.side, kind = "bash", lunge = lunge })
 	if Combat.onWindup then
 		Combat.onWindup(match, c, aim, now)
 	end
@@ -430,6 +471,10 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	Telemetry.dash(c)
 	local root = c.root :: BasePart
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+	-- Where it ends (stopped short of a wall): a momentum swing right after starts its lunge there.
+	local length = CC.DashSpeed * CC.DashDuration
+	local wall = workspace:Raycast(root.Position, dir * (length + 1.5), arenaRayParams(match))
+	c.dashEndPos = root.Position + dir * (if wall then math.max(0, wall.Distance - 1.5) else length)
 	c:knockback(now, dir * CC.DashSpeed, CC.DashDuration)
 	fx("dash", root.Position)
 	return true

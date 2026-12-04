@@ -6,7 +6,7 @@
 
 Movement is the game's identity: **momentum you keep by chaining moves on a metal arena.** It should be learnable through one rule (chain a move in time and you keep your speed; break the chain and you drop back to walking pace) and expressive through timing and route choice, not input combos. The planned verbs are Dash (exists), Skid (prototype), Wall kick, and arena pieces (launch vents, conveyors). Don't use rail grinding or graffiti tagging: they belong to *Bomb Rush Cyberfunk*.
 
-Combat hooks: a parry ends the skid (speed is offense and escape; planting your feet is defence, and costs your momentum), a swing ends the skid (no lunge), and hits stay lethal regardless of speed.
+Combat hooks: a parry ends the skid (speed is offense and escape; planting your feet is defence, and costs your momentum), a swing ends the skid into a momentum lunge (`docs/systems/combat.md`), and hits stay lethal regardless of speed.
 
 ## Practice room
 

@@ -131,6 +131,19 @@ Config.Combat = {
 	CarrierCanParry = false,
 
 	KnockbackDuration = 0.2,
+
+	-- Momentum lunge: a swing started while skidding, or within MomentumGrace of a skid or dash
+	-- ending, lunges the attacker along the aim (~5 studs) during the wind-up, so movement feeds the
+	-- attack. Resolved from the lunge path like Bomb Bash; the wind-up stays as readable as ever.
+	MomentumGrace = 0.3,
+	MomentumLungeSpeed = 26,
+	MomentumLungeDuration = 0.2,
+	-- The attacker's own client moves it, so the server sees it behind where it really is (in Studio
+	-- 13 studs behind right after a dash). A lunge after a dash starts from where the dash ends
+	-- (known to the server); out of a skid, from the server's view pushed ahead along the replicated
+	-- velocity by MomentumLagComp seconds, at most MomentumLagMax studs.
+	MomentumLagComp = 0.2,
+	MomentumLagMax = 6,
 }
 
 -- Knocked-out bodies go limp (joints become ball sockets) and are flung, then lie where they land

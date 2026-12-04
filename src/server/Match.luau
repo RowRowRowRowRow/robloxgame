@@ -993,6 +993,7 @@ function Match.update(self: Match, dt: number)
 				end
 				local spawnPos, look = self:_spawnPoint(c, 1)
 				self:_teleport(c, t, spawnPos, look)
+				c:forgetMomentum()
 			end
 		elseif not c.player and not self.botRespawnPending[c] and not self.botRespawning[c]
 			and self.rules.state ~= "Results"

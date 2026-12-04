@@ -17,6 +17,16 @@ A hammer hit eliminates, so a hit must be earned. Every swing is a readable comm
    - otherwise everyone in the cone is eliminated (`Match:eliminate`, cause "hammer");
    - empty cone (or only invulnerable targets) → whiff: `WhiffRecovery` 0.8 s at `RecoverySpeedMultiplier` speed, no actions; the attacker gets `Cooldown("Recovery")`.
 
+## Momentum lunge (2026-12-04)
+
+A swing started mid-skid, or within `MomentumGrace` (0.3 s) of a skid or dash ending (`CombatRules.hasMomentum`, tested; `Combatant.skidEndedAt` is set in `clearSkid(now)`), lunges along the aim (`MomentumLungeSpeed` 26 for `MomentumLungeDuration` 0.2 s, about 5 studs) through the wind-up, using the same `startLunge` helper as Bomb Bash: stopped 1.5 studs short of an arena wall, ending dead where aimed (`Knockback.apply` with `stop`), and resolved along the lunge path (start, middle, end), not from where the server sees the attacker.
+
+**Where it starts:** the attacker's client moves it, and the server's view lags far behind fast movement (in Studio it was 13 studs behind the client 0.22 s after a dash, with zero velocity). A lunge right after a dash starts at the dash's end, which the server computes in `Combat.dash` (`Combatant.dashEndPos`, wall-clamped). Out of a skid it starts at the server's view pushed ahead along the replicated velocity by `MomentumLagComp` (0.2 s), at most `MomentumLagMax` (6 studs). Fall rescue clears momentum and cancels a swing in progress (`Combatant.forgetMomentum`).
+
+**Telegraph and bots:** the swing cue carries `lunge`; clients draw the arc and measure the loud-cone and off-screen warnings from where it lands. Bots defend along the lunge (`lungeConeOrigin` with their margin), and a bot with momentum swings from up to a lunge further.
+
+**Measured in Studio** (practice dummy): standing swing from 12 studs whiffs; dash from 24 studs then swing lunges 5.2 studs and K.O.s; dash from 32 studs whiffs. Bot 2 Teams match: 7 of 23 bot swings lunged (6 out of a skid, 1 after a dash), no errors. Not yet tried by hand out of a skid.
+
 ## Elimination (`Match:eliminate`)
 
 Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (5 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.

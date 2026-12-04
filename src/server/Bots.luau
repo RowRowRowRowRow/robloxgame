@@ -350,8 +350,9 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 	end
 	local offset = flat(tpos - pos)
 	-- A new target: see it, react, and judge the reach (sometimes too long: a whiff).
+	local lungeMax = Config.Combat.MomentumLungeSpeed * Config.Combat.MomentumLungeDuration
 	if brain.targetId ~= target.id then
-		if offset.Magnitude > Config.Bots.SwingRange + 3 or offset.Magnitude < 1e-3 then
+		if offset.Magnitude > Config.Bots.SwingRange + 3 + lungeMax or offset.Magnitude < 1e-3 then
 			brain.targetId = nil
 			return
 		end
@@ -361,8 +362,12 @@ local function trySwingAt(match: any, c: Combatant, brain: Brain, target: Combat
 		brain.reachAt = t + rng:NextNumber(0.6, 1.2)
 		return
 	end
-	if offset.Magnitude > brain.reachGuess or offset.Magnitude < 1e-3 then
-		if offset.Magnitude > Config.Bots.SwingRange + 3 then
+	-- Out of a skid or a dash the swing lunges (Combat.swing), so it reaches further.
+	local CC = Config.Combat
+	local momentum = CombatRules.hasMomentum(c:isSkidding(t), t, c.skidEndedAt, c.dashUntil, CC.MomentumGrace)
+	local reach = brain.reachGuess + (if momentum then CC.MomentumLungeSpeed * CC.MomentumLungeDuration else 0)
+	if offset.Magnitude > reach or offset.Magnitude < 1e-3 then
+		if offset.Magnitude > Config.Bots.SwingRange + 3 + CC.MomentumLungeSpeed * CC.MomentumLungeDuration then
 			brain.targetId = nil
 		elseif t >= brain.reachAt then
 			-- Judge the distance again (a short guess must not stop it swinging for good).
@@ -409,9 +414,9 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 		return
 	end
 	local bash = attacker.swingKind == "bash"
-	-- A bash reaches its lunge plus its cone.
-	local lungeReach = Config.Bash.LungeSpeed * Config.Bash.LungeDuration
-	local reach = (if bash then Config.Bash.Range + lungeReach else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
+	-- A lunging strike (a bash, or a hammer swing with momentum) reaches its lunge plus its cone.
+	local from, to = attacker.swingFrom, attacker.swingOrigin
+	local reach = (if bash then Config.Bash.Range else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
 	local halfAngle = if bash then Config.Bash.HalfAngle else Config.Combat.SwingHalfAngle
 	for _, c in match:combatants() do
 		local brain = brains[c]
@@ -419,7 +424,11 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 			continue
 		end
 		local pos = c:position()
-		if pos and CombatRules.inSwingCone(apos, aim, pos, reach, halfAngle) then
+		local threatened = pos ~= nil
+			and (if from and to
+				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle) ~= nil
+				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle))
+		if threatened then
 			if rng:NextNumber() < BotRules.bySkill(Config.Bots.LapseChance, brain.skill) then
 				continue -- didn't see it coming
 			end
@@ -691,8 +700,13 @@ function Bots.think(match: any, t: number)
 			local enemyCarrier = if carrier and carrier:isValid() and match:isEnemy(c, carrier) then carrier else nil
 			local carrierPos = if enemyCarrier then enemyCarrier:position() else nil
 			local carrierDist = if carrierPos then flat(carrierPos - pos).Magnitude else math.huge
-			-- Candidates a little beyond the true reach: a misjudged reach (trySwingAt) can whiff.
-			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange + 3)
+			-- Candidates a little beyond the true reach (a misjudged reach can whiff), plus a momentum
+			-- lunge's reach only when this bot has momentum (else a far carrier would be picked over a
+			-- near enemy it could actually hit).
+			local CC = Config.Combat
+			local momentum = CombatRules.hasMomentum(c:isSkidding(t), t, c.skidEndedAt, c.dashUntil, CC.MomentumGrace)
+			local lungeReach = if momentum then CC.MomentumLungeSpeed * CC.MomentumLungeDuration else 0
+			local target = BotRules.attackTarget(enemyCarrier, carrierDist, enemy, enemyDist, Config.Bots.SwingRange + 3 + lungeReach)
 			trySwingAt(match, c, brain, target, t)
 		end
 

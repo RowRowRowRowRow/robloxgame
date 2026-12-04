@@ -449,6 +449,15 @@ test("lunge cone: reach extends to the end point plus range, not beyond", functi
 	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(3, 0, 0), 6, half), nil) -- behind
 end)
 
+test("momentum: mid-skid, or just after a skid or dash ends", function()
+	eq(CombatRules.hasMomentum(true, 10, 0, 0, 0.3), true)
+	eq(CombatRules.hasMomentum(false, 10, 9.8, 0, 0.3), true) -- skid ended 0.2 s ago
+	eq(CombatRules.hasMomentum(false, 10, 9.6, 0, 0.3), false) -- too long ago
+	eq(CombatRules.hasMomentum(false, 10, 0, 9.9, 0.3), true) -- dash ended 0.1 s ago
+	eq(CombatRules.hasMomentum(false, 10, 0, 10.2, 0.3), false) -- dash still running
+	eq(CombatRules.hasMomentum(false, 10, 0, 0, 0.3), false) -- standing
+end)
+
 ----------------------------------------------------------------------------
 suite("CombatRules.resolveSwing")
 

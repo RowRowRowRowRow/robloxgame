@@ -665,6 +665,7 @@ function Practice.update(self: Practice, _dt: number)
 					self:dropBomb(t)
 				end
 				place(c, t, self.room.spawn, self.room.goal.center)
+				c:forgetMomentum()
 			end
 		end
 	end

@@ -128,6 +128,18 @@ function CombatRules.parryMissPenalty(parryUntil: number, lockout: number, slow:
 	return parryUntil + lockout, parryUntil + slow
 end
 
+-- A swing started now carries momentum (and lunges): mid-skid, or within `grace` seconds of a skid
+-- ending (`skidEndedAt`) or a dash ending (`dashUntil`, its end time; swings are refused during it).
+function CombatRules.hasMomentum(skidding: boolean, now: number, skidEndedAt: number, dashUntil: number, grace: number): boolean
+	if skidding then
+		return true
+	end
+	if skidEndedAt > 0 and now >= skidEndedAt and now - skidEndedAt <= grace then
+		return true
+	end
+	return dashUntil > 0 and now >= dashUntil and now - dashUntil <= grace
+end
+
 -- When a dash is over: swings can't start before it, even once its invulnerability has ended.
 function CombatRules.dashEnd(now: number, invulnerability: number, duration: number): number
 	return now + math.max(invulnerability, duration)

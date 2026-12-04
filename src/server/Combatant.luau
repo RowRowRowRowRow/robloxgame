@@ -63,6 +63,8 @@ export type Combatant = typeof(setmetatable(
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
 		skidStartedAt: number, -- start or last continued landing
+		skidEndedAt: number, -- when the last skid ended (momentum for a swing just after it)
+		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
 		skidAir: boolean, -- waiting for a slide-jump landing
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
@@ -108,6 +110,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		dashUntil = 0,
 		skidUntil = 0,
 		skidStartedAt = 0,
+		skidEndedAt = 0,
+		dashEndPos = nil,
 		skidAir = false,
 		endedSkidAirUntil = 0,
 		spawnProtectUntil = 0,
@@ -335,6 +339,9 @@ function Combatant.clearSkid(self: Combatant, now: number?)
 	if now and self.skidAir then
 		self.endedSkidAirUntil = now + Config.Skid.MaxAirTime
 	end
+	if now and self.skidUntil > 0 then
+		self.skidEndedAt = now
+	end
 	self.skidUntil = 0
 	self.skidStartedAt = 0
 	self.skidAir = false
@@ -387,6 +394,14 @@ function Combatant.isInvulnerable(self: Combatant, now: number): boolean
 	return not self:isValid() or now < self.dashInvulnUntil or now < self.spawnProtectUntil
 end
 
+-- A teleport (fall rescue): no momentum carries over, and a swing in progress is dropped.
+function Combatant.forgetMomentum(self: Combatant)
+	self.skidEndedAt = 0
+	self.dashUntil = 0
+	self.dashEndPos = nil
+	self.swingResolveAt = 0
+end
+
 function Combatant.cancelSwing(self: Combatant)
 	self.swingResolveAt = 0
 end
@@ -404,6 +419,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.dashInvulnUntil = 0
 	self.dashUntil = 0
 	self:clearSkid()
+	self.skidEndedAt = 0
 	self.endedSkidAirUntil = 0
 end
 
@@ -604,7 +620,8 @@ function Combatant.stun(self: Combatant, now: number, duration: number)
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
 end
 
-function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number)
+-- stop: a lunge, which ends without carrying its velocity on (Knockback.apply).
+function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number, stop: boolean?)
 	local root = self.root
 	if not root then
 		return
@@ -620,9 +637,9 @@ function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, du
 	local player = self.player
 	if player then
 		-- Players own their character physics; the owning client applies it.
-		KnockbackRemote:FireClient(player, velocity, duration)
+		KnockbackRemote:FireClient(player, velocity, duration, stop == true)
 	else
-		Knockback.apply(root, velocity, duration)
+		Knockback.apply(root, velocity, duration, stop)
 	end
 end
 

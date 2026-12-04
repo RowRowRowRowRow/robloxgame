@@ -467,8 +467,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	swing = function(pos, extra)
 		local dir = if typeof(extra) == "table" then extra.dir else nil
 		local model = if typeof(extra) == "table" then extra.model else nil
+		local lunge = if typeof(extra) == "table" and typeof(extra.lunge) == "number" then extra.lunge else 0
 		if typeof(dir) == "Vector3" then
-			swingArc(pos, dir)
+			swingArc(pos + dir * lunge, dir) -- drawn where a lunging strike will land
 		end
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			local mine = model == Players.LocalPlayer.Character
@@ -497,9 +498,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
 			if not mine and not friendly then
 				local aim = if typeof(dir) == "Vector3" then dir else nil
-				telegraph(model, windup, pos, aim, not bash)
+				-- Warnings (loud charge, off-screen arrow) measured from where a lunging strike lands.
+				local landing = if aim then pos + aim * lunge else pos
+				telegraph(model, windup, landing, aim, not bash)
 				if aim then
-					CombatCues.attackerMarker(model, pos, aim, windup)
+					CombatCues.attackerMarker(model, landing, aim, windup)
 				end
 			end
 		end

@@ -12,7 +12,7 @@ local SkidClient = require(script.Parent.SkidClient)
 local KnockbackClient = {}
 
 function KnockbackClient.start()
-	Net.event("Knockback").OnClientEvent:Connect(function(velocity: Vector3, duration: number)
+	Net.event("Knockback").OnClientEvent:Connect(function(velocity: Vector3, duration: number, stop: boolean?)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -21,7 +21,7 @@ function KnockbackClient.start()
 		end
 		if root and typeof(velocity) == "Vector3" and typeof(duration) == "number" then
 			SkidClient.stop(true)
-			Knockback.apply(root, velocity, math.clamp(duration, 0, 1))
+			Knockback.apply(root, velocity, math.clamp(duration, 0, 1), stop == true)
 		end
 	end)
 	-- On death, drop any forced velocity still running on our root (a knockback or the skid), so it
