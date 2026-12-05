@@ -1,0 +1,58 @@
+# Match and bomb
+
+Player-facing rules: README "Bomb" and "Modes and arenas". This file covers the implementation.
+
+**Files:** `Rules/MatchRules.luau`, `Rules/BombRules.luau` (pure, tested), `server/Match.luau` (wiring), `server/World.luau` (arenas). **Config:** `Match`, `Bomb`, `Movement`, `Modes`, `Teams`.
+
+## Match state machine (`MatchRules`)
+
+`Idle → Countdown → Live ⇄ GoalPause → Results → Idle`
+
+- Sides are team names (team modes) or combatant ids (FFA).
+- **Goal reset** (`Match:_respawnAll`): every combatant goes back to a spawn for the pause. Anyone knocked out comes back now rather than when their respawn timer ends: players get a new character (`LoadCharacter`, then `onCharacterAdded` places and protects them), and bots get a new body at their slot (`_respawnBot`). Each bot respawn takes a sequence number (`botRespawnSeq`), so the K.O.'s pending timed respawn is superseded, and `botRespawning` stops two bodies being built at once; a rig that fails to build retries after 1 s. Before 2026-12-03 the reset teleported K.O. bodies onto the spawns (bots appeared where none should be) and dead players waited out their timer on the K.O. screen. Checked in Studio by calling `Match:eliminate` and `_scoreGoal` from a script: the player and the bot were back on spawns within 0.5 s, no bodies were left, and the timed respawns did nothing afterwards. A knocked-out combatant is recognised by `Combatant.knockedOut` (set in `kill`, cleared in `attach`), not by `Health`: Roblox's default `Health` script regenerated dead humanoids, so a player knocked out more than about 1 s before a goal looked alive and stayed on the ground (fixed by the flag, and `kill` removes that script from the body; verified with a goal 3 s after the K.O.: respawned 0.3 s after the goal). `isValid` also rejects a humanoid in the `Dead` state, for deaths outside `kill`.
+- **Bot respawns** all go through `Match:_scheduleBotRespawn` (`botRespawnPending` until it runs). Each frame, a bot that is out of play with no respawn coming (it died outside a K.O., or its body was destroyed) gets one after `RespawnDelay`; none are built once the match reaches Results. Verified: a bot killed with `Health = 0` and one whose body was destroyed both came back after 5.1 s, with no duplicates.
+- The live clock only runs in `Live`; it pauses for goal pauses. The winning goal also goes through `GoalPause` (`MatchRules.pendingWinner`) so the goal can be seen before Results. A goal scored with 1.5 s or less of fuse left plays a PHOTO FINISH banner.
+- In FFA, a player who leaves is removed from the standings (`MatchRules.removeSide`).
+- Ends on `GoalsToWin`, on time (leader wins; a tie goes to sudden death, next goal wins) or by forfeit when the last human leaves (the match goes straight to `Idle`, no results screen).
+- Events: `LiveStarted`, `Goal`, `SuddenDeath`, `MatchEnded{winner, reason}`, `PauseEnded`, `ResultsEnded`. `Match:_handleRuleEvents` turns them into messages, sounds, respawns and lobby returns.
+
+## Bomb state machine (`BombRules`)
+
+`AtCentre → Carried → (Loose | Exploded→Respawning | Scored→Respawning) → AtCentre`
+
+- The fuse burns only while carried and doesn't reset on a steal (`FuseResetsOnPickup = false`). It resets after a goal or an explosion.
+- The last carrier can't re-grab for `RepickupCooldown`.
+- Events: `PickedUp`, `Dropped`, `Exploded`, `Scored`, `Respawned`.
+
+## Server wiring (`Match`)
+
+- One match at a time; `Match.pitch` picks the arena per mode (`Rect` at the origin, `Plus` at x=400). The bomb part is `workspace.Bomb`, outside both arenas.
+- Pickup is a server proximity check (`PickupRadius` + 2 studs from the root), skipping stunned players and the re-grab cooldown.
+- A goal counts when the carrier's position is inside any goal not keyed by their side (any goal in FFA).
+- Explosion: `Match:eliminate` on the carrier (respawn after `Match.RespawnDelay`), knocks back everyone within `ExplosionRadius`. A hammer hit on the carrier also eliminates it and drops the bomb.
+- Dropped bombs are clamped into the arena (`pitch.clamp`). Falling below the floor teleports you back and drops the bomb.
+- Carrier: `CarrierSpeedMultiplier`, can't swing or dash, glows through walls.
+
+## Bomb Bash (`Config.Bash`)
+
+Replaced Fuse Burn (spend fuse for a sprint) on 2026-12-03: the carrier now has a way to fight back instead of only running.
+
+- The carrier's `Combat_Dash` goes to `Combat.bash` instead of a dash (Match and Practice; bots call it directly). The client sends its aim (camera look) rather than its move direction.
+- It's a committed strike in the swing pipeline (`swingKind = "bash"`): refused unless the combatant carries the bomb and could act (`canAct`, not slide-airborne, not inside an unblocking parry window; a counter-bash after a block closes the window like a counter-swing), `Bash` cooldown from the press, ends the skid and spawn protection. The `swing` cue carries `kind = "bash"`, so clients telegraph it without the hammer animation, and bots react to it with the bash cone.
+- **Lunge:** at the press the carrier is pushed along the aim (`LungeSpeed` 28 for `LungeDuration` 0.14 s, about 4 studs; `Windup` 0.15 s and `Cooldown` 2.5 s since 2026-12-03, so it lands before a hammer swing and is ready for a second chaser; shortened to stop 1.5 studs short of an arena wall). The server stores the lunge's start and end (`swingFrom`, `swingOrigin`) and resolves the bash along that line (`CombatRules.lungeConeOrigin`: the cone from the start, middle or end, nearest wins), not from where it sees the carrier: the carrier's client moves it, so the server's view lags behind the lunge (a bash from 9 studs whiffed in Studio before this). Bots defend against the whole reach (`Range` + lunge).
+- **Look:** clients play a shoulder ram on the carrier's waist over the carry pose (`SwingAnim.playBash`, `Config.CarryPose.Bash*`): load (twist away, rock back), ram (lead shoulder in, drive forward) landing with the wind-up, hold, recover by 0.5 s. Your own starts on the key press; others' from the `swing` cue; a `swingCancel` stops it. **Sound:** a heavy whoosh on the lunge (`Sounds.BashWhoosh`, played for everyone instead of the hammer's rising charge) and a body-impact thump on a hit (`Sounds.Bash`), both Pro Sound Effects and distinct from the hammer clang.
+- Resolves `Windup` later in `Combat.step` with the same snapshot as swings (`CombatRules.resolveSimultaneous`, `lethal = false`): cone `Range`/`HalfAngle` along the lunge. Parried: the carrier is stunned and bounced like any parried attacker (the parrier's refund applies). Whiff: `WhiffRecovery`. Hit: each target (unless a hammer eliminates it the same frame) loses its skid, is stunned `Stun`, gets `Recovery` on its HUD, and is knocked back `Knockback`/`Lift` for `KnockbackDuration`; cue `bash`.
+- A wind-up is cancelled (`swingCancel`) if the carrier loses the bomb, is stunned or dies before it resolves.
+- Bots: a carrier bashes an enemy within `Bots.BashRange` and `Bots.BashAngle` of its facing, after `ReactionTime`.
+- Not yet balanced against people: whether 0.6 s of stun plus ~14 studs gives the carrier too easy an escape is a playtest question.
+
+## Invariants worth testing after any change
+
+- Only one carrier at a time; the bomb part is welded to the carrier or sitting in the arena, never both. The carrier hugs it in front in both arms: a `Weld` with a fixed offset from the UpperTorso (`Config.Bomb.CarryOffset`), so it moves with the arms. The hammer is hidden. The server tags the carrier model `BombCarrier`, and every client holds the arms round the bomb (replacing the walk/jump arm animation, so they stay locked on it) and leans the torso back (`SwingAnim`, `Config.CarryPose`).
+- No score while not `Live`.
+- A player leaving or dying while carrying drops the bomb.
+- Snapshot `scores` order matches `rules.sides`.
+
+## Tests
+
+`tests/run.luau` suites `BombRules`, `MatchRules` and `CombatRules.resolveSimultaneous` (bash cases). The wiring (goals, pickup, explosion) is checked by playtesting only.

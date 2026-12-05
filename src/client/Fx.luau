@@ -8,9 +8,46 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local SoundRules = require(Shared.Rules.SoundRules)
+local Palette = Config.Palette
+local CameraController = require(script.Parent.CameraController)
+local CombatCues = require(script.Parent.CombatCues)
+local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
+local SwingAnim = require(script.Parent.SwingAnim)
+local KickPose = require(script.Parent.KickPose)
+
+type SoundDef = {
+	id: string,
+	volume: number,
+	speed: number,
+	pitchJitter: number,
+	volumeJitter: number?,
+	maxDuration: number,
+	hearDistance: number?,
+	everywhere: boolean?,
+}
+
+-- One template Sound per effect, cloned each time it plays.
+local soundTemplates: { [string]: Sound } = {}
+for name, def in Config.Sounds :: { [string]: SoundDef } do
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = def.id
+	s.Volume = def.volume
+	s.RollOffMinDistance = 10
+	s.RollOffMaxDistance = def.hearDistance or 120
+	soundTemplates[name] = s
+end
+
+-- Pale cyan-white so the guard cue never reads as a team colour.
+local GUARD_COLOR = Color3.fromRGB(205, 240, 255)
 
 local Fx = {}
 
@@ -54,7 +91,7 @@ local function floatingText(position: Vector3, text: string, color: Color3)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamBlack
+	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0
@@ -72,8 +109,8 @@ local function swingArc(position: Vector3, dir: Vector3)
 	p.CanQuery = false
 	p.CanTouch = false
 	p.Material = Enum.Material.Neon
-	p.Color = Color3.fromRGB(255, 255, 255)
-	p.Transparency = 0.5
+	p.Color = Palette.WarmWhite
+	p.Transparency = 0.85 -- faint reach hint; the hammer animation and trail carry the swing now
 	p.Size = Vector3.new(0.2, 2.5, 6)
 	p.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(0, 0, math.rad(90))
 	p.Parent = folder
@@ -81,46 +118,808 @@ local function swingArc(position: Vector3, dir: Vector3)
 	Debris:AddItem(p, 0.2)
 end
 
+-- Play Config.Sounds[name]: from `position` in 3D, or at full volume for everyone if the sound is
+-- marked `everywhere`. Slightly random pitch and volume, never close to the previous play's, so
+-- repeats never sound identical; faded out and stopped after its maxDuration.
+local lastPitch: { [string]: number } = {}
+local lastVolume: { [string]: number } = {}
+local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?): Sound?
+	local template = soundTemplates[name]
+	local def = (Config.Sounds :: any)[name] :: SoundDef?
+	if not template or not def then
+		return nil
+	end
+	local anchor: Instance
+	if def.everywhere then
+		anchor = Instance.new("Folder") -- a Sound that isn't in a part or attachment plays non-positionally
+	else
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Transparency = 1
+		part.Size = Vector3.one * 0.2
+		part.CFrame = CFrame.new(position)
+		anchor = part
+	end
+	local s = template:Clone()
+	local gap = Config.SoundVariation.MinGap
+	local pitch = SoundRules.pickOffset(math.random(), lastPitch[name], gap)
+	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
+	lastPitch[name], lastVolume[name] = pitch, volume
+	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
+	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0))
+	s.Parent = anchor
+	anchor.Parent = folder
+	s:Play()
+	-- Short effects cut off crisply; long ones (crowds) fade out gently.
+	local fade = math.min(def.maxDuration / 3, if def.maxDuration >= 2 then 0.8 else 0.15)
+	task.delay(def.maxDuration - fade, function()
+		if s.Parent then
+			TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
+		end
+	end)
+	Debris:AddItem(anchor, def.maxDuration + 0.05)
+	return s
+end
+
+-- Effect states per model, drawn with ONE shared Highlight per model (Roblox renders only ~31
+-- Highlights at once). Highest-priority active state wins: telegraph > stun > miss > guard.
+type StateRec = { startedAt: number, endsAt: number, extra: Instance?, spin: TextLabel? }
+type Entry = { highlight: Highlight, active: { [string]: StateRec } }
+local entries: { [Model]: Entry } = {}
+local PRIORITY = { "telegraph", "stun", "miss", "guard" }
+
+local function destroyEntry(model: Model)
+	local e = entries[model]
+	if not e then
+		return
+	end
+	entries[model] = nil
+	for _, rec in e.active do
+		if rec.extra then
+			rec.extra:Destroy()
+		end
+	end
+	e.highlight:Destroy()
+end
+
+local function stopState(kind: string, model: Model)
+	local e = entries[model]
+	local rec = e and e.active[kind]
+	if not e or not rec then
+		return
+	end
+	e.active[kind] = nil
+	if rec.extra then
+		rec.extra:Destroy()
+	end
+	if next(e.active) == nil then
+		destroyEntry(model)
+	end
+end
+
+local function startState(kind: string, model: Model, duration: number): StateRec
+	stopState(kind, model)
+	local e = entries[model]
+	if not e then
+		local h = Instance.new("Highlight")
+		h.Name = "FxHighlight"
+		h.OutlineColor = Palette.WarmWhite
+		h.Parent = model
+		e = { highlight = h, active = {} }
+		entries[model] = e
+	end
+	local rec: StateRec = { startedAt = os.clock(), endsAt = os.clock() + duration, extra = nil, spin = nil }
+	local entry = e :: Entry
+	entry.active[kind] = rec
+	return rec
+end
+
+local function stopAllStates(model: Model)
+	destroyEntry(model)
+end
+
+-- Wind-up telegraph: the swinger gets a steady red outline and a red fill that deepens across
+-- `duration` (no strobe), and a charge sound rises, so defenders can read the strike and parry or
+-- dash. The sound is louder when you're inside the swing's cone.
+-- `charge = false` skips the rising charge sound (a Bomb Bash plays its own whoosh).
+local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vector3?, charge: boolean?)
+	local rec = startState("telegraph", model, duration)
+	if charge == false then
+		return
+	end
+	local inCone = dir ~= nil and CombatCues.inLoudCone(pos, dir)
+	local s = playSound("ParryRaise", pos, 0.6, if inCone then 1.6 else 1)
+	if s then
+		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the charge sound
+		-- Rises across the wind-up (the sound is cut by its own maxDuration).
+		TweenService:Create(s, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			PlaybackSpeed = s.PlaybackSpeed * 2,
+		}):Play()
+	end
+end
+
+local function stopTint(kind: string, model: Model)
+	stopState(kind, model)
+end
+
+-- Guard / stun / parry-miss status (the colour is chosen per kind in the update loop).
+local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean): StateRec
+	local rec = startState(kind, model, duration)
+	local head = model:FindFirstChild("Head")
+	if stars and head and head:IsA("BasePart") then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "StunStars"
+		gui.Size = UDim2.fromOffset(90, 40)
+		gui.StudsOffset = Vector3.new(0, 2.2, 0)
+		gui.AlwaysOnTop = true
+		gui.Adornee = head
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.Text = "* * *"
+		l.TextColor3 = Palette.CoreGold
+		l.TextStrokeTransparency = 0.3
+		l.Parent = gui
+		gui.Parent = head
+		rec.extra, rec.spin = gui, l
+	end
+	return rec
+end
+
+-- Small "OPEN" tag over a swinger whose parry missed, so opponents see the opening.
+local function openTag(model: Model): Instance?
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return nil
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "OpenTag"
+	gui.Size = UDim2.fromOffset(64, 24)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = head
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBlack
+	l.TextScaled = true
+	l.Text = "OPEN"
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeColor3 = Palette.Gunmetal
+	l.TextStrokeTransparency = 0.1
+	l.Parent = gui
+	gui.Parent = head
+	return gui
+end
+
+-- Teammates (when we can tell) don't need the tag.
+local function isFriendly(model: Model): boolean
+	local p = Players:GetPlayerFromCharacter(model)
+	local m = State.match
+	local mine = State.mySide()
+	if not p or not m or not m.sidesByPlayer or not mine then
+		return false
+	end
+	return m.sidesByPlayer[tostring(p.UserId)] == mine
+end
+
+-- Brief white flash over the screen plus a small camera nudge, for your own successful parry.
+local flashGui: ScreenGui? = nil
+local flashFrame: Frame? = nil
+-- The full-screen flash frame (created on first use).
+local function ensureFlash(): Frame?
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return nil
+	end
+	if not flashGui or not flashGui.Parent then
+		local g = Instance.new("ScreenGui")
+		g.Name = "ParryFlash"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = false
+		g.DisplayOrder = 50
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromScale(1, 1)
+		f.BackgroundColor3 = Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6)
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Parent = g
+		g.Parent = pg
+		flashGui, flashFrame = g, f
+	end
+	return flashFrame
+end
+
+-- Tint the whole screen `color`, fading out from `transparency` over `duration` seconds.
+local function screenFlash(color: Color3, transparency: number, duration: number)
+	local f = ensureFlash()
+	if f then
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transparency
+		TweenService:Create(f, TweenInfo.new(duration), { BackgroundTransparency = 1 }):Play()
+	end
+end
+
+-- A slam's landing warning: a red disc on the floor that fills in over the wind-up, then goes.
+-- One per attacker, removed early if the slam is cancelled.
+local slamDiscs: { [Model]: BasePart } = {}
+local function clearSlamWarning(model: Model)
+	local disc = slamDiscs[model]
+	if disc then
+		slamDiscs[model] = nil
+		disc:Destroy()
+	end
+end
+local function slamWarning(model: Model, landing: Vector3, floorY: number, radius: number, duration: number)
+	clearSlamWarning(model)
+	local y = floorY + 0.05
+	local disc = Instance.new("Part")
+	disc.Name = "SlamWarning"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = Palette.DangerRed
+	disc.Transparency = 0.85
+	disc.Size = Vector3.new(0.1, radius * 2, radius * 2)
+	disc.CFrame = CFrame.new(landing.X, y, landing.Z) * CFrame.Angles(0, 0, math.rad(90))
+	disc.Parent = folder
+	TweenService:Create(disc, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 0.45 }):Play()
+	slamDiscs[model] = disc
+	task.delay(duration + 0.05, function()
+		if slamDiscs[model] == disc then
+			clearSlamWarning(model)
+		end
+	end)
+end
+
+-- Wall kick, seen by everyone: a ring flat on the wall where the foot pushed off, a puff, a hollow
+-- metal thunk and a whoosh, a short streak behind the body and the kick-off pose. Gold for the
+-- carrier. Our own plays on the press (WallKick); the server's echo of it is skipped.
+local localKickAt: { [Model]: number } = {}
+function Fx.wallKick(contact: Vector3, normal: Vector3, model: Model?, carrier: boolean?)
+	local color = if carrier then Palette.CoreGold else Palette.WarmWhite
+	local at = contact + normal * 0.08
+	local disc = Instance.new("Part")
+	disc.Name = "WallKickRing"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = color
+	disc.Transparency = 0.15
+	disc.Size = Vector3.new(0.15, 1.5, 1.5)
+	-- lookAt points -Z along the normal; the cylinder's axis is X, so turn it onto Z.
+	disc.CFrame = CFrame.lookAt(at, at + normal) * CFrame.Angles(0, math.rad(90), 0)
+	disc.Parent = folder
+	TweenService:Create(disc, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.15, 7, 7),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(disc, 0.35)
+	burst(contact + normal * 0.6, color, 1, 3.5, 0.22)
+	playSound("WallKick", contact)
+	playSound("Dash", contact, 1.25, 0.45)
+	local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if model and root then
+		if model == Players.LocalPlayer.Character then
+			localKickAt[model] = os.clock()
+		end
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, 1.2, 0)
+		a0.Parent = root
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -1.6, 0)
+		a1.Parent = root
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Color = ColorSequence.new(color)
+		trail.Transparency = NumberSequence.new(0.35, 1)
+		trail.Lifetime = 0.22
+		trail.LightEmission = 0.6
+		trail.FaceCamera = true
+		trail.Parent = root
+		for _, i in { a0, a1, trail } do
+			Debris:AddItem(i, Config.WallKick.PoseTime)
+		end
+		KickPose.play(model)
+	end
+end
+
+local function selfParryFeel()
+	screenFlash(Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6), 0.6, 0.25)
+	CameraController.kick(Vector3.new(0, -0.5, 0.6), 0.2)
+end
+
+-- Photo finish: a brief desaturated "freeze-frame" look (Lighting ColorCorrection, eased out).
+local photoCC: ColorCorrectionEffect? = nil
+local function photoFinishLook()
+	local J = Config.Juice
+	if not photoCC or not photoCC.Parent then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "BR_PhotoFinish"
+		cc.Parent = game:GetService("Lighting")
+		photoCC = cc
+	end
+	local cc = photoCC :: ColorCorrectionEffect
+	cc.Saturation = J.PhotoFinishSaturation
+	cc.Contrast = 0.15
+	TweenService:Create(cc, TweenInfo.new(J.PhotoFinishTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Saturation = 0,
+		Contrast = 0,
+	}):Play()
+	CameraController.setFovPush(J.PhotoFinishFov)
+	task.delay(J.PhotoFinishTime * 0.6, function()
+		CameraController.setFovPush(0)
+	end)
+end
+
+local function ring(position: Vector3, color: Color3, toSize: number, duration: number)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0.1
+	p.Size = Vector3.new(0.3, 2, 2)
+	p.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	p.Parent = folder
+	TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.3, toSize, toSize),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, duration + 0.05)
+end
+
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	for model, e in entries do
+		if not model.Parent then
+			destroyEntry(model)
+			continue
+		end
+		for kind, rec in e.active do
+			if now >= rec.endsAt then
+				stopState(kind, model)
+			elseif rec.spin then
+				rec.spin.Rotation = (now * 360) % 360
+			end
+		end
+		if entries[model] ~= e then
+			continue
+		end
+		local top: string? = nil
+		for _, kind in PRIORITY do
+			if e.active[kind] then
+				top = kind
+				break
+			end
+		end
+		local h = e.highlight
+		h.OutlineColor = Palette.WarmWhite
+		h.DepthMode = if top == "telegraph" or top == "miss" then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+		if top == "telegraph" then
+			local rec = e.active.telegraph
+			local k = math.clamp((now - rec.startedAt) / math.max(rec.endsAt - rec.startedAt, 1e-3), 0, 1)
+			h.OutlineColor = Palette.DangerRed
+			h.FillColor = Palette.DangerRed
+			h.FillTransparency = 0.85 - 0.5 * k -- deepens as the strike nears
+			h.OutlineTransparency = 0
+		elseif top == "stun" then
+			h.FillColor = Palette.CoreGold
+			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
+			h.OutlineTransparency = 0.1
+		elseif top == "miss" then
+			-- Pure white outline, no fill: not red, gold, cyan or a team colour.
+			h.OutlineColor = Color3.new(1, 1, 1)
+			h.FillTransparency = 1
+			h.OutlineTransparency = 0
+		elseif top == "guard" then
+			h.FillColor = GUARD_COLOR
+			h.FillTransparency = 0.7 - 0.4 * (0.5 + 0.5 * math.sin(now * 30))
+			h.OutlineTransparency = 0.1
+		end
+	end
+end)
+
+-- Skid sparks: one emitter per skidding model, parented to its root so it's gone with the model.
+local skidSparks: { [Model]: Attachment } = {}
+
+local function stopSkidSparks(model: Model)
+	local a = skidSparks[model]
+	if a then
+		skidSparks[model] = nil
+		a:Destroy()
+	end
+end
+
+local function startSkidSparks(model: Model, pos: Vector3)
+	stopSkidSparks(model)
+	local r = model:FindFirstChild("HumanoidRootPart")
+	if not r or not r:IsA("BasePart") then
+		return
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "SkidSparksAttachment"
+	a.Position = Vector3.new(0, -2.6, 0.4) -- around the feet, just behind
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "SkidSparks"
+	e.Color = ColorSequence.new(Palette.WarmWhite, Palette.CoreGold)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new(0.35, 0)
+	e.Transparency = NumberSequence.new(0, 1)
+	e.Lifetime = NumberRange.new(0.2, 0.45)
+	e.Rate = 70
+	e.Speed = NumberRange.new(8, 16)
+	e.SpreadAngle = Vector2.new(35, 35)
+	e.EmissionDirection = Enum.NormalId.Back
+	e.Acceleration = Vector3.new(0, -35, 0)
+	e.Parent = a
+	a.Parent = r
+	skidSparks[model] = a
+	-- Forget it when it's gone (the cap below, or the model going away), unless a newer one replaced it.
+	a.Destroying:Connect(function()
+		if skidSparks[model] == a then
+			skidSparks[model] = nil
+		end
+	end)
+	-- Cap in case the stop cue is lost.
+	Debris:AddItem(a, Config.Skid.MaxDuration + Config.Skid.ServerGrace + 0.5)
+	-- Reuses the Dash whoosh, lower and quiet, as the scrape (no dedicated sound in Config).
+	playSound("Dash", pos, 0.55, 0.5)
+end
+
 local handlers: { [string]: (Vector3, any) -> () } = {
-	swing = function(pos, dir)
+	wallKick = function(pos, extra)
+		if typeof(extra) ~= "table" or typeof(extra.normal) ~= "Vector3" then
+			return
+		end
+		local model = if typeof(extra.model) == "Instance" and extra.model:IsA("Model") then extra.model else nil
+		local mineAt = model and localKickAt[model]
+		if mineAt and os.clock() - mineAt < 0.6 then
+			return -- our own, already shown on the press
+		end
+		Fx.wallKick(pos, extra.normal, model, extra.carrier == true)
+	end,
+	-- The server cancelled a wind-up (attacker stunned, killed, grabbed the bomb, or play stopped).
+	swingCancel = function(_, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopState("telegraph", model)
+			CombatCues.clearMarker(model)
+			SwingAnim.stopBash(model)
+			clearSlamWarning(model)
+		end
+	end,
+	swing = function(pos, extra)
+		local dir = if typeof(extra) == "table" then extra.dir else nil
+		local model = if typeof(extra) == "table" then extra.model else nil
+		local lunge = if typeof(extra) == "table" and typeof(extra.lunge) == "number" then extra.lunge else 0
 		if typeof(dir) == "Vector3" then
-			swingArc(pos, dir)
+			swingArc(pos + dir * lunge, dir) -- drawn where a lunging strike will land
+		end
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			local mine = model == Players.LocalPlayer.Character
+			if mine and typeof(dir) == "Vector3" then
+				-- Face the server's locked aim for the rest of the wind-up, whatever the camera does.
+				local windupLeft = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
+				CameraController.holdFacing(dir, windupLeft)
+			end
+			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
+			local bash = typeof(extra) == "table" and extra.kind == "bash"
+			local slam = typeof(extra) == "table" and extra.kind == "slam"
+			if slam then
+				-- The big overhead slam, and a warning circle where it will land (for everyone).
+				if not (mine and SwingAnim.startedRecently(model, 0.5, true)) then
+					SwingAnim.play(model, true)
+				end
+				if typeof(extra.landing) == "Vector3" then
+					local radius = if typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius
+					local windupT = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SlamWindup
+					local floorY = if typeof(extra.floorY) == "number" then extra.floorY else extra.landing.Y - 3
+					slamWarning(model, extra.landing, floorY, radius, windupT)
+				end
+			elseif bash then
+				-- The shoulder ram (our own already started on the key press, in Input), and its whoosh
+				-- for everyone, so a bash never sounds like a hammer swing.
+				if not (mine and SwingAnim.bashStartedRecently(model, 0.5)) then
+					SwingAnim.playBash(model)
+				end
+				playSound("BashWhoosh", pos)
+			else
+				if mine and SwingAnim.startedRecently(model, 0.5, false) then
+					return -- already animated the moment we clicked (Input)
+				end
+				SwingAnim.play(model)
+			end
+			local windup = if typeof(extra) == "table" and typeof(extra.windup) == "number" then extra.windup else Config.Combat.SwingWindup
+			local mySide = State.mySide()
+			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
+			if not mine and not friendly then
+				local aim = if typeof(dir) == "Vector3" then dir else nil
+				-- Warnings (loud charge, off-screen arrow) measured from where a lunging strike lands.
+				local landing = if slam and typeof(extra.landing) == "Vector3" then extra.landing
+					elseif aim then pos + aim * lunge
+					else pos
+				telegraph(model, windup, landing, aim, not bash)
+				if aim then
+					CombatCues.attackerMarker(model, landing, aim, windup)
+				end
+			end
 		end
 	end,
 	hit = function(pos)
-		burst(pos, Color3.fromRGB(255, 80, 60), 1, 5, 0.25)
+		burst(pos, Palette.DangerRed, 1, 5, 0.25)
+		playSound("HammerHit", pos)
 	end,
-	parryStart = function(pos)
-		burst(pos, Color3.fromRGB(90, 180, 255), 3, 7, 0.25, Enum.PartType.Ball)
+	eliminate = function(pos, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopAllStates(model)
+			stopSkidSparks(model)
+			CombatCues.clearMarker(model)
+			clearSlamWarning(model)
+		end
+		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
+		if typeof(extra) == "table" and not explosion and typeof(extra.by) == "string" and typeof(extra.victim) == "string" then
+			local me = Players.LocalPlayer
+			local victimIsMe = typeof(model) == "Instance" and model == me.Character
+			local killerIsMe = if typeof(extra.byUserId) == "number" then extra.byUserId == me.UserId else (extra.by == me.DisplayName or extra.by == me.Name)
+			if killerIsMe and not victimIsMe then
+				CombatCues.koToast(extra.victim)
+			end
+		end
+		-- Practice-room knockouts stay out of the match kill feed unless you're practising too.
+		local practiceKo = typeof(extra) == "table" and extra.practice == true
+		if typeof(extra) == "table" and (not practiceKo or State.inPractice()) then
+			State.pushKill({
+				by = if typeof(extra.by) == "string" then extra.by else nil,
+				byColor = if typeof(extra.byColor) == "Color3" then extra.byColor else nil,
+				victim = if typeof(extra.victim) == "string" then extra.victim else "Someone",
+				victimColor = if typeof(extra.victimColor) == "Color3" then extra.victimColor else nil,
+				cause = if explosion then "explosion" else "hammer",
+				mine = typeof(model) == "Instance" and model == Players.LocalPlayer.Character,
+			})
+		end
+		burst(pos, Palette.DangerRed, 2, 12, 0.35)
+		burst(pos, Palette.WarmWhite, 1, 7, 0.2)
+		floatingText(pos, "K.O.!", Palette.DangerRed)
+		if not explosion then
+			playSound("HammerHit", pos, 0.7, 1.5)
+		end
+
+		-- Juice: everyone sees a shockwave; the killer, the victim and anyone close feel it.
+		if typeof(extra) == "table" and not (extra.practice == true and not State.inPractice()) then
+			local J = Config.Juice
+			ring(pos, Palette.DangerRed, 22, 0.4)
+			ring(pos, Palette.WarmWhite, 14, 0.25)
+			if not explosion then
+				playSound("KOImpact", pos)
+			end
+			local me = Players.LocalPlayer
+			local victimIsMe = typeof(model) == "Instance" and model == me.Character
+			local killerIsMe = typeof(extra.byUserId) == "number" and extra.byUserId == me.UserId and not victimIsMe
+			if victimIsMe then
+				CameraController.freeze(J.VictimFreeze)
+				CameraController.shake(J.VictimShake[1], J.VictimShake[2])
+				screenFlash(Palette.DangerRed, J.VictimFlash, 0.5)
+			elseif killerIsMe then
+				CameraController.freeze(J.KillerFreeze)
+				CameraController.shake(J.KillerShake[1], J.KillerShake[2])
+				screenFlash(Palette.WarmWhite, J.KillerFlash, 0.3)
+			else
+				local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and (root.Position - pos).Magnitude <= J.NearbyRange then
+					CameraController.shake(J.NearbyShake[1], J.NearbyShake[2])
+				end
+			end
+		end
 	end,
-	parry = function(pos)
-		burst(pos, Color3.fromRGB(120, 210, 255), 2, 14, 0.4)
-		floatingText(pos, "PARRY!", Color3.fromRGB(120, 210, 255))
+	whiff = function(pos)
+		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
+		playSound("Dash", pos, 0.8, 0.35)
+	end,
+	parryStart = function(pos, extra)
+		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
+		playSound("ParryRaise", pos)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			startTint("guard", model, GUARD_COLOR, window, true, false)
+		end
+	end,
+	parry = function(pos, extra)
+		burst(pos, Palette.WarmWhite, 3, 16, 0.3)
+		burst(pos, Palette.CoreGold, 2, 22, 0.5)
+		ring(pos, Palette.CoreGold, 24, 0.45)
+		floatingText(pos, "PARRY!", Palette.CoreGold)
+		playSound("Parry", pos, 0.9, 1.6)
+		local info = if typeof(extra) == "table" then extra else {}
+		local parrier, attacker = info.parrier, info.attacker
+		-- The guard tint stays until its window ends: the window keeps blocking after a block, so a
+		-- second attacker must still see it (it times out on its own).
+		local stun = if typeof(info.stun) == "number" then info.stun else Config.Combat.ParryStun
+		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
+			startTint("stun", attacker, Palette.CoreGold, stun, true, true)
+		end
+		if typeof(parrier) == "Instance" and parrier == Players.LocalPlayer.Character then
+			selfParryFeel()
+		end
+	end,
+	-- A slam came down: shockwave on the ground, a heavy boom, and the camera shakes for anyone close.
+	slamImpact = function(pos, extra)
+		local radius = if typeof(extra) == "table" and typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius
+		local floorY = if typeof(extra) == "table" and typeof(extra.floorY) == "number" then extra.floorY else pos.Y - 3
+		local floorPos = Vector3.new(pos.X, floorY + 0.5, pos.Z)
+		ring(floorPos, Palette.WarmWhite, radius * 2.2, 0.35)
+		ring(floorPos, Palette.DangerRed, radius * 2.8, 0.5)
+		burst(floorPos, Color3.fromRGB(190, 175, 150), 3, radius * 1.6, 0.45)
+		playSound("HammerHit", pos, 0.55, 1.6)
+		playSound("KOImpact", pos, 0.7, 0.8)
+		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - pos).Magnitude <= radius * 2.5 then
+			CameraController.shake(1.4, 0.35)
+		end
+	end,
+	-- Picked up the bomb mid-window (carriers can't parry): the guard just ends.
+	parryCancel = function(_, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopTint("guard", model)
+		end
+	end,
+	parryMiss = function(pos, extra)
+		burst(pos, Color3.new(1, 1, 1), 2, 6, 0.4)
+		playSound("HammerHit", pos, 0.5, 0.3)
+		local info = if typeof(extra) == "table" then extra else {}
+		local model = info.model
+		local duration = if typeof(info.duration) == "number" then info.duration else Config.Combat.ParryMissSlow
+		local lockout = if typeof(info.lockout) == "number" then info.lockout else Config.Combat.ParryMissLockout
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			stopTint("guard", model)
+			local rec = startTint("miss", model, Color3.new(1, 1, 1), duration, false, false)
+			if model == Players.LocalPlayer.Character then
+				CombatCues.missVignette(lockout) -- your own screen; no OPEN tag for you
+			elseif not (info.side ~= nil and info.side == State.mySide()) and not isFriendly(model) then
+				rec.extra = openTag(model)
+			end
+		end
 	end,
 	dash = function(pos)
-		burst(pos, Color3.fromRGB(235, 235, 235), 2, 4, 0.2)
+		burst(pos, Palette.WarmWhite, 2, 4, 0.2)
+		playSound("Dash", pos)
+	end,
+	-- A Bomb Bash reached `model`: knocked back and stunned by the carrier.
+	bash = function(pos, extra)
+		burst(pos, Palette.CoreGold, 2, 12, 0.3)
+		burst(pos, Palette.WarmWhite, 1, 6, 0.2)
+		ring(pos, Palette.CoreGold, 14, 0.35)
+		floatingText(pos, "BASH!", Palette.CoreGold)
+		playSound("Bash", pos)
+		local info = if typeof(extra) == "table" then extra else {}
+		local model = info.model
+		local stun = if typeof(info.stun) == "number" then info.stun else Config.Bash.Stun
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			startTint("stun", model, Palette.CoreGold, stun, true, true)
+			if model == Players.LocalPlayer.Character then
+				CameraController.kick(Vector3.new(0, 0.3, 0.9), 0.25)
+			end
+		end
+	end,
+	skid = function(pos, extra)
+		local model = if typeof(extra) == "table" then extra.model else nil
+		if typeof(model) ~= "Instance" or not model:IsA("Model") then
+			return
+		end
+		local phase = extra.phase
+		if phase == "jump" then
+			-- Slide-jump takeoff: no sparks in the air, a puff and a lighter whoosh.
+			stopSkidSparks(model)
+			ring(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 7, 0.25)
+			playSound("Dash", pos, 1.25, 0.45)
+			return
+		elseif phase == "land" then
+			-- Landed into the slide: the chain continues.
+			ring(pos - Vector3.new(0, 2.5, 0), Palette.CoreGold, 9, 0.3)
+			burst(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 1.5, 5, 0.25)
+			startSkidSparks(model, pos)
+			playSound("Dash", pos, 0.7, 0.5)
+			if model ~= Players.LocalPlayer.Character then
+				SkidPose.set(model, true) -- a fresh slide: renews the pose's safety cap
+			end
+			return
+		end
+		if extra.active then
+			startSkidSparks(model, pos)
+		else
+			stopSkidSparks(model)
+		end
+		-- Our own slide pose runs from input in SkidClient (prediction); pose everyone else here.
+		if model ~= Players.LocalPlayer.Character then
+			SkidPose.set(model, extra.active == true)
+		end
 	end,
 	pickup = function(pos, color)
-		burst(pos, if typeof(color) == "Color3" then color else Color3.new(1, 1, 1), 2, 6, 0.3)
+		burst(pos, if typeof(color) == "Color3" then color else Palette.WarmWhite, 2, 6, 0.3)
 	end,
 	drop = function(pos)
-		burst(pos, Color3.fromRGB(255, 200, 60), 2, 8, 0.3)
-		floatingText(pos, "FUMBLE!", Color3.fromRGB(255, 200, 60))
+		burst(pos, Palette.CoreGold, 2, 8, 0.3)
+		floatingText(pos, "FUMBLE!", Palette.CoreGold)
 	end,
 	explode = function(pos, radius)
 		local r = if typeof(radius) == "number" then radius else 12
-		burst(pos, Color3.fromRGB(255, 140, 30), 4, r * 2.2, 0.6)
-		burst(pos, Color3.fromRGB(255, 240, 150), 2, r * 1.2, 0.35)
-		floatingText(pos, "BOOM!", Color3.fromRGB(255, 140, 30))
+		burst(pos, Palette.DangerRed, 4, r * 2.2, 0.6)
+		burst(pos, Palette.CoreGold, 2, r * 1.2, 0.35)
+		floatingText(pos, "BOOM!", Palette.CoreGold)
+		playSound("Explosion", pos)
 	end,
 	goal = function(pos, color)
-		local c = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 215, 0)
+		local c = if typeof(color) == "Color3" then color else Palette.CoreGold
 		burst(pos, c, 4, 30, 0.8)
-		burst(pos, Color3.fromRGB(255, 215, 0), 2, 16, 0.5)
-		floatingText(pos, "GOAL!", Color3.fromRGB(255, 215, 0))
+		burst(pos, Palette.CoreGold, 2, 16, 0.5)
+		ring(pos, c, 36, 0.6)
+		floatingText(pos, "GOAL!", Palette.CoreGold)
+		playSound("Goal", pos)
+		-- Confetti in the scorer's colour and gold.
+		for i = 1, 24 do
+			local piece = Instance.new("Part")
+			piece.Anchored = false
+			piece.CanCollide = false
+			piece.CanQuery = false
+			piece.CanTouch = false
+			piece.Massless = true
+			piece.Size = Vector3.new(0.5, 0.08, 0.35)
+			piece.Material = Enum.Material.Neon
+			piece.Color = if i % 3 == 0 then Palette.CoreGold else c
+			piece.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+			piece.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 50, 35 + math.random() * 30, (math.random() - 0.5) * 50)
+			piece.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
+			piece.Parent = folder
+			Debris:AddItem(piece, 2.5)
+		end
+		-- Everyone feels a goal.
+		local J = Config.Juice
+		CameraController.shake(J.GoalShake[1], J.GoalShake[2])
+		screenFlash(c:Lerp(Palette.WarmWhite, 0.3), J.GoalFlash, 0.6)
+	end,
+	-- A goal scored with the fuse nearly out (server: Config.Match.PhotoFinishFuse).
+	photoFinish = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local left = if typeof(info.fuseLeft) == "number" then info.fuseLeft else 0
+		local color = if typeof(info.color) == "Color3" then info.color else Palette.CoreGold
+		CombatCues.callout("photo", ("PHOTO FINISH!  %.1f s LEFT"):format(left), Palette.CoreGold, 0.3, 40, 2.4)
+		ring(pos, color, 40, 0.6)
+		ring(pos, Palette.CoreGold, 28, 0.45)
+		CameraController.kick(Vector3.new(0, 0.4, 0.8), 0.3)
+		CameraController.freeze(0.12)
+		photoFinishLook()
+	end,
+	-- The practice room's sparring switch (server: Practice).
+	sparring = function(_pos, extra)
+		local on = typeof(extra) == "table" and extra.on == true
+		CombatCues.callout(
+			"sparring",
+			if on then "SPARRING ON: THE DUMMY FIGHTS BACK" else "SPARRING OFF",
+			if on then Palette.DangerRed else Palette.WarmWhite,
+			0.62,
+			24,
+			2
+		)
 	end,
 	respawn = function(pos)
-		burst(pos, Color3.fromRGB(255, 255, 255), 6, 1, 0.4)
+		burst(pos, Palette.WarmWhite, 6, 1, 0.4)
 	end,
 }
 
@@ -131,8 +930,7 @@ local bombGui: BillboardGui? = nil
 local bombLabel: TextLabel? = nil
 
 local function getBombPart(): BasePart?
-	local pitch = Workspace:FindFirstChild("Pitch")
-	return pitch and pitch:FindFirstChild("Bomb") :: BasePart?
+	return Workspace:FindFirstChild("Bomb") :: BasePart?
 end
 
 local function ensureBombGui(bomb: BasePart)
@@ -148,9 +946,9 @@ local function ensureBombGui(bomb: BasePart)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = Palette.WarmWhite
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
 	gui.Parent = folder
@@ -184,21 +982,46 @@ local function updateBomb()
 	end
 	label.Text = ("%.1f"):format(left)
 	local danger = left < 4
-	label.TextColor3 = if danger then Color3.fromRGB(255, 80, 60) else Color3.new(1, 1, 1)
+	label.TextColor3 = if danger then Palette.DangerRed else Palette.WarmWhite
 	-- Blink faster as the fuse runs out (local colour change only).
 	local rate = if b and b.state == "Carried" then (if danger then 8 else 3) else 1
 	local on = math.floor(os.clock() * rate) % 2 == 0
-	bomb.Color = if on and b and b.state == "Carried" then Color3.fromRGB(200, 40, 30) else Color3.fromRGB(25, 25, 25)
+	bomb.Color = if on and b and b.state == "Carried" then (if danger then Palette.DangerRed else Palette.CoreGold) else Color3.fromRGB(25, 25, 25)
 end
 
 function Fx.start()
-	Net.unreliable("Fx_Play").OnClientEvent:Connect(function(kind: string, position: Vector3, extra: any)
+	task.spawn(function()
+		local list = {}
+		for _, s in soundTemplates do
+			table.insert(list, s)
+		end
+		ContentProvider:PreloadAsync(list) -- so the first hit/parry/dash isn't silent
+	end)
+	local function dispatch(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]
 		if h and typeof(position) == "Vector3" then
 			h(position, extra)
 		end
-	end)
+	end
+	Net.unreliable("Fx_Play").OnClientEvent:Connect(dispatch) -- cosmetic
+	Net.event("Fx_Cue").OnClientEvent:Connect(dispatch) -- gameplay cues (reliable)
 	RunService.RenderStepped:Connect(updateBomb)
+
+	-- Kick-off whistle at "GO!" (the countdown ending, not play resuming after a goal), and the
+	-- final whistle the moment a match ends (goals, time or forfeit all go to Results).
+	local lastState: string? = nil
+	State.changed.Event:Connect(function(kind: string)
+		if kind ~= "match" or not State.match then
+			return
+		end
+		local state = State.match.state
+		if state == "Live" and lastState == "Countdown" then
+			playSound("MatchStart", Vector3.zero)
+		elseif state == "Results" and lastState ~= "Results" then
+			playSound("MatchEnd", Vector3.zero)
+		end
+		lastState = state
+	end)
 end
 
 return Fx

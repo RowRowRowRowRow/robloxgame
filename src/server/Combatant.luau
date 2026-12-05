@@ -1,14 +1,31 @@
 --!strict
 -- One interface over human players and bots so match/combat code never branches on "who".
 
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
-local PositionHistory = require(Shared.Rules.PositionHistory)
+local MovementRules = require(Shared.Rules.MovementRules)
+
+-- Collision groups: live characters are "Characters"; knocked-out bodies become "Ragdoll", which
+-- still lands on the map but never touches a live character (a corpse can't shove the carrier).
+local CHARACTERS, RAGDOLL = "Characters", "Ragdoll"
+for _, group in { CHARACTERS, RAGDOLL } do
+	if not PhysicsService:IsCollisionGroupRegistered(group) then
+		PhysicsService:RegisterCollisionGroup(group)
+	end
+end
+PhysicsService:CollisionGroupSetCollidable(RAGDOLL, CHARACTERS, false)
+
+local skidRayParams = RaycastParams.new()
+skidRayParams.FilterType = Enum.RaycastFilterType.Exclude
+skidRayParams.RespectCanCollide = true
+skidRayParams.CollisionGroup = CHARACTERS -- corpses on the floor don't count as ground
 
 local KnockbackRemote = Net.event("Knockback")
 local CooldownRemote = Net.event("Cooldown")
@@ -28,11 +45,39 @@ export type Combatant = typeof(setmetatable(
 		color: Color3,
 		cooldowns: CombatRules.Cooldowns,
 		parryUntil: number,
+		parryPending: boolean, -- a parry window is open and hasn't blocked anything yet
+		parryRefunded: boolean, -- this parry window already refunded the Parry cooldown
+		parryLockUntil: number, -- missed-parry lockout: no swing, parry or dash
+		parrySlowUntil: number, -- missed-parry slow
 		stunnedUntil: number,
-		movementExemptUntil: number, -- anti-cheat ignores speed while knockback/dash is active
-		carrierHits: number,
-		lastHitAt: number,
-		history: PositionHistory.History,
+		movementExemptUntil: number, -- ignore forced movement for AFK tracking
+		acImpulses: { AntiCheatRules.Impulse },
+		acFramePos: Vector3?, -- per-frame anti-cheat: last position seen and when it last changed
+		acFrameT: number,
+		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
+		swingDir: Vector3, -- aim locked at the swing press
+		swingKind: string, -- "hammer" (lethal swing) or "bash" (the carrier's Bomb Bash)
+		swingFrom: Vector3?, -- a bash's lunge, start and end (set at the press): it resolves along it
+		swingOrigin: Vector3?,
+		recoveryUntil: number, -- whiff recovery: slowed, no actions
+		dashInvulnUntil: number,
+		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
+		skidStartedAt: number, -- start or last continued landing
+		skidJumpAt: number, -- when the current slide-jump was accepted
+		skidEndedAt: number, -- when the last skid ended (momentum for a swing just after it)
+		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
+		skidAir: boolean, -- waiting for a slide-jump landing
+		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
+		wallKickAt: number, -- when the last wall kick was accepted
+		kickAirUntil: number, -- airborne from a wall kick until this (or until the server sees ground)
+		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
+		spawnProtectUntil: number,
+		knockedOut: boolean, -- since kill(); cleared when a new body is attached
+		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
+		afkIdle: number, -- seconds of live play without moving or acting (players only)
+		afkLastPos: Vector3?,
+		afkWarned: boolean,
+		afkSentKickAt: number, -- last kick time sent with the warning (re-sent when pauses move it)
 	},
 	Combatant
 ))
@@ -49,15 +94,43 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		color = color,
 		cooldowns = CombatRules.Cooldowns.new(),
 		parryUntil = 0,
+		parryPending = false,
+		parryRefunded = false,
+		parryLockUntil = 0,
+		parrySlowUntil = 0,
 		stunnedUntil = 0,
 		movementExemptUntil = 0,
-		carrierHits = 0,
-		lastHitAt = 0,
-		history = PositionHistory.new(Config.LagComp.HistorySeconds),
+		acImpulses = {},
+		acFramePos = nil,
+		acFrameT = 0,
+		swingResolveAt = 0,
+		swingDir = Vector3.new(0, 0, -1),
+		swingKind = "hammer",
+		swingFrom = nil,
+		swingOrigin = nil,
+		recoveryUntil = 0,
+		dashInvulnUntil = 0,
+		dashUntil = 0,
+		skidUntil = 0,
+		skidStartedAt = 0,
+		skidJumpAt = 0,
+		skidEndedAt = 0,
+		dashEndPos = nil,
+		skidAir = false,
+		endedSkidAirUntil = 0,
+		wallKickAt = 0,
+		kickAirUntil = 0,
+		spawnProtectUntil = 0,
+		knockedOut = false,
+		carrying = false,
+		afkIdle = 0,
+		afkLastPos = nil,
+		afkWarned = false,
+		afkSentKickAt = 0,
 	}, Combatant)
 end
 
-local function buildHammer(model: Model)
+local function buildHammer(model: Model, sideColor: Color3)
 	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
 		return
@@ -76,7 +149,7 @@ local function buildHammer(model: Model)
 	local head = Instance.new("Part")
 	head.Name = "Head"
 	head.Size = Vector3.new(1.3, 1.3, 2.2)
-	head.Color = Color3.fromRGB(70, 70, 75)
+	head.Color = Config.Palette.Gunmetal
 	head.Material = Enum.Material.Metal
 	head.Massless = true
 	head.CanCollide = false
@@ -84,36 +157,116 @@ local function buildHammer(model: Model)
 	head.CanTouch = false
 	head.Parent = hammer
 	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
+	-- Thin neon band round the head in the owner's side colour.
+	local band = Instance.new("Part")
+	band.Name = "Band"
+	band.Size = Vector3.new(1.4, 0.3, 2.3)
+	band.Color = sideColor
+	band.Material = Enum.Material.Neon
+	band.Massless = true
+	band.CanCollide = false
+	band.CanQuery = false
+	band.CanTouch = false
+	band.Parent = hammer
+	band.CFrame = head.CFrame
+	local w0 = Instance.new("WeldConstraint")
+	w0.Part0, w0.Part1 = head, band
+	w0.Parent = band
 	local w1 = Instance.new("WeldConstraint")
 	w1.Part0, w1.Part1 = handle, head
 	w1.Parent = head
-	handle.CFrame = (hand :: BasePart).CFrame * CFrame.new(0, -0.3, -0.6) * CFrame.Angles(math.rad(90), 0, 0)
+	handle.CFrame = (hand :: BasePart).CFrame * Config.Hammer.Grip -- held in both hands (SwingAnim)
 	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0)
 	local w2 = Instance.new("WeldConstraint")
 	w2.Part0, w2.Part1 = hand :: BasePart, handle
 	w2.Parent = handle
+	hammer:AddTag("Hammer") -- clients pose every hammer holder (SwingAnim)
 	hammer.Parent = model
 end
 
 -- Bind (or re-bind after respawn) the physical character.
 function Combatant.attach(self: Combatant, model: Model)
 	self.model = model
+	self.knockedOut = false
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	buildHammer(model)
+	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
+	table.clear(self.acImpulses)
+	if self.humanoid then
+		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece
+		self.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff -- no overhead bars
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = CHARACTERS
+		end
+	end
+	model.DescendantAdded:Connect(function(part)
+		if part:IsA("BasePart") and part.CollisionGroup ~= RAGDOLL then
+			part.CollisionGroup = CHARACTERS
+		end
+	end)
+	buildHammer(model, self.color)
 
-	local hl = model:FindFirstChild("SideHighlight") :: Highlight?
-	if not hl then
+	if not model:FindFirstChild("SideHighlight") then
 		local h = Instance.new("Highlight")
 		h.Name = "SideHighlight"
-		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Parent = model
-		hl = h
 	end
-	local highlight = hl :: Highlight
-	highlight.FillColor = self.color
-	highlight.OutlineColor = self.color
-	highlight.FillTransparency = 0.75
+	self:_styleHighlight()
+end
+
+-- Side colour normally; a bright see-through-walls glow while carrying the bomb.
+function Combatant._styleHighlight(self: Combatant)
+	local model = self.model
+	local highlight = model and model:FindFirstChild("SideHighlight") :: Highlight?
+	if not highlight then
+		return
+	end
+	if self.carrying then
+		highlight.FillColor = Config.Highlight.CarrierFill
+		highlight.OutlineColor = Config.Highlight.CarrierOutline
+		highlight.FillTransparency = Config.Highlight.CarrierFillTransparency
+		highlight.OutlineTransparency = 0
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	else
+		highlight.FillColor = self.color
+		highlight.OutlineColor = self.color
+		highlight.FillTransparency = 0.75
+		highlight.OutlineTransparency = 0
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
+end
+
+-- The carrier holds the bomb in the hammer hand, so the hammer is hidden while they carry.
+-- The `BombCarrier` tag tells clients to hold the arm up in a carry pose (SwingAnim).
+function Combatant._styleHammer(self: Combatant)
+	local model = self.model
+	if not model then
+		return
+	end
+	if self.carrying then
+		model:AddTag("BombCarrier")
+	else
+		model:RemoveTag("BombCarrier")
+	end
+	local hammer = model:FindFirstChild("Hammer")
+	if not hammer then
+		return
+	end
+	for _, part in hammer:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Transparency = if self.carrying then 1 else 0
+		end
+	end
+end
+
+function Combatant.setCarrying(self: Combatant, carrying: boolean)
+	if self.carrying ~= carrying then
+		self.carrying = carrying
+		self:_styleHighlight()
+		self:_styleHammer()
+	end
 end
 
 function Combatant.detachVisuals(self: Combatant)
@@ -130,9 +283,13 @@ function Combatant.detachVisuals(self: Combatant)
 	end
 end
 
+-- Alive and in play. `knockedOut` matters: Roblox's default Health script keeps regenerating a dead
+-- humanoid, so about a second after a K.O. its Health is above 0 again (the goal reset then took a
+-- knocked-out player for alive and teleported the body instead of respawning them).
 function Combatant.isValid(self: Combatant): boolean
 	local root, humanoid = self.root, self.humanoid
-	return root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
+	return not self.knockedOut and root ~= nil and root.Parent ~= nil and humanoid ~= nil and humanoid.Health > 0
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Dead -- a death outside kill() (same regen issue)
 end
 
 function Combatant.position(self: Combatant): Vector3?
@@ -147,6 +304,201 @@ function Combatant.isParrying(self: Combatant, now: number): boolean
 	return now <= self.parryUntil
 end
 
+function Combatant.isWindingUp(self: Combatant): boolean
+	return self.swingResolveAt > 0
+end
+
+function Combatant.isSkidding(self: Combatant, now: number): boolean
+	return now < self.skidUntil
+end
+
+function Combatant.startGroundSkid(self: Combatant, now: number, isCarrier: boolean)
+	local cfg = Config.Skid
+	local duration = if isCarrier then cfg.CarrierMaxDuration else cfg.MaxDuration
+	self.skidUntil = now + duration + cfg.ServerGrace
+	self.skidStartedAt = now
+	self.skidAir = false
+end
+
+function Combatant.continueSkid(self: Combatant, now: number, isCarrier: boolean, phase: string): boolean
+	if not self:isSkidding(now) then
+		return false
+	end
+	if phase == "land" then
+		if not self.skidAir then
+			return false
+		end
+		self:startGroundSkid(now, isCarrier)
+		return true
+	end
+	local cfg = Config.Skid
+	local cooldown = if isCarrier then cfg.CarrierJumpCooldown else cfg.JumpCooldown
+	if self.skidAir or now - self.skidStartedAt < cooldown - cfg.JumpLatencySlack then
+		return false
+	end
+	self.skidAir = true
+	self.skidJumpAt = now
+	self.skidUntil = math.max(self.skidUntil, now + cfg.MaxAirTime)
+	return true
+end
+
+function Combatant.clearSkid(self: Combatant, now: number?)
+	if now and self.skidAir then
+		self.endedSkidAirUntil = now + Config.Skid.MaxAirTime
+	end
+	if now and self.skidUntil > 0 then
+		self.skidEndedAt = now
+	end
+	self.skidUntil = 0
+	self.skidStartedAt = 0
+	self.skidAir = false
+end
+
+local function isAboveSkidGround(self: Combatant): boolean
+	local root, humanoid, model = self.root, self.humanoid, self.model
+	if not root or not humanoid or not model then
+		return false
+	end
+	local cfg = Config.Skid
+	local standingHeight = humanoid.HipHeight + root.Size.Y / 2
+	skidRayParams.FilterDescendantsInstances = { model }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(standingHeight + cfg.AirborneHeight), 0), skidRayParams)
+	return MovementRules.airborne(if hit then hit.Distance - standingHeight else nil, cfg)
+end
+
+-- Poll after release so touching down clears the deadline even without a combat input.
+function Combatant.updateEndedSkidAir(self: Combatant, now: number): boolean
+	if self.endedSkidAirUntil > now and isAboveSkidGround(self) then
+		return true
+	end
+	self.endedSkidAirUntil = 0
+	return false
+end
+
+function Combatant.isSlideAirborne(self: Combatant, now: number): boolean
+	return self:updateEndedSkidAir(now)
+		or (self:isSkidding(now) and (self.skidAir or isAboveSkidGround(self)))
+end
+
+-- Airborne enough for a slam: the server sees them off the ground, or the slide-jump was accepted
+-- moments ago (Combat.SlamJumpGrace covers the lag before the jump shows on the server). Unlike
+-- isSlideAirborne, a stale jump flag on a grounded skid doesn't count.
+-- Polled every frame (Match and Practice updates): a wall kick's airtime ends when the server sees
+-- them on the ground (after Config.WallKick.JumpGrace, so its lagging view of the takeoff doesn't
+-- count) or after Config.WallKick.AirTime. Until then parry, dash and bash wait, and no second kick.
+function Combatant.updateKickAir(self: Combatant, now: number)
+	if self.kickAirUntil <= 0 then
+		return
+	end
+	if now >= self.kickAirUntil
+		or (now - self.wallKickAt > Config.WallKick.JumpGrace and not isAboveSkidGround(self))
+	then
+		self.kickAirUntil = 0
+	end
+end
+
+function Combatant.isKickAirborne(self: Combatant, now: number): boolean
+	return now < self.kickAirUntil
+end
+
+function Combatant.isSlamAirborne(self: Combatant, now: number): boolean
+	if self:updateEndedSkidAir(now) then
+		return true
+	end
+	-- After a wall kick, only once the server itself sees them off the ground (a kick accepted beside
+	-- a wall while standing must not open the slam).
+	if self:isKickAirborne(now) and isAboveSkidGround(self) then
+		return true
+	end
+	if not self:isSkidding(now) then
+		return false
+	end
+	return isAboveSkidGround(self)
+		or (self.skidAir and now - self.skidJumpAt <= Config.Combat.SlamJumpGrace)
+end
+
+function Combatant.isParrySlowed(self: Combatant, now: number): boolean
+	return now < self.parrySlowUntil
+end
+
+function Combatant.isParryLocked(self: Combatant, now: number): boolean
+	return now < self.parryLockUntil
+end
+
+function Combatant.isDashing(self: Combatant, now: number): boolean
+	return now < self.dashUntil
+end
+
+function Combatant.isRecovering(self: Combatant, now: number): boolean
+	return now < self.recoveryUntil
+end
+
+-- Swings pass through the dead, the dashing and the spawn-protected.
+function Combatant.isInvulnerable(self: Combatant, now: number): boolean
+	return not self:isValid() or now < self.dashInvulnUntil or now < self.spawnProtectUntil
+end
+
+-- A teleport (fall rescue): no momentum carries over, and a swing in progress is dropped.
+function Combatant.forgetMomentum(self: Combatant)
+	self.skidEndedAt = 0
+	self.dashUntil = 0
+	self.dashEndPos = nil
+	self.swingResolveAt = 0
+end
+
+function Combatant.cancelSwing(self: Combatant)
+	self.swingResolveAt = 0
+end
+
+-- Clear every per-life combat state (respawn, round reset).
+function Combatant.resetCombatState(self: Combatant)
+	self.stunnedUntil = 0
+	self.parryUntil = 0
+	self.parryPending = false
+	self.parryRefunded = false
+	self.parryLockUntil = 0
+	self.parrySlowUntil = 0
+	self.swingResolveAt = 0
+	self.recoveryUntil = 0
+	self.dashInvulnUntil = 0
+	self.dashUntil = 0
+	self:clearSkid()
+	self.skidEndedAt = 0
+	self.endedSkidAirUntil = 0
+	self.kickAirUntil = 0
+end
+
+-- Spawn protection: invulnerable for `duration`, shown by a ForceField on the body.
+function Combatant.protect(self: Combatant, now: number, duration: number)
+	self.spawnProtectUntil = now + duration
+	local model = self.model
+	if not model then
+		return
+	end
+	local old = model:FindFirstChild("SpawnProtection")
+	if old then
+		old:Destroy()
+	end
+	local ff = Instance.new("ForceField")
+	ff.Name = "SpawnProtection"
+	ff.Parent = model
+	task.delay(duration, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
+end
+
+-- End spawn protection early (the protected combatant attacked).
+function Combatant.unprotect(self: Combatant)
+	self.spawnProtectUntil = 0
+	local model = self.model
+	local ff = model and model:FindFirstChild("SpawnProtection")
+	if ff then
+		ff:Destroy()
+	end
+end
+
 function Combatant.ping(self: Combatant): number
 	local player = self.player
 	if player then
@@ -158,22 +510,181 @@ function Combatant.ping(self: Combatant): number
 	return 0
 end
 
+function Combatant.kill(self: Combatant, fling: Vector3?)
+	local humanoid = self.humanoid
+	if humanoid and humanoid.Health > 0 then
+		self.knockedOut = true
+		-- Stop the default Health script reviving the body's Health (see isValid).
+		local regen = self.model and self.model:FindFirstChild("Health")
+		if regen and regen:IsA("Script") then
+			regen:Destroy()
+		end
+		humanoid.BreakJointsOnDeath = false
+		humanoid.Health = 0
+		if fling then
+			self:ragdoll(fling)
+		end
+	end
+end
+
+-- Knocked out: the limbs go loose and the body is thrown with `fling` plus a tumble, then lies where
+-- it lands until the respawn replaces it. Cosmetic only. Upgraded rigs already pair each
+-- AnimationConstraint joint with a limited "<Joint>BallSocket" that the kinematic joint overrides;
+-- switching the joint off hands the limb to its socket. Classic Motor6D joints get a new socket.
+-- The root joint stays, so the root rides the pelvis. The server takes over the physics (players
+-- own their characters while alive), and the dead humanoid's state machine is switched off so it
+-- stops managing the limbs' collisions.
+function Combatant.ragdoll(self: Combatant, fling: Vector3)
+	local model, humanoid = self.model, self.humanoid
+	if not model then
+		return
+	end
+	local R = Config.Ragdoll
+	-- Forced velocities (knockback, a bot's skid driver) would fight the fling; drop them.
+	local root = self.root
+	if root then
+		for _, name in { "KnockbackVelocity", "SkidVelocity" } do
+			local lv = root:FindFirstChild(name)
+			if lv then
+				lv:Destroy()
+			end
+		end
+	end
+	local function isRoot(part: Instance?): boolean
+		return part ~= nil and part.Name == "HumanoidRootPart"
+	end
+	-- The root joint (R15 "Root", R6 "RootJoint", found by the parts it connects) becomes a rigid
+	-- weld: the AnimationConstraint is too weak to hold a flung body, so the non-colliding root came
+	-- apart from it, sank through the floor and dragged the torso in after it.
+	local function weldRoot(joint: Instance, other: Instance?)
+		if root and other and other:IsA("BasePart") then
+			(joint :: any).Enabled = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "RagdollRootWeld"
+			weld.Part0 = root
+			weld.Part1 = other
+			weld.Parent = root
+			root.Massless = true
+		end
+	end
+	for _, joint in model:GetDescendants() do
+		if joint:IsA("Motor6D") and (isRoot(joint.Part0) or isRoot(joint.Part1)) then
+			weldRoot(joint, if isRoot(joint.Part0) then joint.Part1 else joint.Part0)
+			continue
+		end
+		if joint:IsA("AnimationConstraint") then
+			local c = joint :: any
+			local a0, a1 = c.Attachment0, c.Attachment1
+			if (a0 and isRoot(a0.Parent)) or (a1 and isRoot(a1.Parent)) then
+				weldRoot(joint, if a0 and isRoot(a0.Parent) then (a1 and a1.Parent) else (a0 and a0.Parent))
+				continue
+			end
+		end
+		if joint:IsA("AnimationConstraint") then
+			local own = joint.Parent and joint.Parent:FindFirstChild(joint.Name .. "BallSocket")
+			local c = joint :: any
+			c.Enabled = false
+			if own and own:IsA("BallSocketConstraint") then
+				own.Enabled = true
+				continue
+			end
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Name = "RagdollSocket"
+			socket.Attachment0, socket.Attachment1 = c.Attachment0, c.Attachment1
+			socket.LimitsEnabled = true
+			socket.UpperAngle = R.JointAngle
+			socket.TwistLimitsEnabled = true
+			socket.TwistLowerAngle = -R.TwistAngle
+			socket.TwistUpperAngle = R.TwistAngle
+			socket.Parent = joint.Parent
+		elseif joint:IsA("Motor6D") then
+			local p0, p1 = joint.Part0, joint.Part1
+			if not p0 or not p1 then
+				continue
+			end
+			local x0 = Instance.new("Attachment")
+			x0.Name = "RagdollA0"
+			x0.CFrame = joint.C0
+			x0.Parent = p0
+			local x1 = Instance.new("Attachment")
+			x1.Name = "RagdollA1"
+			x1.CFrame = joint.C1
+			x1.Parent = p1
+			joint.Enabled = false
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Name = "RagdollSocket"
+			socket.Attachment0, socket.Attachment1 = x0, x1
+			socket.LimitsEnabled = true
+			socket.UpperAngle = R.JointAngle
+			socket.TwistLimitsEnabled = true
+			socket.TwistLowerAngle = -R.TwistAngle
+			socket.TwistUpperAngle = R.TwistAngle
+			socket.Parent = p1
+		end
+	end
+	local hammer = model:FindFirstChild("Hammer")
+	for _, part in model:GetDescendants() do
+		if not part:IsA("BasePart") or part.Anchored then
+			continue
+		end
+		-- Limbs land on the floor instead of sinking through it. The hammer stays welded and
+		-- non-colliding; the root rides the pelvis (colliding, it would prop the body up).
+		local inHammer = hammer ~= nil and part:IsDescendantOf(hammer)
+		part.CanCollide = not inHammer and part.Name ~= "HumanoidRootPart"
+		part.CollisionGroup = RAGDOLL
+		pcall(function()
+			part:SetNetworkOwner(nil)
+		end)
+		part.AssemblyLinearVelocity = fling
+	end
+	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") and not torso.Anchored then
+		local axis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+		if axis.Magnitude > 1e-3 then
+			torso.AssemblyAngularVelocity = axis.Unit * R.Spin
+		end
+	end
+	-- Once the death has registered (players respawn from it), stop the humanoid fighting the ragdoll.
+	if humanoid then
+		local function freeze()
+			if humanoid.Parent then
+				humanoid.EvaluateStateMachine = false
+			end
+		end
+		if humanoid:GetState() == Enum.HumanoidStateType.Dead then
+			task.defer(freeze)
+		else
+			humanoid.Died:Once(function()
+				task.defer(freeze)
+			end)
+		end
+	end
+end
+
 function Combatant.stun(self: Combatant, now: number, duration: number)
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
 end
 
-function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number)
+-- stop: a lunge, which ends without carrying its velocity on (Knockback.apply).
+function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number, stop: boolean?)
 	local root = self.root
 	if not root then
 		return
 	end
 	self.movementExemptUntil = math.max(self.movementExemptUntil, now + duration + 1.0)
+	local AC = Config.AntiCheat
+	AntiCheatRules.pruneImpulses(self.acImpulses, now - math.max(AC.CarrierFrameMaxGap, AC.SampleInterval))
+	table.insert(self.acImpulses, {
+		startedAt = now,
+		endsAt = now + duration + AC.ImpulseGrace,
+		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+	})
 	local player = self.player
 	if player then
 		-- Players own their character physics; the owning client applies it.
-		KnockbackRemote:FireClient(player, velocity, duration)
+		KnockbackRemote:FireClient(player, velocity, duration, stop == true)
 	else
-		Knockback.apply(root, velocity, duration)
+		Knockback.apply(root, velocity, duration, stop)
 	end
 end
 
@@ -188,7 +699,10 @@ function Combatant.teleport(self: Combatant, now: number, position: Vector3, loo
 		self.root.AssemblyLinearVelocity = Vector3.zero
 	end
 	self.movementExemptUntil = now + 1.5
-	self.history = PositionHistory.new(Config.LagComp.HistorySeconds)
+	-- A server teleport must never look like a cheat: restart the per-frame check from here.
+	table.clear(self.acImpulses)
+	self.acFramePos = self:position()
+	self.acFrameT = now
 end
 
 function Combatant.setWalkSpeed(self: Combatant, speed: number)
@@ -206,10 +720,11 @@ function Combatant.sendCooldown(self: Combatant, action: string, now: number)
 	end
 end
 
-function Combatant.recordHistory(self: Combatant, now: number)
-	local root = self.root
-	if root then
-		self.history:push(now, root.Position)
+-- Same remote with an explicit time, for states that aren't cooldowns ("Recovery": whiff or parried stun).
+function Combatant.sendReadyAt(self: Combatant, action: string, readyAt: number)
+	local player = self.player
+	if player then
+		CooldownRemote:FireClient(player, action, readyAt)
 	end
 end
 

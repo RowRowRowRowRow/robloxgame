@@ -18,10 +18,16 @@ globals:
   TweenInfo: {any: true}
   Random: {any: true}
   BrickColor: {any: true}
+  ColorSequence: {any: true}
+  NumberSequence: {any: true}
+  NumberRange: {any: true}
+  RaycastParams: {any: true}
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}
+  table.clear: {args: [{type: table}]}
   table.clone: {args: [{type: table}]}
   table.find: {args: [{type: table}, {type: any}, {required: false, type: number}]}
   table.move: {args: [{type: table}, {type: number}, {type: number}, {type: number}, {required: false, type: table}]}
   math.clamp: {args: [{type: number}, {type: number}, {type: number}]}
+  math.sign: {args: [{type: number}]}

@@ -8,17 +8,40 @@ Config.Match = {
 	MatchDuration = 180, -- seconds of live play before time runs out
 	CountdownDuration = 3,
 	GoalPauseDuration = 3,
+	PhotoFinishFuse = 1.5, -- seconds left at a goal to trigger the photo finish cue
 	ResultsDuration = 6,
+	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
+	-- it explodes). Also Players.RespawnTime; bots use the same delay.
+	RespawnDelay = 5, -- a kill should cost real tempo
+	PlayerRespawnGrace = 0.25,
 }
 
+-- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
+-- "Plus": four goals). Team modes: each team defends its own goal and scores in any other.
+-- Only 2 Teams for now (2026-12-03: prove one loop first). The other modes still work; add them back
+-- here to offer them. With one mode the vote is a ready button: it starts when someone clicks it or
+-- when the timer runs out.
+Config.ModeOrder = { "Team2" }
 Config.Modes = {
-	Team = { teamSize = 3, maxPlayers = 6 },
-	FFA = { minCombatants = 4, maxPlayers = 6 },
+	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
+	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 3, maxPlayers = 6 },
+	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Orange", "Blue", "Green", "Violet" }, teamSize = 2, maxPlayers = 8 },
 }
 
-Config.Queue = {
-	StartDelay = 5, -- seconds a pad must be occupied before a match starts
+Config.Vote = {
+	Duration = 15, -- seconds everyone in the lobby gets to vote for the next match's mode
+	-- Once no remaining voter can change the result, the vote locks and the match starts this soon.
+	LockedDelay = 1.5,
 	PollInterval = 0.25,
+}
+
+-- Idle players in a live match: warned after WarnAfter seconds without moving or acting, sent back
+-- to the lobby at KickAfter. Only live play counts (not countdowns, goal pauses, being dead or
+-- stunned), and being knocked around doesn't count as moving. MoveSpeed: studs/s that counts as moving.
+Config.Afk = {
+	WarnAfter = 10,
+	KickAfter = 15,
+	MoveSpeed = 2,
 }
 
 Config.Bomb = {
@@ -27,11 +50,35 @@ Config.Bomb = {
 	-- It only resets after a goal or an explosion.
 	FuseResetsOnPickup = false,
 	PickupRadius = 4,
+	-- Where the carried bomb sits relative to the carrier's UpperTorso: in front, at belly height,
+	-- held in both arms (Config.CarryPose). The hammer is hidden while carrying.
+	CarryOffset = CFrame.new(0, -0.2, -1.7),
 	RepickupCooldown = 1.0, -- the player who just lost the bomb can't instantly re-grab it
 	RespawnDelay = 2,
-	ExplosionRadius = 12,
-	ExplosionStun = 2.0,
+	ExplosionRadius = 12, -- holding the bomb when it explodes eliminates you (Match.RespawnDelay)
 	ExplosionKnockback = 90,
+}
+
+-- Bomb Bash: the carrier's Q. A short, telegraphed shove with the bomb that knocks enemies in front
+-- back and stuns them. It never eliminates, so the carrier can fight back without a free kill.
+-- It goes through the swing pipeline: a parry blocks it (the carrier is stunned and bounced, like
+-- any parried attacker) and a miss leaves a short recovery.
+Config.Bash = {
+	-- press -> resolve. Well under the hammer's 0.35 s: a bash started up to ~0.2 s after a hunter's
+	-- swing still lands first, and its stun cancels the swing.
+	Windup = 0.15,
+	-- The carrier lunges forward through the wind-up, shoulder first (~4 studs), so the cone checks
+	-- from where the ram lands: about Range + 4 studs of reach from the press.
+	LungeSpeed = 28, -- studs/s along the aim (under AntiCheat.CarrierMaxSpeed)
+	LungeDuration = 0.14,
+	Range = 6,
+	HalfAngle = math.rad(65), -- wider than the hammer's cone: a shove, not a precise strike
+	Cooldown = 2.5, -- seconds from the press; short enough to answer a second chaser
+	Knockback = 55, -- studs/s, horizontal, away from the carrier (~14 studs over KnockbackDuration)
+	Lift = 14, -- studs/s up
+	KnockbackDuration = 0.25,
+	Stun = 0.6, -- seconds the target can't act or move: time to run, or for a teammate to punish
+	WhiffRecovery = 0.4, -- a bash that reaches nobody leaves the carrier open this long
 }
 
 Config.Movement = {
@@ -39,39 +86,197 @@ Config.Movement = {
 	CarrierSpeedMultiplier = 0.9,
 }
 
+-- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
+-- answer (parry, dash, step out of the cone), then a punishable recovery on a miss.
 Config.Combat = {
-	SwingCooldown = 0.6,
-	SwingRange = 7.5,
-	SwingHalfAngle = math.rad(65), -- cone half-angle in front of the attacker
-	SwingKnockback = 55,
-	SwingKnockbackUp = 22,
-	CarrierHitsToDrop = 2,
-	CarrierHitMemory = 3.0, -- seconds before accumulated hits on a carrier reset
+	SwingCooldown = 1.2, -- counted from the press (no swing spam)
+	SwingWindup = 0.35, -- press -> resolve; aim is locked at the press. Readable at real ping
+	WindupSpeedMultiplier = 0.5, -- of Movement.WalkSpeed during the wind-up
+	WhiffRecovery = 0.8, -- a swing that hits nobody leaves the attacker open this long (a miss is punishable)
+	RecoverySpeedMultiplier = 0.35, -- of Movement.WalkSpeed during whiff recovery
+	SwingRange = 8,
+	SwingHalfAngle = math.rad(50), -- cone half-angle in front of the attacker (no point-blank auto-hit); 50 limits multi-kills
+	SpawnProtection = 1.5, -- seconds of invulnerability (with a ForceField) after respawning
 
+	-- A block covers the whole window: it stays open to its normal end and blocks every swing that
+	-- resolves inside it. The refund below is once per window.
 	ParryWindow = 0.25,
 	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
-	ParryCooldown = 3.0,
+	ParryCooldown = 3.0, -- counted from the press, so parry can't be held as a stance
 	ParryRefundOnSuccess = true, -- successful parry resets the parry cooldown (Blade Ball feel)
-	ParryStun = 1.0, -- stun applied to the attacker who got parried
-	ParryKnockback = 35,
+	-- Stun on the parried attacker. Kept under reaction (~0.2 s) + SwingWindup so a counter-swing
+	-- only lands if it's fast: an advantage, not a guaranteed kill (0.65 let any alert counter land).
+	ParryStun = 0.5,
+	-- A parry window that ends without blocking anything costs the parrier, from the window end:
+	-- first a lockout (no swing, parry or dash; server state, so it can't be skipped), then a slow
+	-- until ParryMissSlow after the window end (the slow also covers the lockout). The slow doesn't
+	-- stack with wind-up/recovery slows: the lowest multiplier applies.
+	ParryMissLockout = 0.4,
+	ParryMissSlow = 1.0,
+	ParryMissSpeedMultiplier = 0.6,
+	-- Small bounce for feedback. At 35 the attacker flew ~7 studs, out of reach, so a parry never
+	-- led to a counter (0 of 6 in bot tests); at 10 (~2 studs) about 30% of parries were countered.
+	ParryKnockback = 10,
 
-	DashCooldown = 4.0,
+	DashCooldown = 3.0,
 	DashSpeed = 70,
 	DashDuration = 0.18,
+	DashInvulnerability = 0.12, -- seconds from the dash start that swings pass through you (shorter than DashDuration: a dodge needs direction or timing). No swing may start until the dash ends
 	CarrierCanDash = false,
 	CarrierCanSwing = false,
+	-- Playtest switches. ParryEnabled = false removes parry for everyone. CarrierCanParry = false
+	-- leaves the carrier Bomb Bash as its only answer (2026-12-03 choice: hunters parry, the carrier
+	-- bashes). A window already open when you pick up the bomb stops blocking, without a miss penalty.
+	ParryEnabled = true,
+	CarrierCanParry = false,
 
 	KnockbackDuration = 0.2,
+
+	-- Momentum lunge: a swing started while skidding, or within MomentumGrace of a skid or dash
+	-- ending, lunges the attacker along the aim (~5 studs) during the wind-up, so movement feeds the
+	-- attack. Resolved from the lunge path like Bomb Bash; the wind-up stays as readable as ever.
+	MomentumGrace = 0.3,
+	MomentumLungeSpeed = 26,
+	MomentumLungeDuration = 0.2,
+	-- The attacker's own client moves it, so the server sees it behind where it really is (in Studio
+	-- 13 studs behind right after a dash). A lunge after a dash starts from where the dash ends
+	-- (known to the server); out of a skid, from the server's view pushed ahead along the replicated
+	-- velocity by MomentumLagComp seconds, at most MomentumLagMax studs.
+	MomentumLagComp = 0.2,
+	MomentumLagMax = 6,
+
+	-- Slam: swing while airborne in a slide-jump. A big, slow, readable hammer slam: the attacker
+	-- is lifted (SlamLift up, SlamForward along the aim, for SlamLiftTime), hangs, and comes down
+	-- SlamWindup after the press, killing everyone within SlamRadius (any direction, SlamHeight up
+	-- or down) of where it lands. Easy to parry (long wind-up and a ground warning circle); a parried
+	-- slam stuns for SlamParryStun and a miss costs SlamWhiffRecovery. SlamCooldown replaces the
+	-- swing cooldown for it. The landing point is fixed at the press, projected ahead for lag.
+	SlamWindup = 0.6,
+	SlamRadius = 10,
+	SlamHeight = 8,
+	SlamLift = 28,
+	SlamForward = 14,
+	SlamLiftTime = 0.3,
+	SlamParryStun = 0.9,
+	SlamWhiffRecovery = 1.0,
+	SlamCooldown = 2.5,
+	-- The descent: SlamDropTime before impact the attacker is driven straight down, fast enough to
+	-- reach the floor (plus SlamDropMargin studs) within SlamDropTime - SlamDropLatency, so a player
+	-- whose client gets the order late still lands by impact. SlamJumpGrace: how soon after the server
+	-- accepts a slide-jump a swing counts as airborne before the server sees the height (lag).
+	SlamDropTime = 0.25,
+	SlamDropLatency = 0.1,
+	SlamDropMargin = 3,
+	SlamJumpGrace = 0.3,
 }
 
-Config.LagComp = {
-	HistorySeconds = 1.0,
-	InterpolationDelay = 0.1, -- approximate client render delay for remote characters
-	MaxRewind = 0.3,
+-- Knocked-out bodies go limp (joints become ball sockets) and are flung, then lie where they land
+-- until the respawn removes them. Cosmetic: elimination itself is decided before this.
+Config.Ragdoll = {
+	HitFling = 42, -- studs/s away from the attacker on a hammer K.O.
+	HitLift = 26, -- studs/s up on a hammer K.O.
+	ExplosionFling = 38, -- studs/s outward (random direction) when the bomb goes off in your hands
+	ExplosionLift = 62, -- studs/s up
+	Spin = 9, -- radians/s of tumble on the torso
+	JointAngle = 70, -- degrees each limb can swing from its rest pose
+	TwistAngle = 35, -- degrees each limb can twist
+}
+
+-- The Skid: hold a key while moving to slide, keeping (and with a boost, raising) speed while friction
+-- bleeds it off. Simulated by the owning client with Rules/MovementRules; the server gates start and end.
+-- A parry (or swing or dash) ends the skid.
+Config.Skid = {
+	MinEntrySpeed = 10, -- studs/s of horizontal speed needed to start
+	Boost = 8, -- studs/s added at the start, if SkidBoost is ready
+	CarrierBoost = 4, -- entry speed added while carrying, if SkidBoost is ready
+	BoostCooldown = 2.0, -- so spamming skid can't beat walking speed
+	MaxSpeed = 40,
+	CarrierMaxSpeed = 26, -- well under AntiCheat.CarrierMaxSpeed
+	Friction = 7, -- studs/s per second
+	EndSpeed = 13,
+	MaxDuration = 2.2,
+	CarrierMaxDuration = 1.5, -- seconds per ground slide while carrying
+	TurnRate = math.rad(110), -- radians/s
+	CarrierTurnRate = math.rad(70),
+	JumpRetention = 1.0, -- fraction of horizontal speed kept at takeoff
+	AirTurnRate = math.rad(40), -- radians/s while slide-airborne
+	CarrierAirTurnRate = math.rad(30), -- radians/s in the air while carrying
+	JumpCooldown = 0.15, -- seconds from slide start or last landing
+	CarrierJumpCooldown = 0.3, -- same cooldown while carrying
+	JumpLatencySlack = 0.05, -- seconds of tolerance for the server jump gate
+	LandWindow = 0.25, -- seconds after touchdown to resume the slide
+	LandBoost = 4, -- speed added on a continued landing, independent of BoostCooldown
+	CarrierLandBoost = 2, -- landing speed bonus while carrying
+	MaxAirTime = 2.0, -- minimum remaining server skid lifetime at takeoff
+	AirborneHeight = 1.5, -- height above standing before the server counts the skid as airborne
+	TurnSpeedLoss = 0.3, -- fraction of speed lost per 90 degrees turned
+	Cooldown = 0.35, -- after a skid ends
+	CarrierCanSkid = true,
+	ServerGrace = 0.25, -- the server's own expiry runs this long past MaxDuration, to absorb latency
+}
+
+-- Wall kick (2026-12-04): press jump again in the air next to any wall and you kick off it. No new
+-- input. The kick comes from your speed (MovementRules.wallKick): BaseSpeed + SpeedScale x incoming
+-- horizontal speed, capped at MaxSpeed (carrier: its own, weaker numbers), plus an upward pop. You
+-- keep AlongKeep of your speed along the wall and are pushed off at least MinPushFraction of it.
+-- One kick per airtime (landing rearms it). It ends a skid. A swing in the air after a kick is the
+-- slam; parry and dash wait for the landing.
+Config.WallKick = {
+	BaseSpeed = 16,
+	SpeedScale = 0.45,
+	MaxSpeed = 32, -- studs/s horizontal out (anti-cheat cap 110)
+	CarrierBaseSpeed = 12,
+	CarrierSpeedScale = 0.35,
+	CarrierMaxSpeed = 22, -- under AntiCheat.CarrierMaxSpeed 40
+	UpSpeed = 30, -- studs/s upward pop (+ UpScale x incoming speed)
+	UpScale = 0.15,
+	MaxUp = 36,
+	CarrierUpSpeed = 26,
+	CarrierMaxUp = 28,
+	AlongKeep = 0.7,
+	MinPushFraction = 0.55,
+	MaxAwayFraction = 0.3, -- moving away from the wall faster than this fraction of your speed: no kick
+	-- Client
+	Reach = 2.6, -- studs from the root's centre to the wall
+	MinAirTime = 0.1, -- seconds after leaving the ground before a jump press can kick (the takeoff press doesn't)
+	Buffer = 0.12, -- a press up to this long before reaching a wall still kicks
+	HoldTime = 0.3, -- seconds the push off the wall is held (the Humanoid's air control would cancel it)
+	PoseTime = 0.45, -- the kick-off pose
+	-- Server
+	Cooldown = 0.35,
+	ServerReach = 4, -- studs of wall distance accepted, plus the lag allowance below
+	LagComp = 0.3, -- seconds of server-seen horizontal speed added to ServerReach (the server's view lags)
+	AirTime = 1.5, -- seconds after a kick it counts as airborne (slam allowed, parry and dash not) until it lands
+	JumpGrace = 0.3, -- like Combat.SlamJumpGrace: right after a kick, airborne even before the server sees height
+}
+
+-- Cosmetic slide pose while skidding (client-only, every skidding character). Angles pitch the
+-- joint about its X axis; positive swings a leg forward. HipDrop lowers our own Humanoid.HipHeight,
+-- which really drops the body (and the carried bomb); the legs fold to keep the feet on the floor.
+Config.SkidPose = {
+	HipDrop = 0.8, -- studs
+	LeanBack = math.rad(18), -- hips and upper body lean back into the slide
+	LeadHip = math.rad(58), -- right leg straight out in front
+	LeadKnee = 0,
+	TrailHip = math.rad(75), -- left leg folded under
+	TrailKnee = math.rad(-145), -- shin folded back under the thigh, foot just off the floor
+	BlendTime = 0.12, -- seconds to drop into or rise out of the slide
+	-- The legs fold with the body's real drop, reaching the full fold at this fraction of HipDrop,
+	-- so while the body is still dropping or rising they are folded a little early (feet up, not in the floor).
+	LegLead = 0.6,
 }
 
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
+	-- The carrier can't dash, so its cap is far lower (legit max ~26, the carrier skid cap); above it the bomb drops.
+	CarrierMaxSpeed = 40,
+	-- Per-frame carrier check (stops a teleport into a goal between samples): a move may not exceed
+	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.
+	CarrierFrameTolerance = 2, -- studs
+	-- Seconds. 0.5 (max single jump ~22 studs) so a ~0.5 s network hitch on a skidding carrier
+	-- (26 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
+	CarrierFrameMaxGap = 0.5,
+	ImpulseGrace = 0.5, -- bounded time for replication and momentum after forced velocity
 	SampleInterval = 0.25,
 	StrikesToFlag = 3,
 }
@@ -81,20 +286,240 @@ Config.RateLimit = {
 	Combat_Swing = 6,
 	Combat_Parry = 4,
 	Combat_Dash = 3,
+	Move_Skid = 16, -- start, release, jump and land share this limit
+	Move_WallKick = 6,
+	Lobby_Vote = 4,
 	Default = 10,
 }
 
 Config.Bots = {
-	ThinkInterval = 0.2,
-	ReactionTime = { 0.15, 0.35 },
-	ParryChance = 0.35, -- chance to parry when an enemy is about to swing nearby
-	SwingRange = 6.5,
+	SkidMinDistance = 18,
+	SkidMaxTurn = math.rad(30),
+	SkidChance = 0.35,
+	-- Human-like bots (2026-12-03). Each bot rolls a skill at spawn (0 clumsy .. 1 sharp); a pair
+	-- { skill 0, skill 1 } below is interpolated by it (BotRules.bySkill).
+	Skill = { 0.2, 0.85 },
+	ThinkInterval = { 0.15, 0.3 }, -- seconds between decisions, random each time (no robotic rhythm)
+	-- Reaction time to something seen (a wind-up, a target in reach, a parried attacker): around a
+	-- mean that slides from ReactionSlow (skill 0) to ReactionFast (skill 1), +/- ReactionSpread (a
+	-- standard deviation), clamped. Human visual reactions are ~0.2-0.3 s, so slow bots are often too
+	-- late for a 0.35 s hammer wind-up, and nobody reacts to a 0.15 s Bomb Bash.
+	ReactionSlow = 0.36,
+	ReactionFast = 0.24,
+	ReactionSpread = 0.05,
+	ReactionMin = 0.17,
+	ReactionMax = 0.6,
+	-- Defence: when an enemy within Combat.SwingRange + DefendRangeMargin starts a wind-up aimed at
+	-- the bot, it may miss it entirely (LapseChance); otherwise after its reaction it parries with
+	-- ParryChance, else dodges sideways with DodgeChance (the wrong way with WrongDodgeChance), else
+	-- does nothing. ParryChance, DodgeChance and CounterChance are for a skill-1 bot; a skill-0 bot
+	-- uses LowSkillFactor of them.
+	LapseChance = { 0.3, 0.08 },
+	ParryChance = 0.75,
+	DodgeChance = 0.6,
+	WrongDodgeChance = { 0.3, 0.08 },
+	LowSkillFactor = 0.5,
+	DefendRangeMargin = 2,
+	-- Guessing: with an enemy close and facing it, a bot sometimes parries before any wind-up (and
+	-- eats the missed-parry penalty), at this rate per second.
+	PanicParryRate = { 0.35, 0.06 },
+	-- Testing knob: each think tick with an enemy within Combat.SwingRange + DefendRangeMargin and
+	-- parry ready, parry blindly with this chance (0 = never).
+	ParrySpamChance = 0,
+	-- After its parry blocks a swing, a bot counter-swings at the attacker (after a reaction) with this chance.
+	CounterChance = 0.8,
+	-- Attacking mistakes: swing aim off by a normal error with this standard deviation (radians), and
+	-- reach misjudged by this standard deviation (studs; too long means a whiff).
+	AimError = { math.rad(16), math.rad(4) },
+	RangeError = { 1.6, 0.4 },
+	-- Movement: paths wander sideways (WanderRadius, re-picked every WanderInterval, only when the
+	-- target is further than WanderMinDistance); near an enemy that isn't the target, bots weave
+	-- sideways (StrafeAmplitude, switching direction every StrafeSwitch); they hop now and then while
+	-- moving (JumpChance per decision); hunters dash at an enemy carrier ChaseDash studs away
+	-- (ChaseDashChance per decision, skill-scaled).
+	WanderRadius = 5,
+	WanderInterval = { 0.8, 2 },
+	WanderMinDistance = 12,
+	StrafeRange = 12,
+	StrafeAmplitude = 4,
+	StrafeSwitch = { 0.35, 1.1 },
+	JumpChance = 0.04,
+	ChaseDash = { 9, 15 },
+	ChaseDashChance = 0.2,
+	SwingRange = 6.5, -- attack: swing at an enemy this close...
+	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
+	BashRange = 6, -- a carrying bot bashes an enemy this close...
+	BashAngle = math.rad(55), -- ...and within this angle of its facing
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
+-- Practice room (lobby portal): one goal, a bomb and a training dummy. No fuse, no match rules.
+Config.Practice = {
+	RoomLength = 120, -- studs along X (goal at the -X end, exit portal at +X)
+	RoomWidth = 70, -- studs along Z
+	DummyRespawn = 2, -- seconds the dummy stays down after a K.O.
+	DummySwings = false, -- initial sparring state
+	SparringSwitchSize = Vector3.new(2, 3, 2),
+	SparringSwitchOffset = Vector3.new(0, -1.5, 5), -- from the dummy's spawn
+	SparringPromptHoldDuration = 0,
+	SparringPromptDistance = 8,
+	SparringLabelSize = UDim2.fromOffset(120, 24),
+	SparringLabelOffset = Vector3.new(0, 4, 0),
+	DummySwingInterval = 2.5, -- seconds between its swings, +/- DummySwingJitter
+	DummySwingJitter = 0.5,
+	ScoreResetDelay = 1.5, -- seconds after a goal before the bomb is back at its spot
+	PlayerResetDelay = 1, -- seconds after the dummy K.O.s you before you're back at the spawn
+	JoinCooldown = 1, -- seconds a player can't re-enter right after joining or leaving
+}
+
+Config.Camera = {
+	-- Over-the-shoulder camera, always on (no toggle): the character faces where the camera looks
+	-- and the mouse is locked to the screen centre. Touch-only devices keep the default camera.
+	ShoulderOffset = Vector3.new(2.25, 0.75, 0), -- right and up from the character, so it sits left of the crosshair
+	Distance = 10, -- fixed zoom in studs (Roblox's default is 12.5); scroll zoom is disabled
+	FieldOfView = 70, -- vertical degrees
+	SkidZoomOut = 3, -- studs the camera pulls back while skidding (eased; plus a small FOV push)
+}
+
+Config.Swing = {
+	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
+	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down
+	-- and settles back. Times are seconds from the swing start.
+	WindupTime = 0.23, -- ready -> raised overhead
+	StrikeTime = 0.35, -- the smash lands here; must equal Combat.SwingWindup so it lands on the server resolve
+	ImpactHold = 0.08, -- a beat on the ground after the smash
+	RecoverTime = 0.65, -- back to the ready stance
+	HoldBlend = 0.2, -- seconds to blend the ready stance in or out (picking up or dropping the bomb)
+	LeftGrip = 0.1, -- studs along the handle from its centre where the left hand holds
+	-- Poses: degrees { pitch, yaw, roll } for each joint's Transform. Solved in Studio for the hand
+	-- and hammer-head positions (ready: hands at the chest, head by the left shoulder; raised: head
+	-- above and behind the head; smash: leaning in, head near the ground ahead).
+	Ready = { Shoulder = { 25, 80, 0 }, Elbow = { 30, 0, 0 }, Wrist = { 0, 0, 0 }, Waist = { 0, 0, 0 } },
+	Raised = { Shoulder = { 160, 30, 0 }, Elbow = { 45, 0, 0 }, Wrist = { -60, 0, 0 }, Waist = { -12, 0, 0 } },
+	Smash = { Shoulder = { 15, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -95, 0, 0 }, Waist = { 30, 0, 0 } },
+	-- The slam (Combat.SlamWindup): hammer raised high over the head with the back arched, held,
+	-- then driven down deeper. Times from the press; SlamStrikeTime must equal Combat.SlamWindup.
+	SlamRaiseTime = 0.25,
+	SlamHoldUntil = 0.48,
+	SlamStrikeTime = 0.6,
+	SlamImpactHold = 0.15,
+	SlamRecoverTime = 1.05,
+	SlamRaised = { Shoulder = { 175, 25, 0 }, Elbow = { 35, 0, 0 }, Wrist = { -70, 0, 0 }, Waist = { -28, 0, 0 } },
+	SlamSmash = { Shoulder = { 5, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -100, 0, 0 }, Waist = { 48, 0, 0 } },
+}
+
+-- The hammer as built on the server: welded to the right hand at this offset (hand space, to the
+-- handle's centre), so in the ready stance the handle runs up across the chest to the left shoulder.
+Config.Hammer = {
+	Grip = CFrame.new(0.114, 0.344, -0.932) * CFrame.fromEulerAnglesXYZ(math.rad(-84.6), math.rad(-65.9), math.rad(-16.3)),
+}
+
+-- Cosmetic carry pose (client-only): the carrier hugs the heavy bomb in both arms.
+Config.CarryPose = {
+	ShoulderAngle = math.rad(70), -- both arms pitched forward round the bomb
+	ArmsIn = math.rad(15), -- arms turned in so the hands press the bomb's sides
+	ElbowAngle = math.rad(10), -- forearms bent a little up under it
+	WaistLean = math.rad(8), -- upper body leans back against the weight
+	BlendTime = 0.2, -- seconds to raise or lower the arms
+	-- Bomb Bash shoulder ram (client-only, on the waist, over the carry pose): load (twist away and
+	-- rock back), ram (twist the shoulder in and drive forward), hold, recover. Seconds from the press.
+	BashLoadTime = 0.05,
+	BashRamTime = 0.15, -- lands with the server's Bash.Windup
+	BashHold = 0.12,
+	BashRecoverTime = 0.5,
+	BashLoadPitch = math.rad(12), -- positive rocks back
+	BashLoadYaw = math.rad(30),
+	BashRamPitch = math.rad(-32), -- negative drives forward
+	BashRamYaw = math.rad(-50), -- the lead shoulder turns into the hit
+}
+
+-- K.O. and goal "juice" (client-only feel, no gameplay effect). Freeze: the camera holds still for a
+-- few frames (an impact freeze). Shake: degrees of random camera wobble, decaying over its time.
+-- Flash: a full-screen tint fading from this transparency.
+Config.Juice = {
+	KillerFreeze = 0.06,
+	KillerShake = { 1.2, 0.25 }, -- { degrees, seconds }
+	KillerFlash = 0.55,
+	VictimFreeze = 0.1,
+	VictimShake = { 2.2, 0.35 },
+	VictimFlash = 0.35,
+	NearbyRange = 35, -- studs: others this close to a K.O. feel a small shake
+	NearbyShake = { 0.5, 0.2 },
+	GoalShake = { 0.9, 0.35 },
+	GoalFlash = 0.7,
+	PhotoFinishFov = 7, -- degrees of FOV punch
+	PhotoFinishTime = 0.7, -- seconds of the desaturated "freeze-frame" look
+	PhotoFinishSaturation = -0.6,
+}
+
+-- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
+-- both usable in any experience.
+-- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
+-- repeats don't sound identical; volumeJitter (optional): +/- random fraction of the volume;
+-- maxDuration: fade out and stop after this many seconds;
+-- hearDistance (optional): studs until silent, default 120; everywhere (optional): play at the same
+-- volume for everyone instead of from a spot.
+Config.Sounds = {
+	Goal = { id = "rbxassetid://9120974507", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 3, everywhere = true }, -- crowd cheer surge
+	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
+	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
+	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
+	KOImpact = { id = "rbxassetid://9118270350", volume = 0.85, speed = 0.9, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 1.0, hearDistance = 160 }, -- K.O.: heavy metal body bang, layered under the hammer clang
+	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, volumeJitter = 0.1, maxDuration = 0.8 }, -- comic metal clang/clunk
+	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
+	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
+	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
+	BashWhoosh = { id = "rbxassetid://9120629501", volume = 0.7, speed = 1.15, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.6 }, -- Bomb Bash lunge: fast heavy swoosh (not the hammer's rising charge)
+	WallKick = { id = "rbxassetid://9113431546", volume = 0.6, speed = 1.25, pitchJitter = 0.07, volumeJitter = 0.1, maxDuration = 0.5 }, -- wall kick: hollow metal thunk of a boot on a metal wall (Pro Sound Effects)
+	Bash = { id = "rbxassetid://9113524166", volume = 0.9, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.8 }, -- Bomb Bash hit: hard body impact thump (not the hammer clang)
+}
+
+-- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
+-- the previous play's, so back-to-back repeats never sound the same.
+Config.SoundVariation = {
+	MinGap = 0.4,
+}
+
+Config.Highlight = {
+	BombOutline = Color3.fromRGB(255, 226, 120), -- core gold, lightened so the rim glows
+	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
+	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
+	-- The current carrier: drawn through walls so everyone can find the bomb holder.
+	CarrierFill = Color3.fromRGB(255, 210, 63), -- core gold
+	CarrierFillTransparency = 0.45,
+	CarrierOutline = Color3.fromRGB(242, 235, 221), -- warm white
+}
+
+-- Art direction palette (docs/art-direction.md).
+Config.Palette = {
+	Orange = Color3.fromRGB(255, 113, 56), -- #FF7138
+	Blue = Color3.fromRGB(56, 200, 255), -- #38C8FF
+	Green = Color3.fromRGB(183, 255, 67), -- #B7FF43
+	Violet = Color3.fromRGB(167, 123, 255), -- #A77BFF
+	Gunmetal = Color3.fromRGB(37, 44, 56), -- #252C38
+	WarmWhite = Color3.fromRGB(242, 235, 221), -- #F2EBDD
+	DangerRed = Color3.fromRGB(255, 59, 48), -- #FF3B30, threat only
+	CoreGold = Color3.fromRGB(255, 210, 63), -- #FFD23F, the energy core
+}
+
+-- brick: explicit BrickColor name, so Roblox Teams stay distinct (nearest-colour matching could merge them).
 Config.Teams = {
-	Red = { name = "Red", color = Color3.fromRGB(230, 70, 70) },
-	Blue = { name = "Blue", color = Color3.fromRGB(70, 130, 240) },
+	Orange = { name = "Orange", color = Config.Palette.Orange, brick = "Neon orange" },
+	Blue = { name = "Blue", color = Config.Palette.Blue, brick = "Electric blue" },
+	Green = { name = "Green", color = Config.Palette.Green, brick = "Lime green" },
+	Violet = { name = "Violet", color = Config.Palette.Violet, brick = "Lavender" },
+}
+
+-- Per-match telemetry (server/Telemetry.luau): one JSON summary per match for comparing playtests.
+Config.Telemetry = {
+	Enabled = true,
+	FastSpeed = 22, -- horizontal studs/s above which a combatant counts as moving fast
+	MaxSampleSpeed = 120, -- samples above this are server teleports, not movement
+	HistorySize = 10, -- matches kept in workspace attribute Telemetry_History
+	MissPunishWindow = 2, -- seconds after a missed parry in which a death counts as punishing it
+	CounterKillWindow = 1, -- seconds after a block in which killing the parried attacker is a counter-kill
+	SpawnCampWindow = 3, -- seconds after spawn protection ends in which a death counts as a spawn-camp death
+	PingInterval = 1, -- seconds between ping samples
 }
 
 return Config

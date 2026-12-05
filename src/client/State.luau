@@ -10,10 +10,23 @@ local Net = require(Shared.Net)
 local State = {
 	match = nil :: { [string]: any }?,
 	bomb = nil :: { [string]: any }?,
+	vote = nil :: { [string]: any }?, -- latest lobby vote (see Vote.luau on the server)
+	voteOpen = false, -- the vote panel is on screen (shift lock steps aside so you can click)
+	afkKickAt = nil :: number?, -- server time you'll be sent to the lobby for being AFK, if warned
+	practice = nil :: { active: boolean, carrying: boolean? }?, -- last Practice_State
 	cooldownReadyAt = {} :: { [string]: number },
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
 }
+
+-- Eliminations for the kill feed and the victim's "knocked out by" line (set by Fx).
+State.lastKill = nil :: { by: string?, cause: string, at: number }?
+function State.pushKill(entry: { [string]: any })
+	if entry.mine then
+		State.lastKill = { by = entry.by, cause = entry.cause, at = os.clock() }
+	end
+	State.changed:Fire("kill", entry)
+end
 
 function State.mySide(): string?
 	local m = State.match
@@ -28,7 +41,16 @@ function State.inMatch(): boolean
 	return m ~= nil and m.state ~= "Idle" and State.mySide() ~= nil
 end
 
+function State.inPractice(): boolean
+	local p = State.practice
+	return p ~= nil and p.active == true
+end
+
 function State.amCarrier(): boolean
+	local p = State.practice
+	if p and p.active and p.carrying then
+		return true
+	end
 	local b = State.bomb
 	return b ~= nil and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId
 end
@@ -36,6 +58,12 @@ end
 Net.event("Match_State").OnClientEvent:Connect(function(snapshot)
 	State.match = snapshot
 	State.changed:Fire("match")
+end)
+
+Net.event("Practice_State").OnClientEvent:Connect(function(practice)
+	State.practice = practice
+	State.changed:Fire("practice")
+	State.changed:Fire("bomb") -- carry state may have changed (BASH title)
 end)
 
 Net.event("Bomb_State").OnClientEvent:Connect(function(bomb)
@@ -46,6 +74,16 @@ end)
 Net.event("Cooldown").OnClientEvent:Connect(function(action: string, readyAt: number)
 	State.cooldownReadyAt[action] = readyAt
 	State.changed:Fire("cooldown")
+end)
+
+Net.event("Vote_State").OnClientEvent:Connect(function(vote)
+	State.vote = vote
+	State.changed:Fire("vote")
+end)
+
+Net.event("Afk_Warning").OnClientEvent:Connect(function(kickAt: number?)
+	State.afkKickAt = if typeof(kickAt) == "number" then kickAt else nil
+	State.changed:Fire("afk")
 end)
 
 Net.event("Notify").OnClientEvent:Connect(function(text: string)

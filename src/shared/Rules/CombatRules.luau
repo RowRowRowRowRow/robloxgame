@@ -6,7 +6,8 @@ export type Vec = { X: number, Y: number, Z: number }
 
 local CombatRules = {}
 
--- Is `targetPos` inside the attacker's horizontal swing cone?
+-- Is `targetPos` inside the attacker's horizontal swing cone? No point-blank exception: standing
+-- close must not guarantee a hit, so a target beside or behind the attacker is missed.
 function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos: Vec, range: number, halfAngle: number): boolean
 	local dx = targetPos.X - attackerPos.X
 	local dz = targetPos.Z - attackerPos.Z
@@ -15,11 +16,8 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 		return false
 	end
 	local dist = math.sqrt(dx * dx + dz * dz)
-	if dist > range then
-		return false
-	end
-	if dist < 1.5 then
-		return true -- point-blank: always a hit regardless of facing
+	if dist > range or dist < 1e-6 then
+		return false -- out of reach, or exactly on top of the attacker (no direction to test)
 	end
 	local lx, lz = attackerLook.X, attackerLook.Z
 	local llen = math.sqrt(lx * lx + lz * lz)
@@ -30,9 +28,149 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 	return cosAngle >= math.cos(halfAngle)
 end
 
--- How far back in time to check a target's position for a hit claimed by an attacker with `ping` (round trip, seconds).
-function CombatRules.rewindTime(ping: number, interpolationDelay: number, maxRewind: number): number
-	return math.clamp(ping / 2 + interpolationDelay, 0, maxRewind)
+-- A strike that moves the attacker (Bomb Bash's lunge from `from` to `to`): is `targetPos` in the
+-- cone checked from the start, middle or end of the lunge? Checking only the end would miss a
+-- defender standing right in front at the press (behind the end point). Returns the origin it was
+-- found from (the nearest one), or nil.
+function CombatRules.lungeConeOrigin(from: Vec, to: Vec, look: Vec, targetPos: Vec, range: number, halfAngle: number): Vec?
+	local mid = { X = (from.X + to.X) / 2, Y = (from.Y + to.Y) / 2, Z = (from.Z + to.Z) / 2 }
+	local best: Vec? = nil
+	local bestDist = math.huge
+	for _, origin in { from, mid, to } do
+		if CombatRules.inSwingCone(origin, look, targetPos, range, halfAngle) then
+			local dx, dz = targetPos.X - origin.X, targetPos.Z - origin.Z
+			local d = dx * dx + dz * dz
+			if d < bestDist then
+				best, bestDist = origin, d
+			end
+		end
+	end
+	return best
+end
+
+-- A slam hits all round where it lands: within `radius` horizontally and `height` vertically.
+function CombatRules.inSlamRadius(center: Vec, target: Vec, radius: number, height: number): boolean
+	local dx, dz = target.X - center.X, target.Z - center.Z
+	return math.abs(target.Y - center.Y) <= height and dx * dx + dz * dz <= radius * radius
+end
+
+-- invulnerable: dashing, spawn-protected or dead at resolve time (the swing passes through them).
+export type SwingTarget = { parrying: boolean, distance: number, invulnerable: boolean? }
+export type SwingOutcome = "parried" | "eliminated" | "whiff"
+
+-- Decide what one resolved swing does to the targets inside its cone. A swing is all-or-nothing:
+-- if any vulnerable target is parrying, the nearest parrier blocks it and nobody is eliminated
+-- (otherwise a parried attacker could still take out the carrier standing next to the parrier,
+-- and two parriers would stun/bounce the attacker twice). With only invulnerable targets (or
+-- none) it's a whiff, so dashing through a swing earns the attacker its recovery.
+-- Returns (outcome, index of the parrier or nil, indices of eliminated targets).
+function CombatRules.resolveSwing(targets: { SwingTarget }): (SwingOutcome, number?, { number })
+	local best: number? = nil
+	local hit: { number } = {}
+	for i, t in targets do
+		if t.invulnerable then
+			continue
+		end
+		table.insert(hit, i)
+		if t.parrying and (best == nil or t.distance < targets[best].distance) then
+			best = i
+		end
+	end
+	if best then
+		return "parried", best, {}
+	end
+	if #hit == 0 then
+		return "whiff", nil, hit
+	end
+	return "eliminated", nil, hit
+end
+
+export type SimTarget = { id: string, parrying: boolean, distance: number, invulnerable: boolean? }
+-- lethal = false: a non-lethal strike (the carrier's Bomb Bash). It is parried and whiffs like a
+-- swing, but the targets it reaches are only "hit" (knocked back and stunned), never eliminated.
+export type SimSwing = { attacker: string, targets: { SimTarget }, lethal: boolean? }
+-- outcome "hit" is a non-lethal strike that reached someone: `hit` holds them, `eliminated` is empty.
+export type SimOutcome = { outcome: SwingOutcome | "hit", parrier: string?, eliminated: { string }, hit: { string } }
+
+-- Resolve every swing that lands in the same frame against one snapshot (taken before any of
+-- them is applied), so roster order gives no advantage: two attackers in each other's cones both
+-- go down, and an attacker eliminated this frame still lands its own swing.
+-- Returns each swing's outcome (same order) and the de-duplicated list of eliminated ids.
+function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome }, { string })
+	local outcomes: { SimOutcome } = {}
+	local eliminated: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, swing in swings do
+		local outcome, parrierIndex, hit = CombatRules.resolveSwing(swing.targets)
+		local lethal = swing.lethal ~= false
+		local ids: { string } = {}
+		for _, i in hit do
+			local id = swing.targets[i].id
+			table.insert(ids, id)
+			if lethal and not seen[id] then
+				seen[id] = true
+				table.insert(eliminated, id)
+			end
+		end
+		local parrier = if parrierIndex then swing.targets[parrierIndex].id else nil
+		if lethal then
+			table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = ids, hit = ids })
+		else
+			local kind = if outcome == "eliminated" then "hit" else outcome
+			table.insert(outcomes, { outcome = kind, parrier = parrier, eliminated = {}, hit = ids })
+		end
+	end
+	return outcomes, eliminated
+end
+
+-- A parry window that ended without blocking anything (pending is cleared by a successful block).
+function CombatRules.parryMissed(pending: boolean, parryUntil: number, now: number): boolean
+	return pending and now > parryUntil
+end
+
+-- The cost of a parry window that closed without blocking: no actions until `lockoutEnd`, slowed
+-- until `slowEnd` (both counted from the window end, so the slow also covers the lockout).
+function CombatRules.parryMissPenalty(parryUntil: number, lockout: number, slow: number): (number, number)
+	return parryUntil + lockout, parryUntil + slow
+end
+
+-- A swing started now carries momentum (and lunges): mid-skid, or within `grace` seconds of a skid
+-- ending (`skidEndedAt`) or a dash ending (`dashUntil`, its end time; swings are refused during it).
+function CombatRules.hasMomentum(skidding: boolean, now: number, skidEndedAt: number, dashUntil: number, grace: number): boolean
+	if skidding then
+		return true
+	end
+	if skidEndedAt > 0 and now >= skidEndedAt and now - skidEndedAt <= grace then
+		return true
+	end
+	return dashUntil > 0 and now >= dashUntil and now - dashUntil <= grace
+end
+
+-- When a dash is over: swings can't start before it, even once its invulnerability has ended.
+function CombatRules.dashEnd(now: number, invulnerability: number, duration: number): number
+	return now + math.max(invulnerability, duration)
+end
+
+export type PenaltyConfig = {
+	WindupSpeedMultiplier: number,
+	RecoverySpeedMultiplier: number,
+	ParryMissSpeedMultiplier: number,
+}
+
+-- Movement multiplier from committed-action penalties. They don't stack: the lowest single
+-- multiplier applies (1 when none do). The caller multiplies it into the base (walk/carrier) speed.
+function CombatRules.speedPenalty(windingUp: boolean, recovering: boolean, parrySlowed: boolean, cfg: PenaltyConfig): number
+	local m = 1
+	if windingUp then
+		m = math.min(m, cfg.WindupSpeedMultiplier)
+	end
+	if recovering then
+		m = math.min(m, cfg.RecoverySpeedMultiplier)
+	end
+	if parrySlowed then
+		m = math.min(m, cfg.ParryMissSpeedMultiplier)
+	end
+	return m
 end
 
 -- Extra parry window granted to compensate the defender's latency.
@@ -49,6 +187,29 @@ function CombatRules.knockbackVector(source: Vec, target: Vec, horizontal: numbe
 		dx, dz, len = 1, 0, 1
 	end
 	return dx / len * horizontal, up, dz / len * horizontal
+end
+
+-- The velocity a body is flung with when it's knocked out (cosmetic ragdoll). A hammer hit throws
+-- it away from the attacker; an explosion throws it up and out. With no usable direction (no
+-- source, or the body at the source, as for the carrier the bomb goes off on) the horizontal part
+-- goes along `angle` (radians in the XZ plane; the caller passes a random one), default +X.
+-- cfg: Config.Ragdoll.
+function CombatRules.deathFling(
+	victim: Vec,
+	source: Vec?,
+	cause: string,
+	cfg: { HitFling: number, HitLift: number, ExplosionFling: number, ExplosionLift: number },
+	angle: number?
+): (number, number, number)
+	local horizontal = if cause == "explosion" then cfg.ExplosionFling else cfg.HitFling
+	local up = if cause == "explosion" then cfg.ExplosionLift else cfg.HitLift
+	local dx = if source then victim.X - source.X else 0
+	local dz = if source then victim.Z - source.Z else 0
+	if dx * dx + dz * dz < 1e-6 then
+		local a = angle or 0
+		return math.cos(a) * horizontal, up, math.sin(a) * horizontal
+	end
+	return CombatRules.knockbackVector(source :: Vec, victim, horizontal, up)
 end
 
 ----------------------------------------------------------------------------

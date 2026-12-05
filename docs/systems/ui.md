@@ -1,0 +1,34 @@
+# UI
+
+**Files:** `client/Hud.luau`, `client/VoteUi.luau`, `client/ChatClear.luau`, `client/State.luau`, `client/Fx.luau` (sounds/effects), `client/CameraController.luau`. All UI is built in code at start.
+
+## Data flow
+
+`State` caches `Match_State`, `Bomb_State` and `Vote_State` snapshots plus cooldowns, notifications and the AFK warning, and fires `State.changed(kind)`. UI modules read from `State` every `RenderStepped`; they never call the server except `VoteUi` sending `Lobby_Vote`.
+
+## Layout
+
+- **Top centre** (only one is visible at a time):
+  - Vote panel (`BombRushVote`, DisplayOrder 5): shown while a vote is open and you're not in a match. Title, panel, three slanted mode buttons with count badges; your pick outlined white, losers dimmed once locked.
+  - HUD top block (`BombRushHud.TopBlock`): score chips (colour stripe, name sized to fit, score; your side outlined), timer pill, objective hint. Width follows the content.
+- **Top right:** kill feed (`KillFeed`): up to 4 lines, newest on top, `<attacker> KO <victim>` in side colours (or `<victim> blew up`), fading after 4 s; your own lines highlighted; cleared when the match goes idle. Fed by the reliable `Fx_Cue` "eliminate" (`by`, `byColor`, `victim`, `victimColor`). Practice-room K.O.s (`practice = true`) appear only for players who are in practice.
+- **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown (with "Knocked out by <name>" / "Blown up").
+- **Bottom:** fuse bar (only while you carry), cooldown list (bottom left, in a match; the Dash row becomes `BASH [Q]` while carrying; Parry reads `[F/RMB]`).
+- **Hammer** (`client/SwingAnim.luau`, `Config.Swing`, server grip `Config.Hammer.Grip`): every hammer holder (server tag `Hammer` on the hammer) stands with it in both hands, handle across the chest and head by the left shoulder. The right arm and waist are held at `Swing.Ready` (the walk cycle no longer swings the arms) and the left hand is kept on the handle by a client-side `IKControl` (Position type, target attachment `LeftGrip` on the handle), so it stays on through the swing. A swing interpolates each joint's pitch/yaw/roll: ready → raised overhead (`WindupTime` 0.23 s, ease out) → smash (`StrikeTime` 0.35 s, accelerating, trail on) → a beat on the ground (`ImpactHold`) → ready (`RecoverTime` 0.65 s, ease in-out). Poses were solved in Studio from target hand and hammer-head positions. The carrier's bomb pose blends the stance out (`HoldBlend`).
+- **K.O. and goal juice** (`Config.Juice`, client-only, 2026-12-04): `CameraController.freeze` (an impact freeze: the camera holds a few frames) and `CameraController.shake` (decaying random wobble that starts once a freeze ends; a separate render step after the camera, so both work while dead). On a K.O. everyone sees a red/white shockwave and hears `Sounds.KOImpact` (Pro Sound Effects metal body bang, under the hammer clang); the killer gets a freeze, shake and white flash, the victim a longer freeze, harder shake and red flash, anyone within `NearbyRange` a small shake (practice K.O.s only for players in practice). A goal: a ring, confetti in the scorer's colour, a shake and a team-colour flash for everyone. A photo finish adds a freeze, a desaturated "freeze-frame" look (`BR_PhotoFinish` ColorCorrection) and an FOV punch. Real slow motion isn't possible with server physics, so the photo finish fakes the feel. Measured in Studio: flashes 0.55 / 0.35 / 0.70, victim shake ~0.7-1.8 deg/frame, photo-finish saturation -0.6.
+- **Combat cues** (`client/CombatCues.luau`, own ScreenGui, DisplayOrder 40; world cues in `Fx`):
+  - Enemy wind-up: solid red outline with a fill that darkens over the wind-up (no strobe); the charge sound is 1.6x louder when you're in the swing's cone.
+  - Off-screen attacker: a red arrow at the screen edge, pointing at an enemy winding up at you (within reach + 3 studs, aimed within the cone + 15°) while it's off-screen or behind the camera.
+  - Missed parry: white outline, no fill, for the slow; opponents also see an "OPEN" tag over the head. Your own screen edges darken during the lockout.
+  - Kill confirmation: "KO <victim>" below centre for 1 s on your own hammer kill (matched by the `byUserId` in the eliminate cue).
+- **Chat:** TextChatService (set in `default.project.json`). `ChatClear.shrinkChat` makes the window 80% x 85% of default; `ChatClear.place` keeps a top block centred and scales it down (to at least 50%) so it fits between the chat and an equal right margin. Legacy chat is still handled in case a place uses it.
+
+## Conventions
+
+- ScreenGuis: `ResetOnSpawn = false`, `IgnoreGuiInset = false` (ChatClear's maths assumes it).
+- Camera (`CameraController`): over-the-shoulder, always on, no Shift toggle. `Config.Camera` sets the shoulder offset (2.25 right, 0.75 up), a fixed 10-stud zoom (scroll zoom off) and FOV 70. The character faces the camera direction. It steps aside while `State.voteOpen` is true, so the mouse is free to vote. Touch-only devices keep the default camera at the same zoom. Camera kicks use `CameraController.kick`, which adds to the shoulder offset.
+- Check UI at Studio's narrow viewport (about 800-970 px wide) and at 1920 px; at narrow widths both top blocks scale to about 60%.
+
+## Untested
+
+Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI together).
