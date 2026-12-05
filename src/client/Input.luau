@@ -14,6 +14,7 @@ local State = require(script.Parent.State)
 local CameraController = require(script.Parent.CameraController)
 local SkidClient = require(script.Parent.SkidClient)
 local SwingAnim = require(script.Parent.SwingAnim)
+local WallKick = require(script.Parent.WallKick)
 
 local SwingRemote = Net.event("Combat_Swing")
 local ParryRemote = Net.event("Combat_Parry")
@@ -104,8 +105,8 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	then
 		return Enum.ContextActionResult.Sink
 	end
-	if SkidClient.isAirborne() then
-		-- Mid slide-jump: the big slam. The server lifts us and ends the skid.
+	if SkidClient.isAirborne() or WallKick.isAirborne() then
+		-- Mid slide-jump or after a wall kick: the big slam. The server lifts us and ends the skid.
 		local dir = aimDirection()
 		if dir then
 			faceDirection(dir)
@@ -146,8 +147,8 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	if locked() or SkidClient.isAirborne() then
-		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump: land first
+	if locked() or SkidClient.isAirborne() or WallKick.isAirborne() then
+		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump or after a wall kick: land first
 	end
 	if not Config.Combat.ParryEnabled or (State.amCarrier() and not Config.Combat.CarrierCanParry) then
 		return Enum.ContextActionResult.Sink -- switched off (the carrier bashes instead)
@@ -199,7 +200,9 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	end
 	local carrying = State.amCarrier()
 	local now = Workspace:GetServerTimeNow()
-	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Bash" else "Dash", now) then
+	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Bash" else "Dash", now)
+		or WallKick.isAirborne() -- no dash or bash in the air after a wall kick
+	then
 		return Enum.ContextActionResult.Sink
 	end
 	if carrying then
@@ -237,6 +240,10 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 end
 
 function Input.start()
+	-- Wall kicks need live play (match or practice) and no committed swing or recovery.
+	WallKick.setGate(function()
+		return inLivePlay() and inPlay() and not locked() and os.clock() >= dashUntil
+	end)
 	player.CharacterAdded:Connect(function()
 		committedUntil, dashUntil, parryUntil = 0, 0, 0
 		parryBlocked = false

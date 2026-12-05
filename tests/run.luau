@@ -1012,6 +1012,77 @@ test("spam-skidding without the boost can't beat walking", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("MovementRules.wallKick")
+
+local KICK = {
+	BaseSpeed = 16,
+	SpeedScale = 0.45,
+	MaxSpeed = 32,
+	CarrierBaseSpeed = 12,
+	CarrierSpeedScale = 0.35,
+	CarrierMaxSpeed = 22,
+	UpSpeed = 30,
+	UpScale = 0.15,
+	MaxUp = 36,
+	CarrierUpSpeed = 26,
+	CarrierMaxUp = 28,
+	AlongKeep = 0.7,
+	MinPushFraction = 0.55,
+	MaxAwayFraction = 0.3,
+}
+local WALL = { X = 1, Z = 0 } -- a wall facing +X: you hit it moving -X
+
+local function len(d: { X: number, Z: number }): number
+	return math.sqrt(d.X * d.X + d.Z * d.Z)
+end
+
+test("straight into a wall bounces straight back, scaled by speed", function()
+	local out, up = MovementRules.wallKick({ X = -18, Z = 0 }, WALL, false, KICK)
+	assert(out, "kick refused")
+	near(out.X, 16 + 0.45 * 18)
+	near(out.Z, 0)
+	near(up, 30 + 0.15 * 18)
+end)
+
+test("faster in is faster out, up to the cap", function()
+	local slow = MovementRules.wallKick({ X = -10, Z = 0 }, WALL, false, KICK)
+	local fast = MovementRules.wallKick({ X = -30, Z = 0 }, WALL, false, KICK)
+	local capped, up = MovementRules.wallKick({ X = -80, Z = 0 }, WALL, false, KICK)
+	assert(slow and fast and capped)
+	assert(len(fast) > len(slow), "speed should scale the kick")
+	near(len(capped), 32)
+	near(up, 36)
+end)
+
+test("the carrier's kick is weaker", function()
+	local runner = MovementRules.wallKick({ X = -26, Z = 0 }, WALL, false, KICK)
+	local carrier, up = MovementRules.wallKick({ X = -26, Z = 0 }, WALL, true, KICK)
+	assert(runner and carrier)
+	assert(len(carrier) < len(runner))
+	near(len(carrier), 21.1)
+	near(up, 28)
+end)
+
+test("a glancing kick keeps speed along the wall and still pushes off", function()
+	local out = MovementRules.wallKick({ X = -6, Z = -30 }, WALL, false, KICK)
+	assert(out, "kick refused")
+	near(len(out), 16 + 0.45 * math.sqrt(36 + 900))
+	assert(out.Z < -5, "keeps going along the wall")
+	assert(out.X >= 0.55 * len(out) - 1e-6, "pushed away at least MinPushFraction")
+end)
+
+test("moving away from the wall: no kick", function()
+	local out = MovementRules.wallKick({ X = 10, Z = -5 }, WALL, false, KICK)
+	eq(out, nil)
+end)
+
+test("standing next to a wall still hops off it", function()
+	local out, up = MovementRules.wallKick({ X = 0, Z = 0 }, WALL, false, KICK)
+	assert(out)
+	near(out.X, 16)
+	near(up, 30)
+end)
+
 suite("CombatRules.deathFling")
 
 local RAGDOLL = { HitFling = 40, HitLift = 20, ExplosionFling = 10, ExplosionLift = 60 }

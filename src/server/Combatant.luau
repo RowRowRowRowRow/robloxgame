@@ -68,6 +68,8 @@ export type Combatant = typeof(setmetatable(
 		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
 		skidAir: boolean, -- waiting for a slide-jump landing
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
+		wallKickAt: number, -- when the last wall kick was accepted
+		kickAirUntil: number, -- airborne from a wall kick until this (or until the server sees ground)
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		knockedOut: boolean, -- since kill(); cleared when a new body is attached
@@ -116,6 +118,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		dashEndPos = nil,
 		skidAir = false,
 		endedSkidAirUntil = 0,
+		wallKickAt = 0,
+		kickAirUntil = 0,
 		spawnProtectUntil = 0,
 		knockedOut = false,
 		carrying = false,
@@ -379,8 +383,31 @@ end
 -- Airborne enough for a slam: the server sees them off the ground, or the slide-jump was accepted
 -- moments ago (Combat.SlamJumpGrace covers the lag before the jump shows on the server). Unlike
 -- isSlideAirborne, a stale jump flag on a grounded skid doesn't count.
+-- Polled every frame (Match and Practice updates): a wall kick's airtime ends when the server sees
+-- them on the ground (after Config.WallKick.JumpGrace, so its lagging view of the takeoff doesn't
+-- count) or after Config.WallKick.AirTime. Until then parry, dash and bash wait, and no second kick.
+function Combatant.updateKickAir(self: Combatant, now: number)
+	if self.kickAirUntil <= 0 then
+		return
+	end
+	if now >= self.kickAirUntil
+		or (now - self.wallKickAt > Config.WallKick.JumpGrace and not isAboveSkidGround(self))
+	then
+		self.kickAirUntil = 0
+	end
+end
+
+function Combatant.isKickAirborne(self: Combatant, now: number): boolean
+	return now < self.kickAirUntil
+end
+
 function Combatant.isSlamAirborne(self: Combatant, now: number): boolean
 	if self:updateEndedSkidAir(now) then
+		return true
+	end
+	-- After a wall kick, only once the server itself sees them off the ground (a kick accepted beside
+	-- a wall while standing must not open the slam).
+	if self:isKickAirborne(now) and isAboveSkidGround(self) then
 		return true
 	end
 	if not self:isSkidding(now) then
@@ -438,6 +465,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self:clearSkid()
 	self.skidEndedAt = 0
 	self.endedSkidAirUntil = 0
+	self.kickAirUntil = 0
 end
 
 -- Spawn protection: invulnerable for `duration`, shown by a ForceField on the body.

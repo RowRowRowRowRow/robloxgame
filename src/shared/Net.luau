@@ -12,6 +12,7 @@ Net.ClientToServer = {
 	"Combat_Parry", -- ()
 	"Combat_Dash", -- (moveDir: Vector3)
 	"Move_Skid", -- (active: boolean, phase: string?) start/release, or continue with "jump" or "land"
+	"Move_WallKick", -- (normal: Vector3) kicked off the wall facing `normal` (predicted; the server checks)
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 }
 
@@ -22,6 +23,7 @@ Net.ServerToClient = {
 	"Knockback", -- (velocity: Vector3, duration: number) sent only to the affected player
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
 	"Move_SkidEnd", -- () the server ended or refused your skid; stop the predicted one
+	"Move_WallKickRefused", -- () the server refused your wall kick; undo the predicted one
 	"Notify", -- (text: string)
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning

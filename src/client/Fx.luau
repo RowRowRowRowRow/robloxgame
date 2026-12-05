@@ -21,6 +21,7 @@ local CombatCues = require(script.Parent.CombatCues)
 local SkidPose = require(script.Parent.SkidPose)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
+local KickPose = require(script.Parent.KickPose)
 
 type SoundDef = {
 	id: string,
@@ -379,6 +380,61 @@ local function slamWarning(model: Model, landing: Vector3, floorY: number, radiu
 	end)
 end
 
+-- Wall kick, seen by everyone: a ring flat on the wall where the foot pushed off, a puff, a hollow
+-- metal thunk and a whoosh, a short streak behind the body and the kick-off pose. Gold for the
+-- carrier. Our own plays on the press (WallKick); the server's echo of it is skipped.
+local localKickAt: { [Model]: number } = {}
+function Fx.wallKick(contact: Vector3, normal: Vector3, model: Model?, carrier: boolean?)
+	local color = if carrier then Palette.CoreGold else Palette.WarmWhite
+	local at = contact + normal * 0.08
+	local disc = Instance.new("Part")
+	disc.Name = "WallKickRing"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = color
+	disc.Transparency = 0.15
+	disc.Size = Vector3.new(0.15, 1.5, 1.5)
+	-- lookAt points -Z along the normal; the cylinder's axis is X, so turn it onto Z.
+	disc.CFrame = CFrame.lookAt(at, at + normal) * CFrame.Angles(0, math.rad(90), 0)
+	disc.Parent = folder
+	TweenService:Create(disc, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.15, 7, 7),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(disc, 0.35)
+	burst(contact + normal * 0.6, color, 1, 3.5, 0.22)
+	playSound("WallKick", contact)
+	playSound("Dash", contact, 1.25, 0.45)
+	local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if model and root then
+		if model == Players.LocalPlayer.Character then
+			localKickAt[model] = os.clock()
+		end
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, 1.2, 0)
+		a0.Parent = root
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -1.6, 0)
+		a1.Parent = root
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Color = ColorSequence.new(color)
+		trail.Transparency = NumberSequence.new(0.35, 1)
+		trail.Lifetime = 0.22
+		trail.LightEmission = 0.6
+		trail.FaceCamera = true
+		trail.Parent = root
+		for _, i in { a0, a1, trail } do
+			Debris:AddItem(i, Config.WallKick.PoseTime)
+		end
+		KickPose.play(model)
+	end
+end
+
 local function selfParryFeel()
 	screenFlash(Palette.CoreGold:Lerp(Palette.WarmWhite, 0.6), 0.6, 0.25)
 	CameraController.kick(Vector3.new(0, -0.5, 0.6), 0.2)
@@ -526,6 +582,17 @@ local function startSkidSparks(model: Model, pos: Vector3)
 end
 
 local handlers: { [string]: (Vector3, any) -> () } = {
+	wallKick = function(pos, extra)
+		if typeof(extra) ~= "table" or typeof(extra.normal) ~= "Vector3" then
+			return
+		end
+		local model = if typeof(extra.model) == "Instance" and extra.model:IsA("Model") then extra.model else nil
+		local mineAt = model and localKickAt[model]
+		if mineAt and os.clock() - mineAt < 0.6 then
+			return -- our own, already shown on the press
+		end
+		Fx.wallKick(pos, extra.normal, model, extra.carrier == true)
+	end,
 	-- The server cancelled a wind-up (attacker stunned, killed, grabbed the bomb, or play stopped).
 	swingCancel = function(_, extra)
 		local model = if typeof(extra) == "table" then extra.model else nil

@@ -515,6 +515,13 @@ function Practice.playerSwing(self: Practice, player: Player, lookDir: Vector3?)
 	end
 end
 
+function Practice.playerWallKick(self: Practice, player: Player, normal: Vector3)
+	local c = self.byPlayer[player]
+	if c then
+		Combat.wallKick(self :: any, c, normal, now())
+	end
+end
+
 function Practice.playerParry(self: Practice, player: Player)
 	local c = self.byPlayer[player]
 	if c then
@@ -652,6 +659,7 @@ function Practice.update(self: Practice, _dt: number)
 		if c.endedSkidAirUntil > 0 then
 			c:updateEndedSkidAir(t)
 		end
+		c:updateKickAir(t)
 		-- Skid expiry, and anything that makes it impossible.
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid()) then
 			self:endSkid(c, t, true)

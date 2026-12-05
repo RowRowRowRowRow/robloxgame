@@ -19,9 +19,10 @@ type Combatant = Combatant.Combatant
 
 local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
+local KickRefusedRemote = Net.event("Move_WallKickRefused")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -194,6 +195,55 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 	if Combat.onWindup then
 		Combat.onWindup(match, attacker, aim, now)
 	end
+	return true
+end
+
+-- A wall kick (the client predicted it: it owns its physics). Checked here: free to act, not
+-- mid-dash or parrying, a near-vertical arena wall within reach of where the server sees them
+-- (plus a lag allowance from their speed), and the cooldown. Accepted: the skid ends, they count as
+-- airborne (a swing is a slam; parry and dash wait for the landing) and everyone gets the cue.
+-- Refused at the wall or cooldown: their horizontal speed is stopped (a kick off nothing).
+function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now: number): boolean
+	local WK = Config.WallKick
+	local root = c.root
+	if not root or not canAct(match, c, now) or c:isDashing(now) or c:isParrying(now) then
+		return false
+	end
+	local n = Vector3.new(normal.X, 0, normal.Z)
+	if n.Magnitude < 0.8 or math.abs(normal.Y) > 0.45 then
+		return false -- not a wall
+	end
+	n = n.Unit
+	local function refuse()
+		c:knockback(now, Vector3.zero, 0, true)
+		local player = c.player
+		if player and player.Parent then
+			KickRefusedRemote:FireClient(player)
+		end
+		return false
+	end
+	-- One kick per airtime (updateKickAir ends it on landing), and the cooldown.
+	if c:isKickAirborne(now) or not c.cooldowns:use("WallKick", now, WK.Cooldown) then
+		return refuse()
+	end
+	local v = root.AssemblyLinearVelocity
+	local reach = WK.ServerReach + WK.LagComp * Vector3.new(v.X, 0, v.Z).Magnitude
+	local params = arenaRayParams(match)
+	local contact: Vector3? = nil
+	for _, dy in { 0, 1.5, -1.5 } do
+		local hit = workspace:Raycast(root.Position + Vector3.new(0, dy, 0), -n * reach, params)
+		if hit and hit.Normal:Dot(n) > 0.7 then
+			contact = hit.Position
+			break
+		end
+	end
+	if not contact then
+		return refuse()
+	end
+	match:endSkid(c, now, false) -- the client already ended its own
+	c.wallKickAt = now
+	c.kickAirUntil = now + WK.AirTime
+	fx("wallKick", contact :: Vector3, { model = c.model, normal = n, carrier = match:carrier() == c })
 	return true
 end
 
@@ -497,7 +547,9 @@ end
 
 function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
 	-- Pressing parry while your own window is open is refused, so a refund can't extend a window.
-	if not parryAllowed(match, c) or not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now) then
+	if not parryAllowed(match, c) or not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now)
+		or c:isKickAirborne(now) -- no parry in the air after a wall kick: land first
+	then
 		return false
 	end
 	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
@@ -536,6 +588,7 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 		or (c:isParrying(now) and not c.parryRefunded)
 		or c:isDashing(now) -- e.g. picked the bomb up mid-dash: no bash at dash speed
 		or c:isSlideAirborne(now)
+		or c:isKickAirborne(now)
 	then
 		return false
 	end
@@ -565,7 +618,7 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 end
 
 function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: number): boolean
-	if not canAct(match, c, now) then
+	if not canAct(match, c, now) or c:isKickAirborne(now) then -- no dash in the air after a wall kick
 		return false
 	end
 	if match:carrier() == c and not CC.CarrierCanDash then

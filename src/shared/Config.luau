@@ -215,6 +215,41 @@ Config.Skid = {
 	ServerGrace = 0.25, -- the server's own expiry runs this long past MaxDuration, to absorb latency
 }
 
+-- Wall kick (2026-12-04): press jump again in the air next to any wall and you kick off it. No new
+-- input. The kick comes from your speed (MovementRules.wallKick): BaseSpeed + SpeedScale x incoming
+-- horizontal speed, capped at MaxSpeed (carrier: its own, weaker numbers), plus an upward pop. You
+-- keep AlongKeep of your speed along the wall and are pushed off at least MinPushFraction of it.
+-- One kick per airtime (landing rearms it). It ends a skid. A swing in the air after a kick is the
+-- slam; parry and dash wait for the landing.
+Config.WallKick = {
+	BaseSpeed = 16,
+	SpeedScale = 0.45,
+	MaxSpeed = 32, -- studs/s horizontal out (anti-cheat cap 110)
+	CarrierBaseSpeed = 12,
+	CarrierSpeedScale = 0.35,
+	CarrierMaxSpeed = 22, -- under AntiCheat.CarrierMaxSpeed 40
+	UpSpeed = 30, -- studs/s upward pop (+ UpScale x incoming speed)
+	UpScale = 0.15,
+	MaxUp = 36,
+	CarrierUpSpeed = 26,
+	CarrierMaxUp = 28,
+	AlongKeep = 0.7,
+	MinPushFraction = 0.55,
+	MaxAwayFraction = 0.3, -- moving away from the wall faster than this fraction of your speed: no kick
+	-- Client
+	Reach = 2.6, -- studs from the root's centre to the wall
+	MinAirTime = 0.1, -- seconds after leaving the ground before a jump press can kick (the takeoff press doesn't)
+	Buffer = 0.12, -- a press up to this long before reaching a wall still kicks
+	HoldTime = 0.3, -- seconds the push off the wall is held (the Humanoid's air control would cancel it)
+	PoseTime = 0.45, -- the kick-off pose
+	-- Server
+	Cooldown = 0.35,
+	ServerReach = 4, -- studs of wall distance accepted, plus the lag allowance below
+	LagComp = 0.3, -- seconds of server-seen horizontal speed added to ServerReach (the server's view lags)
+	AirTime = 1.5, -- seconds after a kick it counts as airborne (slam allowed, parry and dash not) until it lands
+	JumpGrace = 0.3, -- like Combat.SlamJumpGrace: right after a kick, airborne even before the server sees height
+}
+
 -- Cosmetic slide pose while skidding (client-only, every skidding character). Angles pitch the
 -- joint about its X axis; positive swings a leg forward. HipDrop lowers our own Humanoid.HipHeight,
 -- which really drops the body (and the carried bomb); the legs fold to keep the feet on the floor.
@@ -252,6 +287,7 @@ Config.RateLimit = {
 	Combat_Parry = 4,
 	Combat_Dash = 3,
 	Move_Skid = 16, -- start, release, jump and land share this limit
+	Move_WallKick = 6,
 	Lobby_Vote = 4,
 	Default = 10,
 }
@@ -434,6 +470,7 @@ Config.Sounds = {
 	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
 	BashWhoosh = { id = "rbxassetid://9120629501", volume = 0.7, speed = 1.15, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.6 }, -- Bomb Bash lunge: fast heavy swoosh (not the hammer's rising charge)
+	WallKick = { id = "rbxassetid://9113431546", volume = 0.6, speed = 1.25, pitchJitter = 0.07, volumeJitter = 0.1, maxDuration = 0.5 }, -- wall kick: hollow metal thunk of a boot on a metal wall (Pro Sound Effects)
 	Bash = { id = "rbxassetid://9113524166", volume = 0.9, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.8 }, -- Bomb Bash hit: hard body impact thump (not the hammer clang)
 }
 

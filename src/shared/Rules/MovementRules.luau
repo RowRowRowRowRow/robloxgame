@@ -104,4 +104,52 @@ function MovementRules.airborne(heightAboveStand: number?, cfg: SkidConfig): boo
 	return heightAboveStand == nil or heightAboveStand > cfg.AirborneHeight
 end
 
+----------------------------------------------------------------------------
+-- Wall kick: jump again in the air next to a wall and you kick off it. The kick is built from your
+-- speed: the faster you come in, the faster you leave (up to a cap; the carrier's is lower). You
+-- keep part of your speed along the wall and are pushed away from it, so it reads as a redirect.
+
+export type WallKickConfig = {
+	BaseSpeed: number,
+	SpeedScale: number,
+	MaxSpeed: number,
+	CarrierBaseSpeed: number,
+	CarrierSpeedScale: number,
+	CarrierMaxSpeed: number,
+	UpSpeed: number,
+	UpScale: number,
+	MaxUp: number,
+	CarrierUpSpeed: number,
+	CarrierMaxUp: number,
+	AlongKeep: number,
+	MinPushFraction: number,
+	MaxAwayFraction: number,
+}
+
+-- `vel`: incoming horizontal velocity; `normal`: the wall's horizontal unit normal (out of the wall).
+-- Returns the outgoing horizontal velocity and the upward speed, or nil if you're moving away from
+-- the wall (more than MaxAwayFraction of your speed): a jump press then does nothing.
+function MovementRules.wallKick(vel: Dir, normal: Dir, isCarrier: boolean, cfg: WallKickConfig): (Dir?, number)
+	local speed = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
+	local into = vel.X * normal.X + vel.Z * normal.Z -- > 0: moving away from the wall
+	if speed > 1 and into > cfg.MaxAwayFraction * speed then
+		return nil, 0
+	end
+	local target = if isCarrier
+		then math.min(cfg.CarrierBaseSpeed + cfg.CarrierSpeedScale * speed, cfg.CarrierMaxSpeed)
+		else math.min(cfg.BaseSpeed + cfg.SpeedScale * speed, cfg.MaxSpeed)
+	local up = if isCarrier
+		then math.min(cfg.CarrierUpSpeed + cfg.UpScale * speed, cfg.CarrierMaxUp)
+		else math.min(cfg.UpSpeed + cfg.UpScale * speed, cfg.MaxUp)
+	-- Along the wall: what you had, partly kept; away from it: at least MinPushFraction of the kick.
+	local ax, az = vel.X - into * normal.X, vel.Z - into * normal.Z
+	local alongMag = math.sqrt(ax * ax + az * az) * cfg.AlongKeep
+	local minPush = cfg.MinPushFraction * target
+	local push = math.sqrt(math.max(target * target - alongMag * alongMag, minPush * minPush))
+	alongMag = math.sqrt(math.max(0, target * target - push * push))
+	local aLen = math.sqrt(ax * ax + az * az)
+	local ux, uz = if aLen > 1e-6 then ax / aLen else 0, if aLen > 1e-6 then az / aLen else 0
+	return { X = ux * alongMag + normal.X * push, Z = uz * alongMag + normal.Z * push }, up
+end
+
 return MovementRules

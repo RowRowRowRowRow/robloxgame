@@ -972,6 +972,7 @@ function Match.update(self: Match, dt: number)
 		if c.endedSkidAirUntil > 0 then
 			c:updateEndedSkidAir(t)
 		end
+		c:updateKickAir(t)
 		-- Skid expiry, and anything that makes it impossible (stun, death, play stopping).
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid() or self.rules.state ~= "Live") then
 			self:endSkid(c, t, true)
@@ -1159,6 +1160,14 @@ function Match.playerSwing(self: Match, player: Player, lookDir: Vector3?)
 	if c then
 		self:_markActive(c)
 		Combat.swing(self :: any, c, lookDir, now())
+	end
+end
+
+function Match.playerWallKick(self: Match, player: Player, normal: Vector3)
+	local c = self.byPlayer[player]
+	if c then
+		self:_markActive(c)
+		Combat.wallKick(self :: any, c, normal, now())
 	end
 end
 

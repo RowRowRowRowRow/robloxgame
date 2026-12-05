@@ -39,6 +39,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - Only enemy wind-ups flash; teammates' don't.
   - **Dash:** a 3 s cooldown burst in your move direction, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
   - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. Parrying or dashing ends it; swinging ends it into a momentum lunge.
+  - **Wall kick:** in the air next to any wall, press jump again to kick off it. The faster you hit the wall, the faster you leave it (16 studs/s plus about half your speed, up to 32); you keep some of your speed along the wall and get a small pop up. One kick per jump: land to get it back. Carrying the bomb, the kick is weaker. A swing after a kick is the slam; parry and dash wait until you land. Everyone sees a ring on the wall, a puff, a streak and hears a metal thunk.
   - **Slide-jump:** jump during a slide to keep all your speed through the air. Land with Ctrl held (or press it just after landing) and the slide continues with a small boost: chain slide, jump, slide, jump. Land without it and you're back to walking pace. Swinging in the air is the slam (see Combat); you can't parry in the air.
 - **Match**
   - 3-second countdown.
@@ -65,6 +66,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Dash (Bomb Bash while carrying) | Q (bash aims at camera direction) | X | DASH / BASH button |
 | Skid (hold; touch: tap to toggle) | Ctrl / C | B | SKID button |
 | Slide-jump | Space while skidding | A while skidding | JUMP while skidding |
+| Wall kick | Space again in the air, next to a wall | A again in the air | JUMP again in the air |
 
 **Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. Practice isn't interrupted by matches: to play, walk back out through the portal (or vote).
 | Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |

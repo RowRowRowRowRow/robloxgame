@@ -119,6 +119,18 @@ Net.event("Move_Skid").OnServerEvent:Connect(function(player, active, phase)
 	end
 end)
 
+Net.event("Move_WallKick").OnServerEvent:Connect(function(player, normal)
+	if typeof(normal) == "Vector3" and normal.Magnitude == normal.Magnitude and normal.Magnitude < 2
+		and allowed(player, "Move_WallKick")
+	then
+		if practice:has(player) then
+			practice:playerWallKick(player, normal)
+		else
+			match:playerWallKick(player, normal)
+		end
+	end
+end)
+
 Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)
