@@ -597,8 +597,7 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 		or not canAct(match, c, now)
 		or (c:isParrying(now) and not c.parryRefunded)
 		or c:isDashing(now) -- e.g. picked the bomb up mid-dash: no bash at dash speed
-		or c:isSlideAirborne(now)
-		or c:isKickAirborne(now)
+		or c:isSlideAirborne(now) -- a bash after a wall kick is allowed (the kick's airtime isn't checked)
 	then
 		return false
 	end
@@ -620,6 +619,11 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 	c.swingResolveAt = now + CB.Windup
 	-- The shoulder-first lunge; the bash resolves along it.
 	local lunge = startLunge(match, c, root.Position, aim, CB.LungeSpeed, CB.LungeDuration, now)
+	if lunge <= 0.05 then
+		-- Blocked by a wall: no lunge, so stop them anyway (a wall kick's carried momentum would
+		-- otherwise move them away from where the bash resolves).
+		c:knockback(now, Vector3.zero, 0, true)
+	end
 	fx("swing", root.Position, { dir = aim, model = c.model, windup = CB.Windup, side = c.side, kind = "bash", lunge = lunge })
 	if Combat.onWindup then
 		Combat.onWindup(match, c, aim, now)

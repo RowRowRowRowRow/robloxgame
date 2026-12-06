@@ -201,7 +201,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	local carrying = State.amCarrier()
 	local now = Workspace:GetServerTimeNow()
 	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Bash" else "Dash", now)
-		or WallKick.isAirborne() -- no dash or bash in the air after a wall kick
+		or (not carrying and WallKick.isAirborne()) -- no dash in the air after a wall kick (a bash is fine)
 	then
 		return Enum.ContextActionResult.Sink
 	end
@@ -212,6 +212,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 			return Enum.ContextActionResult.Sink
 		end
 		SkidClient.stop(true) -- the bash plants your feet: it ends the skid
+		WallKick.stopCarry() -- and a wall kick's carried momentum
 		local dir = aimDirection()
 		if dir then
 			faceDirection(dir)

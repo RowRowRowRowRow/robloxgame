@@ -241,6 +241,11 @@ local function stepCarry(dt: number)
 	end
 end
 
+-- Drop the kick's carried momentum now (a Bomb Bash takes over: its lunge, or a stop).
+function WallKick.stopCarry()
+	endCarry()
+end
+
 function WallKick.start()
 	RunService.PreSimulation:Connect(stepCarry)
 	UserInputService.JumpRequest:Connect(function()
