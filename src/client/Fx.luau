@@ -895,6 +895,20 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		screenFlash(c:Lerp(Palette.WarmWhite, 0.3), J.GoalFlash, 0.6)
 	end,
 	-- A goal scored with the fuse nearly out (server: Config.Match.PhotoFinishFuse).
+	-- A K.O. streak (server: Match.eliminate, StatsRules.streakCall): the announcer line for everyone.
+	streak = function(pos, extra)
+		if State.inPractice() then
+			return -- a match announcement; practice is its own space
+		end
+		local info = if typeof(extra) == "table" then extra else {}
+		local call = if typeof(info.call) == "string" then info.call else "STREAK!"
+		local name = if typeof(info.name) == "string" then info.name else "?"
+		local color = if typeof(info.color) == "Color3" then info.color else Palette.CoreGold
+		local count = if typeof(info.count) == "number" then info.count else 2
+		CombatCues.callout("streak", ("%s  %s"):format(name, call), color, 0.24, 30 + math.min(count, 5) * 3, 2)
+		ring(pos, color, 14 + count * 4, 0.45)
+		playSound("Bash", pos, 0.8 + 0.08 * count, 0.6)
+	end,
 	photoFinish = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
 		local left = if typeof(info.fuseLeft) == "number" then info.fuseLeft else 0

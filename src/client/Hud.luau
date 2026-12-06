@@ -42,7 +42,7 @@ end
 local MIN_BLOCK_W = 200 -- the top block is as wide as its chip row or hint, at least this
 local CHIP_H, CHIP_GAP = 34, 6
 local CHIP_NAME_SIZE = 16
-local CHIP_PAD = 58 -- chip width beyond the name: stripe, gaps and the score
+local CHIP_PAD = 58 -- chip width beyond the name: gaps and the score box
 local CHIP_MIN_W, CHIP_MAX_W = 110, 190 -- chips fit their name within these (longer names truncate)
 local PANEL = Palette.Gunmetal
 
@@ -58,8 +58,9 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	chip.Name = "Score" .. order
 	chip.LayoutOrder = order
 	chip.Size = UDim2.fromOffset(width, CHIP_H)
-	chip.BackgroundColor3 = PANEL
-	chip.BackgroundTransparency = 0.25
+	-- Broadcast score bug: the side's colour as the plate, its score in a dark box at the end.
+	chip.BackgroundColor3 = color:Lerp(PANEL, 0.4)
+	chip.BackgroundTransparency = 0.08
 	chip.Parent = parent
 	rounded(chip)
 	local stroke = Instance.new("UIStroke")
@@ -67,21 +68,23 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	stroke.Thickness = if mine then 2 else 1
 	stroke.Transparency = if mine then 0 else 0.75
 	stroke.Parent = chip
-	local stripe = Instance.new("Frame")
-	stripe.Size = UDim2.new(0, 5, 1, -10)
-	stripe.Position = UDim2.fromOffset(6, 5)
-	stripe.BorderSizePixel = 0
-	stripe.BackgroundColor3 = color
-	stripe.Parent = chip
-	rounded(stripe)
-	local nameLabel = label(chip, "Name", UDim2.new(1, -CHIP_PAD + 4, 1, 0), UDim2.fromOffset(18, 0), CHIP_NAME_SIZE)
-	nameLabel.Font = Enum.Font.GothamBold
+	local box = Instance.new("Frame")
+	box.Size = UDim2.new(0, 34, 1, -8)
+	box.Position = UDim2.new(1, -38, 0, 4)
+	box.BorderSizePixel = 0
+	box.BackgroundColor3 = PANEL
+	box.BackgroundTransparency = 0.1
+	box.Parent = chip
+	rounded(box)
+	local nameLabel = label(chip, "Name", UDim2.new(1, -CHIP_PAD + 4, 1, 0), UDim2.fromOffset(10, 0), CHIP_NAME_SIZE)
+	nameLabel.Font = Enum.Font.GothamBlack
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	nameLabel.TextColor3 = color:Lerp(Palette.WarmWhite, 0.25)
-	nameLabel.Text = name
-	local scoreLabel = label(chip, "Points", UDim2.new(0, 30, 1, 0), UDim2.new(1, -38, 0, 0), 22)
-	scoreLabel.TextXAlignment = Enum.TextXAlignment.Right
+	nameLabel.TextColor3 = Palette.WarmWhite
+	nameLabel.Text = string.upper(name)
+	local scoreLabel = label(box, "Points", UDim2.fromScale(1, 1), UDim2.new(), 22)
+	scoreLabel.Font = Enum.Font.FredokaOne
+	scoreLabel.TextColor3 = color:Lerp(Palette.WarmWhite, 0.35)
 	scoreLabel.Text = tostring(score)
 	return chip
 end
@@ -143,6 +146,7 @@ function Hud.start()
 	pillStroke.Transparency = 0.75
 	pillStroke.Parent = timerPill
 	local timer = label(timerPill, "Timer", UDim2.fromScale(1, 1), UDim2.new(), 22)
+	timer.Font = Enum.Font.FredokaOne
 	local hint = label(topBlock, "Hint", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 6 + CHIP_H + 6 + 30 + 8), 17)
 	hint.Font = Enum.Font.GothamBold
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
@@ -339,7 +343,7 @@ function Hud.start()
 		local side = State.mySide()
 		for i, entry in m.scores do
 			local color = entry.color or Palette.WarmWhite
-			local nameW = TextService:GetTextSize(entry.label, CHIP_NAME_SIZE, Enum.Font.GothamBold, Vector2.new(1000, 100)).X
+			local nameW = TextService:GetTextSize(string.upper(entry.label), CHIP_NAME_SIZE, Enum.Font.GothamBlack, Vector2.new(1000, 100)).X
 			local chipW = math.clamp(math.ceil(nameW) + CHIP_PAD, CHIP_MIN_W, CHIP_MAX_W)
 			chipsWidth += chipW + CHIP_GAP
 			table.insert(scoreChips, scoreChip(top, i, chipW, entry.label, entry.score, color, entry.side == side))
@@ -385,8 +389,11 @@ function Hud.start()
 		timerPill.Visible = timer.Text ~= ""
 		timerPill.Size = UDim2.fromOffset(if m and m.suddenDeath then 180 else 96, 30)
 
-		-- Centre message fades after 2.5s (results message stays).
-		if active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
+		-- Centre message fades after 2.5s (results message stays). Hidden while the VS intro or the
+		-- ROUND STATS panel is up (they carry the same news).
+		if State.matchScreenUp then
+			centre.Text = ""
+		elseif active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
 			centre.Text = lastMessage
 		elseif active and m and m.state == "Countdown" then
 			centre.Text = "GET READY"

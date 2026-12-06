@@ -14,6 +14,8 @@ export type Row = {
 	deaths: number,
 	booms: number, -- blown up holding the bomb
 	carry: number, -- seconds holding the bomb
+	streak: number, -- K.O.s since this player was last knocked out
+	bestStreak: number,
 }
 
 export type Award = { id: string, title: string, detail: string }
@@ -45,6 +47,8 @@ function StatsRules.ensure(stats: Stats, id: string, name: string, side: string,
 		deaths = 0,
 		booms = 0,
 		carry = 0,
+		streak = 0,
+		bestStreak = 0,
 	}
 	stats.rows[id] = new
 	table.insert(stats.order, id)
@@ -57,6 +61,36 @@ function StatsRules.add(stats: Stats, id: string, field: string, n: number)
 	if row and type(row[field]) == "number" then
 		row[field] += n
 	end
+end
+
+-- `byId` knocked out `victimId`: the K.O. counts toward a streak, the victim's ends. Returns the
+-- attacker's streak now (0 if they aren't in the match).
+function StatsRules.knockout(stats: Stats, byId: string?, victimId: string): number
+	local victim = stats.rows[victimId]
+	if victim then
+		victim.streak = 0
+	end
+	local by = if byId then stats.rows[byId] else nil
+	if not by or byId == victimId then
+		return 0
+	end
+	by.streak += 1
+	by.bestStreak = math.max(by.bestStreak, by.streak)
+	return by.streak
+end
+
+-- What the announcer calls a streak of `n` K.O.s (nil below 2).
+function StatsRules.streakCall(n: number): string?
+	if n >= 5 then
+		return "UNSTOPPABLE!"
+	elseif n == 4 then
+		return "RAMPAGE!"
+	elseif n == 3 then
+		return "TRIPLE K.O.!"
+	elseif n == 2 then
+		return "DOUBLE K.O.!"
+	end
+	return nil
 end
 
 -- One number for ordering and MVP: scoring matters most, then taking the bomb off people, K.O.s,
@@ -135,6 +169,12 @@ function StatsRules.awards(stats: Stats, finisherId: string?, limit: number?): {
 	end, 8)
 	if runner then
 		push(runner, "BALL HOG", ("%ds with the bomb"):format(math.floor(runner.carry)))
+	end
+	local fire = best(list, function(r)
+		return r.bestStreak
+	end, 3)
+	if fire then
+		push(fire, "ON FIRE", ("%d K.O.s in a row"):format(fire.bestStreak))
 	end
 	local boom = best(list, function(r)
 		return r.booms

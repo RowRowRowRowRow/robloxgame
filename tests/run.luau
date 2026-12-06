@@ -1093,6 +1093,20 @@ test("awards: MVP, finisher, then standout stats, each once and capped", functio
 	eq(all[#all].title, "KABOOM")
 end)
 
+test("streaks: count K.O.s since the last death; calls from 2 up", function()
+	local s = sampleStats()
+	eq(StatsRules.knockout(s, "a", "b"), 1)
+	eq(StatsRules.knockout(s, "a", "c"), 2)
+	eq(StatsRules.streakCall(2), "DOUBLE K.O.!")
+	eq(StatsRules.knockout(s, "b", "a"), 1) -- a's streak ends
+	eq(s.rows.a.streak, 0)
+	eq(s.rows.a.bestStreak, 2)
+	eq(StatsRules.knockout(s, nil, "b"), 0) -- an explosion ends b's streak, credits nobody
+	eq(s.rows.b.streak, 0)
+	eq(StatsRules.streakCall(1), nil)
+	eq(StatsRules.streakCall(7), "UNSTOPPABLE!")
+end)
+
 test("an empty match gives no awards", function()
 	local s = StatsRules.new()
 	StatsRules.ensure(s, "a", "Ana", "Orange", false)

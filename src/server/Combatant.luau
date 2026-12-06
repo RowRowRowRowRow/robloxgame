@@ -413,6 +413,10 @@ function Combatant.recordMotion(self: Combatant, now: number)
 		return
 	end
 	local m = self.motion
+	local last = m[#m]
+	if last and now - last.t < 0.05 then
+		return -- 20 samples a second are plenty for a 0.3 s window
+	end
 	table.insert(m, { t = now, pos = root.Position })
 	while #m > 2 and now - m[2].t > MOTION_WINDOW do
 		table.remove(m, 1)

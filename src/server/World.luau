@@ -116,6 +116,13 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
 	rim.Material = Enum.Material.Neon
 	local core = part(model, teamName .. "GoalCore", Vector3.new(0.14, 2 * r - 1.4, 2 * r - 1.4), CFrame.new(at + Vector3.new(0, 0.08, 0)) * flat, GOAL_CORE, props)
 	core.Material = Enum.Material.SmoothPlastic
+	-- A thin inner ring and a glowing centre dot in the team colour, like a target.
+	local innerRing = part(model, teamName .. "GoalInner", Vector3.new(0.15, r, r), CFrame.new(at + Vector3.new(0, 0.09, 0)) * flat, color, props)
+	innerRing.Material = Enum.Material.Neon
+	innerRing.Transparency = 0.35
+	part(model, teamName .. "GoalInnerCore", Vector3.new(0.16, r - 0.5, r - 0.5), CFrame.new(at + Vector3.new(0, 0.1, 0)) * flat, GOAL_CORE, props)
+	local dot = part(model, teamName .. "GoalDot", Vector3.new(0.17, 1.2, 1.2), CFrame.new(at + Vector3.new(0, 0.11, 0)) * flat, color, props)
+	dot.Material = Enum.Material.Neon
 	local h = Config.Goal.ColumnHeight
 	-- A faint white column of light over the ring (the rim and the light carry the team colour).
 	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
@@ -128,12 +135,98 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
 	light.Parent = rim
 end
 
+local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: lay them flat on the floor
+local FLOOR_DECAL = { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
+
+-- The kick-off spot: a warm-white disc inside a neon ring on a dark circle.
 local function centreSpot(model: Model, origin: Vector3)
-	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(origin + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90)), WARM, {
+	local ring = part(model, "CentreRing", Vector3.new(0.08, 24, 24), CFrame.new(origin + Vector3.new(0, 0.02, 0)) * FLAT, WARM, FLOOR_DECAL)
+	ring.Material = Enum.Material.Neon
+	ring.Transparency = 0.15
+	part(model, "CentreRingCore", Vector3.new(0.09, 22.6, 22.6), CFrame.new(origin + Vector3.new(0, 0.03, 0)) * FLAT, GUNMETAL:Lerp(Color3.new(0, 0, 0), 0.35), FLOOR_DECAL)
+	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(origin + Vector3.new(0, 0.05, 0)) * FLAT, WARM, {
 		Shape = Enum.PartType.Cylinder,
 		CanCollide = false,
 	})
 end
+
+-- A neon strip on the floor along the foot of a wall, from `a` to `b` (floor level).
+local function edgeGlow(model: Model, a: Vector3, b: Vector3, color: Color3)
+	local mid = (a + b) / 2
+	local len = (b - a).Magnitude
+	local cf = CFrame.lookAt(mid + Vector3.new(0, 0.04, 0), b + Vector3.new(0, 0.04, 0))
+	local strip = deco(model, "EdgeGlow", Vector3.new(0.7, 0.08, len), cf, color, Enum.Material.Neon)
+	strip.Transparency = 0.1
+end
+
+-- A night skyline around a venue (2026-12-06 "night circuit" pass): dark tower blocks with a few
+-- neon window bands facing the venue, between `inner` and `outer` studs from `centre`, skipping
+-- anything within the `avoid` circles (other venues). Decoration only.
+local SKYLINE_LIGHTS = { P.Violet, P.Blue, P.Violet, P.WarmWhite, P.Orange, P.Green, P.Blue }
+local function skyline(model: Model, centre: Vector3, inner: number, outer: number, count: number, seed: number, avoid: { { at: Vector3, r: number } })
+	local rng = Random.new(seed)
+	local body = GUNMETAL:Lerp(P.Violet, 0.22) -- hazy violet-grey, not a black slab against the dusk sky
+	local placed = 0
+	local tries = 0
+	while placed < count and tries < count * 6 do
+		tries += 1
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = rng:NextNumber(inner, outer)
+		local at = centre + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		local w, dep = rng:NextNumber(14, 30), rng:NextNumber(14, 30)
+		local blocked = false
+		for _, zone in avoid do
+			if Vector3.new(at.X - zone.at.X, 0, at.Z - zone.at.Z).Magnitude < zone.r + math.max(w, dep) then
+				blocked = true
+				break
+			end
+		end
+		if blocked then
+			continue
+		end
+		placed += 1
+		local h = rng:NextNumber(40, 150)
+		local cf = CFrame.lookAt(at + Vector3.new(0, h / 2 - 2, 0), Vector3.new(centre.X, h / 2 - 2, centre.Z))
+		local tower = deco(model, "Tower", Vector3.new(w, h, dep), cf, body, Enum.Material.SmoothPlastic)
+		tower.CastShadow = false
+		local light = SKYLINE_LIGHTS[rng:NextInteger(1, #SKYLINE_LIGHTS)]
+		local bands = rng:NextInteger(1, 4)
+		for k = 1, bands do
+			local y = -h / 2 + h * (k / (bands + 1)) + rng:NextNumber(-3, 3)
+			local band = deco(model, "TowerLights", Vector3.new(w * rng:NextNumber(0.4, 0.9), rng:NextNumber(1, 2.4), 0.3), cf * CFrame.new(0, y, -dep / 2 - 0.1), light, Enum.Material.Neon)
+			band.Transparency = rng:NextNumber(0.05, 0.35)
+			band.CastShadow = false
+		end
+		if rng:NextNumber() < 0.35 then
+			local cap = deco(model, "TowerCap", Vector3.new(w * 0.5, 0.6, dep * 0.5), cf * CFrame.new(0, h / 2 + 0.3, 0), light, Enum.Material.Neon)
+			cap.CastShadow = false
+		end
+	end
+end
+
+-- Soft overhead fill lights for an indoor-ish space (lobby, practice) under the dusk sky.
+local function fillLights(model: Model, origin: Vector3, halfX: number, halfZ: number, color: Color3)
+	for _, sx in { -0.5, 0.5 } do
+		for _, sz in { -0.5, 0.5 } do
+			local holder = deco(model, "FillLight", Vector3.new(1, 1, 1), CFrame.new(origin + Vector3.new(sx * halfX, 16, sz * halfZ)), color)
+			holder.Transparency = 1
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 45
+			light.Brightness = 1.6
+			light.Shadows = false
+			light.Parent = holder
+		end
+	end
+end
+
+-- Where the venues are (World.build* origins), so a skyline never lands on one.
+local VENUES = {
+	{ at = Vector3.new(0, 0, 0), r = 125 }, -- Rect pitch with its stands
+	{ at = Vector3.new(400, 0, 0), r = 125 }, -- Plus pitch
+	{ at = Vector3.new(0, 0, 250), r = 60 }, -- lobby
+	{ at = Vector3.new(-250, 0, 250), r = 80 }, -- practice room
+}
 
 -- Stepped bleachers outside a wall. `base` is on the wall's outer face at floor level, `out` points
 -- away from the field, `along` runs parallel to the wall.
@@ -160,7 +253,16 @@ local function pylon(model: Model, pos: Vector3, target: Vector3)
 	local headPos = pos + Vector3.new(0, 38.5, 0)
 	local head = CFrame.lookAt(headPos, Vector3.new(target.X, headPos.Y - 12, target.Z))
 	deco(model, "PylonHead", Vector3.new(9, 5, 2), head, GUNMETAL, Enum.Material.Metal)
-	deco(model, "PylonLamp", Vector3.new(8, 4, 0.3), head * CFrame.new(0, 0, -1.1), WARM, Enum.Material.Neon)
+	local lamp = deco(model, "PylonLamp", Vector3.new(8, 4, 0.3), head * CFrame.new(0, 0, -1.1), WARM, Enum.Material.Neon)
+	-- A floodlight onto the pitch (night lighting): characters must read clearly on the floor.
+	local flood = Instance.new("SpotLight")
+	flood.Face = Enum.NormalId.Front
+	flood.Color = WARM
+	flood.Brightness = 2.2
+	flood.Range = 120
+	flood.Angle = 80
+	flood.Shadows = false
+	flood.Parent = lamp
 end
 
 local function pipe(model: Model, centre: Vector3, length: number, alongX: boolean)
@@ -242,6 +344,16 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	goal(model, "Orange", goals.Orange, orange)
 	goal(model, "Blue", goals.Blue, blue)
 
+	-- Neon strips at the foot of the walls, each half in its team's colour.
+	for _, zs in { -1, 1 } do
+		local z = zs * (halfW - 0.5)
+		edgeGlow(model, origin + Vector3.new(-halfL, 0, z), origin + Vector3.new(0, 0, z), orange)
+		edgeGlow(model, origin + Vector3.new(0, 0, z), origin + Vector3.new(halfL, 0, z), blue)
+	end
+	edgeGlow(model, origin + Vector3.new(-(halfL - 0.5), 0, -halfW), origin + Vector3.new(-(halfL - 0.5), 0, halfW), orange)
+	edgeGlow(model, origin + Vector3.new(halfL - 0.5, 0, -halfW), origin + Vector3.new(halfL - 0.5, 0, halfW), blue)
+	skyline(model, origin, 150, 260, 34, 7, { VENUES[2], VENUES[3], VENUES[4] })
+
 	-- Stadium dressing, outside the walls only.
 	for _, sign in { -1, 1 } do
 		bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
@@ -287,6 +399,7 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	-- Neutral centre square; each arm is tinted towards its team.
 	part(model, "FloorCentre", Vector3.new(2 * S, 2, 2 * S), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.12), { Material = Enum.Material.DiamondPlate })
 	centreSpot(model, origin)
+	skyline(model, origin, 140, 240, 30, 11, { VENUES[1], VENUES[3], VENUES[4] })
 	part(model, "CeilingX", Vector3.new(2 * R, 2, 2 * S), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
 	part(model, "CeilingZ", Vector3.new(2 * S, 2, 2 * R), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
 
@@ -379,6 +492,7 @@ function World.buildLobby(): Lobby
 	local model = Instance.new("Model")
 	model.Name = "Lobby"
 	local origin = Vector3.new(0, 0, 250)
+	fillLights(model, origin, 40, 30, WARM)
 
 	part(model, "Floor", Vector3.new(80, 2, 60), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.1), {
 		Material = Enum.Material.DiamondPlate,
@@ -494,6 +608,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	local violet = P.Violet
 	local L, W = Config.Practice.RoomLength, Config.Practice.RoomWidth
 	local halfL, halfW = L / 2, W / 2
+	fillLights(model, origin, halfL, halfW, WARM:Lerp(violet, 0.3))
 
 	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet), { Material = Enum.Material.DiamondPlate })
 	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
@@ -573,31 +688,34 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	}
 end
 
--- Bright broadcast-stadium lighting. Effects are only created if missing.
+-- Dusk-circuit lighting (2026-12-06): a low sun and violet haze over a floodlit stadium (full night
+-- and later dusk read too dark in Studio: the gunmetal floors went black). Ambient
+-- stays high so characters read clearly; neon trim and the skyline carry the colour. Effects are
+-- only created if missing.
 function World.setupLighting()
-	Lighting.ClockTime = 13
-	Lighting.Brightness = 2.6
-	Lighting.Ambient = Color3.fromRGB(110, 115, 130)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 145, 160)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 244, 225)
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.5
+	Lighting.ClockTime = 17.45
+	Lighting.Brightness = 2.8
+	Lighting.Ambient = Color3.fromRGB(170, 160, 195)
+	Lighting.OutdoorAmbient = Color3.fromRGB(175, 165, 205)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 185, 220)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.6
 
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
 		local a = Instance.new("Atmosphere")
-		a.Density = 0.22
-		a.Offset = 0.1
-		a.Color = Color3.fromRGB(190, 215, 245)
-		a.Decay = Color3.fromRGB(150, 170, 200)
-		a.Glare = 0
-		a.Haze = 0.8
+		a.Density = 0.36
+		a.Offset = 0.25
+		a.Color = Color3.fromRGB(200, 130, 220)
+		a.Decay = Color3.fromRGB(90, 80, 170)
+		a.Glare = 0.6
+		a.Haze = 1.6
 		a.Parent = Lighting
 	end
 	if not Lighting:FindFirstChildOfClass("BloomEffect") then
 		local b = Instance.new("BloomEffect")
-		b.Intensity = 0.35
-		b.Size = 24
-		b.Threshold = 1.1
+		b.Intensity = 0.55
+		b.Size = 26
+		b.Threshold = 0.95
 		b.Parent = Lighting
 	end
 	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then

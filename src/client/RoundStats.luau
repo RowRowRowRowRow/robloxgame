@@ -341,6 +341,12 @@ function RoundStats.start()
 		TweenService:Create(panelScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
 	end
 
+	local function syncFlag()
+		State.matchScreenUp = intro.Visible or panel.Visible
+	end
+	intro:GetPropertyChangedSignal("Visible"):Connect(syncFlag)
+	panel:GetPropertyChangedSignal("Visible"):Connect(syncFlag)
+
 	State.changed.Event:Connect(function(kind: string)
 		if kind ~= "match" and kind ~= "practice" then
 			return

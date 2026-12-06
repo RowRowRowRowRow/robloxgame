@@ -15,6 +15,7 @@ local State = {
 	afkKickAt = nil :: number?, -- server time you'll be sent to the lobby for being AFK, if warned
 	practice = nil :: { active: boolean, carrying: boolean? }?, -- last Practice_State
 	cooldownReadyAt = {} :: { [string]: number },
+	matchScreenUp = false, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
 }

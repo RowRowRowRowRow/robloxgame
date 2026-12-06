@@ -819,12 +819,25 @@ function Match.eliminate(
 	Telemetry.eliminate(c, by, cause, t)
 	if self.stats then
 		StatsRules.add(self.stats, c.id, "deaths", 1)
+		local credited = if cause == "hammer" and by and by ~= c then by else nil
+		-- A same-frame trade: an attacker already knocked out this frame gets the K.O. but no streak.
+		local streaker = if credited and credited:isValid() then credited else nil
+		local streak = StatsRules.knockout(self.stats, if streaker then streaker.id else nil, c.id)
 		if cause == "explosion" then
 			StatsRules.add(self.stats, c.id, "booms", 1)
-		elseif by and by ~= c then
-			StatsRules.add(self.stats, by.id, "kos", 1)
+		elseif credited then
+			StatsRules.add(self.stats, credited.id, "kos", 1)
 			if self:carrier() == c then
-				StatsRules.add(self.stats, by.id, "steals", 1)
+				StatsRules.add(self.stats, credited.id, "steals", 1)
+			end
+			local call = StatsRules.streakCall(streak)
+			if call then
+				CueRemote:FireAllClients("streak", pos, {
+					call = call,
+					count = streak,
+					name = credited.name,
+					color = self:_sideColor(credited),
+				})
 			end
 		end
 	end
@@ -1185,10 +1198,12 @@ function Match.snapshot(self: Match, t: number): { [string]: any }
 end
 
 -- The ROUND STATS screen and the VS intro: every combatant's line, best first, and at Results the
--- awards. nil before the first match.
+-- awards. Only sent in the two phases that show it (Countdown, Results): it's the biggest part of the
+-- snapshot, which goes out at least once a second.
 function Match._statsPayload(self: Match): { [string]: any }?
 	local stats = self.stats
-	if not stats then
+	local state = self.rules.state
+	if not stats or (state ~= "Countdown" and state ~= "Results") then
 		return nil
 	end
 	local rows = {}

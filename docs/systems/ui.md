@@ -41,3 +41,7 @@ Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI tog
 - Both are hidden for players in practice; the panel scales to fit the screen.
 - **Leaderstats:** the Roblox player list shows session Wins, Goals and K.O.s (created on join in `init.server`, bumped by `Match`).
 - Checked in Studio with bot matches: the intro listed both teams; the results panel showed six rows and four awards.
+- **K.O. streaks:** a K.O. while the attacker has knocked out others since their own last K.O. is announced to everyone in the match (`StatsRules.knockout`/`streakCall`, tested; reliable `streak` cue from `Match.eliminate`): DOUBLE K.O.! (2), TRIPLE K.O.! (3), RAMPAGE! (4), UNSTOPPABLE! (5+), as a callout in the attacker's colour with a ring and a thump. An attacker already down in a same-frame trade gets the K.O. but no streak. The best streak (3+) earns the ON FIRE award. Not shown in practice.
+- **Score bug:** the top score chips are team-coloured plates with the side's name in capitals and the score in a dark box; the clock uses the display font.
+- **How to play** (`client/HowToPlay.luau`): a card on first join with the goal and the controls (touch wording on touch-only devices). Closed by any key, tap or click after 1.5 s (the shoulder camera holds the mouse, so the button says PRESS ANY KEY), or when your match counts down.
+- The HUD's centre text (GET READY, the winner) hides while the VS intro or ROUND STATS is up (`State.matchScreenUp`).
