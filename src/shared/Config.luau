@@ -51,7 +51,7 @@ Config.Afk = {
 Config.Goal = {
 	Radius = 4,
 	WallGap = 9,
-	StandTolerance = 1.5,
+	StandTolerance = 0.6, -- studs above standing height (1.5 let a carrier score at the end of a jump)
 	ColumnHeight = 9,
 }
 

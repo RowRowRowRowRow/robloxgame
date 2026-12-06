@@ -13,6 +13,7 @@ local MatchRules = require(Shared.Rules.MatchRules)
 local BombRules = require(Shared.Rules.BombRules)
 local CombatRules = require(Shared.Rules.CombatRules)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
+local StatsRules = require(Shared.Rules.StatsRules)
 
 local World = require(script.Parent.World)
 local Combatant = require(script.Parent.Combatant)
@@ -71,9 +72,30 @@ export type Match = typeof(setmetatable(
 		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
 		beforeStart: (({ Player }) -> ())?, -- called with the players just before they're placed (Practice lets them go)
 		connections: { RBXScriptConnection },
+		stats: StatsRules.Stats?, -- this match's (or the last one's) round stats
+		finisherId: string?, -- who scored the match-winning goal
+		lastScorer: Combatant?,
 	},
 	Match
 ))
+
+-- The running match's stats (one match at a time), for hooks that have no match handy.
+local liveStats: StatsRules.Stats? = nil
+
+-- The Roblox player list (leaderstats): session totals of wins, goals and K.O.s.
+local function bumpLeaderstat(player: Player?, name: string)
+	local folder = player and player:FindFirstChild("leaderstats")
+	local value = folder and folder:FindFirstChild(name)
+	if value and value:IsA("IntValue") then
+		value.Value += 1
+	end
+end
+
+Combat.onBlock = function(parrier: Combatant, _attacker: Combatant, _t: number)
+	if liveStats then
+		StatsRules.add(liveStats, parrier.id, "blocks", 1)
+	end
+end
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -204,6 +226,9 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		botRespawning = {} :: { [Combatant]: boolean },
 		botRespawnPending = {} :: { [Combatant]: boolean }, -- a respawn is scheduled and hasn't run yet
 		sideInfo = {},
+		stats = nil :: StatsRules.Stats?,
+		finisherId = nil :: string?,
+		lastScorer = nil :: Combatant?,
 		generation = 0,
 		onFinished = nil :: (() -> ())?,
 		onAfk = nil :: ((Player) -> ())?,
@@ -312,6 +337,9 @@ end
 function Match._addCombatant(self: Match, c: Combatant)
 	table.insert(self.roster, c)
 	Telemetry.register(c) -- no-op before the match starts recording
+	if self.stats then
+		StatsRules.ensure(self.stats, c.id, c.name, c.side, c.player == nil)
+	end
 	if c.player then
 		self.byPlayer[c.player] = c
 	end
@@ -500,6 +528,13 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	self.rules:start(sides, t)
 	self:_respawnAll(t)
 	Telemetry.begin(mode, t, self.roster)
+	self.stats = StatsRules.new()
+	self.finisherId = nil
+	self.lastScorer = nil
+	liveStats = self.stats
+	for _, c in self.roster do
+		StatsRules.ensure(self.stats, c.id, c.name, c.side, c.player == nil)
+	end
 	self:_broadcast(t)
 	self:_broadcastBomb(t)
 end
@@ -677,6 +712,17 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 			local winner = (ev :: any).winner :: string?
 			self.message = if winner then (self:_sideLabel(winner) .. " WINS!") else "DRAW"
 			Telemetry.finish(t, true, winner)
+			local scorer = self.lastScorer
+			self.finisherId = if winner and (ev :: any).reason == "Goals" and scorer and scorer.side == winner
+				then scorer.id
+				else nil
+			if winner then
+				for _, c in self.roster do
+					if c.side == winner then
+						bumpLeaderstat(c.player, "Wins")
+					end
+				end
+			end
 			for _, c in self.roster do
 				self:endSkid(c, t, true)
 			end
@@ -707,6 +753,11 @@ function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 	self:_hideBomb()
 	self:_broadcastBomb(t)
 	local events = self.rules:goal(carrier.side, t)
+	if self.stats then
+		StatsRules.add(self.stats, carrier.id, "goals", 1)
+	end
+	bumpLeaderstat(carrier.player, "Goals")
+	self.lastScorer = carrier -- FINISHER, if MatchEnded confirms this goal won it
 	self.message = carrier.name .. " SCORES!"
 	self:_broadcast(t)
 	self:_handleRuleEvents(events, t)
@@ -766,6 +817,20 @@ function Match.eliminate(
 	local delay = Config.Match.RespawnDelay
 	local respawnAt = t + delay + Config.Match.PlayerRespawnGrace
 	Telemetry.eliminate(c, by, cause, t)
+	if self.stats then
+		StatsRules.add(self.stats, c.id, "deaths", 1)
+		if cause == "explosion" then
+			StatsRules.add(self.stats, c.id, "booms", 1)
+		elseif by and by ~= c then
+			StatsRules.add(self.stats, by.id, "kos", 1)
+			if self:carrier() == c then
+				StatsRules.add(self.stats, by.id, "steals", 1)
+			end
+		end
+	end
+	if cause == "hammer" and by and by ~= c then
+		bumpLeaderstat(by.player, "K.O.s")
+	end
 	CueRemote:FireAllClients("eliminate", pos, {
 		model = c.model,
 		cause = cause,
@@ -968,6 +1033,12 @@ function Match.update(self: Match, dt: number)
 	end
 	local t = now()
 
+	-- Time holding the bomb, for the round stats.
+	local holder = self:carrier()
+	if holder and self.stats and self.rules.state == "Live" then
+		StatsRules.add(self.stats, holder.id, "carry", dt)
+	end
+
 	local afk: { Player } = {}
 	for _, c in self.roster do
 		if self:_trackAfk(c, t, dt) then
@@ -1109,6 +1180,35 @@ function Match.snapshot(self: Match, t: number): { [string]: any }
 		message = self.message,
 		sidesByPlayer = sidesByPlayer,
 		serverTime = t,
+		stats = self:_statsPayload(),
+	}
+end
+
+-- The ROUND STATS screen and the VS intro: every combatant's line, best first, and at Results the
+-- awards. nil before the first match.
+function Match._statsPayload(self: Match): { [string]: any }?
+	local stats = self.stats
+	if not stats then
+		return nil
+	end
+	local rows = {}
+	for _, r in StatsRules.sorted(stats) do
+		table.insert(rows, {
+			id = r.id,
+			name = r.name,
+			side = r.side,
+			isBot = r.isBot,
+			goals = r.goals,
+			kos = r.kos,
+			steals = r.steals,
+			blocks = r.blocks,
+			deaths = r.deaths,
+			score = StatsRules.score(r),
+		})
+	end
+	return {
+		rows = rows,
+		awards = if self.rules.state == "Results" then StatsRules.awards(stats, self.finisherId) else nil,
 	}
 end
 

@@ -10,6 +10,7 @@ local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
 local MovementRules = require("../src/shared/Rules/MovementRules")
 local SoundRules = require("../src/shared/Rules/SoundRules")
 local TelemetryRules = require("../src/shared/Rules/TelemetryRules")
+local StatsRules = require("../src/shared/Rules/StatsRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -1046,6 +1047,56 @@ test("a lunge's cone checks the pitch too", function()
 	local skyward = CombatRules.lungeConeOrigin(v(0, 3, 0), v(0, 3, -6), FWD, v(0, 3, -10), 8, math.rad(50), math.rad(65), V25, BODY)
 	assert(level ~= nil, "level aim should hit")
 	eq(skyward, nil)
+end)
+
+suite("StatsRules")
+
+local function sampleStats()
+	local s = StatsRules.new()
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	StatsRules.ensure(s, "b", "Bo", "Blue", true)
+	StatsRules.ensure(s, "c", "Cy", "Blue", false)
+	StatsRules.add(s, "a", "goals", 2)
+	StatsRules.add(s, "a", "kos", 1)
+	StatsRules.add(s, "b", "kos", 3)
+	StatsRules.add(s, "b", "steals", 2)
+	StatsRules.add(s, "c", "blocks", 3)
+	StatsRules.add(s, "c", "booms", 1)
+	StatsRules.add(s, "c", "carry", 9.5)
+	return s
+end
+
+test("adding to someone not in the match is ignored; ensure is idempotent", function()
+	local s = sampleStats()
+	StatsRules.add(s, "practice", "kos", 1)
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	eq(#s.order, 3)
+	eq(s.rows.a.goals, 2)
+end)
+
+test("sorted puts the highest score first", function()
+	local list = StatsRules.sorted(sampleStats())
+	eq(list[1].id, "a") -- 2 goals, 1 K.O.: 220
+	eq(list[2].id, "b") -- 3 K.O.s, 2 steals: 120
+end)
+
+test("awards: MVP, finisher, then standout stats, each once and capped", function()
+	local awards = StatsRules.awards(sampleStats(), "a")
+	eq(#awards, 4)
+	eq(awards[1].title, "MVP")
+	eq(awards[1].id, "a")
+	eq(awards[2].title, "FINISHER")
+	eq(awards[3].title, "BOMB THIEF")
+	eq(awards[3].id, "b")
+	eq(awards[4].title, "THE WALL")
+	local all = StatsRules.awards(sampleStats(), nil, 10)
+	eq(all[#all].title, "KABOOM")
+end)
+
+test("an empty match gives no awards", function()
+	local s = StatsRules.new()
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	eq(#StatsRules.awards(s, nil), 0)
 end)
 
 suite("BombRules.onGoalPad")

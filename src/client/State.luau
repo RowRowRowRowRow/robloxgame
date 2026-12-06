@@ -56,11 +56,24 @@ function State.amCarrier(): boolean
 end
 
 Net.event("Match_State").OnClientEvent:Connect(function(snapshot)
+	local before = State.match
+	-- A new match gives us a fresh combatant: the last one's cooldowns don't apply.
+	local inIt = snapshot and snapshot.sidesByPlayer and snapshot.sidesByPlayer[tostring(Players.LocalPlayer.UserId)] ~= nil
+	if inIt and snapshot.state == "Countdown" and not (before and before.state == "Countdown") then
+		table.clear(State.cooldownReadyAt)
+		State.changed:Fire("cooldown")
+	end
 	State.match = snapshot
 	State.changed:Fire("match")
 end)
 
 Net.event("Practice_State").OnClientEvent:Connect(function(practice)
+	-- Joining or leaving practice swaps our combatant (fresh cooldowns on the server).
+	local wasActive = State.practice and State.practice.active
+	if practice and practice.active ~= wasActive then
+		table.clear(State.cooldownReadyAt)
+		State.changed:Fire("cooldown")
+	end
 	State.practice = practice
 	State.changed:Fire("practice")
 	State.changed:Fire("bomb") -- carry state may have changed (BASH title)

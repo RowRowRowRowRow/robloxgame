@@ -143,7 +143,10 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				continue
 			end
 			local eligible = eligiblePlayers()
-			if #eligible == 0 and not locked then
+			-- The ballot stays open while anyone is in the lobby, even if all of them are sitting out
+			-- as AFK: voting is how they come back (Vote.cast clears the flag). Nobody eligible: no
+			-- early lock, and at the deadline no match starts (the roster would be empty).
+			if #Players:GetPlayers() == 0 and not locked then
 				stop()
 				continue
 			end
@@ -169,7 +172,7 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 					end
 				end
 				local counts = VoteRules.tally(votes, MODES)
-				if VoteRules.decided(counts, MODES, #eligible - cast, lastMode) then
+				if #eligible > 0 and VoteRules.decided(counts, MODES, #eligible - cast, lastMode) then
 					locked = true
 					winner = VoteRules.winner(counts, MODES, lastMode)
 					endsAt = math.min(endsAt, t + Config.Vote.LockedDelay)

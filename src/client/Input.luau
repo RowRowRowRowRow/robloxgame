@@ -134,9 +134,12 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	end
 	if SkidClient.isAirborne() or WallKick.isAirborne() then
 		-- Mid slide-jump or after a wall kick: the big slam. The server lifts us and ends the skid.
-		local dir = aimDirection()
-		if dir then
-			faceDirection(dir)
+		-- Full 3D aim: if the server still sees us on the ground it makes this a hammer swing, and
+		-- that one keeps the pitch (the slam flattens it).
+		local dir = aimDirection3D()
+		local flatDir = dir and flat(dir)
+		if flatDir then
+			faceDirection(flatDir)
 		end
 		SwingAnim.play(player.Character, true)
 		local deadline = now + Config.Combat.SlamWindup

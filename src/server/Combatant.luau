@@ -192,6 +192,7 @@ end
 
 -- Bind (or re-bind after respawn) the physical character.
 function Combatant.attach(self: Combatant, model: Model)
+	table.clear(self.motion) -- a new body or a teleport isn't movement (recentSpeed, the slam radius)
 	self.model = model
 	self.knockedOut = false
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -726,6 +727,7 @@ function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, du
 end
 
 function Combatant.teleport(self: Combatant, now: number, position: Vector3, lookAt: Vector3?)
+	table.clear(self.motion) -- a new body or a teleport isn't movement (recentSpeed, the slam radius)
 	local model = self.model
 	if not model then
 		return

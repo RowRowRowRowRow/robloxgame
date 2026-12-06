@@ -50,7 +50,7 @@ local lastRequest = -math.huge
 local IMPACT_MEMORY = 0.25
 local recent: { { t: number, v: Vector3 } } = {}
 -- The kick's momentum, carried until (and eased out after) the landing.
-type Carry = { lv: LinearVelocity, speed: number, dir: MovementRules.Dir, startedAt: number, landedAt: number?, landSpeed: number }
+type Carry = { lv: LinearVelocity, speed: number, dir: MovementRules.Dir, startedAt: number, landedAt: number?, landSpeed: number, lastPos: Vector3? }
 local carry: Carry? = nil
 local canKick: () -> boolean = function()
 	return false
@@ -209,6 +209,15 @@ local function stepCarry(dt: number)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not humanoid or not root or humanoid.Health <= 0 or c.lv.Parent ~= root then
 		carry = nil
+		return
+	end
+	-- Teleported (practice exit, goal reset, fall rescue): the kick is over.
+	local here = root.Position
+	local last = c.lastPos
+	c.lastPos = here
+	if last and (here - last).Magnitude > math.max(8, c.speed * dt * 3 + 4) then
+		endCarry()
+		landedSinceKick, usedThisAir = true, false
 		return
 	end
 	local now = os.clock()

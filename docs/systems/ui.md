@@ -32,3 +32,12 @@
 ## Untested
 
 Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI together).
+
+## Match screens (2026-12-06)
+
+`client/RoundStats.luau`, from `snapshot.stats` (`Match._statsPayload`, rules in `Rules/StatsRules`, tested):
+- **VS intro** during each countdown (once per countdown, 2.8 s): two sides get slanted neon bars in their colours, a gunmetal name plate each, their players listed under it and a gold VS; Free-for-all and 4 Teams get a title and a chip per side.
+- **ROUND STATS** at Results: every combatant's line (GOALS, K.O.s, STEALS = carriers knocked out, PARRIES = blocks, SCORE), grouped by side in team colours (FFA: one list, best first), your row outlined, then up to four award cards: MVP (top score), FINISHER (the match-winning goal, set only when `MatchEnded` says Goals and the scorer's side won), BOMB THIEF, THE WALL (2+ parries), BALL HOG (8+ s carrying), KABOOM (blew up holding it). Score = goals x100 + steals x30 + K.O.s x20 + parries x15 + 2 per second carried - 10 per self-destruct.
+- Both are hidden for players in practice; the panel scales to fit the screen.
+- **Leaderstats:** the Roblox player list shows session Wins, Goals and K.O.s (created on join in `init.server`, bumped by `Match`).
+- Checked in Studio with bot matches: the intro listed both teams; the results panel showed six rows and four awards.

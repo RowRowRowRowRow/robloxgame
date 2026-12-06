@@ -163,7 +163,20 @@ end)
 ----------------------------------------------------------------------------
 -- Player lifecycle
 
+-- The Roblox player list: session totals (Match bumps them).
+local function addLeaderstats(player: Player)
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	for _, name in { "Wins", "Goals", "K.O.s" } do
+		local v = Instance.new("IntValue")
+		v.Name = name
+		v.Parent = folder
+	end
+	folder.Parent = player
+end
+
 local function onPlayerAdded(player: Player)
+	addLeaderstats(player)
 	player.CharacterAdded:Connect(function(character)
 		practice:leave(player, false) -- a respawn always starts in the lobby
 		match:onCharacterAdded(player, character)

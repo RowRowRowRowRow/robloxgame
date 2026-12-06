@@ -42,6 +42,8 @@ local Combat = {}
 Combat.onWindup = nil :: ((match: MatchContext, attacker: Combatant, aim: Vector3, now: number) -> ())?
 -- Called when `parrier` blocks `attacker`'s swing (Bots uses it to counter-attack).
 Combat.onParried = nil :: ((match: MatchContext, parrier: Combatant, attacker: Combatant, now: number) -> ())?
+-- Every parry block (match stats; Combat.onParried is the bots' own hook).
+Combat.onBlock = nil :: ((parrier: Combatant, attacker: Combatant, now: number) -> ())?
 
 local CC = Config.Combat
 local CB = Config.Bash
@@ -233,7 +235,9 @@ function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now
 	end
 	n = n.Unit
 	-- One kick per airtime (updateKickAir ends it on landing), and the cooldown.
-	if c:isKickAirborne(now) or not c.cooldowns:use("WallKick", now, WK.Cooldown) then
+	-- (The cooldown is spent only on an accepted kick: a press just out of the server's reach must
+	-- not lock out the next one.)
+	if c:isKickAirborne(now) or not c.cooldowns:ready("WallKick", now) then
 		return refuse()
 	end
 	local v = root.AssemblyLinearVelocity
@@ -250,6 +254,7 @@ function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now
 	if not contact then
 		return refuse()
 	end
+	c.cooldowns:use("WallKick", now, WK.Cooldown)
 	match:endSkid(c, now, false) -- the client already ended its own
 	c.wallKickAt = now
 	c.kickAirUntil = now + WK.AirTime
@@ -459,6 +464,9 @@ local function resolveSwings(match: MatchContext, now: number)
 			-- blocked too. Only the first block refunds the cooldown; any block clears the pending miss.
 			local first = not parrier.parryRefunded
 			Telemetry.parryBlock(parrier, attacker, now, first)
+			if Combat.onBlock then
+				Combat.onBlock(parrier, attacker, now)
+			end
 			parrier.parryPending = false
 			if first then
 				parrier.parryRefunded = true
