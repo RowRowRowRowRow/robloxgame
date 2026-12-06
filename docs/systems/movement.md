@@ -10,7 +10,7 @@ Combat hooks: a parry ends the skid (speed is offense and escape; planting your 
 
 ## Gravity
 
-`Workspace.Gravity` is `Config.Movement.Gravity`, 0.85x Roblox's 196.2 (166.8), set at server start (it replicates). Since 2026-12-05, for floatier, longer air time; a plain jump now rises ~7.5 studs instead of ~6.4. Being tried for feel; the slam's drop speed reads the live gravity.
+`Workspace.Gravity` is `Config.Movement.Gravity`, 0.75x Roblox's 196.2 (147.2), set at server start (it replicates). Since 2026-12-05 (0.85x first, then 0.75x), for floatier, longer air time; a plain jump now rises ~8.5 studs instead of ~6.4. Being tried for feel; the slam's drop speed reads the live gravity.
 
 ## Practice room
 
@@ -27,7 +27,7 @@ No new input: press jump again while in the air next to any solid, near-vertical
 - **Combat:** a swing in the air after a kick is the slam (`isSlamAirborne`, which also needs the server to see you off the ground, so a kick accepted while standing can't open it). Parry, dash and bash wait for the landing (client and server). Bots don't wall-kick.
 - **Look:** `KickPose` (pushing leg driven back, other knee tucked, free arm flung up, body tucked) for `PoseTime` 0.45 s; the character turns to face the way it kicked off; a ring on the wall at the foot, a puff, a short streak behind the body (gold for the carrier, warm white otherwise); a hollow metal thunk (`Sounds.WallKick`, Pro Sound Effects) and a light whoosh. Your own plays on the press; the server's echo is skipped.
 - **Measured in Studio** (practice room wall, keyboard): ran in at 18 studs/s, jumped, pressed jump again at the wall: kicked out at 24 studs/s with a pop of about 5 studs, server accepted; a swing 0.15 s later was a slam that landed on time. A kick off the practice wall while in a match (not that arena) was refused: speed stopped, and the swing after it was a normal swing. Not checked: how the pose and effects look to a person, the carrier's kick live (unit-tested only), corners, gamepad and touch.
-- **Measured 2026-12-05** (gravity 0.85x, W held toward the wall throughout): 38 studs/s in → 37 out, held at 37 through the air, landed at 0.56 s, eased to 18 by 0.77 s. A slam right after was accepted with radius 13.8 (16.2 before the server bounded it by observed motion). Not yet felt by a person.
+- **Measured 2026-12-05** (gravity 0.85x, W held toward the wall throughout): 38 studs/s in → 37 out, held at 37 through the air, landed at 0.56 s, eased to 18 by 0.77 s. A slam right after was accepted with radius 13.8 (16.2 before the server bounded it by observed motion; both with the first radius numbers, since cut to 0.6x). Not yet felt by a person.
 
 ## Skid (prototype)
 

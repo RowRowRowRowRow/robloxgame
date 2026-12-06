@@ -84,9 +84,9 @@ Config.Bash = {
 Config.Movement = {
 	WalkSpeed = 18,
 	CarrierSpeedMultiplier = 0.9,
-	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.85x for floatier, longer air
-	-- time (2026-12-05 feel test): jumps go ~7.5 studs instead of ~6.4.
-	Gravity = 196.2 * 0.85,
+	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.75x for floatier, longer air
+	-- time (2026-12-05 feel test): jumps go ~8.5 studs instead of ~6.4.
+	Gravity = 196.2 * 0.75,
 }
 
 -- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
@@ -157,12 +157,12 @@ Config.Combat = {
 	SlamWindup = 0.6,
 	-- Radius grows with the attacker's horizontal speed (server-seen) at the press:
 	-- SlamRadius + SlamRadiusPerSpeed x (speed - SlamRadiusMinSpeed), up to SlamMaxRadius.
-	-- Walking speed (18) gives ~12.5; a full slide (40) or a fast wall kick gives 20.
-	SlamRadius = 12,
-	SlamRadiusPerSpeed = 0.36,
+	-- Walking speed (18) or slower gives 7.2; a full slide (40) or a fast wall kick gives 12.
+	SlamRadius = 7.2,
+	SlamRadiusPerSpeed = 0.216,
 	SlamRadiusMinSpeed = 18,
-	SlamMaxRadius = 20,
-	SlamHeight = 8,
+	SlamMaxRadius = 12,
+	SlamHeight = 10, -- above a plain jump's apex (~8.5 studs at 0.75x gravity): jumping doesn't dodge it
 	SlamLift = 28,
 	SlamForward = 14,
 	SlamLiftTime = 0.3,
