@@ -398,7 +398,7 @@ function Hud.start()
 		local side = State.mySide()
 		if active and side and m then
 			if State.amCarrier() then
-				hint.Text = "YOU HAVE THE BOMB - run it into the enemy goal!  [Q] bash enemies away"
+				hint.Text = "YOU HAVE THE BOMB - stand on the enemy goal ring!  [Q] bash enemies away"
 			elseif m.mode ~= "FFA" then
 				if #m.scores == 2 then
 					local other = if m.scores[1].side == side then m.scores[2].side else m.scores[1].side

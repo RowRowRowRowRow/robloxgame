@@ -809,11 +809,15 @@ function Match.eliminate(
 	self:_scheduleBotRespawn(c, delay, nil)
 end
 
--- Team modes: any goal but your own team's. Free-for-all: any goal.
-local function insideEnemyGoal(self: Match, c: Combatant, pos: Vector3): boolean
+-- Team modes: any goal but your own team's. Free-for-all: any goal. Standing on its ring.
+local function insideEnemyGoal(self: Match, c: Combatant, _pos: Vector3): boolean
 	local team = isTeamMode(self.mode)
-	for owner, box in self.pitch.goals do
-		if not (team and owner == c.side) and World.inBox(box, pos) then
+	local root = c.root
+	if not root then
+		return false
+	end
+	for owner, pad in self.pitch.goals do
+		if not (team and owner == c.side) and World.onGoal(pad, root, c.humanoid) then
 			return true
 		end
 	end

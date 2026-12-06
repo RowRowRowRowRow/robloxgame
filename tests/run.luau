@@ -1048,6 +1048,24 @@ test("a lunge's cone checks the pitch too", function()
 	eq(skyward, nil)
 end)
 
+suite("BombRules.onGoalPad")
+
+local PAD = v(0, 0, 0)
+
+test("standing on the ring scores; just outside it doesn't", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(3, 3, 2), 3, 1.5), true)
+	eq(BombRules.onGoalPad(PAD, 4, v(3.5, 3, 2.5), 3, 1.5), false)
+end)
+
+test("jumping over the ring doesn't score", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(0, 6, 0), 3, 1.5), false)
+	eq(BombRules.onGoalPad(PAD, 4, v(0, 4.4, 0), 3, 1.5), true) -- just landing
+end)
+
+test("sliding low over it still counts", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(1, 2.2, 0), 3, 1.5), true)
+end)
+
 suite("CombatRules.slamRadius")
 
 local SLAM_R = { SlamRadius = 12, SlamRadiusPerSpeed = 0.36, SlamRadiusMinSpeed = 18, SlamMaxRadius = 20 }

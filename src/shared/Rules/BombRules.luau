@@ -21,6 +21,25 @@ export type Event =
 local BombRules = {}
 BombRules.__index = BombRules
 
+-- Is a carrier standing on a goal ring? `centre` is the ring's centre on the floor; `rootPos` the
+-- carrier's root; `standHeight` how high the root sits above the floor when standing. On it: within
+-- `radius` horizontally, and the root no more than `tolerance` above standing height (a jump over
+-- the ring doesn't score) nor far below the floor.
+function BombRules.onGoalPad(
+	centre: { X: number, Y: number, Z: number },
+	radius: number,
+	rootPos: { X: number, Y: number, Z: number },
+	standHeight: number,
+	tolerance: number
+): boolean
+	local dx, dz = rootPos.X - centre.X, rootPos.Z - centre.Z
+	if dx * dx + dz * dz > radius * radius then
+		return false
+	end
+	local above = rootPos.Y - centre.Y
+	return above <= standHeight + tolerance and above >= standHeight - 2.5
+end
+
 export type Bomb = typeof(setmetatable(
 	{} :: {
 		cfg: BombConfig,

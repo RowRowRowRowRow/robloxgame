@@ -284,7 +284,7 @@ function Practice._updateBomb(self: Practice, t: number)
 		local pos = carrier:position()
 		if not carrier:isValid() then
 			self:dropBomb(t)
-		elseif pos and World.inBox(self.room.goal, pos) then
+		elseif pos and carrier.root and World.onGoal(self.room.goal, carrier.root, carrier.humanoid) then
 			self:_score(carrier, t)
 		end
 		return

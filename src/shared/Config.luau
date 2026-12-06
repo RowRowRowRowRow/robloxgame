@@ -44,6 +44,17 @@ Config.Afk = {
 	MoveSpeed = 2,
 }
 
+-- Goals (2026-12-06): a small ring on the floor, not a box. It scores only while the carrier stands
+-- on it: root within Radius horizontally of its centre, feet within StandTolerance of the floor
+-- (BombRules.onGoalPad), so jumping over it doesn't count. WallGap: the ring's centre from its end
+-- wall, so it can be reached from every side. ColumnHeight: the translucent highlight above it.
+Config.Goal = {
+	Radius = 4,
+	WallGap = 9,
+	StandTolerance = 1.5,
+	ColumnHeight = 9,
+}
+
 Config.Bomb = {
 	FuseDuration = 12, -- seconds of carry time before the bomb detonates
 	-- false: the fuse keeps burning across carriers (steal a nearly-burnt bomb at your peril).

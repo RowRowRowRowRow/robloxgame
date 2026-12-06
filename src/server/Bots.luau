@@ -682,7 +682,10 @@ function Bots.think(match: any, t: number)
 			moveTo(match, brain, humanoid, pos, ppos)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
-			moveTo(match, brain, humanoid, pos, goal, t, weave)
+			-- Final approach: straight at the ring's centre (a weave or drift could stop it just
+			-- outside the small ring).
+			local final = flat(goal - pos).Magnitude <= Config.Goal.Radius * 3
+			moveTo(match, brain, humanoid, pos, goal, if final then nil else t, if final then nil else weave)
 			maybeBash(match, c, brain, pos, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
