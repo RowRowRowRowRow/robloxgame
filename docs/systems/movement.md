@@ -10,7 +10,7 @@ Combat hooks: a parry ends the skid (speed is offense and escape; planting your 
 
 ## Gravity
 
-`Workspace.Gravity` is `Config.Movement.Gravity`, 0.75x Roblox's 196.2 (147.2), set at server start (it replicates). Since 2026-12-05 (0.85x first, then 0.75x), for floatier, longer air time; a plain jump now rises ~8.5 studs instead of ~6.4. Being tried for feel; the slam's drop speed reads the live gravity.
+`Workspace.Gravity` is `Config.Movement.Gravity`, 0.7x Roblox's 196.2 (137.3), set at server start (it replicates). Since 2026-12-05 (0.85x, then 0.75x, then 0.7x on 2026-12-06), for floatier, longer air time; a plain jump now rises ~9.1 studs instead of ~6.4 (Combat.SlamHeight 10 stays above it). Being tried for feel; the slam's drop speed reads the live gravity.
 
 ## Practice room
 

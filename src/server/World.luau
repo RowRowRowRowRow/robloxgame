@@ -214,7 +214,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	local model = Instance.new("Model")
 	model.Name = "Pitch"
 
-	local L, W = 140, 80 -- full length (X) and width (Z)
+	local L, W = 160, 130 -- full length (X) and width (Z); 140 x 80 until 2026-12-06 (widened for room to move)
 	local halfL, halfW = L / 2, W / 2
 	local orange, blue = teamColors.Orange, teamColors.Blue
 
@@ -244,7 +244,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 
 	-- Stadium dressing, outside the walls only.
 	for _, sign in { -1, 1 } do
-		bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, 120, 4, if sign < 0 then 0 else 1)
+		bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
 		pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
 		for _, z in { -14, 14 } do
 			hazardPanel(model, origin + Vector3.new(sign * (halfL + 9), 0, z), origin + Vector3.new(0, 0, z), 10, 5)
@@ -255,14 +255,15 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	end
 
 	local teamSpawns: { [string]: { Vector3 } } = { Orange = {}, Blue = {} }
-	for _, z in { -15, 0, 15 } do
-		table.insert(teamSpawns.Orange, origin + Vector3.new(-45, 3, z))
-		table.insert(teamSpawns.Blue, origin + Vector3.new(45, 3, z))
+	-- Spread across the width of each team's half, well back from the centre.
+	for _, z in { -38, 0, 38 } do
+		table.insert(teamSpawns.Orange, origin + Vector3.new(-(halfL - 26), 3, z))
+		table.insert(teamSpawns.Blue, origin + Vector3.new(halfL - 26, 3, z))
 	end
 	local ffaSpawns: { Vector3 } = {}
 	for i = 0, 5 do
 		local a = i / 6 * math.pi * 2
-		table.insert(ffaSpawns, origin + Vector3.new(math.cos(a) * 32, 3, math.sin(a) * 28))
+		table.insert(ffaSpawns, origin + Vector3.new(math.cos(a) * (halfL - 30), 3, math.sin(a) * (halfW - 18)))
 	end
 
 	local function clamp(p: Vector3): Vector3

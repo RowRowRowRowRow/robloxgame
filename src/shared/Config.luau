@@ -95,9 +95,9 @@ Config.Bash = {
 Config.Movement = {
 	WalkSpeed = 18,
 	CarrierSpeedMultiplier = 0.9,
-	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.75x for floatier, longer air
-	-- time (2026-12-05 feel test): jumps go ~8.5 studs instead of ~6.4.
-	Gravity = 196.2 * 0.75,
+	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.7x for floatier, longer air
+	-- time (feel tests 2026-12-05/06: 0.85, 0.75, 0.7): jumps go ~9.1 studs instead of ~6.4.
+	Gravity = 196.2 * 0.7,
 }
 
 -- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
@@ -180,7 +180,7 @@ Config.Combat = {
 	SlamRadiusPerSpeed = 0.216,
 	SlamRadiusMinSpeed = 18,
 	SlamMaxRadius = 12,
-	SlamHeight = 10, -- above a plain jump's apex (~8.5 studs at 0.75x gravity): jumping doesn't dodge it
+	SlamHeight = 10, -- above a plain jump's apex (~9.1 studs at 0.7x gravity): jumping doesn't dodge it
 	SlamLift = 28,
 	SlamForward = 14,
 	SlamLiftTime = 0.3,
