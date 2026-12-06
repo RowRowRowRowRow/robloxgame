@@ -152,4 +152,39 @@ function MovementRules.wallKick(vel: Dir, normal: Dir, isCarrier: boolean, cfg: 
 	return { X = ux * alongMag + normal.X * push, Z = uz * alongMag + normal.Z * push }, up
 end
 
+-- Air momentum after a wall kick: the kick's horizontal speed is carried until the landing instead of
+-- the Humanoid's air control snapping it to walking speed. Each step bleeds AirDrag studs/s per second
+-- (never under `floor`, never speeding up to it) and turns `dir` toward `wantDir` (the stick) at up to
+-- turnRate rad/s, but only when the stick is within AirSteerAngle of the motion: you still hold
+-- forward into the wall you kicked off, and that must not brake or turn you back into it.
+export type KickAirConfig = { AirDrag: number, AirSteerAngle: number }
+
+function MovementRules.kickAirStep(
+	speed: number,
+	dir: Dir,
+	wantDir: Dir?,
+	dt: number,
+	turnRate: number,
+	floor: number,
+	cfg: KickAirConfig
+): (number, Dir)
+	local newDir = dir
+	if wantDir then
+		local cross = dir.X * wantDir.Z - dir.Z * wantDir.X
+		local dot = dir.X * wantDir.X + dir.Z * wantDir.Z
+		local angle = math.atan2(cross, dot)
+		local turned = math.min(math.abs(angle), turnRate * dt)
+		if math.abs(angle) <= cfg.AirSteerAngle and turned > 0 then
+			local a = if angle >= 0 then turned else -turned
+			local c, s = math.cos(a), math.sin(a)
+			newDir = { X = dir.X * c - dir.Z * s, Z = dir.X * s + dir.Z * c }
+		end
+	end
+	local out = speed - cfg.AirDrag * dt
+	if out < floor then
+		out = math.min(speed, floor)
+	end
+	return out, newDir
+end
+
 return MovementRules

@@ -130,7 +130,7 @@ end
 
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
 -- Slam: a swing pressed while airborne in a slide-jump. Lifts the attacker, and comes down
--- Combat.SlamWindup later on a point fixed now, killing everyone within SlamRadius of it.
+-- Combat.SlamWindup later on a point fixed now, killing everyone within its radius (CombatRules.slamRadius, from speed).
 local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?, now: number): boolean
 	if not canAct(match, attacker, now)
 		or (attacker:isParrying(now) and not attacker.parryRefunded)
@@ -165,6 +165,12 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 	attacker.swingDir = aim
 	attacker.swingKind = "slam"
 	attacker.swingFrom, attacker.swingOrigin = nil, landing
+	-- Bigger the faster they came in: the replicated velocity, but no more than the distance the
+	-- server actually saw them cover lately (a modified client can report any velocity), capped by
+	-- SlamMaxRadius.
+	local vel = root.AssemblyLinearVelocity
+	local speed = math.min(Vector3.new(vel.X, 0, vel.Z).Magnitude, attacker:recentSpeed(now))
+	attacker.slamRadius = CombatRules.slamRadius(speed, CC)
 	attacker.swingResolveAt = now + CC.SlamWindup
 	attacker:knockback(now, aim * CC.SlamForward + Vector3.new(0, CC.SlamLift, 0), CC.SlamLiftTime, true)
 	-- Then the drive down: SlamDropTime before it resolves, straight down fast enough to cover the
@@ -190,7 +196,7 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 		kind = "slam",
 		landing = landing,
 		floorY = landing.Y - standing, -- where to draw the warning (a client ray could hit a character)
-		radius = CC.SlamRadius,
+		radius = attacker.slamRadius,
 	})
 	if Combat.onWindup then
 		Combat.onWindup(match, attacker, aim, now)
@@ -206,14 +212,10 @@ end
 function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now: number): boolean
 	local WK = Config.WallKick
 	local root = c.root
-	if not root or not canAct(match, c, now) or c:isDashing(now) or c:isParrying(now) then
+	if not root then
 		return false
 	end
-	local n = Vector3.new(normal.X, 0, normal.Z)
-	if n.Magnitude < 0.8 or math.abs(normal.Y) > 0.45 then
-		return false -- not a wall
-	end
-	n = n.Unit
+	-- Every refusal stops the predicted kick (its carried momentum would otherwise run to the landing).
 	local function refuse()
 		c:knockback(now, Vector3.zero, 0, true)
 		local player = c.player
@@ -222,6 +224,14 @@ function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now
 		end
 		return false
 	end
+	if not canAct(match, c, now) or c:isDashing(now) or c:isParrying(now) then
+		return refuse()
+	end
+	local n = Vector3.new(normal.X, 0, normal.Z)
+	if n.Magnitude < 0.8 or math.abs(normal.Y) > 0.45 then
+		return refuse() -- not a wall
+	end
+	n = n.Unit
 	-- One kick per airtime (updateKickAir ends it on landing), and the cooldown.
 	if c:isKickAirborne(now) or not c.cooldowns:use("WallKick", now, WK.Cooldown) then
 		return refuse()
@@ -342,7 +352,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 		if attacker.swingKind == "slam" then
 			-- All round the landing point (checked from a little above it for walls).
 			local landing = to :: Vector3
-			if CombatRules.inSlamRadius(landing, current, CC.SlamRadius, CC.SlamHeight) then
+			if CombatRules.inSlamRadius(landing, current, attacker.slamRadius, CC.SlamHeight) then
 				origin = landing + Vector3.new(0, 1, 0)
 			end
 		elseif lunge then
@@ -486,7 +496,7 @@ local function resolveSwings(match: MatchContext, now: number)
 			local standing = if humanoid and root then humanoid.HipHeight + root.Size.Y / 2 else 3
 			fx("slamImpact", attacker.swingOrigin, {
 				model = attacker.model,
-				radius = CC.SlamRadius,
+				radius = attacker.slamRadius,
 				floorY = attacker.swingOrigin.Y - standing,
 			})
 		end

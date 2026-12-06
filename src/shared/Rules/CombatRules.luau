@@ -49,6 +49,14 @@ function CombatRules.lungeConeOrigin(from: Vec, to: Vec, look: Vec, targetPos: V
 end
 
 -- A slam hits all round where it lands: within `radius` horizontally and `height` vertically.
+-- The slam's radius from the attacker's horizontal speed at the press: bigger the faster you come in.
+export type SlamRadiusConfig = { SlamRadius: number, SlamRadiusPerSpeed: number, SlamRadiusMinSpeed: number, SlamMaxRadius: number }
+
+function CombatRules.slamRadius(speed: number, cfg: SlamRadiusConfig): number
+	local extra = math.max(0, speed - cfg.SlamRadiusMinSpeed) * cfg.SlamRadiusPerSpeed
+	return math.min(cfg.SlamRadius + extra, cfg.SlamMaxRadius)
+end
+
 function CombatRules.inSlamRadius(center: Vec, target: Vec, radius: number, height: number): boolean
 	local dx, dz = target.X - center.X, target.Z - center.Z
 	return math.abs(target.Y - center.Y) <= height and dx * dx + dz * dz <= radius * radius

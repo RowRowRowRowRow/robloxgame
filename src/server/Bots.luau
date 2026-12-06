@@ -427,7 +427,7 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 		local slamAt = if attacker.swingKind == "slam" then to else nil
 		local threatened = pos ~= nil
 			and (if slamAt
-				then CombatRules.inSlamRadius(slamAt, pos :: Vector3, Config.Combat.SlamRadius + Config.Bots.DefendRangeMargin, Config.Combat.SlamHeight)
+				then CombatRules.inSlamRadius(slamAt, pos :: Vector3, attacker.slamRadius + Config.Bots.DefendRangeMargin, Config.Combat.SlamHeight)
 			elseif from and to
 				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle) ~= nil
 				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle))

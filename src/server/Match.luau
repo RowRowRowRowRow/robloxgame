@@ -973,6 +973,7 @@ function Match.update(self: Match, dt: number)
 			c:updateEndedSkidAir(t)
 		end
 		c:updateKickAir(t)
+		c:recordMotion(t)
 		-- Skid expiry, and anything that makes it impossible (stun, death, play stopping).
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid() or self.rules.state ~= "Live") then
 			self:endSkid(c, t, true)

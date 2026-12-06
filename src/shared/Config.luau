@@ -84,6 +84,9 @@ Config.Bash = {
 Config.Movement = {
 	WalkSpeed = 18,
 	CarrierSpeedMultiplier = 0.9,
+	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.85x for floatier, longer air
+	-- time (2026-12-05 feel test): jumps go ~7.5 studs instead of ~6.4.
+	Gravity = 196.2 * 0.85,
 }
 
 -- A hammer hit eliminates. Swings are committed: a telegraphed wind-up the defender can read and
@@ -147,12 +150,18 @@ Config.Combat = {
 
 	-- Slam: swing while airborne in a slide-jump. A big, slow, readable hammer slam: the attacker
 	-- is lifted (SlamLift up, SlamForward along the aim, for SlamLiftTime), hangs, and comes down
-	-- SlamWindup after the press, killing everyone within SlamRadius (any direction, SlamHeight up
+	-- SlamWindup after the press, killing everyone within the slam radius (any direction, SlamHeight up
 	-- or down) of where it lands. Easy to parry (long wind-up and a ground warning circle); a parried
 	-- slam stuns for SlamParryStun and a miss costs SlamWhiffRecovery. SlamCooldown replaces the
 	-- swing cooldown for it. The landing point is fixed at the press, projected ahead for lag.
 	SlamWindup = 0.6,
-	SlamRadius = 10,
+	-- Radius grows with the attacker's horizontal speed (server-seen) at the press:
+	-- SlamRadius + SlamRadiusPerSpeed x (speed - SlamRadiusMinSpeed), up to SlamMaxRadius.
+	-- Walking speed (18) gives ~12.5; a full slide (40) or a fast wall kick gives 20.
+	SlamRadius = 12,
+	SlamRadiusPerSpeed = 0.36,
+	SlamRadiusMinSpeed = 18,
+	SlamMaxRadius = 20,
 	SlamHeight = 8,
 	SlamLift = 28,
 	SlamForward = 14,
@@ -223,8 +232,8 @@ Config.Skid = {
 -- slam; parry and dash wait for the landing.
 Config.WallKick = {
 	BaseSpeed = 16,
-	SpeedScale = 0.45,
-	MaxSpeed = 32, -- studs/s horizontal out (anti-cheat cap 110)
+	SpeedScale = 0.6,
+	MaxSpeed = 40, -- studs/s horizontal out: a full slide comes back out at full speed (anti-cheat cap 110)
 	CarrierBaseSpeed = 12,
 	CarrierSpeedScale = 0.35,
 	CarrierMaxSpeed = 22, -- under AntiCheat.CarrierMaxSpeed 40
@@ -233,14 +242,24 @@ Config.WallKick = {
 	MaxUp = 36,
 	CarrierUpSpeed = 26,
 	CarrierMaxUp = 28,
-	AlongKeep = 0.7,
+	AlongKeep = 0.85,
 	MinPushFraction = 0.55,
 	MaxAwayFraction = 0.3, -- moving away from the wall faster than this fraction of your speed: no kick
 	-- Client
 	Reach = 2.6, -- studs from the root's centre to the wall
 	MinAirTime = 0.1, -- seconds after leaving the ground before a jump press can kick (the takeoff press doesn't)
 	Buffer = 0.12, -- a press up to this long before reaching a wall still kicks
-	HoldTime = 0.3, -- seconds the push off the wall is held (the Humanoid's air control would cancel it)
+	HoldTime = 0.3, -- seconds the push off the wall is held straight, before any steering
+	-- After HoldTime the kick's speed is carried until you land (the Humanoid's own air control would
+	-- snap you to walking speed): MovementRules.kickAirStep bleeds AirDrag studs/s per second (never
+	-- under WalkSpeed) and steers toward the stick at AirTurnRate, but only within AirSteerAngle of
+	-- the motion (still holding into the wall doesn't brake you or turn you back).
+	AirTurnRate = math.rad(120),
+	CarrierAirTurnRate = math.rad(90),
+	AirDrag = 4,
+	AirSteerAngle = math.rad(110),
+	-- On landing the carried speed eases down to walking speed over LandBlend seconds instead of stopping.
+	LandBlend = 0.18,
 	PoseTime = 0.45, -- the kick-off pose
 	-- Server
 	Cooldown = 0.35,

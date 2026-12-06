@@ -59,6 +59,7 @@ export type Combatant = typeof(setmetatable(
 		swingKind: string, -- "hammer" (lethal swing) or "bash" (the carrier's Bomb Bash)
 		swingFrom: Vector3?, -- a bash's lunge, start and end (set at the press): it resolves along it
 		swingOrigin: Vector3?,
+		slamRadius: number, -- this slam's radius (set at the press, from speed)
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
@@ -70,6 +71,7 @@ export type Combatant = typeof(setmetatable(
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		wallKickAt: number, -- when the last wall kick was accepted
 		kickAirUntil: number, -- airborne from a wall kick until this (or until the server sees ground)
+		motion: { { t: number, pos: Vector3 } }, -- recent server-seen positions (recentSpeed)
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		knockedOut: boolean, -- since kill(); cleared when a new body is attached
@@ -108,6 +110,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		swingKind = "hammer",
 		swingFrom = nil,
 		swingOrigin = nil,
+		slamRadius = 0,
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
 		dashUntil = 0,
@@ -120,6 +123,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		endedSkidAirUntil = 0,
 		wallKickAt = 0,
 		kickAirUntil = 0,
+		motion = {},
 		spawnProtectUntil = 0,
 		knockedOut = false,
 		carrying = false,
@@ -395,6 +399,37 @@ function Combatant.updateKickAir(self: Combatant, now: number)
 	then
 		self.kickAirUntil = 0
 	end
+end
+
+-- Every frame: remember where the server sees us, for recentSpeed.
+local MOTION_WINDOW = 0.3
+function Combatant.recordMotion(self: Combatant, now: number)
+	local root = self.root
+	if not root then
+		table.clear(self.motion)
+		return
+	end
+	local m = self.motion
+	table.insert(m, { t = now, pos = root.Position })
+	while #m > 2 and now - m[2].t > MOTION_WINDOW do
+		table.remove(m, 1)
+	end
+end
+
+-- Horizontal path length over the last MOTION_WINDOW seconds, per second: how fast the server saw
+-- us actually move (a bounce off a wall still counts; a reported velocity alone doesn't).
+function Combatant.recentSpeed(self: Combatant, now: number): number
+	local m = self.motion
+	if #m < 2 or now - m[#m].t > MOTION_WINDOW then
+		return 0 -- no recent samples
+	end
+	local path = 0
+	for i = 2, #m do
+		local d = m[i].pos - m[i - 1].pos
+		path += Vector3.new(d.X, 0, d.Z).Magnitude
+	end
+	local span = m[#m].t - m[1].t
+	return if span > 0.05 then path / span else 0
 end
 
 function Combatant.isKickAirborne(self: Combatant, now: number): boolean

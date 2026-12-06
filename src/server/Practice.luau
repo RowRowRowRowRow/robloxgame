@@ -660,6 +660,7 @@ function Practice.update(self: Practice, _dt: number)
 			c:updateEndedSkidAir(t)
 		end
 		c:updateKickAir(t)
+		c:recordMotion(t)
 		-- Skid expiry, and anything that makes it impossible.
 		if c.skidUntil > 0 and (t >= c.skidUntil or c:isStunned(t) or not c:isValid()) then
 			self:endSkid(c, t, true)

@@ -1,7 +1,9 @@
 --!strict
 -- Wall kick for our own character, predicted (we own our physics). No new input: press jump again
 -- while in the air next to any wall and we kick off it. The kick comes from our speed
--- (MovementRules.wallKick; the carrier's is weaker). One per airtime: touching the ground rearms it.
+-- (MovementRules.wallKick; the carrier's is weaker), and that speed is carried through the air until
+-- the landing (MovementRules.kickAirStep), then eased to walking speed over a moment. One per airtime:
+-- touching the ground rearms it.
 -- A press up to Config.WallKick.Buffer before reaching the wall still counts. The server checks each
 -- kick (Move_WallKick) and stops us if it refuses one. After a kick, a swing is the slam; parry and
 -- dash wait for the landing (Input asks isAirborne).
@@ -47,6 +49,9 @@ local lastRequest = -math.huge
 -- uses the fastest of the last IMPACT_MEMORY seconds (the speed we came in with).
 local IMPACT_MEMORY = 0.25
 local recent: { { t: number, v: Vector3 } } = {}
+-- The kick's momentum, carried until (and eased out after) the landing.
+type Carry = { lv: LinearVelocity, speed: number, dir: MovementRules.Dir, startedAt: number, landedAt: number?, landSpeed: number }
+local carry: Carry? = nil
 local canKick: () -> boolean = function()
 	return false
 end
@@ -160,14 +165,21 @@ local function tryKick(): boolean
 	lv.PlaneVelocity = Vector2.new(out.X, out.Z)
 	lv.MaxForce = math.huge
 	lv.Parent = root
-	task.delay(WK.HoldTime, function()
-		if lv.Parent then
-			lv:Destroy()
-		end
-	end)
+	-- Then carried through the air (stepCarry) instead of dropped after HoldTime.
+	local outSpeed = horizontal.Magnitude
+	carry = if outSpeed > 0.1
+		then { lv = lv, speed = outSpeed, dir = { X = out.X / outSpeed, Z = out.Z / outSpeed }, startedAt = os.clock(), landedAt = nil, landSpeed = 0 }
+		else nil
+	if not carry then
+		task.delay(WK.HoldTime, function()
+			if lv.Parent then
+				lv:Destroy()
+			end
+		end)
+	end
 	table.clear(recent) -- the next kick starts from this one's speed
 	if horizontal.Magnitude > 0.1 then
-	-- Turn to face the way we kicked off, briefly: it reads as a push off the wall.
+		-- Face the way we kicked off (and keep facing our motion while it carries us).
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + horizontal.Unit)
 		CameraController.holdFacing(horizontal.Unit, WK.PoseTime * 0.6)
 	end
@@ -176,7 +188,61 @@ local function tryKick(): boolean
 	return true
 end
 
+local function endCarry()
+	local c = carry
+	carry = nil
+	if c and c.lv.Parent then
+		c.lv:Destroy()
+	end
+end
+
+-- Each frame of a carry: held straight for HoldTime, then MovementRules.kickAirStep (steer, light
+-- drag) until the landing, then eased down to walking speed over LandBlend. Anything that replaces
+-- our LinearVelocity (a slam, a knockback, a skid, another kick) ends it.
+local function stepCarry(dt: number)
+	local c = carry
+	if not c then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root or humanoid.Health <= 0 or c.lv.Parent ~= root then
+		carry = nil
+		return
+	end
+	local now = os.clock()
+	local walk = humanoid.WalkSpeed
+	local md = humanoid.MoveDirection
+	local want: MovementRules.Dir? = if Vector3.new(md.X, 0, md.Z).Magnitude > 0.1 then { X = md.X, Z = md.Z } else nil
+	if not c.landedAt and humanoid.FloorMaterial ~= Enum.Material.Air and now - c.startedAt > 0.1 then
+		c.landedAt, c.landSpeed = now, c.speed
+	end
+	local landedAt = c.landedAt
+	if landedAt then
+		local f = (now - landedAt) / WK.LandBlend
+		if f >= 1 or c.landSpeed <= walk then
+			endCarry()
+			return
+		end
+		-- Eased to walking speed, turning freely toward the stick (we're on the ground now).
+		c.speed = c.landSpeed + (walk - c.landSpeed) * f
+		if want then
+			local _, d = MovementRules.kickAirStep(c.speed, c.dir, want, dt, math.rad(540), 0, { AirDrag = 0, AirSteerAngle = math.pi })
+			c.dir = d
+		end
+	elseif now - c.startedAt >= WK.HoldTime then
+		local rate = if State.amCarrier() then WK.CarrierAirTurnRate else WK.AirTurnRate
+		c.speed, c.dir = MovementRules.kickAirStep(c.speed, c.dir, want, dt, rate, walk, WK)
+	end
+	c.lv.PlaneVelocity = Vector2.new(c.dir.X * c.speed, c.dir.Z * c.speed)
+	if not landedAt then
+		CameraController.holdFacing(Vector3.new(c.dir.X, 0, c.dir.Z), 0.1)
+	end
+end
+
 function WallKick.start()
+	RunService.PreSimulation:Connect(stepCarry)
 	UserInputService.JumpRequest:Connect(function()
 		local now = os.clock()
 		local fresh = now - lastRequest > PRESS_GAP
@@ -216,9 +282,11 @@ function WallKick.start()
 	-- The server refused the kick (it already stopped us): undo the prediction's locks.
 	KickRefusedRemote.OnClientEvent:Connect(function()
 		landedSinceKick, usedThisAir = true, false
+		carry = nil -- the server's zero knockback already replaced our LinearVelocity
 	end)
 	player.CharacterAdded:Connect(function()
 		airborneSince, usedThisAir, bufferedUntil, landedSinceKick = nil, false, 0, true
+		carry = nil
 	end)
 end
 

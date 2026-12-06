@@ -239,9 +239,12 @@ function SkidClient.begin(): boolean
 		return false
 	end
 
-	-- Out of a dash: take over the dash velocity (it is what we are actually moving at).
+	-- Out of a dash or a wall kick's carried momentum: take over that velocity (it is what we are
+	-- actually moving at; a wall kick's is planar).
 	local kb = root:FindFirstChild("KnockbackVelocity") :: LinearVelocity?
-	local vel = if kb then kb.VectorVelocity else root.AssemblyLinearVelocity
+	local vel = if not kb then root.AssemblyLinearVelocity
+		elseif kb.VelocityConstraintMode == Enum.VelocityConstraintMode.Plane then Vector3.new(kb.PlaneVelocity.X, 0, kb.PlaneVelocity.Y)
+		else kb.VectorVelocity
 	local startDir = flatVec(vel)
 	if not startDir then
 		return false

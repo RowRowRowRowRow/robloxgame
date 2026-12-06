@@ -1012,6 +1012,50 @@ test("spam-skidding without the boost can't beat walking", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("CombatRules.slamRadius")
+
+local SLAM_R = { SlamRadius = 12, SlamRadiusPerSpeed = 0.36, SlamRadiusMinSpeed = 18, SlamMaxRadius = 20 }
+
+test("standing or walking: the base radius", function()
+	near(CombatRules.slamRadius(0, SLAM_R), 12)
+	near(CombatRules.slamRadius(18, SLAM_R), 12)
+end)
+
+test("faster is bigger, up to the cap", function()
+	near(CombatRules.slamRadius(28, SLAM_R), 15.6)
+	assert(CombatRules.slamRadius(35, SLAM_R) > CombatRules.slamRadius(28, SLAM_R))
+	near(CombatRules.slamRadius(200, SLAM_R), 20)
+end)
+
+suite("MovementRules.kickAirStep")
+
+local AIR = { AirDrag = 4, AirSteerAngle = math.rad(110) }
+
+test("no input: keeps going straight, bleeding a little speed", function()
+	local speed, dir = MovementRules.kickAirStep(36, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)
+	near(speed, 34)
+	near(dir.X, 1)
+	near(dir.Z, 0)
+end)
+
+test("steers toward the stick at the turn rate, keeping speed", function()
+	local speed, dir = MovementRules.kickAirStep(30, { X = 1, Z = 0 }, { X = 0, Z = 1 }, 0.1, math.rad(150), 18, AIR)
+	near(speed, 29.6)
+	near(math.atan2(dir.Z, dir.X), math.rad(15))
+end)
+
+test("still holding into the wall behind you: no brake, no turn back", function()
+	local speed, dir = MovementRules.kickAirStep(30, { X = 1, Z = 0 }, { X = -1, Z = 0.05 }, 0.1, math.rad(150), 18, AIR)
+	near(speed, 29.6)
+	near(dir.X, 1)
+	near(dir.Z, 0)
+end)
+
+test("never dragged under walking speed, never sped up to it", function()
+	near((MovementRules.kickAirStep(18.5, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)), 18)
+	near((MovementRules.kickAirStep(10, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)), 10)
+end)
+
 suite("MovementRules.wallKick")
 
 local KICK = {
