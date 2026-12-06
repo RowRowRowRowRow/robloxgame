@@ -103,7 +103,7 @@ local function trim(model: Model, center: Vector3, sizeX: number, sizeZ: number,
 end
 
 -- A goal: a small ring on the floor (team-coloured neon rim, dark core, like a hole to drop the
--- bomb into) with a translucent column of light over it, so it reads from across the pitch. It
+-- bomb into) with a faint white column of light over it, so it reads from across the pitch. It
 -- scores only while the carrier stands on it (World.onGoal). Nothing collides or blocks rays.
 local GOAL_CORE = Color3.fromRGB(8, 8, 16)
 local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
@@ -117,9 +117,10 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
 	local core = part(model, teamName .. "GoalCore", Vector3.new(0.14, 2 * r - 1.4, 2 * r - 1.4), CFrame.new(at + Vector3.new(0, 0.08, 0)) * flat, GOAL_CORE, props)
 	core.Material = Enum.Material.SmoothPlastic
 	local h = Config.Goal.ColumnHeight
-	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, color, props)
-	column.Material = Enum.Material.Neon -- a soft glowing column (ForceField was too faint at range)
-	column.Transparency = 0.82
+	-- A faint white column of light over the ring (the rim and the light carry the team colour).
+	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+	column.Material = Enum.Material.Neon
+	column.Transparency = 0.92
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 14
