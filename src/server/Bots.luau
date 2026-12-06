@@ -418,6 +418,9 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 	local from, to = attacker.swingFrom, attacker.swingOrigin
 	local reach = (if bash then Config.Bash.Range else Config.Combat.SwingRange) + Config.Bots.DefendRangeMargin
 	local halfAngle = if bash then Config.Bash.HalfAngle else Config.Combat.SwingHalfAngle
+	-- A player's hammer aim has a pitch: a swing aimed over a bot's head isn't a threat (widened a little).
+	local vPitch = if bash then nil else attacker.swingPitch
+	local vHalf = Config.Combat.SwingVerticalHalfAngle + math.rad(10)
 	for _, c in match:combatants() do
 		local brain = brains[c]
 		if c.player or not brain or c == attacker or not match:isEnemy(attacker, c) then
@@ -429,8 +432,8 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 			and (if slamAt
 				then CombatRules.inSlamRadius(slamAt, pos :: Vector3, attacker.slamRadius + Config.Bots.DefendRangeMargin, Config.Combat.SlamHeight)
 			elseif from and to
-				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle) ~= nil
-				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle))
+				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle, vPitch, vHalf, Config.Combat.SwingBodyHalfHeight) ~= nil
+				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle, vPitch, vHalf, Config.Combat.SwingBodyHalfHeight))
 		if threatened then
 			if rng:NextNumber() < BotRules.bySkill(Config.Bots.LapseChance, brain.skill) then
 				continue -- didn't see it coming

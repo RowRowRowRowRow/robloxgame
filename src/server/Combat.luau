@@ -310,6 +310,11 @@ function Combat.swing(match: MatchContext, attacker: Combatant, lookDir: Vector3
 	local root = attacker.root :: BasePart
 	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	attacker.swingDir = aim
+	-- A player's aim has a pitch (where their camera points): the hit check uses it; a player's swing
+	-- sent without an aim counts as level. Bots aim flat and skip the check.
+	attacker.swingPitch = if not attacker.player then nil
+		elseif lookDir and lookDir.Magnitude > 1e-3 then math.clamp(CombatRules.pitchOf(lookDir), -CC.SwingMaxPitch, CC.SwingMaxPitch)
+		else 0
 	attacker.swingKind = "hammer"
 	attacker.swingFrom, attacker.swingOrigin = nil, nil
 	attacker.swingResolveAt = now + CC.SwingWindup
@@ -340,6 +345,8 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 	local here = (attacker.root :: BasePart).Position
 	local range = if bash then CB.Range else CC.SwingRange
 	local halfAngle = if bash then CB.HalfAngle else CC.SwingHalfAngle
+	local pitch = if bash then nil else attacker.swingPitch
+	local vHalf, body = CC.SwingVerticalHalfAngle, CC.SwingBodyHalfHeight
 	local targets: { Combatant } = {}
 	local infos: { CombatRules.SimTarget } = {}
 	for _, target in match:combatants() do
@@ -356,9 +363,9 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 				origin = landing + Vector3.new(0, 1, 0)
 			end
 		elseif lunge then
-			local o = CombatRules.lungeConeOrigin(from :: Vector3, to :: Vector3, aim, current, range, halfAngle)
+			local o = CombatRules.lungeConeOrigin(from :: Vector3, to :: Vector3, aim, current, range, halfAngle, pitch, vHalf, body)
 			origin = if o then Vector3.new(o.X, o.Y, o.Z) else nil -- the midpoint comes back as a plain table
-		elseif CombatRules.inSwingCone(here, aim, current, range, halfAngle) then
+		elseif CombatRules.inSwingCone(here, aim, current, range, halfAngle, pitch, vHalf, body) then
 			origin = here
 		end
 		if origin then

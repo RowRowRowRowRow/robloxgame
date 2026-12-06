@@ -99,6 +99,13 @@ Config.Combat = {
 	RecoverySpeedMultiplier = 0.35, -- of Movement.WalkSpeed during whiff recovery
 	SwingRange = 8,
 	SwingHalfAngle = math.rad(50), -- cone half-angle in front of the attacker (no point-blank auto-hit); 50 limits multi-kills
+	-- Vertical aim (2026-12-06): a player's swing hits only targets with some part of the body (root
+	-- +- SwingBodyHalfHeight studs) within SwingVerticalHalfAngle of the aim's pitch (where the
+	-- camera points; CombatRules.inSwingCone). A swing sent without an aim counts as level. Bots and
+	-- the bash aim flat and skip it. The aim pitch is clamped to SwingMaxPitch.
+	SwingVerticalHalfAngle = math.rad(25),
+	SwingBodyHalfHeight = 2.5,
+	SwingMaxPitch = math.rad(75),
 	SpawnProtection = 1.5, -- seconds of invulnerability (with a ForceField) after respawning
 
 	-- A block covers the whole window: it stays open to its normal end and blocks every swing that

@@ -1012,6 +1012,42 @@ test("spam-skidding without the boost can't beat walking", function()
 end)
 
 ----------------------------------------------------------------------------
+suite("CombatRules.inSwingCone vertical aim")
+
+local V25 = math.rad(25)
+local BODY = 2.5
+local FWD = v(0, 0, -1)
+
+test("no pitch given: the old horizontal check (height within range)", function()
+	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 8, math.rad(50)), true)
+end)
+
+test("mid-air, looking down at an enemy below: hit; looking level or up: miss", function()
+	local down = CombatRules.pitchOf(v(0, -5, -5)) -- -45 degrees
+	local up = CombatRules.pitchOf(v(0, 5, -5))
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), down, V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), 0, V25, BODY), false)
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), up, V25, BODY), false)
+end)
+
+test("on the ground, a low or high aim still hits a target level with you; at the sky it doesn't", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(-30), V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(30), V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(60), V25, BODY), false)
+end)
+
+test("aiming at a close target's head counts (the whole body, not just its centre)", function()
+	local atHead = CombatRules.pitchOf(v(0, 1.5, -2)) -- 37 degrees up, 2 studs away
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -2), 8, math.rad(50), atHead, V25, BODY), true)
+end)
+
+test("a lunge's cone checks the pitch too", function()
+	local level = CombatRules.lungeConeOrigin(v(0, 3, 0), v(0, 3, -6), FWD, v(0, 3, -10), 8, math.rad(50), 0, V25, BODY)
+	local skyward = CombatRules.lungeConeOrigin(v(0, 3, 0), v(0, 3, -6), FWD, v(0, 3, -10), 8, math.rad(50), math.rad(65), V25, BODY)
+	assert(level ~= nil, "level aim should hit")
+	eq(skyward, nil)
+end)
+
 suite("CombatRules.slamRadius")
 
 local SLAM_R = { SlamRadius = 12, SlamRadiusPerSpeed = 0.36, SlamRadiusMinSpeed = 18, SlamMaxRadius = 20 }

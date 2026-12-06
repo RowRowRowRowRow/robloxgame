@@ -6,9 +6,22 @@ export type Vec = { X: number, Y: number, Z: number }
 
 local CombatRules = {}
 
--- Is `targetPos` inside the attacker's horizontal swing cone? No point-blank exception: standing
--- close must not guarantee a hit, so a target beside or behind the attacker is missed.
-function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos: Vec, range: number, halfAngle: number): boolean
+-- Is `targetPos` inside the attacker's swing cone? No point-blank exception: standing close must
+-- not guarantee a hit, so a target beside or behind the attacker is missed. Horizontally: within
+-- `range` and `halfAngle` of the look. Vertically: within `range` up or down and, when `pitch` (the
+-- aim's angle above the horizontal, radians) is given, some part of the target's body (its root
+-- +- `bodyHalf` studs) within `vHalfAngle` of it: look down at someone below you to hit them, up at
+-- someone above. Aiming at a close target's head or feet counts.
+function CombatRules.inSwingCone(
+	attackerPos: Vec,
+	attackerLook: Vec,
+	targetPos: Vec,
+	range: number,
+	halfAngle: number,
+	pitch: number?,
+	vHalfAngle: number?,
+	bodyHalf: number?
+): boolean
 	local dx = targetPos.X - attackerPos.X
 	local dz = targetPos.Z - attackerPos.Z
 	local dy = targetPos.Y - attackerPos.Y
@@ -25,19 +38,43 @@ function CombatRules.inSwingCone(attackerPos: Vec, attackerLook: Vec, targetPos:
 		return false
 	end
 	local cosAngle = (dx * lx + dz * lz) / (dist * llen)
-	return cosAngle >= math.cos(halfAngle)
+	if cosAngle < math.cos(halfAngle) then
+		return false
+	end
+	if pitch and vHalfAngle then
+		local half = bodyHalf or 0
+		local low, high = math.atan2(dy - half, dist), math.atan2(dy + half, dist)
+		return pitch >= low - vHalfAngle and pitch <= high + vHalfAngle
+	end
+	return true
+end
+
+-- The pitch (radians above the horizontal) of an aim vector.
+function CombatRules.pitchOf(dir: Vec): number
+	local h = math.sqrt(dir.X * dir.X + dir.Z * dir.Z)
+	return math.atan2(dir.Y, h)
 end
 
 -- A strike that moves the attacker (Bomb Bash's lunge from `from` to `to`): is `targetPos` in the
 -- cone checked from the start, middle or end of the lunge? Checking only the end would miss a
 -- defender standing right in front at the press (behind the end point). Returns the origin it was
 -- found from (the nearest one), or nil.
-function CombatRules.lungeConeOrigin(from: Vec, to: Vec, look: Vec, targetPos: Vec, range: number, halfAngle: number): Vec?
+function CombatRules.lungeConeOrigin(
+	from: Vec,
+	to: Vec,
+	look: Vec,
+	targetPos: Vec,
+	range: number,
+	halfAngle: number,
+	pitch: number?,
+	vHalfAngle: number?,
+	bodyHalf: number?
+): Vec?
 	local mid = { X = (from.X + to.X) / 2, Y = (from.Y + to.Y) / 2, Z = (from.Z + to.Z) / 2 }
 	local best: Vec? = nil
 	local bestDist = math.huge
 	for _, origin in { from, mid, to } do
-		if CombatRules.inSwingCone(origin, look, targetPos, range, halfAngle) then
+		if CombatRules.inSwingCone(origin, look, targetPos, range, halfAngle, pitch, vHalfAngle, bodyHalf) then
 			local dx, dz = targetPos.X - origin.X, targetPos.Z - origin.Z
 			local d = dx * dx + dz * dz
 			if d < bestDist then

@@ -55,7 +55,8 @@ export type Combatant = typeof(setmetatable(
 		acFramePos: Vector3?, -- per-frame anti-cheat: last position seen and when it last changed
 		acFrameT: number,
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
-		swingDir: Vector3, -- aim locked at the swing press
+		swingDir: Vector3, -- aim locked at the swing press (horizontal)
+		swingPitch: number?, -- its pitch (a player's hammer swing only; nil: no vertical check)
 		swingKind: string, -- "hammer" (lethal swing) or "bash" (the carrier's Bomb Bash)
 		swingFrom: Vector3?, -- a bash's lunge, start and end (set at the press): it resolves along it
 		swingOrigin: Vector3?,
@@ -107,6 +108,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		acFrameT = 0,
 		swingResolveAt = 0,
 		swingDir = Vector3.new(0, 0, -1),
+		swingPitch = nil,
 		swingKind = "hammer",
 		swingFrom = nil,
 		swingOrigin = nil,

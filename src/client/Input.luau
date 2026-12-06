@@ -70,6 +70,33 @@ local function aimDirection(): Vector3?
 	return if camera then flat(camera.CFrame.LookVector) else flat(r.CFrame.LookVector)
 end
 
+-- The hammer's full aim, pitch included. Left/right: the camera's look (as before). Up/down: toward
+-- what the centre of the screen points at (the first thing the camera ray hits, else far along it),
+-- from our root, so looking at an enemy above or below aims at them; the shoulder offset never turns
+-- the swing sideways. Touch aims flat where the character faces. The server checks the pitch.
+local aimRay = RaycastParams.new()
+aimRay.FilterType = Enum.RaycastFilterType.Exclude
+local function aimDirection3D(): Vector3?
+	local r = root()
+	local camera = Workspace.CurrentCamera
+	if not r or not camera or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
+		return aimDirection()
+	end
+	aimRay.FilterDescendantsInstances = { player.Character :: Instance }
+	local origin, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local hit = Workspace:Raycast(origin, look * 200, aimRay)
+	local target = if hit then hit.Position else origin + look * 200
+	local yaw = flat(look)
+	if not yaw then
+		return aimDirection()
+	end
+	local d = target - r.Position
+	local across = Vector3.new(d.X, 0, d.Z).Magnitude
+	-- Something hit right beside us (a wall at our shoulder): use the camera's own pitch.
+	local pitch = if across < 1 then math.asin(math.clamp(look.Y, -1, 1)) else math.atan2(d.Y, across)
+	return yaw * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+end
+
 local function faceDirection(dir: Vector3)
 	local r = root()
 	if r then
@@ -125,9 +152,10 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.stop(true) -- a swing ends the skid first: normal wind-up speed, no lunge
-	local dir = aimDirection()
-	if dir then
-		faceDirection(dir) -- immediate visual feedback; the server uses the sent direction
+	local dir = aimDirection3D() -- pitch included: the server's hit check uses it
+	local flatDir = dir and flat(dir)
+	if flatDir then
+		faceDirection(flatDir) -- immediate visual feedback; the server uses the sent direction
 	end
 	SwingAnim.play(player.Character)
 	local deadline = now + Config.Combat.SwingWindup
