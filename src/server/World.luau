@@ -118,8 +118,8 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
 	core.Material = Enum.Material.SmoothPlastic
 	local h = Config.Goal.ColumnHeight
 	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, color, props)
-	column.Material = Enum.Material.ForceField
-	column.Transparency = 0.55
+	column.Material = Enum.Material.Neon -- a soft glowing column (ForceField was too faint at range)
+	column.Transparency = 0.82
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 14
