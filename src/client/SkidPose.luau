@@ -149,7 +149,8 @@ function SkidPose.start()
 			local w = SkidPose.weight(model)
 			-- Whichever is further along: the timer leads on the way down (our HipHeight drops before
 			-- the body does), the real drop leads on the way up (the body rises after the timer ends).
-			local legs = math.max(legWeight(model, entry, dt) or 0, w)
+			-- Fully blended in already: the legs are at their fold, no floor probe needed.
+			local legs = if w >= 1 then 1 else math.max(legWeight(model, entry, dt) or 0, w)
 			if entry.weight <= 0 and legs <= 0.01 then
 				for _, j in entry.joints do
 					unposeJoint(j)

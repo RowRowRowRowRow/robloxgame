@@ -1065,7 +1065,10 @@ local function updateBomb()
 	if not visible or not left then
 		return
 	end
-	label.Text = ("%.1f"):format(left)
+	local text = ("%.1f"):format(left)
+	if label.Text ~= text then
+		label.Text = text -- changes 10 times a second; skip the rest of the frames
+	end
 	local danger = left < 4
 	label.TextColor3 = if danger then Palette.DangerRed else Palette.WarmWhite
 	-- Blink faster as the fuse runs out (local colour change only).
