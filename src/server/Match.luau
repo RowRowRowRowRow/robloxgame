@@ -1061,6 +1061,21 @@ function Match.update(self: Match, dt: number)
 	end
 	local t = now()
 
+	-- A death outside Match.eliminate (Roblox's Reset button): counts as a death and ends the streak,
+	-- once per body.
+	if self.stats then
+		for _, c in self.roster do
+			local model, humanoid = c.model, c.humanoid
+			if model and humanoid and not c.knockedOut and c.resetCountedFor ~= model
+				and (humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead)
+			then
+				c.resetCountedFor = model
+				StatsRules.add(self.stats, c.id, "deaths", 1)
+				StatsRules.knockout(self.stats, nil, c.id)
+			end
+		end
+	end
+
 	-- Time holding the bomb, for the round stats.
 	local holder = self:carrier()
 	if holder and self.stats and self.rules.state == "Live" then

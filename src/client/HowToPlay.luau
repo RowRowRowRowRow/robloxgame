@@ -121,6 +121,8 @@ function HowToPlay.show()
 	pc.CornerRadius = UDim.new(0, 10)
 	pc.Parent = play
 
+	-- The shoulder camera holds the mouse; free it while the card is up so its button can be clicked.
+	State.menuOpen = true
 	local closed = false
 	local inputConn: RBXScriptConnection? = nil
 	local stateConn: RBXScriptConnection? = nil
@@ -129,6 +131,7 @@ function HowToPlay.show()
 			return
 		end
 		closed = true
+		State.menuOpen = false
 		if inputConn then
 			inputConn:Disconnect()
 		end

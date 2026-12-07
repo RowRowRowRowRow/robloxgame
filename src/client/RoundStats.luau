@@ -358,6 +358,7 @@ function RoundStats.start()
 		if not m or State.inPractice() then
 			intro.Visible = false
 			panel.Visible = false
+			shownResultsFor = nil -- rebuilt if we come back during the same results
 			return
 		end
 		-- Intro: once per countdown (phaseEndsAt identifies it).
@@ -381,12 +382,12 @@ function RoundStats.start()
 			-- every Results snapshot: the winner can arrive a snapshot after the panel.
 			local mySide = State.mySide()
 			if celebratedFor ~= key and mySide and m.stats.winner == mySide then
-				celebratedFor = key
 				do
 					local character = player.Character
 					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 					local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 					if humanoid and root and humanoid.Health > 0 then
+						celebratedFor = key -- only once it plays (a K.O.'d winner retries on the next snapshot)
 						local color = Palette.CoreGold
 						for _, s in m.scores or {} do
 							if s.side == mySide and typeof(s.color) == "Color3" then

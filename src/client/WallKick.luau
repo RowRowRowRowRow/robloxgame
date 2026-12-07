@@ -211,6 +211,12 @@ local function stepCarry(dt: number)
 		carry = nil
 		return
 	end
+	-- Out of live play (time ran out, goal pause, left practice): the kick is over.
+	local m = State.match
+	if not State.inPractice() and not (m and m.state == "Live") then
+		endCarry()
+		return
+	end
 	-- Teleported (practice exit, goal reset, fall rescue): the kick is over.
 	local here = root.Position
 	local last = c.lastPos

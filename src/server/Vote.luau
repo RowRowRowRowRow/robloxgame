@@ -70,7 +70,10 @@ local function broadcast()
 	VoteStateRemote:FireAllClients(snapshot())
 end
 
+local lockedEligible: { [Player]: boolean }? = nil
+
 local function stop()
+	lockedEligible = nil
 	if active then
 		active, locked, winner = false, false, nil
 		votes = {}
@@ -174,6 +177,10 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				local counts = VoteRules.tally(votes, MODES)
 				if #eligible > 0 and VoteRules.decided(counts, MODES, #eligible - cast, lastMode) then
 					locked = true
+					lockedEligible = {}
+					for _, player in eligible do
+						lockedEligible[player] = true
+					end
 					winner = VoteRules.winner(counts, MODES, lastMode)
 					endsAt = math.min(endsAt, t + Config.Vote.LockedDelay)
 					changed = true
@@ -186,6 +193,18 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 			if t >= endsAt then
 				local mode = winner or VoteRules.winner(VoteRules.tally(votes, MODES), MODES, lastMode)
 				local cap = (Config.Modes :: any)[mode].maxPlayers
+				-- A locked ballot only takes players who were eligible when it locked (someone joining in
+				-- the last seconds shouldn't be pulled straight into a mode they never saw).
+				if lockedEligible then
+					local kept = {}
+					for _, player in eligible do
+						if lockedEligible[player] then
+							table.insert(kept, player)
+						end
+					end
+					eligible = kept
+				end
+				lockedEligible = nil
 				local practisingSet: { [Player]: boolean } = {}
 				for _, player in eligible do
 					practisingSet[player] = isPractising(player)

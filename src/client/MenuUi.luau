@@ -255,12 +255,17 @@ function MenuUi.start()
 	end)
 	buttons.help.Activated:Connect(function()
 		closePanel()
-		setOpen(false)
-		HowToPlay.show()
+		HowToPlay.show() -- keeps the mouse free until the card closes
 	end)
 	buttons.practice.Activated:Connect(function()
+		-- The menu closes when the server confirms (Practice_State); a refused join (re-entry
+		-- cooldown) leaves it open to try again.
 		PracticeRemote:FireServer(not State.inPractice())
-		setOpen(false)
+	end)
+	State.changed.Event:Connect(function(kind: string)
+		if kind == "practice" and State.menuOpen and openKey == nil then
+			setOpen(false)
+		end
 	end)
 
 	-- M toggles menu mode (the mouse is freed to click the rail and panels); M again closes it.

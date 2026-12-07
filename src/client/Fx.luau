@@ -959,11 +959,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local myRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if myRoot and (myRoot.Position - pos).Magnitude < 200 then
 			goalSweep(c)
+			-- Everyone in the venue feels a goal.
+			local J = Config.Juice
+			CameraController.shake(J.GoalShake[1], J.GoalShake[2])
+			screenFlash(c:Lerp(Palette.WarmWhite, 0.3), J.GoalFlash, 0.6)
 		end
-		-- Everyone feels a goal.
-		local J = Config.Juice
-		CameraController.shake(J.GoalShake[1], J.GoalShake[2])
-		screenFlash(c:Lerp(Palette.WarmWhite, 0.3), J.GoalFlash, 0.6)
 	end,
 	-- A goal scored with the fuse nearly out (server: Config.Match.PhotoFinishFuse).
 	-- A K.O. streak (server: Match.eliminate, StatsRules.streakCall): the announcer line for everyone.

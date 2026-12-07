@@ -1,6 +1,7 @@
 --!strict
 -- One interface over human players and bots so match/combat code never branches on "who".
 
+local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -61,6 +62,7 @@ export type Combatant = typeof(setmetatable(
 		swingFrom: Vector3?, -- a bash's lunge, start and end (set at the press): it resolves along it
 		swingOrigin: Vector3?,
 		slamRadius: number, -- this slam's radius (set at the press, from speed)
+		resetCountedFor: Model?, -- a body whose death outside Match.eliminate (Roblox Reset) was counted
 		recoveryUntil: number, -- whiff recovery: slowed, no actions
 		dashInvulnUntil: number,
 		dashUntil: number, -- the dash is over (the later of its invulnerability and its movement)
@@ -113,6 +115,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		swingFrom = nil,
 		swingOrigin = nil,
 		slamRadius = 0,
+		resetCountedFor = nil,
 		recoveryUntil = 0,
 		dashInvulnUntil = 0,
 		dashUntil = 0,
@@ -199,6 +202,11 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
 	table.clear(self.acImpulses)
+	-- For the clients' team-coloured name tags (client/Nameplates).
+	model:SetAttribute("BR_Side", self.side)
+	model:SetAttribute("BR_Color", self.color)
+	model:SetAttribute("BR_Name", self.name)
+	CollectionService:AddTag(model, "BR_Combatant")
 	if self.humanoid then
 		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece
 		self.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff -- no overhead bars
