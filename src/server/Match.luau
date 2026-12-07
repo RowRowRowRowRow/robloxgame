@@ -1063,7 +1063,7 @@ function Match.update(self: Match, dt: number)
 
 	-- A death outside Match.eliminate (Roblox's Reset button): counts as a death and ends the streak,
 	-- once per body.
-	if self.stats then
+	if self.stats and self.rules.state ~= "Results" then -- the finished round's stats stay as shown
 		for _, c in self.roster do
 			local model, humanoid = c.model, c.humanoid
 			if model and humanoid and not c.knockedOut and c.resetCountedFor ~= model
