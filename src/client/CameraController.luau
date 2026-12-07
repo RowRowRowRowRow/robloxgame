@@ -103,6 +103,7 @@ local function update()
 		-- Free the mouse so you can click a vote button. In practice the camera stays locked so you can
 		-- keep training; hold Alt to free the mouse and vote.
 		and not (State.voteOpen and (not State.inPractice() or UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)))
+		and not State.menuOpen -- a menu panel is open: free the mouse to click it
 		and UserInputService:GetFocusedTextBox() == nil
 	if not active then
 		release(humanoid)
@@ -131,6 +132,9 @@ end
 
 -- Nudge the camera by `offset` (character space), easing back over `duration` seconds.
 function CameraController.kick(offset: Vector3, duration: number)
+	if not State.settings.shake then
+		return -- the player turned camera shake off (menu settings)
+	end
 	kickOffset, kickStart, kickDuration = offset, os.clock(), duration
 end
 
@@ -161,6 +165,9 @@ end
 -- Random camera wobble of up to `degrees`, decaying over `duration` seconds, starting once any
 -- freeze ends (a frozen frame, then the shake). A stronger shake replaces a weaker one still running.
 function CameraController.shake(degrees: number, duration: number)
+	if not State.settings.shake then
+		return
+	end
 	local now = os.clock()
 	local left = if shakeDuration > 0 then math.max(0, 1 - (now - shakeStart) / shakeDuration) else 0
 	if degrees >= shakeDegrees * left * left then

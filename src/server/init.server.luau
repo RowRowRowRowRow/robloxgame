@@ -153,6 +153,18 @@ practiceRoom.entry.Touched:Connect(function(hit)
 	end
 end)
 
+-- The menu's PRACTICE button does what the portals do.
+Net.event("Lobby_Practice").OnServerEvent:Connect(function(player, join)
+	if typeof(join) ~= "boolean" or not allowed(player, "Lobby_Practice") then
+		return
+	end
+	if join and not practice:has(player) and match:combatantFor(player) == nil then
+		practice:join(player)
+	elseif not join and practice:has(player) then
+		practice:leave(player, true)
+	end
+end)
+
 practiceRoom.exit.Touched:Connect(function(hit)
 	local player = playerFromHit(hit)
 	if player and practice:has(player) then

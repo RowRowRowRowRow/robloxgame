@@ -35,7 +35,11 @@ local LINES_TOUCH = {
 	{ "AIR + SWING", "Slam: the faster you are, the bigger it hits" },
 }
 
-function HowToPlay.start()
+-- Show the card (the menu's HOW TO PLAY button reopens it). One at a time.
+function HowToPlay.show()
+	if player:FindFirstChild("PlayerGui") and (player :: any).PlayerGui:FindFirstChild("BombRushHowToPlay") then
+		return
+	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BombRushHowToPlay"
 	gui.ResetOnSpawn = false
@@ -161,6 +165,11 @@ function HowToPlay.start()
 			close()
 		end
 	end)
+end
+
+-- Once on join.
+function HowToPlay.start()
+	HowToPlay.show()
 end
 
 return HowToPlay

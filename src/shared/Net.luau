@@ -14,6 +14,7 @@ Net.ClientToServer = {
 	"Move_Skid", -- (active: boolean, phase: string?) start/release, or continue with "jump" or "land"
 	"Move_WallKick", -- (normal: Vector3) kicked off the wall facing `normal` (predicted; the server checks)
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
+	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
 }
 
 -- Server -> Client

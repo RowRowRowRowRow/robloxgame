@@ -16,7 +16,10 @@ local State = {
 	practice = nil :: { active: boolean, carrying: boolean? }?, -- last Practice_State
 	cooldownReadyAt = {} :: { [string]: number },
 	goalSweepUntil = 0, -- os.clock() until which Fx's GOAL! sweep is up (Hud hides its centre text)
-	matchScreenUp = false, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
+	matchScreenUp = false,
+	menuOpen = false, -- a lobby menu panel is open (the shoulder camera frees the mouse)
+	-- Player settings (MenuUi), for this session.
+	settings = { volume = 1, shake = true, hints = true }, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
 }

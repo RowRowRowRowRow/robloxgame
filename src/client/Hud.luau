@@ -391,11 +391,10 @@ function Hud.start()
 
 		-- Centre message fades after 2.5s (results message stays). Hidden while the VS intro or the
 		-- ROUND STATS panel is up (they carry the same news).
-		if State.matchScreenUp or os.clock() < State.goalSweepUntil then
-			centre.Text = ""
-		elseif active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
+		local covered = State.matchScreenUp or os.clock() < State.goalSweepUntil
+		if not covered and active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
 			centre.Text = lastMessage
-		elseif active and m and m.state == "Countdown" then
+		elseif not covered and active and m and m.state == "Countdown" then
 			centre.Text = "GET READY"
 		else
 			centre.Text = ""
@@ -444,7 +443,7 @@ function Hud.start()
 		end
 
 		-- Cooldowns
-		cdFrame.Visible = State.inMatch() or practicing
+		cdFrame.Visible = (State.inMatch() or practicing) and State.settings.hints
 		local carrying = State.amCarrier()
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do

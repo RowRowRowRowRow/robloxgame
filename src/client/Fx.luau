@@ -149,7 +149,7 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
 	lastPitch[name], lastVolume[name] = pitch, volume
 	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
-	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0))
+	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0)) * State.settings.volume
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()

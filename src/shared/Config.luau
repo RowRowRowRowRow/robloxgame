@@ -326,6 +326,7 @@ Config.RateLimit = {
 	Move_Skid = 16, -- start, release, jump and land share this limit
 	Move_WallKick = 6,
 	Lobby_Vote = 4,
+	Lobby_Practice = 2,
 	Default = 10,
 }
 
