@@ -336,6 +336,87 @@ local function ensureFlash(): Frame?
 end
 
 -- Tint the whole screen `color`, fading out from `transparency` over `duration` seconds.
+-- Confetti in `color` and gold, thrown up from `pos` (goals, the winners at the end).
+function Fx.confetti(pos: Vector3, color: Color3, count: number)
+	for i = 1, count do
+		local piece = Instance.new("Part")
+		piece.Anchored = false
+		piece.CanCollide = false
+		piece.CanQuery = false
+		piece.CanTouch = false
+		piece.Massless = true
+		piece.Size = Vector3.new(0.5, 0.08, 0.35)
+		piece.Material = Enum.Material.Neon
+		piece.Color = if i % 3 == 0 then Palette.CoreGold else color
+		piece.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		piece.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 50, 35 + math.random() * 30, (math.random() - 0.5) * 50)
+		piece.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
+		piece.Parent = folder
+		Debris:AddItem(piece, 2.5)
+	end
+end
+
+-- Broadcast GOAL! sweep: slanted bars in the scorer's colour race across the screen behind a big
+-- GOAL! that pops in and fades. One ScreenGui, rebuilt per goal.
+local sweepGui: ScreenGui? = nil
+local function goalSweep(color: Color3)
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then
+		return
+	end
+	if sweepGui then
+		sweepGui:Destroy()
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BR_GoalSweep"
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 4
+	gui.ResetOnSpawn = false
+	gui.Parent = pg
+	sweepGui = gui
+	State.goalSweepUntil = os.clock() + 1.4
+	for i = 1, 3 do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Size = UDim2.new(0.18, 0, 2.2, 0)
+		bar.Rotation = 22
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = if i == 2 then Palette.CoreGold else color
+		bar.BackgroundTransparency = 0.25 + i * 0.1
+		bar.Position = UDim2.fromScale(-0.3 - i * 0.12, 0.5)
+		bar.Parent = gui
+		TweenService:Create(bar, TweenInfo.new(0.55 + i * 0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(1.4 + i * 0.1, 0.5),
+			BackgroundTransparency = 1,
+		}):Play()
+	end
+	local word = Instance.new("TextLabel")
+	word.AnchorPoint = Vector2.new(0.5, 0.5)
+	word.Position = UDim2.fromScale(0.5, 0.38)
+	word.Size = UDim2.fromScale(0.5, 0.2)
+	word.BackgroundTransparency = 1
+	word.Font = Enum.Font.FredokaOne
+	word.Text = "GOAL!"
+	word.TextScaled = true
+	word.TextColor3 = Palette.CoreGold
+	word.Parent = gui
+	local wordStroke = Instance.new("UIStroke")
+	wordStroke.Color = color:Lerp(Palette.Gunmetal, 0.4)
+	wordStroke.Thickness = 4
+	wordStroke.Parent = word
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.4
+	scale.Parent = word
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(1.1, function()
+		if gui.Parent then
+			TweenService:Create(word, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			TweenService:Create(wordStroke, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(gui, 1.8)
+end
+
 local function screenFlash(color: Color3, transparency: number, duration: number)
 	local f = ensureFlash()
 	if f then
@@ -870,24 +951,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, c, 4, 30, 0.8)
 		burst(pos, Palette.CoreGold, 2, 16, 0.5)
 		ring(pos, c, 36, 0.6)
-		floatingText(pos, "GOAL!", Palette.CoreGold)
 		playSound("Goal", pos)
-		-- Confetti in the scorer's colour and gold.
-		for i = 1, 24 do
-			local piece = Instance.new("Part")
-			piece.Anchored = false
-			piece.CanCollide = false
-			piece.CanQuery = false
-			piece.CanTouch = false
-			piece.Massless = true
-			piece.Size = Vector3.new(0.5, 0.08, 0.35)
-			piece.Material = Enum.Material.Neon
-			piece.Color = if i % 3 == 0 then Palette.CoreGold else c
-			piece.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
-			piece.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 50, 35 + math.random() * 30, (math.random() - 0.5) * 50)
-			piece.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
-			piece.Parent = folder
-			Debris:AddItem(piece, 2.5)
+		Fx.confetti(pos, c, 24)
+		-- The screen-wide sweep only for goals in the space we're in (a practice goal mustn't cover a
+		-- live match, and the venues are 250+ studs apart).
+		local character = Players.LocalPlayer.Character
+		local myRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if myRoot and (myRoot.Position - pos).Magnitude < 200 then
+			goalSweep(c)
 		end
 		-- Everyone feels a goal.
 		local J = Config.Juice

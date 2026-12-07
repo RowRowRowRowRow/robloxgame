@@ -74,6 +74,7 @@ export type Match = typeof(setmetatable(
 		connections: { RBXScriptConnection },
 		stats: StatsRules.Stats?, -- this match's (or the last one's) round stats
 		finisherId: string?, -- who scored the match-winning goal
+		winnerSide: string?, -- the last match's winner (nil: draw or not over)
 		lastScorer: Combatant?,
 	},
 	Match
@@ -228,6 +229,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		sideInfo = {},
 		stats = nil :: StatsRules.Stats?,
 		finisherId = nil :: string?,
+		winnerSide = nil :: string?,
 		lastScorer = nil :: Combatant?,
 		generation = 0,
 		onFinished = nil :: (() -> ())?,
@@ -529,6 +531,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	self:_respawnAll(t)
 	Telemetry.begin(mode, t, self.roster)
 	self.stats = StatsRules.new()
+	self.winnerSide = nil
 	self.finisherId = nil
 	self.lastScorer = nil
 	liveStats = self.stats
@@ -716,10 +719,22 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 			self.finisherId = if winner and (ev :: any).reason == "Goals" and scorer and scorer.side == winner
 				then scorer.id
 				else nil
+			self.winnerSide = winner
 			if winner then
 				for _, c in self.roster do
 					if c.side == winner then
 						bumpLeaderstat(c.player, "Wins")
+						-- Winning bots celebrate with a few hops (players' own clients do theirs).
+						local humanoid = c.humanoid
+						if not c.player and humanoid then
+							for k = 0, 2 do
+								task.delay(0.4 + k * 0.75, function()
+									if humanoid.Parent and humanoid.Health > 0 then
+										humanoid.Jump = true
+									end
+								end)
+							end
+						end
 					end
 				end
 			end
@@ -1224,6 +1239,7 @@ function Match._statsPayload(self: Match): { [string]: any }?
 	return {
 		rows = rows,
 		awards = if self.rules.state == "Results" then StatsRules.awards(stats, self.finisherId) else nil,
+		winner = if self.rules.state == "Results" then self.winnerSide else nil,
 	}
 end
 

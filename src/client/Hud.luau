@@ -391,7 +391,7 @@ function Hud.start()
 
 		-- Centre message fades after 2.5s (results message stays). Hidden while the VS intro or the
 		-- ROUND STATS panel is up (they carry the same news).
-		if State.matchScreenUp then
+		if State.matchScreenUp or os.clock() < State.goalSweepUntil then
 			centre.Text = ""
 		elseif active and lastMessage and (os.clock() - messageShownAt < 2.5 or (m and m.state == "Results")) then
 			centre.Text = lastMessage

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-03._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-06._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -14,6 +14,8 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 2026-12-03 autonomous polish session (Claude leading, Codex auditing and implementing; log in `.agent-logs/`): health bars hidden, three Codex audits' worth of fixes (bot routing on the plus arena, swings blocked by walls, skid/dash/landing input fixes, respawn countdown from the server, facing held through the swing, anti-cheat that allows knockback and dash impulses, winning goal pause, FFA leaver standings, vote locking and deadline, effect-tracking leaks), plus new polish: bots skid, practice sparring switch, slide-jump CHAIN counter, PHOTO FINISH banner, practice K.O.s kept out of the match kill feed.
 
+2026-12-04 to 12-06 (Claude leading, Codex reviewing): wall kick with carried momentum, speed-scaled slam radius, vertical swing aim, goals as small floor rings, a wider 160 x 130 arena, gravity 0.7x, the dusk-circuit look (skyline, floodlights, neon edges), match screens (VS intro, ROUND STATS with awards, K.O. streak calls, GOAL! sweep, winner celebration), session leaderstats, a first-join how-to-play card, and fixes from two Codex audits (AFK solo vote-back, wall-kick carry on teleport, airborne goals, cooldown resets, motion samples). See `docs/systems/ui.md` and `docs/systems/movement.md`.
+
 ## Known issues and untested areas
 
 - Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Bomb Bash (0.6 s stun, ~14 studs knockback, not yet tested by hand) makes carriers too hard to stop, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
@@ -26,6 +28,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Skid prototype (`docs/systems/movement.md`) was tested in Studio by script and simulated keys only; nobody has played it by hand. Check feel, the slide pose (and how it looks on other players), and touch steering. Bots skid (Studio bot match: skid cues fire, no leftover skid state).
 - Visual pass (`docs/art-direction.md`: Orange vs Blue, scrap-tech arena, palette UI) was checked by script only (geometry, collision, colours, orientations); nobody has looked at it yet. Judge the floor tint (team colour 70% towards gunmetal), lighting and bloom by eye.
 - Checked by script only, not by eye or hand: the sparring switch, the PHOTO FINISH banner, the winning-goal pause (unit-tested), the CHAIN counter, and the impulse-aware anti-cheat under real latency.
+- Not checked by hand: the new match screens on phones, how the dusk lighting reads to people, the wall kick and vertical aim with a real mouse.
 - Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
 
 ## Observations for the next decision

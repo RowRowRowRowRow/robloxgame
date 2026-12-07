@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local State = require(script.Parent.State)
+local Fx = require(script.Parent.Fx)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -247,6 +248,7 @@ function RoundStats.start()
 	end
 
 	local shownResultsFor: string? = nil
+	local celebratedFor: string? = nil
 
 	-- Rebuilt for each results phase inside its own frame (the UIScale on `panel` must survive).
 	local panelBody: Frame? = nil
@@ -374,6 +376,33 @@ function RoundStats.start()
 			if key ~= shownResultsFor then
 				shownResultsFor = key
 				showResults(m)
+			end
+			-- We won: a little celebration (hops and confetti on us), once per results phase. Checked on
+			-- every Results snapshot: the winner can arrive a snapshot after the panel.
+			local mySide = State.mySide()
+			if celebratedFor ~= key and mySide and m.stats.winner == mySide then
+				celebratedFor = key
+				do
+					local character = player.Character
+					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+					local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if humanoid and root and humanoid.Health > 0 then
+						local color = Palette.CoreGold
+						for _, s in m.scores or {} do
+							if s.side == mySide and typeof(s.color) == "Color3" then
+								color = s.color
+							end
+						end
+						Fx.confetti(root.Position, color, 30)
+						for k = 0, 2 do
+							task.delay(0.3 + k * 0.75, function()
+								if humanoid.Parent and humanoid.Health > 0 and player.Character == character then
+									humanoid.Jump = true
+								end
+							end)
+						end
+					end
+				end
 			end
 		else
 			shownResultsFor = nil
