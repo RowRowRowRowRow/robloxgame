@@ -941,6 +941,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	pickup = function(pos, color)
 		burst(pos, if typeof(color) == "Color3" then color else Palette.WarmWhite, 2, 6, 0.3)
+		playSound("Pickup", pos)
 	end,
 	drop = function(pos)
 		burst(pos, Palette.CoreGold, 2, 8, 0.3)
@@ -1058,6 +1059,25 @@ local function fuseLeft(): number?
 	return b.fuseRemaining
 end
 
+-- The carried bomb's fuse ticks: once a second, twice under 4 s, four times under 2 s, each faster
+-- band a little higher. `lastTick` is the band and slot last ticked, so each plays once.
+local lastTick = ""
+local function fuseTick(left: number, at: Vector3)
+	local band, per, pitch = "a", 1, 1
+	if left < 2 then
+		band, per, pitch = "c", 4, 1.3
+	elseif left < 4 then
+		band, per, pitch = "b", 2, 1.15
+	end
+	local key = band .. math.floor(left * per)
+	if key ~= lastTick then
+		if lastTick ~= "" then
+			playSound("FuseTick", at, pitch)
+		end
+		lastTick = key
+	end
+end
+
 local function updateBomb()
 	local bomb = getBombPart()
 	if not bomb then
@@ -1075,6 +1095,11 @@ local function updateBomb()
 	local text = ("%.1f"):format(left)
 	if label.Text ~= text then
 		label.Text = text -- changes 10 times a second; skip the rest of the frames
+	end
+	if b and b.state == "Carried" then
+		fuseTick(left, bomb.Position)
+	else
+		lastTick = "" -- the next carry starts fresh (no tick on pickup)
 	end
 	local danger = left < 4
 	label.TextColor3 = if danger then Palette.DangerRed else Palette.WarmWhite

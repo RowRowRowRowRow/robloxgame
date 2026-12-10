@@ -498,10 +498,10 @@ Config.Juice = {
 -- hearDistance (optional): studs until silent, default 120; everywhere (optional): play at the same
 -- volume for everyone instead of from a spot.
 Config.Sounds = {
-	Goal = { id = "rbxassetid://9120974507", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 3, everywhere = true }, -- crowd cheer surge
+	Goal = { id = "rbxassetid://81994247634436", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 2.4, everywhere = true }, -- stadium goal horn running into a crowd roar (custom, assets/sfx)
 	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
 	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
-	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
+	Explosion = { id = "rbxassetid://132541937054293", volume = 0.9, speed = 1, pitchJitter = 0.05, maxDuration = 2.2, hearDistance = 400 }, -- energy-core bomb blast: bass boom, electric crackle, debris (custom, assets/sfx)
 	KOImpact = { id = "rbxassetid://76237609175114", volume = 0.8, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 1.3, hearDistance = 160 }, -- K.O.: armored body slamming a steel floor (custom, assets/sfx), layered under the hammer hit
 	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
 	ParryRaise = { id = "rbxassetid://100500472651774", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing, bright ding: when you raise your parry (custom, assets/sfx; swapped 2026-12-10 at the user's request)
@@ -512,7 +512,9 @@ Config.Sounds = {
 	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)
 	SkidLoop = { id = "rbxassetid://81292376903831", volume = 0.35, speed = 1, pitchJitter = 0, maxDuration = 3 }, -- slide: sneakers scraping diamond plate, a seamless loop for as long as the slide lasts (custom, assets/sfx)
 	SlamImpact = { id = "rbxassetid://85569025794228", volume = 0.9, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.6, hearDistance = 180 }, -- slam: giant hammer into a metal floor, bass shockwave and rumble (custom, assets/sfx)
-	Bash = { id = "rbxassetid://9113524166", volume = 0.9, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.8 }, -- Bomb Bash hit: hard body impact thump (not the hammer clang)
+	Bash = { id = "rbxassetid://128542777696901", volume = 0.85, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.2 }, -- Bomb Bash hit: shoulder ramming an armored player (custom, assets/sfx)
+	Pickup = { id = "rbxassetid://106028392008233", volume = 0.8, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.4 }, -- grabbing the energy core: bright zap and hum (custom, assets/sfx)
+	FuseTick = { id = "rbxassetid://97427153774113", volume = 0.5, speed = 1, pitchJitter = 0, maxDuration = 0.12 }, -- the carried bomb's fuse: one tick a second, faster and higher under 4 s (custom, assets/sfx)
 }
 
 -- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
