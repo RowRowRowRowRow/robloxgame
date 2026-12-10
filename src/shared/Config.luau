@@ -490,8 +490,8 @@ Config.Juice = {
 	PhotoFinishSaturation = -0.6,
 }
 
--- Sound effects: Roblox's licensed Pro Sound Effects library or Roblox's built-in rbxasset sounds,
--- both usable in any experience.
+-- Sound effects: all our own now (sources in assets/sfx, trimmed and uploaded as audio assets). New
+-- ones may also use Roblox's licensed Pro Sound Effects library or built-in rbxasset sounds.
 -- id: asset; volume; speed: playback rate (also shifts pitch); pitchJitter: +/- random rate so
 -- repeats don't sound identical; volumeJitter (optional): +/- random fraction of the volume;
 -- maxDuration: fade out and stop after this many seconds;
@@ -499,8 +499,11 @@ Config.Juice = {
 -- volume for everyone instead of from a spot.
 Config.Sounds = {
 	Goal = { id = "rbxassetid://81994247634436", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 2.4, everywhere = true }, -- stadium goal horn running into a crowd roar (custom, assets/sfx)
-	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
-	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
+	MatchEnd = { id = "rbxassetid://103587070773127", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 1.5, everywhere = true }, -- referee's long final whistle (custom, assets/sfx)
+	MatchStart = { id = "rbxassetid://72216949666444", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 0.4, everywhere = true }, -- short sharp kick-off whistle at "GO!" (custom, assets/sfx)
+	CountdownBeep = { id = "rbxassetid://90117708219259", volume = 0.3, speed = 1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- clean electronic arena beep on each countdown second (3, 2, 1) before the whistle (custom, assets/sfx)
+	Streak = { id = "rbxassetid://82314446179979", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 0.65, everywhere = true }, -- punchy arcade sting under a K.O. streak callout (custom, assets/sfx)
+	UIClick = { id = "rbxassetid://100848323099024", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0.05, maxDuration = 0.2, everywhere = true }, -- soft chunky menu click on every UI button (custom, assets/sfx)
 	Explosion = { id = "rbxassetid://132541937054293", volume = 0.9, speed = 1, pitchJitter = 0.05, maxDuration = 2.2, hearDistance = 400 }, -- energy-core bomb blast: bass boom, electric crackle, debris (custom, assets/sfx)
 	KOImpact = { id = "rbxassetid://76237609175114", volume = 0.8, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 1.3, hearDistance = 160 }, -- K.O.: armored body slamming a steel floor (custom, assets/sfx), layered under the hammer hit
 	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
@@ -512,8 +515,8 @@ Config.Sounds = {
 	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)
 	SkidLoop = { id = "rbxassetid://81292376903831", volume = 0.35, speed = 1, pitchJitter = 0, maxDuration = 3 }, -- slide: sneakers scraping diamond plate, a seamless loop for as long as the slide lasts (custom, assets/sfx)
 	SlamImpact = { id = "rbxassetid://85569025794228", volume = 0.9, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.6, hearDistance = 180 }, -- slam: giant hammer into a metal floor, bass shockwave and rumble (custom, assets/sfx)
-	Bash = { id = "rbxassetid://128542777696901", volume = 0.85, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.2 }, -- Bomb Bash hit: shoulder ramming an armored player (custom, assets/sfx)
-	Pickup = { id = "rbxassetid://106028392008233", volume = 0.8, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.4 }, -- grabbing the energy core: bright zap and hum (custom, assets/sfx)
+	Bash = { id = "rbxassetid://128542777696901", volume = 0.85, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.22 }, -- Bomb Bash hit: shoulder ramming an armored player (custom, assets/sfx)
+	Pickup = { id = "rbxassetid://106028392008233", volume = 1.4, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.4 }, -- grabbing the energy core: bright zap and hum (custom, assets/sfx)
 	FuseTick = { id = "rbxassetid://97427153774113", volume = 0.5, speed = 1, pitchJitter = 0, maxDuration = 0.12 }, -- the carried bomb's fuse: one tick a second, faster and higher under 4 s (custom, assets/sfx)
 }
 

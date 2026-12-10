@@ -153,14 +153,16 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	s.Parent = anchor
 	anchor.Parent = folder
 	s:Play()
-	-- Short effects cut off crisply; long ones (crowds) fade out gently.
-	local fade = math.min(def.maxDuration / 3, if def.maxDuration >= 2 then 0.8 else 0.15)
-	task.delay(def.maxDuration - fade, function()
+	-- Short effects cut off crisply; long ones (crowds) fade out gently. maxDuration is at the
+	-- sound's own speed, so a slowed play (lower pitch) gets proportionally longer.
+	local duration = def.maxDuration * def.speed / math.max(s.PlaybackSpeed, 0.05)
+	local fade = math.min(duration / 3, if duration >= 2 then 0.8 else 0.15)
+	task.delay(duration - fade, function()
 		if s.Parent then
 			TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
 		end
 	end)
-	Debris:AddItem(anchor, def.maxDuration + 0.05)
+	Debris:AddItem(anchor, duration + 0.05)
 	return s
 end
 
@@ -959,12 +961,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, c, 4, 30, 0.8)
 		burst(pos, Palette.CoreGold, 2, 16, 0.5)
 		ring(pos, c, 36, 0.6)
-		playSound("Goal", pos)
 		Fx.confetti(pos, c, 24)
-		-- The screen-wide sweep only for goals in the space we're in (a practice goal mustn't cover a
-		-- live match, and the venues are 250+ studs apart).
+		-- The horn and screen-wide sweep only for goals in the space we're in (a practice goal mustn't
+		-- sound like a live-match score; the venues are 250+ studs apart). No body (respawning): horn.
 		local character = Players.LocalPlayer.Character
 		local myRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not myRoot or (myRoot.Position - pos).Magnitude < 200 then
+			playSound("Goal", pos)
+		end
 		if myRoot and (myRoot.Position - pos).Magnitude < 200 then
 			goalSweep(c)
 			-- Everyone in the venue feels a goal.
@@ -986,7 +990,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local count = if typeof(info.count) == "number" then info.count else 2
 		CombatCues.callout("streak", ("%s  %s"):format(name, call), color, 0.24, 30 + math.min(count, 5) * 3, 2)
 		ring(pos, color, 14 + count * 4, 0.45)
-		playSound("Bash", pos, 0.8 + 0.08 * count, 0.6)
+		playSound("Streak", pos, 1 + 0.04 * (math.min(count, 5) - 2)) -- a touch higher for longer streaks
 	end,
 	photoFinish = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
@@ -1130,18 +1134,60 @@ function Fx.start()
 	-- Kick-off whistle at "GO!" (the countdown ending, not play resuming after a goal), and the
 	-- final whistle the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
+	local beeping: Sound? = nil -- the countdown beep playing now, if any
 	State.changed.Event:Connect(function(kind: string)
 		if kind ~= "match" or not State.match then
 			return
 		end
 		local state = State.match.state
-		if state == "Live" and lastState == "Countdown" then
+		local mine = State.inMatch() and not State.inPractice()
+		if mine and state == "Live" and lastState == "Countdown" then
+			if beeping then
+				beeping:Stop() -- a late "1" beep never runs over the whistle
+			end
 			playSound("MatchStart", Vector3.zero)
-		elseif state == "Results" and lastState ~= "Results" then
+		elseif mine and state == "Results" and lastState ~= nil and lastState ~= "Results" then
 			playSound("MatchEnd", Vector3.zero)
 		end
 		lastState = state
 	end)
+
+	-- Countdown beeps: one on each second shown (3, 2, 1), the last a touch higher; the kick-off
+	-- whistle above is the "GO!". Only for the match you're in (the HUD hides it in practice).
+	local lastBeep: any = nil
+	RunService.RenderStepped:Connect(function()
+		local m = State.match
+		if not m or m.state ~= "Countdown" or not m.phaseEndsAt or not State.inMatch() or State.inPractice() then
+			lastBeep = nil
+			return
+		end
+		local left = m.phaseEndsAt - Workspace:GetServerTimeNow()
+		local n = math.ceil(left)
+		local key = tostring(m.phaseEndsAt) .. ":" .. n
+		if n >= 1 and n <= 3 and key ~= lastBeep then
+			lastBeep = key
+			-- Seen late in its second (joined mid-countdown, a hitch)? Skip it rather than beep off-beat.
+			if left - (n - 1) > 0.6 then
+				beeping = playSound("CountdownBeep", Vector3.zero, if n == 1 then 1.12 else 1)
+			end
+		end
+	end)
+
+	-- A soft click on every UI button the player presses (menu, settings, vote, how-to-play).
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local hooked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local function hookButton(b: Instance)
+		if b:IsA("GuiButton") and not hooked[b] then
+			hooked[b] = true -- once, even if it's reparented out of PlayerGui and back
+			b.Activated:Connect(function()
+				playSound("UIClick", Vector3.zero)
+			end)
+		end
+	end
+	for _, d in playerGui:GetDescendants() do
+		hookButton(d)
+	end
+	playerGui.DescendantAdded:Connect(hookButton)
 end
 
 return Fx
