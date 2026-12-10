@@ -625,7 +625,7 @@ local function stopSkidSparks(model: Model)
 	end
 end
 
-local function startSkidSparks(model: Model, pos: Vector3)
+local function startSkidSparks(model: Model, _pos: Vector3)
 	stopSkidSparks(model)
 	local r = model:FindFirstChild("HumanoidRootPart")
 	if not r or not r:IsA("BasePart") then
@@ -657,8 +657,15 @@ local function startSkidSparks(model: Model, pos: Vector3)
 	end)
 	-- Cap in case the stop cue is lost.
 	Debris:AddItem(a, Config.Skid.MaxDuration + Config.Skid.ServerGrace + 0.5)
-	-- Reuses the Dash whoosh, lower and quiet, as the scrape (no dedicated sound in Config).
-	playSound("Dash", pos, 0.55, 0.5)
+	-- The scrape loops on the sparks' attachment for as long as the slide lasts; it stops with them.
+	local loop = soundTemplates.SkidLoop
+	if loop then
+		local scrape = loop:Clone()
+		scrape.Looped = true
+		scrape.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
+		scrape.Parent = a
+		scrape:Play()
+	end
 end
 
 local handlers: { [string]: (Vector3, any) -> () } = {
@@ -848,8 +855,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		ring(floorPos, Palette.WarmWhite, radius * 2.2, 0.35)
 		ring(floorPos, Palette.DangerRed, radius * 2.8, 0.5)
 		burst(floorPos, Color3.fromRGB(190, 175, 150), 3, radius * 1.6, 0.45)
-		playSound("HammerHit", pos, 0.55, 1.6)
-		playSound("KOImpact", pos, 0.7, 0.8)
+		playSound("SlamImpact", pos)
 		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and (root.Position - pos).Magnitude <= radius * 2.5 then
 			CameraController.shake(1.4, 0.35)

@@ -507,9 +507,11 @@ Config.Sounds = {
 	ParryRaise = { id = "rbxassetid://100500472651774", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing, bright ding: when you raise your parry (custom, assets/sfx; swapped 2026-12-10 at the user's request)
 	Parry = { id = "rbxassetid://73922187618713", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.5 }, -- quick metallic guard snap "shing": a successful block (custom, assets/sfx)
 	SwingWindup = { id = "rbxassetid://119709958329117", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.6 }, -- hammer heaved back for a swing: the wind-up telegraph (custom, assets/sfx)
-	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
-	BashWhoosh = { id = "rbxassetid://9120629501", volume = 0.7, speed = 1.15, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.6 }, -- Bomb Bash lunge: fast heavy swoosh (not the hammer's rising charge)
-	WallKick = { id = "rbxassetid://9113431546", volume = 0.6, speed = 1.25, pitchJitter = 0.07, volumeJitter = 0.1, maxDuration = 0.5 }, -- wall kick: hollow metal thunk of a boot on a metal wall (Pro Sound Effects)
+	Dash = { id = "rbxassetid://113246108737774", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast sharp air whoosh: dash, whiff, slide-jump, wall-kick whoosh (custom, assets/sfx)
+	BashWhoosh = { id = "rbxassetid://93410176754989", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.4 }, -- Bomb Bash lunge: heavy body charge whoosh (custom, assets/sfx)
+	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)
+	SkidLoop = { id = "rbxassetid://81292376903831", volume = 0.35, speed = 1, pitchJitter = 0, maxDuration = 3 }, -- slide: sneakers scraping diamond plate, a seamless loop for as long as the slide lasts (custom, assets/sfx)
+	SlamImpact = { id = "rbxassetid://85569025794228", volume = 0.9, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.6, hearDistance = 180 }, -- slam: giant hammer into a metal floor, bass shockwave and rumble (custom, assets/sfx)
 	Bash = { id = "rbxassetid://9113524166", volume = 0.9, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.8 }, -- Bomb Bash hit: hard body impact thump (not the hammer clang)
 }
 
