@@ -777,7 +777,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.WarmWhite, 1, 7, 0.2)
 		floatingText(pos, "K.O.!", Palette.DangerRed)
 		if not explosion then
-			playSound("HammerHit", pos, 0.7, 1.5)
+			-- The hammer clang at its own pitch, on top: it was slowed to 0.7x and buried under the
+			-- K.O. thud (every hammer hit is a K.O., so this is the only hit sound).
+			playSound("HammerHit", pos, 1, 1.4)
 		end
 
 		-- Juice: everyone sees a shockwave; the killer, the victim and anyone close feel it.
@@ -786,7 +788,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			ring(pos, Palette.DangerRed, 22, 0.4)
 			ring(pos, Palette.WarmWhite, 14, 0.25)
 			if not explosion then
-				playSound("KOImpact", pos)
+				playSound("KOImpact", pos, 1, 0.75)
 			end
 			local me = Players.LocalPlayer
 			local victimIsMe = typeof(model) == "Instance" and model == me.Character
