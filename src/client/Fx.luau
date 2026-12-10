@@ -231,13 +231,12 @@ local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vect
 		return
 	end
 	local inCone = dir ~= nil and CombatCues.inLoudCone(pos, dir)
-	local s = playSound("ParryRaise", pos, 0.6, if inCone then 1.6 else 1)
+	-- The wind-up heave, fitted to the wind-up: quicker for a swing (0.35 s), deeper and slower for
+	-- the slam (0.6 s).
+	local speed = math.clamp(0.45 / math.max(duration, 0.05), 0.8, 1.3)
+	local s = playSound("SwingWindup", pos, speed, if inCone then 1.6 else 1)
 	if s then
-		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the charge sound
-		-- Rises across the wind-up (the sound is cut by its own maxDuration).
-		TweenService:Create(s, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			PlaybackSpeed = s.PlaybackSpeed * 2,
-		}):Play()
+		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the wind-up sound
 	end
 end
 

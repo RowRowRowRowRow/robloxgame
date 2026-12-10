@@ -502,10 +502,11 @@ Config.Sounds = {
 	MatchEnd = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1, pitchJitter = 0, maxDuration = 1.8, everywhere = true }, -- referee's final whistle
 	MatchStart = { id = "rbxassetid://9118114321", volume = 0.7, speed = 1.1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- same whistle, a short kick-off blast at "GO!"
 	Explosion = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, speed = 1, pitchJitter = 0.06, maxDuration = 2.5, hearDistance = 400 }, -- Roblox built-in explosion
-	KOImpact = { id = "rbxassetid://9118270350", volume = 0.85, speed = 0.9, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 1.0, hearDistance = 160 }, -- K.O.: heavy metal body bang, layered under the hammer clang
-	HammerHit = { id = "rbxassetid://9125819216", volume = 0.8, speed = 1.0, pitchJitter = 0.08, volumeJitter = 0.1, maxDuration = 0.8 }, -- comic metal clang/clunk
-	ParryRaise = { id = "rbxassetid://9116913515", volume = 0.25, speed = 1.15, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.5 }, -- blade "shing" when you raise your guard
-	Parry = { id = "rbxassetid://9116616884", volume = 0.5, speed = 1.1, pitchJitter = 0.05, volumeJitter = 0.1, maxDuration = 0.9 }, -- sharp metal hit with a ding
+	KOImpact = { id = "rbxassetid://76237609175114", volume = 0.8, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 1.3, hearDistance = 160 }, -- K.O.: armored body slamming a steel floor (custom, assets/sfx), layered under the hammer hit
+	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
+	ParryRaise = { id = "rbxassetid://73922187618713", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.5 }, -- guard snap "shing" when you raise your parry (custom, assets/sfx)
+	Parry = { id = "rbxassetid://100500472651774", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing in a perfect block, bright ding (custom, assets/sfx)
+	SwingWindup = { id = "rbxassetid://119709958329117", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.6 }, -- hammer heaved back for a swing: the wind-up telegraph (custom, assets/sfx)
 	Dash = { id = "rbxassetid://9114374049", volume = 0.55, speed = 1.5, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.55 }, -- fast airy whoosh (also the skid scrape)
 	BashWhoosh = { id = "rbxassetid://9120629501", volume = 0.7, speed = 1.15, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.6 }, -- Bomb Bash lunge: fast heavy swoosh (not the hammer's rising charge)
 	WallKick = { id = "rbxassetid://9113431546", volume = 0.6, speed = 1.25, pitchJitter = 0.07, volumeJitter = 0.1, maxDuration = 0.5 }, -- wall kick: hollow metal thunk of a boot on a metal wall (Pro Sound Effects)

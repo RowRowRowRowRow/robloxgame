@@ -29,7 +29,7 @@ Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerS
 - **Server-authoritative.** Every remote is declared in `src/shared/Net.luau`; client→server remotes are type-checked and rate-limited in `init.server.luau` (`Config.RateLimit`). Clients render from snapshots cached in `State.luau`.
 - **One interface for players and bots** (`Combatant.luau`): combat and match code never branch on player vs. bot.
 - **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). A combatant's `side` is its team name, or its own id in FFA.
-- **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects or built-in `rbxasset://` sounds, played through `Fx`.
+- **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects, built-in `rbxasset://` sounds, or our own (sources in `assets/sfx/`, trimmed and uploaded as audio assets), played through `Fx`.
 
 Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, movement, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.
 
