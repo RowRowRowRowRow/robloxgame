@@ -498,8 +498,8 @@ Config.Juice = {
 -- hearDistance (optional): studs until silent, default 120; everywhere (optional): play at the same
 -- volume for everyone instead of from a spot.
 Config.Sounds = {
-	Goal = { id = "rbxassetid://81994247634436", volume = 0.8, speed = 1, pitchJitter = 0, maxDuration = 2.4, everywhere = true }, -- stadium goal horn running into a crowd roar (custom, assets/sfx)
-	MatchEnd = { id = "rbxassetid://103587070773127", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 1.5, everywhere = true }, -- referee's long final whistle (custom, assets/sfx)
+	Goal = { id = "rbxassetid://104820104211142", volume = 1, speed = 1, pitchJitter = 0, maxDuration = 2.4, everywhere = true }, -- arcade synth-brass goal fanfare (custom, assets/sfx)
+	MatchEnd = { id = "rbxassetid://107199936039050", volume = 0.85, speed = 1, pitchJitter = 0, maxDuration = 1.5, everywhere = true }, -- final arena buzzer (custom, assets/sfx)
 	MatchStart = { id = "rbxassetid://72216949666444", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 0.4, everywhere = true }, -- short sharp kick-off whistle at "GO!" (custom, assets/sfx)
 	CountdownBeep = { id = "rbxassetid://90117708219259", volume = 0.3, speed = 1, pitchJitter = 0, maxDuration = 0.45, everywhere = true }, -- clean electronic arena beep on each countdown second (3, 2, 1) before the whistle (custom, assets/sfx)
 	Streak = { id = "rbxassetid://82314446179979", volume = 0.6, speed = 1, pitchJitter = 0, maxDuration = 0.65, everywhere = true }, -- punchy arcade sting under a K.O. streak callout (custom, assets/sfx)
@@ -507,9 +507,9 @@ Config.Sounds = {
 	Explosion = { id = "rbxassetid://132541937054293", volume = 0.9, speed = 1, pitchJitter = 0.05, maxDuration = 2.2, hearDistance = 400 }, -- energy-core bomb blast: bass boom, electric crackle, debris (custom, assets/sfx)
 	KOImpact = { id = "rbxassetid://76237609175114", volume = 0.8, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 1.3, hearDistance = 160 }, -- K.O.: armored body slamming a steel floor (custom, assets/sfx), layered under the hammer hit
 	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
-	ParryRaise = { id = "rbxassetid://73922187618713", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.5 }, -- quick metallic guard snap "shing": when you raise your parry (custom, assets/sfx)
+	ParryRaise = { id = "rbxassetid://98293511093115", volume = 0.6, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.5 }, -- energy shield popping up: when you raise your parry (custom, assets/sfx)
 	Parry = { id = "rbxassetid://100500472651774", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing, bright ding: a successful block (custom, assets/sfx)
-	SwingWindup = { id = "rbxassetid://118998299840525", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.45 }, -- heavy hammer whoosh on a swing: the wind-up telegraph (custom, assets/sfx)
+	SwingWindup = { id = "rbxassetid://100983690763439", volume = 0.55, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.4 }, -- fast, sharp hammer whoosh on a swing: the wind-up telegraph (custom, assets/sfx)
 	Dash = { id = "rbxassetid://113246108737774", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast sharp air whoosh: dash, whiff, slide-jump, wall-kick whoosh (custom, assets/sfx)
 	BashWhoosh = { id = "rbxassetid://93410176754989", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.4 }, -- Bomb Bash lunge: heavy body charge whoosh (custom, assets/sfx)
 	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)

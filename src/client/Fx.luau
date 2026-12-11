@@ -1198,7 +1198,7 @@ function Fx.start()
 	RunService.RenderStepped:Connect(updateBomb)
 
 	-- Kick-off whistle at "GO!" (the countdown ending, not play resuming after a goal), and the
-	-- final whistle the moment a match ends (goals, time or forfeit all go to Results).
+	-- final buzzer the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
 	local beeping: Sound? = nil -- the countdown beep playing now, if any
 	State.changed.Event:Connect(function(kind: string)
