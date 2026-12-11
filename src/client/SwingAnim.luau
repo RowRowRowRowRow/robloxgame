@@ -224,7 +224,7 @@ local function findHolder(model: Model): Holder?
 	if handle and humanoid and upper and hand then
 		local grip = Instance.new("Attachment")
 		grip.Name = "LeftGrip"
-		grip.Position = Vector3.new(0, S.LeftGrip, 0)
+		grip.Position = Vector3.new(0, S.LeftGrip - Config.hammerHandleShift(), 0) -- measured from the right hand
 		grip.Parent = handle
 		local ik = Instance.new("IKControl")
 		ik.Name = "LeftHandOnHammer"

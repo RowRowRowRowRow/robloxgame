@@ -434,7 +434,7 @@ Config.Swing = {
 	ImpactHold = 0.08, -- a beat on the ground after the smash
 	RecoverTime = 0.65, -- back to the ready stance
 	HoldBlend = 0.2, -- seconds to blend the ready stance in or out (picking up or dropping the bomb)
-	LeftGrip = 0.1, -- studs along the handle from its centre where the left hand holds
+	LeftGrip = 0.1, -- studs along the handle from the right hand where the left hand holds
 	-- Poses: degrees { pitch, yaw, roll } for each joint's Transform. Solved in Studio for the hand
 	-- and hammer-head positions (ready: hands at the chest, head by the left shoulder; raised: head
 	-- above and behind the head; smash: leaning in, head near the ground ahead).
@@ -456,7 +456,19 @@ Config.Swing = {
 -- handle's centre), so in the ready stance the handle runs up across the chest to the left shoulder.
 Config.Hammer = {
 	Grip = CFrame.new(0.114, 0.344, -0.932) * CFrame.fromEulerAnglesXYZ(math.rad(-84.6), math.rad(-65.9), math.rad(-16.3)),
+	-- Size: every part is this many times its original size (handle 0.35 x 3.2, head 1.3 x 1.3 x 2.2),
+	-- to look like it reaches Combat.SwingRange (16). 1 until 2026-12-11. The hand stays HoldFromEnd
+	-- studs above the handle's bottom end, so the extra length goes toward the head.
+	Scale = 2.5,
+	HandleLength = 3.2, -- at Scale 1
+	HoldFromEnd = 1.6, -- studs from the bottom of the handle to the right hand (the original centre grip)
 }
+
+-- How far the handle's centre sits above the right hand along the handle (0 at Scale 1).
+function Config.hammerHandleShift(): number
+	local H = Config.Hammer
+	return H.HandleLength * H.Scale / 2 - H.HoldFromEnd
+end
 
 -- Cosmetic carry pose (client-only): the carrier hugs the heavy bomb in both arms.
 Config.CarryPose = {
