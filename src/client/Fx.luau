@@ -1286,7 +1286,10 @@ function Fx.start()
 		if skidding and airborne and not wasAirborne then
 			playSound("Dash", at, 1.25, 0.45, true, Config.Skid.JumpWhooshStart)
 		end
-		local grounded = skidding and not airborne
+		-- Feet on the floor too: a slide started mid-jump only scrapes once you touch down.
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local onFloor = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
+		local grounded = skidding and not airborne and onFloor
 		if grounded and not scrape and scrapeSound then
 			if scrapeFade then
 				scrapeFade:Cancel()
