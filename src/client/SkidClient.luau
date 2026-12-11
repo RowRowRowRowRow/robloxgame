@@ -103,6 +103,11 @@ function SkidClient.isSkidding(): boolean
 	return active
 end
 
+-- Chained landings in the current skid (0 until the first one).
+function SkidClient.chainCount(): number
+	return chain
+end
+
 -- Mid slide-jump (the server refuses swings and parries until we land).
 function SkidClient.isAirborne(): boolean
 	return active and airborne

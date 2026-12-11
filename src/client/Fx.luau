@@ -1277,12 +1277,20 @@ function Fx.start()
 	end
 	local scrapeFade: Tween? = nil
 	local wasAirborne = false
+	local lastChain = 0
 	RunService.RenderStepped:Connect(function()
 		local skidding = SkidClient.isSkidding()
 		local airborne = SkidClient.isAirborne()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local at = if root then root.Position else Vector3.zero
+		-- A chained landing: the combo ding, a step higher per link.
+		local chain = SkidClient.chainCount()
+		if chain > lastChain then -- the count only resets when a new slide starts
+			local links = math.min(chain, Config.Skid.ChainPitchMaxLinks)
+			playSound("SkidChain", at, 1 + Config.Skid.ChainPitchStep * (links - 1), nil, true)
+		end
+		lastChain = chain
 		if skidding and airborne and not wasAirborne then
 			playSound("Dash", at, 1.25, Config.Skid.JumpWhooshVolume, true, Config.Skid.JumpWhooshStart)
 		end
