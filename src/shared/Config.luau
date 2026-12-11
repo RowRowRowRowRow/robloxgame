@@ -457,11 +457,11 @@ Config.Swing = {
 Config.Hammer = {
 	Grip = CFrame.new(0.114, 0.344, -0.932) * CFrame.fromEulerAnglesXYZ(math.rad(-84.6), math.rad(-65.9), math.rad(-16.3)),
 	-- Size: every part is this many times its original size (handle 0.35 x 3.2, head 1.3 x 1.3 x 2.2),
-	-- to look like it reaches Combat.SwingRange (16). 1 until 2026-12-11. The hand stays HoldFromEnd
-	-- studs above the handle's bottom end, so the extra length goes toward the head.
+	-- to look like it reaches Combat.SwingRange (16). 1 until 2026-12-11. The handle's bottom end stays
+	-- where it was at Scale 1 (HoldFromEnd below the Grip point), so the extra length goes toward the head.
 	Scale = 2.5,
 	HandleLength = 3.2, -- at Scale 1
-	HoldFromEnd = 1.6, -- studs from the bottom of the handle to the right hand (the original centre grip)
+	HoldFromEnd = 1.6, -- studs from the handle's bottom end to the Grip point (its centre at Scale 1; the hand is ~0.6 above the end)
 }
 
 -- How far the handle's centre sits above the right hand along the handle (0 at Scale 1).
