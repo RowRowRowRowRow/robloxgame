@@ -57,6 +57,44 @@ local folder = Instance.new("Folder")
 folder.Name = "ClientFx"
 folder.Parent = Workspace
 
+-- Flat sounds (yours and match-wide) play from a few ready copies made at start and reused. A
+-- freshly made Sound starts anywhere from 15 to 300 ms late, which made skids and fuse ticks lag
+-- or stutter; one that has existed for a moment starts within a frame or two.
+local POOL_SIZE = 3
+local pool: { [string]: { Sound } } = {}
+local poolNext: { [string]: number } = {}
+local playId: { [Sound]: number } = {} -- bumps on every play, so an old play's fade can't touch a newer one
+local fading: { [Sound]: Tween } = {}
+local poolFolder = Instance.new("Folder")
+poolFolder.Name = "SoundPool"
+poolFolder.Parent = folder -- not in a part: plays non-positionally
+for name, template in soundTemplates do
+	local copies = {}
+	for i = 1, POOL_SIZE do
+		local s = template:Clone()
+		s.Name = name
+		s.Parent = poolFolder
+		copies[i] = s
+	end
+	pool[name], poolNext[name] = copies, 1
+end
+
+-- A ready copy of `name`: an idle one if there is one, else the next in turn.
+local function pooledSound(name: string): Sound?
+	local copies = pool[name]
+	if not copies then
+		return nil
+	end
+	for _, s in copies do
+		if not s.IsPlaying then
+			return s
+		end
+	end
+	local i = poolNext[name]
+	poolNext[name] = i % #copies + 1
+	return copies[i]
+end
+
 local function burst(position: Vector3, color: Color3, fromSize: number, toSize: number, duration: number, shape: Enum.PartType?)
 	local p = Instance.new("Part")
 	p.Shape = shape or Enum.PartType.Ball
@@ -131,10 +169,50 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	if not template or not def then
 		return nil
 	end
-	local anchor: Instance
+	local gap = Config.SoundVariation.MinGap
+	local pitch = SoundRules.pickOffset(math.random(), lastPitch[name], gap)
+	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
+	lastPitch[name], lastVolume[name] = pitch, volume
+	local speed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
+	local vol = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0)) * State.settings.volume
+	-- Short effects cut off crisply; long ones (crowds) fade out gently. maxDuration is at the
+	-- sound's own speed, so a slowed play (lower pitch) gets proportionally longer.
+	local duration = def.maxDuration * def.speed / math.max(speed, 0.05)
+	local fade = math.min(duration / 3, if duration >= 2 then 0.8 else 0.15)
+
 	if def.everywhere or flat then
-		anchor = Instance.new("Folder") -- a Sound that isn't in a part or attachment plays non-positionally
-	else
+		local s = pooledSound(name)
+		if not s then
+			return nil
+		end
+		local id = (playId[s] or 0) + 1
+		playId[s] = id
+		local old = fading[s]
+		if old then
+			old:Cancel()
+			fading[s] = nil
+		end
+		s:Stop()
+		s.PlaybackSpeed, s.Volume = speed, vol
+		s.TimePosition = startAt or 0 -- seconds into the file
+		s:Play()
+		task.delay(duration - fade, function()
+			if playId[s] == id and s.IsPlaying then
+				local t = TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 })
+				fading[s] = t
+				t:Play()
+				task.delay(fade, function()
+					if playId[s] == id then
+						s:Stop()
+					end
+				end)
+			end
+		end)
+		return s
+	end
+
+	local anchor: Instance
+	do
 		local part = Instance.new("Part")
 		part.Anchored = true
 		part.CanCollide = false
@@ -146,20 +224,11 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 		anchor = part
 	end
 	local s = template:Clone()
-	local gap = Config.SoundVariation.MinGap
-	local pitch = SoundRules.pickOffset(math.random(), lastPitch[name], gap)
-	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
-	lastPitch[name], lastVolume[name] = pitch, volume
-	s.PlaybackSpeed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
-	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0)) * State.settings.volume
+	s.PlaybackSpeed, s.Volume = speed, vol
 	s.Parent = anchor
 	anchor.Parent = folder
 	s.TimePosition = startAt or 0 -- seconds into the file
 	s:Play()
-	-- Short effects cut off crisply; long ones (crowds) fade out gently. maxDuration is at the
-	-- sound's own speed, so a slowed play (lower pitch) gets proportionally longer.
-	local duration = def.maxDuration * def.speed / math.max(s.PlaybackSpeed, 0.05)
-	local fade = math.min(duration / 3, if duration >= 2 then 0.8 else 0.15)
 	task.delay(duration - fade, function()
 		if s.Parent then
 			TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play()
@@ -1130,6 +1199,7 @@ end
 -- The fuse ticks of the bomb you're carrying: once a second, twice under 4 s, four times under 2 s, each faster
 -- band a little higher. `lastTick` is the band and slot last ticked, so each plays once.
 local lastTick = ""
+local fuseEndLocal: number? = nil -- os.clock() when the carried fuse runs out
 local function fuseTick(left: number, at: Vector3)
 	local band, per, pitch = "a", 1, 1
 	if left < 2 then
@@ -1140,7 +1210,7 @@ local function fuseTick(left: number, at: Vector3)
 	local key = band .. math.floor(left * per)
 	if key ~= lastTick then
 		if lastTick ~= "" then
-			playSound("FuseTick", at, pitch)
+			playSound("FuseTick", at, pitch, nil, true)
 		end
 		lastTick = key
 	end
@@ -1165,9 +1235,16 @@ local function updateBomb()
 		label.Text = text -- changes 10 times a second; skip the rest of the frames
 	end
 	if b and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId then
-		fuseTick(left, bomb.Position)
+		-- Ticks run on our own clock, re-synced only when the server's fuse drifts 0.1 s away:
+		-- server time shifts a little with every update, which made the fast ticks uneven.
+		local now = os.clock()
+		if not fuseEndLocal or math.abs(now + left - fuseEndLocal) > 0.1 then
+			fuseEndLocal = now + left
+		end
+		fuseTick(math.max(0, (fuseEndLocal :: number) - now), bomb.Position)
 	else
 		lastTick = "" -- the next carry starts fresh (no tick on pickup)
+		fuseEndLocal = nil
 	end
 	local danger = left < 4
 	label.TextColor3 = if danger then Palette.DangerRed else Palette.WarmWhite
@@ -1190,7 +1267,15 @@ function Fx.start()
 	-- Your slide's sounds follow your own slide (SkidClient), not the server's echo, so they're on
 	-- time: the scrape loops while you slide on the ground (its restart is the landing cue) and a
 	-- whoosh plays on each slide-jump, started near its peak (the dash whoosh takes 0.14 s to swell).
-	local scrape: Sound? = nil
+	local scrape: Sound? = nil -- set while the scrape plays
+	local scrapeSound: Sound? = nil
+	if soundTemplates.SkidLoop then
+		local s = soundTemplates.SkidLoop:Clone()
+		s.Looped = true
+		s.Parent = poolFolder
+		scrapeSound = s
+	end
+	local scrapeFade: Tween? = nil
 	local wasAirborne = false
 	RunService.RenderStepped:Connect(function()
 		local skidding = SkidClient.isSkidding()
@@ -1202,21 +1287,27 @@ function Fx.start()
 			playSound("Dash", at, 1.25, 0.45, true, Config.Skid.JumpWhooshStart)
 		end
 		local grounded = skidding and not airborne
-		if grounded and not scrape then
-			local loop = soundTemplates.SkidLoop
-			if loop then
-				local s = loop:Clone()
-				s.Looped = true
-				s.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
-				s.Parent = folder -- flat: not in a part
-				s:Play()
-				scrape = s
+		if grounded and not scrape and scrapeSound then
+			if scrapeFade then
+				scrapeFade:Cancel()
+				scrapeFade = nil
 			end
+			local s = scrapeSound
+			s.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
+			s.TimePosition = 0
+			s:Play()
+			scrape = s
 		elseif not grounded and scrape then
 			local s = scrape
 			scrape = nil
-			TweenService:Create(s, TweenInfo.new(0.06), { Volume = 0 }):Play() -- no click on stop
-			Debris:AddItem(s, 0.1)
+			local t = TweenService:Create(s, TweenInfo.new(0.06), { Volume = 0 }) -- no click on stop
+			scrapeFade = t
+			t.Completed:Connect(function(state)
+				if state == Enum.PlaybackState.Completed and scrapeFade == t then
+					s:Stop()
+				end
+			end)
+			t:Play()
 		end
 		wasAirborne = airborne
 	end)
