@@ -12,7 +12,7 @@ Config.Match = {
 	ResultsDuration = 6,
 	-- Seconds a combatant stays down after being eliminated (hammer hit or holding the bomb when
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
-	RespawnDelay = 5, -- a kill should cost real tempo
+	RespawnDelay = 3, -- a kill should cost real tempo (5 until 2026-12-11)
 	PlayerRespawnGrace = 0.25,
 }
 

@@ -37,7 +37,7 @@ A swing started mid-skid, or within `MomentumGrace` (0.3 s) of a skid or dash en
 
 ## Elimination (`Match:eliminate`)
 
-Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (5 s, also `Players.RespawnTime`), then `SpawnProtection` 1.5 s with a ForceField.
+Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns after `Match.RespawnDelay` (3 s since 2026-12-11, was 5 s; also `Players.RespawnTime`, with a 0.25 s `PlayerRespawnGrace` fallback). Bot-only 2-team playtests on 2026-12-11 (7 matches at 5 s vs 6 at 3 s; the idle local player made Orange short, so Blue won all of them): matches ran 50 s -> 57 s on average, goals per minute 4.4 -> 4.2, K.O.s per minute 11.8 -> 11.1, carries ended by a K.O. 55% -> 50%, bots alive 57% -> 63% of the time. Within noise for samples this small; no sign it makes scoring much harder, then `SpawnProtection` 1.5 s with a ForceField.
 
 **K.O. ragdoll** (cosmetic, `Combatant:kill(fling)` / `Combatant:ragdoll`; also the practice dummy):
 - **Limbs go loose:** every joint except the root (found by the parts it connects) is switched off. The root joint is replaced by a rigid `WeldConstraint` (root made massless): the `AnimationConstraint` was too weak to hold a flung body, so the non-colliding root came apart, sank through the floor and dragged the body after it (seen on explosion deaths). Any forced velocity on the root (`KnockbackVelocity`, `SkidVelocity`) is removed; the dying player's client drops its own and ignores knockback while dead. On the upgraded R15 rigs each `AnimationConstraint` already has a limited `<Joint>BallSocket` partner, which takes over; classic Motor6D joints get a new limited socket (`Ragdoll.JointAngle`, `TwistAngle`).
