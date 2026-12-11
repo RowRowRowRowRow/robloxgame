@@ -141,6 +141,7 @@ Config.Combat = {
 
 	DashCooldown = 8.0, -- long, but a K.O. refreshes it (DashResetOnKO)
 	DashResetOnKO = true, -- knocking someone out with the hammer makes your dash ready again
+	DashResetOnGoal = true, -- a goal makes everyone's dash ready again (the goal reset)
 	DashSpeed = 70,
 	DashDuration = 0.18,
 	DashInvulnerability = 0.12, -- seconds from the dash start that swings pass through you (shorter than DashDuration: a dodge needs direction or timing). No swing may start until the dash ends

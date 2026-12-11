@@ -21,7 +21,7 @@ local W, H = 560, 430
 local LINES_KEYBOARD = {
 	{ "CLICK", "Swing the hammer  (Bomb Bash while carrying)" },
 	{ "F / RMB", "Parry: block a swing, stun the attacker" },
-	{ "Q", "Dash  (8 s, ready again on a K.O.)" },
+	{ "Q", "Dash  (8 s; ready again on a K.O. or goal)" },
 	{ "CTRL", "Slide; jump while sliding to keep your speed" },
 	{ "SPACE x2", "Jump, then jump again at a wall to wall-kick" },
 	{ "AIR + CLICK", "Slam: the faster you are, the bigger it hits" },
@@ -29,7 +29,7 @@ local LINES_KEYBOARD = {
 local LINES_TOUCH = {
 	{ "SWING", "Swing the hammer  (BASH while carrying)" },
 	{ "PARRY", "Block a swing, stun the attacker" },
-	{ "DASH", "Dash  (8 s, ready again on a K.O.)" },
+	{ "DASH", "Dash  (8 s; ready again on a K.O. or goal)" },
 	{ "SKID", "Slide; jump while sliding to keep your speed" },
 	{ "JUMP x2", "Jump, then jump again at a wall to wall-kick" },
 	{ "AIR + SWING", "Slam: the faster you are, the bigger it hits" },

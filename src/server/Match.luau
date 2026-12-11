@@ -367,9 +367,13 @@ end
 -- The goal reset: everyone back to a spawn. The knocked-out come back now instead of waiting
 -- out their respawn timer (their K.O. body was being teleported to the spawn instead, which
 -- looked like a bot standing where none should be, while the player sat on the K.O. screen).
+-- Everyone's dash is ready again (Config.Combat.DashResetOnGoal).
 function Match._respawnAll(self: Match, t: number)
 	local counters: { [string]: number } = {}
 	for i, c in self.roster do
+		if Config.Combat.DashResetOnGoal then
+			Combat.refreshDash(c, t)
+		end
 		local key = if isTeamMode(self.mode) then c.side else "ffa"
 		counters[key] = (counters[key] or 0) + 1
 		local idx = if isTeamMode(self.mode) then counters[key] else i

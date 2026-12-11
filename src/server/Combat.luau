@@ -646,11 +646,16 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 	return true
 end
 
+-- Make `c`'s dash ready now, and tell its player.
+function Combat.refreshDash(c: Combatant, now: number)
+	c.cooldowns:reset("Dash")
+	c:sendCooldown("Dash", now)
+end
+
 -- A hammer K.O. by `killer`: its dash is ready again (Config.Combat.DashResetOnKO).
 function Combat.onKO(killer: Combatant, now: number)
 	if CC.DashResetOnKO then
-		killer.cooldowns:reset("Dash")
-		killer:sendCooldown("Dash", now)
+		Combat.refreshDash(killer, now)
 	end
 end
 
