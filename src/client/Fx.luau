@@ -1284,7 +1284,7 @@ function Fx.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local at = if root then root.Position else Vector3.zero
 		if skidding and airborne and not wasAirborne then
-			playSound("Dash", at, 1.25, 0.45, true, Config.Skid.JumpWhooshStart)
+			playSound("Dash", at, 1.25, Config.Skid.JumpWhooshVolume, true, Config.Skid.JumpWhooshStart)
 		end
 		-- Feet on the floor too: a slide started mid-jump only scrapes once you touch down.
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")

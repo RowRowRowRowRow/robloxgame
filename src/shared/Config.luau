@@ -232,6 +232,7 @@ Config.Skid = {
 	CarrierJumpCooldown = 0.3, -- same cooldown while carrying
 	JumpLatencySlack = 0.05, -- seconds of tolerance for the server jump gate
 	LandWindow = 0.25, -- seconds after touchdown to resume the slide
+	JumpWhooshVolume = 0.03, -- times the Dash volume (0.7): about 0.02, just above the slide scrape
 	JumpWhooshStart = 0.1, -- seconds into the Dash whoosh where the slide-jump sound starts (near its peak; it swells for 0.14 s)
 	LandBoost = 4, -- speed added on a continued landing, independent of BoostCooldown
 	CarrierLandBoost = 2, -- landing speed bonus while carrying
