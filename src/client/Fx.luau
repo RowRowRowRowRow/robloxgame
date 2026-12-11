@@ -5,6 +5,7 @@
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -166,6 +167,59 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	return s
 end
 
+-- You hear your own actions (and what's done to you), not everyone else's; only match-wide events
+-- (goals, whistles, explosions, streaks) sound for all. Plays the sound if any of `models` is you.
+local function isMe(model: any): boolean
+	return model ~= nil and model == Players.LocalPlayer.Character
+end
+local function playMine(models: { any }, name: string, position: Vector3, speedMul: number?, volumeMul: number?)
+	for _, model in models do
+		if isMe(model) then
+			playSound(name, position, speedMul, volumeMul)
+			return
+		end
+	end
+end
+
+-- Other players' own body sounds (Roblox's footsteps, jumps, landings) go in a silent group.
+local function muteOtherCharacters()
+	local silent = Instance.new("SoundGroup")
+	silent.Name = "OtherCharacters"
+	silent.Volume = 0
+	silent.Parent = SoundService
+	local function muteCharacter(character: Model)
+		local function mute(d: Instance)
+			if d:IsA("Sound") then
+				d.SoundGroup = silent
+			elseif d:IsA("AudioPlayer") then -- Roblox's newer character sounds; they may set their own volume
+				d.Volume = 0
+				d:GetPropertyChangedSignal("Volume"):Connect(function()
+					if d.Volume ~= 0 then
+						d.Volume = 0
+					end
+				end)
+			end
+		end
+		character.DescendantAdded:Connect(mute)
+		for _, d in character:GetDescendants() do
+			mute(d)
+		end
+	end
+	local function watch(player: Player)
+		if player == Players.LocalPlayer then
+			return
+		end
+		player.CharacterAdded:Connect(muteCharacter)
+		if player.Character then
+			muteCharacter(player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+end
+
 -- Effect states per model, drawn with ONE shared Highlight per model (Roblox renders only ~31
 -- Highlights at once). Highest-priority active state wins: telegraph > stun > miss > guard.
 type StateRec = { startedAt: number, endsAt: number, extra: Instance?, spin: TextLabel? }
@@ -224,22 +278,25 @@ local function stopAllStates(model: Model)
 end
 
 -- Wind-up telegraph: the swinger gets a steady red outline and a red fill that deepens across
--- `duration` (no strobe), and a charge sound rises, so defenders can read the strike and parry or
--- dash. The sound is louder when you're inside the swing's cone.
--- `charge = false` skips the rising charge sound (a Bomb Bash plays its own whoosh).
-local function telegraph(model: Model, duration: number, pos: Vector3, dir: Vector3?, charge: boolean?)
-	local rec = startState("telegraph", model, duration)
-	if charge == false then
+-- `duration` (no strobe), so defenders can read the strike and parry or dash. Silent: you only
+-- hear your own swing.
+local function telegraph(model: Model, duration: number)
+	startState("telegraph", model, duration)
+end
+
+-- Your own swing's whoosh, on the press (Input); the server's echo only plays it if that didn't.
+-- Fitted to the wind-up: natural speed for a swing (0.35 s), deeper and slower for a slam (0.6 s).
+local ownSwingAt = -math.huge
+local ownSwingSound: Sound? = nil
+function Fx.ownSwing(slam: boolean)
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
 		return
 	end
-	local inCone = dir ~= nil and CombatCues.inLoudCone(pos, dir)
-	-- The wind-up heave, fitted to the wind-up: natural speed for a swing (0.35 s), deeper and slower for
-	-- the slam (0.6 s).
-	local speed = math.clamp(0.35 / math.max(duration, 0.05), 0.8, 1.3)
-	local s = playSound("SwingWindup", pos, speed, if inCone then 1.6 else 1)
-	if s then
-		rec.extra = s -- stopping the telegraph (e.g. swingCancel) also cuts the wind-up sound
-	end
+	local windup = if slam then Config.Combat.SlamWindup else Config.Combat.SwingWindup
+	ownSwingAt = os.clock()
+	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3))
 end
 
 local function stopTint(kind: string, model: Model)
@@ -463,7 +520,7 @@ local function slamWarning(model: Model, landing: Vector3, floorY: number, radiu
 end
 
 -- Wall kick, seen by everyone: a ring flat on the wall where the foot pushed off, a puff, a hollow
--- metal thunk and a whoosh, a short streak behind the body and the kick-off pose. Gold for the
+-- metal thunk and a whoosh (heard only by the kicker), a short streak behind the body and the kick-off pose. Gold for the
 -- carrier. Our own plays on the press (WallKick); the server's echo of it is skipped.
 local localKickAt: { [Model]: number } = {}
 function Fx.wallKick(contact: Vector3, normal: Vector3, model: Model?, carrier: boolean?)
@@ -489,8 +546,8 @@ function Fx.wallKick(contact: Vector3, normal: Vector3, model: Model?, carrier: 
 	}):Play()
 	Debris:AddItem(disc, 0.35)
 	burst(contact + normal * 0.6, color, 1, 3.5, 0.22)
-	playSound("WallKick", contact)
-	playSound("Dash", contact, 1.25, 0.45)
+	playMine({ model }, "WallKick", contact)
+	playMine({ model }, "Dash", contact, 1.25, 0.45)
 	local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if model and root then
 		if model == Players.LocalPlayer.Character then
@@ -660,8 +717,9 @@ local function startSkidSparks(model: Model, _pos: Vector3)
 	-- Cap in case the stop cue is lost.
 	Debris:AddItem(a, Config.Skid.MaxDuration + Config.Skid.ServerGrace + 0.5)
 	-- The scrape loops on the sparks' attachment for as long as the slide lasts; it stops with them.
+	-- Only yours.
 	local loop = soundTemplates.SkidLoop
-	if loop then
+	if loop and isMe(model) then
 		local scrape = loop:Clone()
 		scrape.Looped = true
 		scrape.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
@@ -690,6 +748,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			CombatCues.clearMarker(model)
 			SwingAnim.stopBash(model)
 			clearSlamWarning(model)
+			if isMe(model) and ownSwingSound then
+				ownSwingSound:Stop()
+				ownSwingSound = nil
+			end
 		end
 	end,
 	swing = function(pos, extra)
@@ -709,6 +771,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			-- A Bomb Bash is the carrier's shove: no hammer swing, just the telegraph.
 			local bash = typeof(extra) == "table" and extra.kind == "bash"
 			local slam = typeof(extra) == "table" and extra.kind == "slam"
+			if mine and not bash and os.clock() - ownSwingAt > 2 then
+				Fx.ownSwing(slam) -- not heard on the press
+			end
 			if slam then
 				-- The big overhead slam, and a warning circle where it will land (for everyone).
 				if not (mine and SwingAnim.startedRecently(model, 0.5, true)) then
@@ -721,12 +786,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 					slamWarning(model, extra.landing, floorY, radius, windupT)
 				end
 			elseif bash then
-				-- The shoulder ram (our own already started on the key press, in Input), and its whoosh
-				-- for everyone, so a bash never sounds like a hammer swing.
+				-- The shoulder ram (our own already started on the key press, in Input), and its own
+				-- whoosh if it's ours, so a bash never sounds like a hammer swing.
 				if not (mine and SwingAnim.bashStartedRecently(model, 0.5)) then
 					SwingAnim.playBash(model)
 				end
-				playSound("BashWhoosh", pos)
+				playMine({ model }, "BashWhoosh", pos)
 			else
 				if mine and SwingAnim.startedRecently(model, 0.5, false) then
 					return -- already animated the moment we clicked (Input)
@@ -738,20 +803,16 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local friendly = mySide ~= nil and typeof(extra) == "table" and extra.side == mySide
 			if not mine and not friendly then
 				local aim = if typeof(dir) == "Vector3" then dir else nil
-				-- Warnings (loud charge, off-screen arrow) measured from where a lunging strike lands.
+				-- The off-screen arrow is measured from where a lunging strike lands.
 				local landing = if slam and typeof(extra.landing) == "Vector3" then extra.landing
 					elseif aim then pos + aim * lunge
 					else pos
-				telegraph(model, windup, landing, aim, not bash)
+				telegraph(model, windup)
 				if aim then
 					CombatCues.attackerMarker(model, landing, aim, windup)
 				end
 			end
 		end
-	end,
-	hit = function(pos)
-		burst(pos, Palette.DangerRed, 1, 5, 0.25)
-		playSound("HammerHit", pos)
 	end,
 	eliminate = function(pos, extra)
 		local model = if typeof(extra) == "table" then extra.model else nil
@@ -787,8 +848,13 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		floatingText(pos, "K.O.!", Palette.DangerRed)
 		if not explosion then
 			-- The hammer clang at its own pitch, on top: it was slowed to 0.7x and buried under the
-			-- K.O. thud (every hammer hit is a K.O., so this is the only hit sound).
-			playSound("HammerHit", pos, 1, 1.4)
+			-- K.O. thud (every hammer hit is a K.O., so this is the only hit sound). Only for the
+			-- killer and the victim.
+			local me = Players.LocalPlayer
+			if isMe(model) or (typeof(extra) == "table" and extra.byUserId == me.UserId) then
+				playSound("HammerHit", pos, 1, 1.4)
+				playSound("KOImpact", pos, 1, 0.75)
+			end
 		end
 
 		-- Juice: everyone sees a shockwave; the killer, the victim and anyone close feel it.
@@ -796,9 +862,6 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local J = Config.Juice
 			ring(pos, Palette.DangerRed, 22, 0.4)
 			ring(pos, Palette.WarmWhite, 14, 0.25)
-			if not explosion then
-				playSound("KOImpact", pos, 1, 0.75)
-			end
 			local me = Players.LocalPlayer
 			local victimIsMe = typeof(model) == "Instance" and model == me.Character
 			local killerIsMe = typeof(extra.byUserId) == "number" and extra.byUserId == me.UserId and not victimIsMe
@@ -818,14 +881,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			end
 		end
 	end,
-	whiff = function(pos)
+	whiff = function(pos, extra)
 		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
-		playSound("Dash", pos, 0.8, 0.35)
+		playMine({ if typeof(extra) == "table" then extra.model else nil }, "Dash", pos, 0.8, 0.35)
 	end,
 	parryStart = function(pos, extra)
 		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
-		playSound("ParryRaise", pos)
 		local model = if typeof(extra) == "table" then extra.model else nil
+		playMine({ model }, "ParryRaise", pos)
 		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			startTint("guard", model, GUARD_COLOR, window, true, false)
@@ -836,8 +899,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.CoreGold, 2, 22, 0.5)
 		ring(pos, Palette.CoreGold, 24, 0.45)
 		floatingText(pos, "PARRY!", Palette.CoreGold)
-		playSound("Parry", pos, 0.9, 1.6)
 		local info = if typeof(extra) == "table" then extra else {}
+		-- Your block, or your swing getting blocked.
+		playMine({ info.parrier, info.attacker }, "Parry", pos, 0.9, 1.6)
 		local parrier, attacker = info.parrier, info.attacker
 		-- The guard tint stays until its window ends: the window keeps blocking after a block, so a
 		-- second attacker must still see it (it times out on its own).
@@ -857,7 +921,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		ring(floorPos, Palette.WarmWhite, radius * 2.2, 0.35)
 		ring(floorPos, Palette.DangerRed, radius * 2.8, 0.5)
 		burst(floorPos, Color3.fromRGB(190, 175, 150), 3, radius * 1.6, 0.45)
-		playSound("SlamImpact", pos)
+		playMine({ if typeof(extra) == "table" then extra.model else nil }, "SlamImpact", pos)
 		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and (root.Position - pos).Magnitude <= radius * 2.5 then
 			CameraController.shake(1.4, 0.35)
@@ -872,9 +936,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	parryMiss = function(pos, extra)
 		burst(pos, Color3.new(1, 1, 1), 2, 6, 0.4)
-		playSound("HammerHit", pos, 0.5, 0.3)
 		local info = if typeof(extra) == "table" then extra else {}
 		local model = info.model
+		playMine({ model }, "HammerHit", pos, 0.5, 0.3)
 		local duration = if typeof(info.duration) == "number" then info.duration else Config.Combat.ParryMissSlow
 		local lockout = if typeof(info.lockout) == "number" then info.lockout else Config.Combat.ParryMissLockout
 		if typeof(model) == "Instance" and model:IsA("Model") then
@@ -887,9 +951,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			end
 		end
 	end,
-	dash = function(pos)
+	dash = function(pos, extra)
 		burst(pos, Palette.WarmWhite, 2, 4, 0.2)
-		playSound("Dash", pos)
+		playMine({ if typeof(extra) == "table" then extra.model else nil }, "Dash", pos)
 	end,
 	-- A Bomb Bash reached `model`: knocked back and stunned by the carrier.
 	bash = function(pos, extra)
@@ -897,9 +961,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.WarmWhite, 1, 6, 0.2)
 		ring(pos, Palette.CoreGold, 14, 0.35)
 		floatingText(pos, "BASH!", Palette.CoreGold)
-		playSound("Bash", pos)
 		local info = if typeof(extra) == "table" then extra else {}
 		local model = info.model
+		playMine({ info.attacker, model }, "Bash", pos)
 		local stun = if typeof(info.stun) == "number" then info.stun else Config.Bash.Stun
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			startTint("stun", model, Palette.CoreGold, stun, true, true)
@@ -918,14 +982,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			-- Slide-jump takeoff: no sparks in the air, a puff and a lighter whoosh.
 			stopSkidSparks(model)
 			ring(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 7, 0.25)
-			playSound("Dash", pos, 1.25, 0.45)
+			playMine({ model }, "Dash", pos, 1.25, 0.45)
 			return
 		elseif phase == "land" then
 			-- Landed into the slide: the chain continues.
 			ring(pos - Vector3.new(0, 2.5, 0), Palette.CoreGold, 9, 0.3)
 			burst(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 1.5, 5, 0.25)
 			startSkidSparks(model, pos)
-			playSound("Dash", pos, 0.7, 0.5)
+			playMine({ model }, "Dash", pos, 0.7, 0.5)
 			if model ~= Players.LocalPlayer.Character then
 				SkidPose.set(model, true) -- a fresh slide: renews the pose's safety cap
 			end
@@ -941,9 +1005,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			SkidPose.set(model, extra.active == true)
 		end
 	end,
-	pickup = function(pos, color)
-		burst(pos, if typeof(color) == "Color3" then color else Palette.WarmWhite, 2, 6, 0.3)
-		playSound("Pickup", pos)
+	pickup = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		burst(pos, if typeof(info.color) == "Color3" then info.color else Palette.WarmWhite, 2, 6, 0.3)
+		playMine({ info.model }, "Pickup", pos)
 	end,
 	drop = function(pos)
 		burst(pos, Palette.CoreGold, 2, 8, 0.3)
@@ -1063,7 +1128,7 @@ local function fuseLeft(): number?
 	return b.fuseRemaining
 end
 
--- The carried bomb's fuse ticks: once a second, twice under 4 s, four times under 2 s, each faster
+-- The fuse ticks of the bomb you're carrying: once a second, twice under 4 s, four times under 2 s, each faster
 -- band a little higher. `lastTick` is the band and slot last ticked, so each plays once.
 local lastTick = ""
 local function fuseTick(left: number, at: Vector3)
@@ -1100,7 +1165,7 @@ local function updateBomb()
 	if label.Text ~= text then
 		label.Text = text -- changes 10 times a second; skip the rest of the frames
 	end
-	if b and b.state == "Carried" then
+	if b and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId then
 		fuseTick(left, bomb.Position)
 	else
 		lastTick = "" -- the next carry starts fresh (no tick on pickup)
@@ -1121,6 +1186,7 @@ function Fx.start()
 		end
 		ContentProvider:PreloadAsync(list) -- so the first hit/parry/dash isn't silent
 	end)
+	muteOtherCharacters()
 	local function dispatch(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]
 		if h and typeof(position) == "Vector3" then

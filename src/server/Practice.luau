@@ -314,7 +314,7 @@ function Practice._updateBomb(self: Practice, t: number)
 		Combat.onPickup(best, t)
 		self:_attachBomb(best)
 		self:_setCarrier(best)
-		FxRemote:FireAllClients("pickup", bombPos, best.color)
+		FxRemote:FireAllClients("pickup", bombPos, { color = best.color, model = best.model })
 	end
 end
 

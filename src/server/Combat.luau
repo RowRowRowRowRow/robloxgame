@@ -668,7 +668,7 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	local wall = workspace:Raycast(root.Position, dir * (length + 1.5), arenaRayParams(match))
 	c.dashEndPos = root.Position + dir * (if wall then math.max(0, wall.Distance - 1.5) else length)
 	c:knockback(now, dir * CC.DashSpeed, CC.DashDuration)
-	fx("dash", root.Position)
+	fx("dash", root.Position, { model = c.model })
 	return true
 end
 

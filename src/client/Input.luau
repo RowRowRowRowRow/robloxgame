@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local CameraController = require(script.Parent.CameraController)
+local Fx = require(script.Parent.Fx)
 local SkidClient = require(script.Parent.SkidClient)
 local SwingAnim = require(script.Parent.SwingAnim)
 local WallKick = require(script.Parent.WallKick)
@@ -142,6 +143,7 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 			faceDirection(flatDir)
 		end
 		SwingAnim.play(player.Character, true)
+		Fx.ownSwing(true)
 		local deadline = now + Config.Combat.SlamWindup
 		committedUntil = deadline
 		awaitingSwingCue = true
@@ -161,6 +163,7 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 		faceDirection(flatDir) -- immediate visual feedback; the server uses the sent direction
 	end
 	SwingAnim.play(player.Character)
+	Fx.ownSwing(false)
 	local deadline = now + Config.Combat.SwingWindup
 	committedUntil = deadline
 	awaitingSwingCue = true

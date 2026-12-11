@@ -18,8 +18,6 @@ local player = Players.LocalPlayer
 -- Layout sizes only; the ranges and angles come from Config.Combat.
 local MARKER_RANGE_EXTRA = 3 -- studs past SwingRange within which an attacker gets a marker
 local MARKER_ANGLE_EXTRA = math.rad(15) -- aimed "at you" with some slack
-local LOUD_RANGE_EXTRA = 1 -- charge sound turns up when you're about inside the cone
-local LOUD_ANGLE_EXTRA = math.rad(8)
 local CHEVRON_SIZE = 34
 local EDGE_MARGIN = 28
 local VIGNETTE_EDGE = 0.18 -- of the screen, each side
@@ -69,10 +67,6 @@ function CombatCues.inCone(origin: Vector3, dir: Vector3, rangeExtra: number, an
 	end
 	local cos = math.clamp(flatD.Unit:Dot(flatDir.Unit), -1, 1)
 	return math.acos(cos) <= Config.Combat.SwingHalfAngle + angleExtra
-end
-
-function CombatCues.inLoudCone(origin: Vector3, dir: Vector3): boolean
-	return CombatCues.inCone(origin, dir, LOUD_RANGE_EXTRA, LOUD_ANGLE_EXTRA)
 end
 
 ----------------------------------------------------------------------------
