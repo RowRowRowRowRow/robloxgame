@@ -1200,7 +1200,7 @@ function Fx.start()
 	-- Kick-off whistle at "GO!" (the countdown ending, not play resuming after a goal), and the
 	-- final buzzer the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
-	local beeping: Sound? = nil -- the countdown beep playing now, if any
+	local ticking: Sound? = nil -- the countdown click playing now, if any
 	State.changed.Event:Connect(function(kind: string)
 		if kind ~= "match" or not State.match then
 			return
@@ -1208,8 +1208,8 @@ function Fx.start()
 		local state = State.match.state
 		local mine = State.inMatch() and not State.inPractice()
 		if mine and state == "Live" and lastState == "Countdown" then
-			if beeping then
-				beeping:Stop() -- a late "1" beep never runs over the whistle
+			if ticking then
+				ticking:Stop() -- a late "1" click never runs over the whistle
 			end
 			playSound("MatchStart", Vector3.zero)
 		elseif mine and state == "Results" and lastState ~= nil and lastState ~= "Results" then
@@ -1218,23 +1218,23 @@ function Fx.start()
 		lastState = state
 	end)
 
-	-- Countdown beeps: one on each second shown (3, 2, 1), the last a touch higher; the kick-off
+	-- Countdown clicks: one on each second shown (3, 2, 1), the last a touch higher; the kick-off
 	-- whistle above is the "GO!". Only for the match you're in (the HUD hides it in practice).
-	local lastBeep: any = nil
+	local lastCountKey: any = nil
 	RunService.RenderStepped:Connect(function()
 		local m = State.match
 		if not m or m.state ~= "Countdown" or not m.phaseEndsAt or not State.inMatch() or State.inPractice() then
-			lastBeep = nil
+			lastCountKey = nil
 			return
 		end
 		local left = m.phaseEndsAt - Workspace:GetServerTimeNow()
 		local n = math.ceil(left)
 		local key = tostring(m.phaseEndsAt) .. ":" .. n
-		if n >= 1 and n <= 3 and key ~= lastBeep then
-			lastBeep = key
-			-- Seen late in its second (joined mid-countdown, a hitch)? Skip it rather than beep off-beat.
+		if n >= 1 and n <= 3 and key ~= lastCountKey then
+			lastCountKey = key
+			-- Seen late in its second (joined mid-countdown, a hitch)? Skip it rather than click off-beat.
 			if left - (n - 1) > 0.6 then
-				beeping = playSound("CountdownBeep", Vector3.zero, if n == 1 then 1.12 else 1)
+				ticking = playSound("CountdownClick", Vector3.zero, if n == 1 then 1.12 else 1)
 			end
 		end
 	end)
