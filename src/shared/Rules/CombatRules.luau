@@ -25,12 +25,17 @@ function CombatRules.inSwingCone(
 	local dx = targetPos.X - attackerPos.X
 	local dz = targetPos.Z - attackerPos.Z
 	local dy = targetPos.Y - attackerPos.Y
-	if math.abs(dy) > range then
-		return false
-	end
 	local dist = math.sqrt(dx * dx + dz * dz)
 	if dist > range or dist < 1e-6 then
 		return false -- out of reach, or exactly on top of the attacker (no direction to test)
+	end
+	-- Reach is 3D: only the part of the body (root +- bodyHalf) within `range` of the attacker
+	-- counts, so a target above or below can't be hit from farther away.
+	local half = bodyHalf or 0
+	local reachY = math.sqrt(range * range - dist * dist) -- the reachable height at this distance
+	local lowY, highY = math.max(dy - half, -reachY), math.min(dy + half, reachY)
+	if lowY > highY then
+		return false
 	end
 	local lx, lz = attackerLook.X, attackerLook.Z
 	local llen = math.sqrt(lx * lx + lz * lz)
@@ -42,8 +47,7 @@ function CombatRules.inSwingCone(
 		return false
 	end
 	if pitch and vHalfAngle then
-		local half = bodyHalf or 0
-		local low, high = math.atan2(dy - half, dist), math.atan2(dy + half, dist)
+		local low, high = math.atan2(lowY, dist), math.atan2(highY, dist) -- the reachable part only
 		return pitch >= low - vHalfAngle and pitch <= high + vHalfAngle
 	end
 	return true

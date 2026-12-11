@@ -459,7 +459,10 @@ end
 local function react(match: any, c: Combatant, brain: Brain, attacker: Combatant, t: number)
 	if match:carrier() == c then
 		local pos, apos = c:position(), attacker:position()
-		if pos and apos and rng:NextNumber() < chance(brain, Config.Bots.ParryChance)
+		-- Only at an attacker the bash can reach (its cone plus its lunge, measured flat like the bash
+		-- itself): a hammer can now threaten from twice that.
+		local bashReach = Config.Bash.Range + Config.Bash.LungeSpeed * Config.Bash.LungeDuration
+		if pos and apos and flat(apos - pos).Magnitude <= bashReach and rng:NextNumber() < chance(brain, Config.Bots.ParryChance)
 			and Combat.bash(match, c, misaim(brain, flat(apos - pos)), t)
 		then
 			return

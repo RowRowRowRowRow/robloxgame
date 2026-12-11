@@ -108,7 +108,7 @@ Config.Combat = {
 	WindupSpeedMultiplier = 0.5, -- of Movement.WalkSpeed during the wind-up
 	WhiffRecovery = 0.8, -- a swing that hits nobody leaves the attacker open this long (a miss is punishable)
 	RecoverySpeedMultiplier = 0.35, -- of Movement.WalkSpeed during whiff recovery
-	SwingRange = 8,
+	SwingRange = 16, -- studs (8 until 2026-12-11)
 	SwingHalfAngle = math.rad(50), -- cone half-angle in front of the attacker (no point-blank auto-hit); 50 limits multi-kills
 	-- Vertical aim (2026-12-06): a player's swing hits only targets with some part of the body (root
 	-- +- SwingBodyHalfHeight studs) within SwingVerticalHalfAngle of the aim's pitch (where the
@@ -388,9 +388,9 @@ Config.Bots = {
 	StrafeAmplitude = 4,
 	StrafeSwitch = { 0.35, 1.1 },
 	JumpChance = 0.04,
-	ChaseDash = { 9, 15 },
+	ChaseDash = { 14, 22 }, -- just past Bots.SwingRange 13: inside it they swing instead ({ 9, 15 } at the old 8-stud reach)
 	ChaseDashChance = 0.2,
-	SwingRange = 6.5, -- attack: swing at an enemy this close...
+	SwingRange = 13, -- attack: swing at an enemy this close (about 0.8x Combat.SwingRange; 6.5 when it was 8)...
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BashRange = 6, -- a carrying bot bashes an enemy this close...
 	BashAngle = math.rad(55), -- ...and within this angle of its facing

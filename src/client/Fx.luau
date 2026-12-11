@@ -142,7 +142,7 @@ local function floatingText(position: Vector3, text: string, color: Color3)
 	Debris:AddItem(anchor, 0.85)
 end
 
-local function swingArc(position: Vector3, dir: Vector3)
+local function swingArc(position: Vector3, dir: Vector3, range: number)
 	local p = Instance.new("WedgePart")
 	p.Anchored = true
 	p.CanCollide = false
@@ -151,7 +151,7 @@ local function swingArc(position: Vector3, dir: Vector3)
 	p.Material = Enum.Material.Neon
 	p.Color = Palette.WarmWhite
 	p.Transparency = 0.85 -- faint reach hint; the hammer animation and trail carry the swing now
-	p.Size = Vector3.new(0.2, 2.5, 6)
+	p.Size = Vector3.new(0.2, 2.5, range * 0.75) -- scales with the attack's reach
 	p.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(0, 0, math.rad(90))
 	p.Parent = folder
 	TweenService:Create(p, TweenInfo.new(0.15), { Transparency = 1 }):Play()
@@ -827,8 +827,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local dir = if typeof(extra) == "table" then extra.dir else nil
 		local model = if typeof(extra) == "table" then extra.model else nil
 		local lunge = if typeof(extra) == "table" and typeof(extra.lunge) == "number" then extra.lunge else 0
-		if typeof(dir) == "Vector3" then
-			swingArc(pos + dir * lunge, dir) -- drawn where a lunging strike will land
+		local kind = if typeof(extra) == "table" then extra.kind else nil
+		if typeof(dir) == "Vector3" and kind ~= "slam" then -- a slam shows its landing circle instead
+			swingArc(pos + dir * lunge, dir, if kind == "bash" then Config.Bash.Range else Config.Combat.SwingRange)
 		end
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			local mine = model == Players.LocalPlayer.Character
@@ -878,7 +879,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 					else pos
 				telegraph(model, windup)
 				if aim then
-					CombatCues.attackerMarker(model, landing, aim, windup)
+					local markerRange = if bash then Config.Bash.Range
+						elseif slam then (if typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius)
+						else Config.Combat.SwingRange
+					CombatCues.attackerMarker(model, landing, aim, windup, markerRange, slam) -- a slam hits all round
 				end
 			end
 		end

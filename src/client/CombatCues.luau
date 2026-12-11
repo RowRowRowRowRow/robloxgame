@@ -51,7 +51,8 @@ end
 
 -- Is the local character inside the cone of a swing from `origin` along `dir`, widened by the
 -- given range and angle margins?
-function CombatCues.inCone(origin: Vector3, dir: Vector3, rangeExtra: number, angleExtra: number): boolean
+-- allAround: any direction counts (a slam's landing circle).
+function CombatCues.inCone(origin: Vector3, dir: Vector3, rangeExtra: number, angleExtra: number, range: number?, allAround: boolean?): boolean
 	local r = myRoot()
 	if not r then
 		return false
@@ -59,11 +60,11 @@ function CombatCues.inCone(origin: Vector3, dir: Vector3, rangeExtra: number, an
 	local d = r.Position - origin
 	local flatD = Vector3.new(d.X, 0, d.Z)
 	local flatDir = Vector3.new(dir.X, 0, dir.Z)
-	if flatD.Magnitude > Config.Combat.SwingRange + rangeExtra then
+	if flatD.Magnitude > (range or Config.Combat.SwingRange) + rangeExtra then
 		return false
 	end
-	if flatD.Magnitude < 1e-3 or flatDir.Magnitude < 1e-3 then
-		return true -- on top of the swinger
+	if allAround or flatD.Magnitude < 1e-3 or flatDir.Magnitude < 1e-3 then
+		return true -- in reach all round, or on top of the swinger
 	end
 	local cos = math.clamp(flatD.Unit:Dot(flatDir.Unit), -1, 1)
 	return math.acos(cos) <= Config.Combat.SwingHalfAngle + angleExtra
@@ -128,8 +129,9 @@ local function stepMarkers()
 end
 
 -- An enemy began a wind-up at `origin` aiming along `dir` for `duration` seconds.
-function CombatCues.attackerMarker(model: Model, origin: Vector3, dir: Vector3, duration: number)
-	if not CombatCues.inCone(origin, dir, MARKER_RANGE_EXTRA, MARKER_ANGLE_EXTRA) then
+-- range: the attack's reach (default: the hammer's).
+function CombatCues.attackerMarker(model: Model, origin: Vector3, dir: Vector3, duration: number, range: number?, allAround: boolean?)
+	if not CombatCues.inCone(origin, dir, MARKER_RANGE_EXTRA, MARKER_ANGLE_EXTRA, range, allAround) then
 		return
 	end
 	local g = ensureGui()

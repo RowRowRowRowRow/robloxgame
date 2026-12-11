@@ -395,6 +395,13 @@ test("a big height gap never hits", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 20, -3), range, half), false)
 end)
 
+test("reach counts height: a target above is out of reach sooner", function()
+	-- 6 studs ahead (inside range 7) but 5 up: 7.8 studs away, out of reach.
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 8, -6), range, half), false)
+	-- The same spot with a body 2.5 studs tall each way: its lower body is 2.5 up, 6.5 studs away.
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 8, -6), range, half, 0.4, math.rad(25), 2.5), true)
+end)
+
 test("exactly on top of the attacker is not a hit", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, 0), range, half), false)
 end)
@@ -1019,8 +1026,16 @@ local V25 = math.rad(25)
 local BODY = 2.5
 local FWD = v(0, 0, -1)
 
-test("no pitch given: the old horizontal check (height within range)", function()
-	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 8, math.rad(50)), true)
+test("no pitch given: a 3D reach check on the root", function()
+	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 9, math.rad(50)), true) -- 8.6 studs away
+	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 8, math.rad(50)), false)
+end)
+
+test("aiming up at a target's out-of-reach upper body misses", function()
+	-- 15 ahead, 7 up, reach 16: only up to ~5.6 studs of height is reachable, so the feet (4.5 up)
+	-- count but the head doesn't. Aimed at the head (49 degrees): miss; at the feet: hit.
+	eq(CombatRules.inSwingCone(v(0, 0, 0), FWD, v(0, 7, -15), 16, math.rad(50), math.rad(49), V25, BODY), false)
+	eq(CombatRules.inSwingCone(v(0, 0, 0), FWD, v(0, 7, -15), 16, math.rad(50), math.rad(17), V25, BODY), true)
 end)
 
 test("mid-air, looking down at an enemy below: hit; looking level or up: miss", function()
