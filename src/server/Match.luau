@@ -858,6 +858,7 @@ function Match.eliminate(
 	end
 	if cause == "hammer" and by and by ~= c then
 		bumpLeaderstat(by.player, "K.O.s")
+		Combat.onKO(by, t)
 	end
 	CueRemote:FireAllClients("eliminate", pos, {
 		model = c.model,
@@ -1310,7 +1311,12 @@ function Match.playerSwing(self: Match, player: Player, lookDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
-		Combat.swing(self :: any, c, lookDir, now())
+		-- The carrier's attack is Bomb Bash (it can't swing the hammer).
+		if self:carrier() == c then
+			Combat.bash(self :: any, c, lookDir, now())
+		else
+			Combat.swing(self :: any, c, lookDir, now())
+		end
 	end
 end
 
@@ -1405,19 +1411,13 @@ function Match.playerSkid(self: Match, player: Player, active: boolean, phase: s
 	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 
--- dir: the move direction for a dash, or the aim for the carrier's Bomb Bash (the client sends the
--- one that applies; both are only a direction, validated as such).
+-- dir: the move direction (only a direction, validated as such). Carriers can't dash (Combat.dash
+-- refuses them); their Bomb Bash is on the swing input.
 function Match.playerDash(self: Match, player: Player, dir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
-		local t = now()
-		-- Carriers can't dash: Q is Bomb Bash instead.
-		if self:carrier() == c then
-			Combat.bash(self :: any, c, dir, t)
-		else
-			Combat.dash(self :: any, c, dir, t)
-		end
+		Combat.dash(self :: any, c, dir, now())
 	end
 end
 

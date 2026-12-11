@@ -53,8 +53,8 @@ Used by hammer hits and explosions: drops the bomb if carrying, kills, respawns 
 - Successful block: the swing is cancelled, the attacker is stunned `ParryStun` 0.5 s and bounced `ParryKnockback` 10 (about 2 studs, so a counter is in reach). Fx `parry` {parrier, attacker, stun}.
 - Missed parry (`CombatRules.parryMissed`, checked in `Combat.step` after swing resolution): locked out for `ParryMissLockout` 0.4 s from the window end (no swing, parry, dash, skid or Bomb Bash; server state, `Combatant.parryLockUntil`), and slowed to `ParryMissSpeedMultiplier` 0.6 until `ParryMissSlow` 1.0 s after the window end (times from `CombatRules.parryMissPenalty`). Sends Cooldown `Recovery` (lockout end) and `ParrySlow`, and Fx `parryMiss` {model, duration, lockout, side}. Speed penalties never stack (`CombatRules.speedPenalty` takes the lowest).
 - Parry input: F, right mouse (added because Studio's playtest window can swallow F before the game sees it) or L2.
-- Bomb Bash (the carrier's Q): a non-lethal strike through this same pipeline; see `docs/systems/match-and-bomb.md`.
-- Dash: `DashSpeed` 70 for `DashDuration` 0.18 s, `DashCooldown` 3 s, invulnerable for `DashInvulnerability` 0.12 s (shorter than the dash, so a dodge needs direction or timing). No swing until the dash ends (`Combatant.dashUntil`). Carriers can't dash (Q is Fuse Burn).
+- Bomb Bash (the carrier's left click): a non-lethal strike through this same pipeline; see `docs/systems/match-and-bomb.md`.
+- Dash: `DashSpeed` 70 for `DashDuration` 0.18 s, `DashCooldown` 8 s (refreshed by a hammer K.O.: `DashResetOnKO`, `Combat.onKO` from `Match.eliminate`/`Practice.eliminate`; 3 s until 2026-12-11), invulnerable for `DashInvulnerability` 0.12 s (shorter than the dash, so a dodge needs direction or timing). No swing until the dash ends (`Combatant.dashUntil`). Carriers can't dash; their Bomb Bash is on the swing input (left click) since 2026-12-11 (it was Q).
 
 ## Bots
 

@@ -94,7 +94,7 @@ Config.Bash = {
 
 Config.Movement = {
 	WalkSpeed = 18,
-	CarrierSpeedMultiplier = 0.9,
+	CarrierSpeedMultiplier = 1.5, -- the carrier runs: 27 studs/s (was 0.9 until 2026-12-11)
 	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.7x for floatier, longer air
 	-- time (feel tests 2026-12-05/06: 0.85, 0.75, 0.7): jumps go ~9.1 studs instead of ~6.4.
 	Gravity = 196.2 * 0.7,
@@ -139,7 +139,8 @@ Config.Combat = {
 	-- led to a counter (0 of 6 in bot tests); at 10 (~2 studs) about 30% of parries were countered.
 	ParryKnockback = 10,
 
-	DashCooldown = 3.0,
+	DashCooldown = 8.0, -- long, but a K.O. refreshes it (DashResetOnKO)
+	DashResetOnKO = true, -- knocking someone out with the hammer makes your dash ready again
 	DashSpeed = 70,
 	DashDuration = 0.18,
 	DashInvulnerability = 0.12, -- seconds from the dash start that swings pass through you (shorter than DashDuration: a dodge needs direction or timing). No swing may start until the dash ends
@@ -309,7 +310,7 @@ Config.SkidPose = {
 
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
-	-- The carrier can't dash, so its cap is far lower (legit max ~26, the carrier skid cap); above it the bomb drops.
+	-- The carrier can't dash, so its cap is far lower (legit max ~27, its 1.5x walk); above it the bomb drops.
 	CarrierMaxSpeed = 40,
 	-- Per-frame carrier check (stops a teleport into a goal between samples): a move may not exceed
 	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.

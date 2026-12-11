@@ -119,6 +119,27 @@ local function cooldownReady(action: string, now: number): boolean
 	return (State.cooldownReadyAt[action] or 0) <= now
 end
 
+-- Bomb Bash, the carrier's attack (on the swing input): a short shove where the camera looks.
+-- Committed for its wind-up, like a swing.
+local function bash(): Enum.ContextActionResult
+	local clock = os.clock()
+	if locked() or not inLivePlay() or not cooldownReady("Bash", Workspace:GetServerTimeNow())
+		or SkidClient.isAirborne() or clock < dashUntil or (clock < parryUntil and not parryBlocked)
+	then
+		return Enum.ContextActionResult.Sink
+	end
+	SkidClient.stop(true) -- the bash plants your feet: it ends the skid
+	WallKick.stopCarry() -- and a wall kick's carried momentum
+	local dir = aimDirection()
+	if dir then
+		faceDirection(dir)
+	end
+	committedUntil = os.clock() + Config.Bash.Windup
+	SwingAnim.playBash(player.Character) -- the shoulder ram starts now; the server sends the lunge
+	SwingRemote:FireServer(dir)
+	return Enum.ContextActionResult.Sink
+end
+
 local function onSwing(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
@@ -126,9 +147,11 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
+	if State.amCarrier() and not Config.Combat.CarrierCanSwing then
+		return bash()
+	end
 	local now = os.clock()
 	if locked() or not inLivePlay() or not cooldownReady("Swing", Workspace:GetServerTimeNow())
-		or (State.amCarrier() and not Config.Combat.CarrierCanSwing)
 		or now < dashUntil or (now < parryUntil and not parryBlocked)
 	then
 		return Enum.ContextActionResult.Sink
@@ -233,28 +256,13 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
-	local carrying = State.amCarrier()
 	local now = Workspace:GetServerTimeNow()
-	if locked() or not inLivePlay() or not cooldownReady(if carrying then "Bash" else "Dash", now)
-		or (not carrying and WallKick.isAirborne()) -- no dash in the air after a wall kick (a bash is fine)
-	then
-		return Enum.ContextActionResult.Sink
+	if State.amCarrier() and not Config.Combat.CarrierCanDash then
+		return Enum.ContextActionResult.Sink -- carriers can't dash (their Bomb Bash is the swing button)
 	end
-	if carrying then
-		-- Bomb Bash: a short shove where the camera looks. Committed for its wind-up, like a swing.
-		local clock = os.clock()
-		if SkidClient.isAirborne() or clock < dashUntil or (clock < parryUntil and not parryBlocked) then
-			return Enum.ContextActionResult.Sink
-		end
-		SkidClient.stop(true) -- the bash plants your feet: it ends the skid
-		WallKick.stopCarry() -- and a wall kick's carried momentum
-		local dir = aimDirection()
-		if dir then
-			faceDirection(dir)
-		end
-		committedUntil = os.clock() + Config.Bash.Windup
-		SwingAnim.playBash(player.Character) -- the shoulder ram starts now; the server sends the lunge
-		DashRemote:FireServer(dir)
+	if locked() or not inLivePlay() or not cooldownReady("Dash", now)
+		or WallKick.isAirborne() -- no dash in the air after a wall kick
+	then
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.stop(true) -- an accepted dash ends the skid
@@ -325,7 +333,7 @@ function Input.start()
 		local now = State.amCarrier()
 		if now ~= carrying then
 			carrying = now
-			ContextActionService:SetTitle("BR_Dash", if now then "BASH" else "DASH")
+			ContextActionService:SetTitle("BR_Swing", if now then "BASH" else "SWING")
 		end
 	end)
 	-- Touch button layout (ignored on non-touch devices).

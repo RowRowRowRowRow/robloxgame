@@ -23,8 +23,8 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 - **AFK**
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
-  - Walk into it to pick it up. While you carry it you move at 90% speed and can't swing, dash or parry: Bomb Bash is your answer.
-  - **Bomb Bash** (Q while carrying): a 0.15 s shoulder ram where you aim (faster than the hammer's 0.35 s wind-up, so it lands first and its stun cancels the swing): you lunge about 4 studs forward, shoulder first, and the bomb hits everyone in a wide 6-stud cone along the way (about 10 studs of reach). Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 2.5 s cooldown. A parry blocks it like a swing (in practice it's too fast to parry on reaction: read it early or keep your distance) (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
+  - Walk into it to pick it up. While you carry it you move at 150% speed and can't swing, dash or parry: Bomb Bash is your answer.
+  - **Bomb Bash** (left click while carrying): a 0.15 s shoulder ram where you aim (faster than the hammer's 0.35 s wind-up, so it lands first and its stun cancels the swing): you lunge about 4 studs forward, shoulder first, and the bomb hits everyone in a wide 6-stud cone along the way (about 10 studs of reach). Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 2.5 s cooldown. A parry blocks it like a swing (in practice it's too fast to parry on reaction: read it early or keep your distance) (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
   - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by standing on an enemy goal with it: a small glowing ring on the floor near the far wall (8 studs across). Jumping over it doesn't count; your feet have to be on it. In free-for-all, any goal counts.
@@ -37,7 +37,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - **Parry:** a 0.25 s window with a 3 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 0.5 s and bounced a little, and your parry cooldown refunds. The window keeps blocking until it ends, so a second attacker can't catch you right after a block. After a block you can counter-swing at once (a fast counter can catch the stunned attacker); starting the swing ends your parry.
   - **Missed parry:** if your window ends without blocking anything, you're locked out for 0.4 s (no swing, parry, dash, skid or Bomb Bash) and slowed to 60% until 1 s after the window. Opponents see you outlined in white with an "OPEN" tag; your screen edges darken during the lockout. The 3 s cooldown runs. Spamming parry leaves you open.
   - Only enemy wind-ups flash; teammates' don't.
-  - **Dash:** a 3 s cooldown burst in your move direction, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
+  - **Dash:** a burst in your move direction with an 8 s cooldown that's refreshed whenever you knock someone out with the hammer, invulnerable for its first 0.12 s (so a dodge needs direction or timing). You can't swing until the dash ends.
   - **Skid (prototype):** hold Ctrl while moving to slide low across the floor, steering with the camera. It keeps your speed (with a small boost every 2 s), and turning hard costs speed. Skid out of a dash to carry the dash's speed. Parrying or dashing ends it; swinging ends it into a momentum lunge.
   - **Wall kick:** in the air next to any wall, press jump again to kick off it. The faster you hit the wall, the faster you leave it (16 studs/s plus 0.6x your speed, up to 40), and you keep that speed through the air until you land, steering a little; you keep most of your speed along the wall and get a small pop up. One kick per jump: land to get it back. Carrying the bomb, the kick is weaker. A swing after a kick is the slam, and the carrier can Bomb Bash right after a kick; parry and dash wait until you land. Everyone sees a ring on the wall, a puff, a streak and hears a metal thunk.
   - **Slide-jump:** jump during a slide to keep all your speed through the air. Land with Ctrl held (or press it just after landing) and the slide continues with a small boost: chain slide, jump, slide, jump. Land without it and you're back to walking pace. Swinging in the air is the slam (see Combat); you can't parry in the air.
@@ -61,9 +61,9 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 
 | Action | PC | Gamepad | Touch |
 |---|---|---|---|
-| Swing | Left click (aims at camera direction) | R2 | SWING button |
+| Swing (Bomb Bash while carrying) | Left click (aims at camera direction) | R2 | SWING / BASH button |
 | Parry | F or right click | L2 | PARRY button |
-| Dash (Bomb Bash while carrying) | Q (bash aims at camera direction) | X | DASH / BASH button |
+| Dash | Q | X | DASH button |
 | Skid (hold; touch: tap to toggle) | Ctrl / C | B | SKID button |
 | Slide-jump | Space while skidding | A while skidding | JUMP while skidding |
 | Wall kick | Space again in the air, next to a wall | A again in the air | JUMP again in the air |

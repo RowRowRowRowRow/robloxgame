@@ -404,7 +404,7 @@ function Hud.start()
 		local side = State.mySide()
 		if active and side and m then
 			if State.amCarrier() then
-				hint.Text = "YOU HAVE THE BOMB - stand on the enemy goal ring!  [Q] bash enemies away"
+				hint.Text = "YOU HAVE THE BOMB - stand on the enemy goal ring!  [Click] bash enemies away"
 			elseif m.mode ~= "FFA" then
 				if #m.scores == 2 then
 					local other = if m.scores[1].side == side then m.scores[2].side else m.scores[1].side
@@ -447,10 +447,10 @@ function Hud.start()
 		local carrying = State.amCarrier()
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do
-			-- Carriers get a Bash row in the Dash slot (same key).
-			local shown = if action == "Dash" and carrying then "Bash" else action
-			if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then
-				l.Text = "SWING  CARRYING"
+			-- Carriers get a Bash row in the Swing slot (same button).
+			local shown = if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then "Bash" else action
+			if action == "Dash" and carrying and not Config.Combat.CarrierCanDash then
+				l.Text = "DASH  CARRYING"
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 				continue
 			end

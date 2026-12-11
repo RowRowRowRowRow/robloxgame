@@ -352,6 +352,9 @@ function Practice.eliminate(
 		return
 	end
 	local pos = c:position() :: Vector3
+	if cause == "hammer" and by and by ~= c then
+		Combat.onKO(by, t)
+	end
 	CueRemote:FireAllClients("eliminate", pos, {
 		practice = true,
 		model = c.model,
@@ -511,7 +514,12 @@ end
 function Practice.playerSwing(self: Practice, player: Player, lookDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
-		Combat.swing(self :: any, c, lookDir, now())
+		-- The carrier's attack is Bomb Bash (it can't swing the hammer).
+		if self.carrierC == c then
+			Combat.bash(self :: any, c, lookDir, now())
+		else
+			Combat.swing(self :: any, c, lookDir, now())
+		end
 	end
 end
 
@@ -534,13 +542,7 @@ function Practice.playerDash(self: Practice, player: Player, moveDir: Vector3?)
 	if not c then
 		return
 	end
-	local t = now()
-	-- Carriers can't dash: Q is Bomb Bash instead.
-	if self.carrierC == c then
-		Combat.bash(self :: any, c, moveDir, t)
-	else
-		Combat.dash(self :: any, c, moveDir, t)
-	end
+	Combat.dash(self :: any, c, moveDir, now()) -- refuses the carrier; its bash is on the swing input
 end
 
 function Practice.playerSkid(self: Practice, player: Player, active: boolean, phase: string?)

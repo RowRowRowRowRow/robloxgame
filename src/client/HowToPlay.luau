@@ -19,17 +19,17 @@ local HowToPlay = {}
 local W, H = 560, 430
 
 local LINES_KEYBOARD = {
-	{ "CLICK", "Swing the hammer where you look" },
+	{ "CLICK", "Swing the hammer  (Bomb Bash while carrying)" },
 	{ "F / RMB", "Parry: block a swing, stun the attacker" },
-	{ "Q", "Dash  (Bomb Bash while carrying)" },
+	{ "Q", "Dash  (8 s, ready again on a K.O.)" },
 	{ "CTRL", "Slide; jump while sliding to keep your speed" },
 	{ "SPACE x2", "Jump, then jump again at a wall to wall-kick" },
 	{ "AIR + CLICK", "Slam: the faster you are, the bigger it hits" },
 }
 local LINES_TOUCH = {
-	{ "SWING", "Swing the hammer where you face" },
+	{ "SWING", "Swing the hammer  (BASH while carrying)" },
 	{ "PARRY", "Block a swing, stun the attacker" },
-	{ "DASH", "Dash  (BASH while carrying)" },
+	{ "DASH", "Dash  (8 s, ready again on a K.O.)" },
 	{ "SKID", "Slide; jump while sliding to keep your speed" },
 	{ "JUMP x2", "Jump, then jump again at a wall to wall-kick" },
 	{ "AIR + SWING", "Slam: the faster you are, the bigger it hits" },

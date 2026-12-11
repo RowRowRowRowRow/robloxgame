@@ -605,7 +605,7 @@ function Combat.onPickup(c: Combatant, now: number)
 	end
 end
 
--- Bomb Bash (the carrier's Q): starts a short telegraphed wind-up; Combat.step resolves it.
+-- Bomb Bash (the carrier's attack, on the swing input): starts a short telegraphed wind-up; Combat.step resolves it.
 -- lookDir: aim claimed by the client (nil for bots: use facing).
 function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: number): boolean
 	if match:carrier() ~= c
@@ -644,6 +644,14 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 		Combat.onWindup(match, c, aim, now)
 	end
 	return true
+end
+
+-- A hammer K.O. by `killer`: its dash is ready again (Config.Combat.DashResetOnKO).
+function Combat.onKO(killer: Combatant, now: number)
+	if CC.DashResetOnKO then
+		killer.cooldowns:reset("Dash")
+		killer:sendCooldown("Dash", now)
+	end
 end
 
 function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: number): boolean
