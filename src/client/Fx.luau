@@ -125,7 +125,7 @@ end
 -- repeats never sound identical; faded out and stopped after its maxDuration.
 local lastPitch: { [string]: number } = {}
 local lastVolume: { [string]: number } = {}
-local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?, flat: boolean?): Sound?
+local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?, flat: boolean?, startAt: number?): Sound?
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
 	if not template or not def then
@@ -154,6 +154,7 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	s.Volume = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0)) * State.settings.volume
 	s.Parent = anchor
 	anchor.Parent = folder
+	s.TimePosition = startAt or 0 -- seconds into the file
 	s:Play()
 	-- Short effects cut off crisply; long ones (crowds) fade out gently. maxDuration is at the
 	-- sound's own speed, so a slowed play (lower pitch) gets proportionally longer.
@@ -1187,8 +1188,8 @@ function Fx.start()
 	muteOtherCharacters()
 
 	-- Your slide's sounds follow your own slide (SkidClient), not the server's echo, so they're on
-	-- time: the scrape loops while you slide on the ground, a whoosh on each slide-jump, a lighter
-	-- one when you land still sliding.
+	-- time: the scrape loops while you slide on the ground (its restart is the landing cue) and a
+	-- whoosh plays on each slide-jump, started near its peak (the dash whoosh takes 0.14 s to swell).
 	local scrape: Sound? = nil
 	local wasAirborne = false
 	RunService.RenderStepped:Connect(function()
@@ -1198,9 +1199,7 @@ function Fx.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local at = if root then root.Position else Vector3.zero
 		if skidding and airborne and not wasAirborne then
-			playSound("Dash", at, 1.25, 0.45, true)
-		elseif skidding and wasAirborne and not airborne then
-			playSound("Dash", at, 0.7, 0.5, true)
+			playSound("Dash", at, 1.25, 0.45, true, Config.Skid.JumpWhooshStart)
 		end
 		local grounded = skidding and not airborne
 		if grounded and not scrape then
