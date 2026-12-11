@@ -461,6 +461,7 @@ Config.Hammer = {
 	-- where it was at Scale 1 (HoldFromEnd below the Grip point), so the extra length goes toward the head.
 	Scale = 2.5,
 	HandleLength = 3.2, -- at Scale 1
+	OwnFade = 0.6, -- your own hammer is drawn this see-through (0-1) so it doesn't block your view
 	HoldFromEnd = 1.6, -- studs from the handle's bottom end to the Grip point (its centre at Scale 1; the hand is ~0.6 above the end)
 }
 

@@ -20,6 +20,7 @@
 -- are written in PreSimulation, after it.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -298,6 +299,14 @@ local function stepHolders(dt: number)
 		if not model.Parent or not hammer or not humanoid or humanoid.Health <= 0 then
 			dropHolder(model, holder) -- gone, disarmed or knocked out (the ragdoll takes over)
 			continue
+		end
+		-- Your own hammer is faded so the big head doesn't block your view (others see it solid).
+		if model == Players.LocalPlayer.Character then
+			for _, part in hammer:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = Config.Hammer.OwnFade
+				end
+			end
 		end
 		-- The carrier hugs the bomb instead (carry pose below); blend the stance out and back in.
 		local target = if model:HasTag("BombCarrier") then 0 else 1
