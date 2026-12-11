@@ -219,7 +219,7 @@ Config.Skid = {
 	CarrierBoost = 4, -- entry speed added while carrying, if SkidBoost is ready
 	BoostCooldown = 2.0, -- so spamming skid can't beat walking speed
 	MaxSpeed = 40,
-	CarrierMaxSpeed = 26, -- well under AntiCheat.CarrierMaxSpeed
+	CarrierMaxSpeed = 29, -- above the carrier's 27 walk, well under AntiCheat.CarrierMaxSpeed (26 until 2026-12-11)
 	Friction = 7, -- studs/s per second
 	EndSpeed = 13,
 	MaxDuration = 2.2,
@@ -316,7 +316,7 @@ Config.AntiCheat = {
 	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.
 	CarrierFrameTolerance = 2, -- studs
 	-- Seconds. 0.5 (max single jump ~22 studs) so a ~0.5 s network hitch on a skidding carrier
-	-- (26 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
+	-- (29 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
 	CarrierFrameMaxGap = 0.5,
 	ImpulseGrace = 0.5, -- bounded time for replication and momentum after forced velocity
 	SampleInterval = 0.25,
