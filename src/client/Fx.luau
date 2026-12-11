@@ -20,6 +20,7 @@ local Palette = Config.Palette
 local CameraController = require(script.Parent.CameraController)
 local CombatCues = require(script.Parent.CombatCues)
 local SkidPose = require(script.Parent.SkidPose)
+local SkidClient = require(script.Parent.SkidClient)
 local State = require(script.Parent.State)
 local SwingAnim = require(script.Parent.SwingAnim)
 local KickPose = require(script.Parent.KickPose)
@@ -124,14 +125,14 @@ end
 -- repeats never sound identical; faded out and stopped after its maxDuration.
 local lastPitch: { [string]: number } = {}
 local lastVolume: { [string]: number } = {}
-local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?): Sound?
+local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?, flat: boolean?): Sound?
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
 	if not template or not def then
 		return nil
 	end
 	local anchor: Instance
-	if def.everywhere then
+	if def.everywhere or flat then
 		anchor = Instance.new("Folder") -- a Sound that isn't in a part or attachment plays non-positionally
 	else
 		local part = Instance.new("Part")
@@ -172,10 +173,11 @@ end
 local function isMe(model: any): boolean
 	return model ~= nil and model == Players.LocalPlayer.Character
 end
+-- Yours play flat (not from a spot in the world), so they sound just like the source file.
 local function playMine(models: { any }, name: string, position: Vector3, speedMul: number?, volumeMul: number?)
 	for _, model in models do
 		if isMe(model) then
-			playSound(name, position, speedMul, volumeMul)
+			playSound(name, position, speedMul, volumeMul, true)
 			return
 		end
 	end
@@ -296,7 +298,14 @@ function Fx.ownSwing(slam: boolean)
 	end
 	local windup = if slam then Config.Combat.SlamWindup else Config.Combat.SwingWindup
 	ownSwingAt = os.clock()
-	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3))
+	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3), nil, true)
+end
+
+-- Your own parry raise, on the press (Input); the server's echo only plays it if that didn't.
+local ownParryAt = -math.huge
+function Fx.ownParry()
+	ownParryAt = os.clock()
+	playSound("ParryRaise", Vector3.zero, nil, nil, true)
 end
 
 local function stopTint(kind: string, model: Model)
@@ -716,16 +725,6 @@ local function startSkidSparks(model: Model, _pos: Vector3)
 	end)
 	-- Cap in case the stop cue is lost.
 	Debris:AddItem(a, Config.Skid.MaxDuration + Config.Skid.ServerGrace + 0.5)
-	-- The scrape loops on the sparks' attachment for as long as the slide lasts; it stops with them.
-	-- Only yours.
-	local loop = soundTemplates.SkidLoop
-	if loop and isMe(model) then
-		local scrape = loop:Clone()
-		scrape.Looped = true
-		scrape.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
-		scrape.Parent = a
-		scrape:Play()
-	end
 end
 
 local handlers: { [string]: (Vector3, any) -> () } = {
@@ -852,8 +851,8 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			-- killer and the victim.
 			local me = Players.LocalPlayer
 			if isMe(model) or (typeof(extra) == "table" and extra.byUserId == me.UserId) then
-				playSound("HammerHit", pos, 1, 1.4)
-				playSound("KOImpact", pos, 1, 0.75)
+				playSound("HammerHit", pos, 1, 1.4, true)
+				playSound("KOImpact", pos, 1, 0.75, true)
 			end
 		end
 
@@ -888,7 +887,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	parryStart = function(pos, extra)
 		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
 		local model = if typeof(extra) == "table" then extra.model else nil
-		playMine({ model }, "ParryRaise", pos)
+		if isMe(model) and os.clock() - ownParryAt > 1 then
+			Fx.ownParry() -- not heard on the press
+		end
 		local window = if typeof(extra) == "table" and typeof(extra.window) == "number" then extra.window else Config.Combat.ParryWindow
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			startTint("guard", model, GUARD_COLOR, window, true, false)
@@ -938,7 +939,6 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Color3.new(1, 1, 1), 2, 6, 0.4)
 		local info = if typeof(extra) == "table" then extra else {}
 		local model = info.model
-		playMine({ model }, "HammerHit", pos, 0.5, 0.3)
 		local duration = if typeof(info.duration) == "number" then info.duration else Config.Combat.ParryMissSlow
 		local lockout = if typeof(info.lockout) == "number" then info.lockout else Config.Combat.ParryMissLockout
 		if typeof(model) == "Instance" and model:IsA("Model") then
@@ -982,14 +982,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			-- Slide-jump takeoff: no sparks in the air, a puff and a lighter whoosh.
 			stopSkidSparks(model)
 			ring(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 7, 0.25)
-			playMine({ model }, "Dash", pos, 1.25, 0.45)
 			return
 		elseif phase == "land" then
 			-- Landed into the slide: the chain continues.
 			ring(pos - Vector3.new(0, 2.5, 0), Palette.CoreGold, 9, 0.3)
 			burst(pos - Vector3.new(0, 2.5, 0), Palette.WarmWhite, 1.5, 5, 0.25)
 			startSkidSparks(model, pos)
-			playMine({ model }, "Dash", pos, 0.7, 0.5)
 			if model ~= Players.LocalPlayer.Character then
 				SkidPose.set(model, true) -- a fresh slide: renews the pose's safety cap
 			end
@@ -1187,6 +1185,42 @@ function Fx.start()
 		ContentProvider:PreloadAsync(list) -- so the first hit/parry/dash isn't silent
 	end)
 	muteOtherCharacters()
+
+	-- Your slide's sounds follow your own slide (SkidClient), not the server's echo, so they're on
+	-- time: the scrape loops while you slide on the ground, a whoosh on each slide-jump, a lighter
+	-- one when you land still sliding.
+	local scrape: Sound? = nil
+	local wasAirborne = false
+	RunService.RenderStepped:Connect(function()
+		local skidding = SkidClient.isSkidding()
+		local airborne = SkidClient.isAirborne()
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local at = if root then root.Position else Vector3.zero
+		if skidding and airborne and not wasAirborne then
+			playSound("Dash", at, 1.25, 0.45, true)
+		elseif skidding and wasAirborne and not airborne then
+			playSound("Dash", at, 0.7, 0.5, true)
+		end
+		local grounded = skidding and not airborne
+		if grounded and not scrape then
+			local loop = soundTemplates.SkidLoop
+			if loop then
+				local s = loop:Clone()
+				s.Looped = true
+				s.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
+				s.Parent = folder -- flat: not in a part
+				s:Play()
+				scrape = s
+			end
+		elseif not grounded and scrape then
+			local s = scrape
+			scrape = nil
+			TweenService:Create(s, TweenInfo.new(0.06), { Volume = 0 }):Play() -- no click on stop
+			Debris:AddItem(s, 0.1)
+		end
+		wasAirborne = airborne
+	end)
 	local function dispatch(kind: string, position: Vector3, extra: any)
 		local h = handlers[kind]
 		if h and typeof(position) == "Vector3" then

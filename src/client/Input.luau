@@ -198,6 +198,7 @@ local function onParry(_: string, inputState: Enum.UserInputState): Enum.Context
 	local now = os.clock()
 	if ready and inLivePlay() and now >= parryUntil then
 		parryUntil = now + Config.Combat.ParryWindow
+		Fx.ownParry()
 		parryBlocked = false
 	end
 	ParryRemote:FireServer()
