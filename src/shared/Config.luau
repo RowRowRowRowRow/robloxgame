@@ -94,7 +94,7 @@ Config.Bash = {
 
 Config.Movement = {
 	WalkSpeed = 18,
-	CarrierSpeedMultiplier = 1.5, -- the carrier runs: 27 studs/s (was 0.9 until 2026-12-11)
+	CarrierSpeedMultiplier = 1.3, -- the carrier runs: 23.4 studs/s (0.9 until 2026-12-11, then briefly 1.5)
 	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.7x for floatier, longer air
 	-- time (feel tests 2026-12-05/06: 0.85, 0.75, 0.7): jumps go ~9.1 studs instead of ~6.4.
 	Gravity = 196.2 * 0.7,
@@ -220,7 +220,7 @@ Config.Skid = {
 	CarrierBoost = 4, -- entry speed added while carrying, if SkidBoost is ready
 	BoostCooldown = 2.0, -- so spamming skid can't beat walking speed
 	MaxSpeed = 40,
-	CarrierMaxSpeed = 29, -- above the carrier's 27 walk, well under AntiCheat.CarrierMaxSpeed (26 until 2026-12-11)
+	CarrierMaxSpeed = 29, -- above the carrier's 23.4 walk, well under AntiCheat.CarrierMaxSpeed (26 until 2026-12-11)
 	Friction = 7, -- studs/s per second
 	EndSpeed = 13,
 	MaxDuration = 2.2,
@@ -260,7 +260,7 @@ Config.WallKick = {
 	MaxSpeed = 40, -- studs/s horizontal out: a full slide comes back out at full speed (anti-cheat cap 110)
 	CarrierBaseSpeed = 12,
 	CarrierSpeedScale = 0.35,
-	CarrierMaxSpeed = 29, -- above the carrier's 27 walk, under AntiCheat.CarrierMaxSpeed 40 (22 until 2026-12-11)
+	CarrierMaxSpeed = 29, -- above the carrier's 23.4 walk, under AntiCheat.CarrierMaxSpeed 40 (22 until 2026-12-11)
 	UpSpeed = 30, -- studs/s upward pop (+ UpScale x incoming speed)
 	UpScale = 0.15,
 	MaxUp = 36,
@@ -311,7 +311,7 @@ Config.SkidPose = {
 
 Config.AntiCheat = {
 	MaxSpeed = 110, -- studs/s; above dash+knockback speeds with margin
-	-- The carrier can't dash, so its cap is far lower (legit max ~27, its 1.5x walk); above it the bomb drops.
+	-- The carrier can't dash, so its cap is far lower (legit max ~29, its slide and wall-kick caps); above it the bomb drops.
 	CarrierMaxSpeed = 40,
 	-- Per-frame carrier check (stops a teleport into a goal between samples): a move may not exceed
 	-- CarrierMaxSpeed over the time since the last move, capped at CarrierFrameMaxGap, plus this tolerance.
