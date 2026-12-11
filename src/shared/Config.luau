@@ -232,7 +232,7 @@ Config.Skid = {
 	CarrierJumpCooldown = 0.3, -- same cooldown while carrying
 	JumpLatencySlack = 0.05, -- seconds of tolerance for the server jump gate
 	LandWindow = 0.25, -- seconds after touchdown to resume the slide
-	JumpWhooshVolume = 0.03, -- times the Dash volume (0.7): about 0.02, just above the slide scrape
+	JumpWhooshVolume = 0.06, -- times the Dash volume (0.35): about 0.02, just above the slide scrape
 	JumpWhooshStart = 0.1, -- seconds into the Dash whoosh where the slide-jump sound starts (near its peak; it swells for 0.14 s)
 	LandBoost = 4, -- speed added on a continued landing, independent of BoostCooldown
 	CarrierLandBoost = 2, -- landing speed bonus while carrying
@@ -512,7 +512,7 @@ Config.Sounds = {
 	ParryRaise = { id = "rbxassetid://126409374448809", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0.08, maxDuration = 0.65 }, -- energy shield popping up: when you raise your parry (custom, assets/sfx)
 	Parry = { id = "rbxassetid://100500472651774", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing, bright ding: a successful block (custom, assets/sfx)
 	SwingWindup = { id = "rbxassetid://116801032992415", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast, sharp hammer whoosh on a swing: the wind-up telegraph (custom, assets/sfx)
-	Dash = { id = "rbxassetid://113246108737774", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast sharp air whoosh: dash, whiff, slide-jump, wall-kick whoosh (custom, assets/sfx)
+	Dash = { id = "rbxassetid://113246108737774", volume = 0.35, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast sharp air whoosh: dash, whiff, slide-jump, wall-kick whoosh (custom, assets/sfx)
 	BashWhoosh = { id = "rbxassetid://93410176754989", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.4 }, -- Bomb Bash lunge: heavy body charge whoosh (custom, assets/sfx)
 	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)
 	SkidLoop = { id = "rbxassetid://81292376903831", volume = 0.015, speed = 1, pitchJitter = 0, maxDuration = 3 }, -- slide: sneakers scraping diamond plate, a seamless loop for as long as the slide lasts (custom, assets/sfx)
