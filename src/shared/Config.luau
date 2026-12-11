@@ -509,7 +509,7 @@ Config.Sounds = {
 	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
 	ParryRaise = { id = "rbxassetid://73922187618713", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.5 }, -- quick metallic guard snap "shing": when you raise your parry (custom, assets/sfx)
 	Parry = { id = "rbxassetid://100500472651774", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.9 }, -- two hammers clashing, bright ding: a successful block (custom, assets/sfx)
-	SwingWindup = { id = "rbxassetid://119709958329117", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.6 }, -- hammer heaved back for a swing: the wind-up telegraph (custom, assets/sfx)
+	SwingWindup = { id = "rbxassetid://118998299840525", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 0.45 }, -- heavy hammer whoosh on a swing: the wind-up telegraph (custom, assets/sfx)
 	Dash = { id = "rbxassetid://113246108737774", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.6 }, -- fast sharp air whoosh: dash, whiff, slide-jump, wall-kick whoosh (custom, assets/sfx)
 	BashWhoosh = { id = "rbxassetid://93410176754989", volume = 0.7, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.4 }, -- Bomb Bash lunge: heavy body charge whoosh (custom, assets/sfx)
 	WallKick = { id = "rbxassetid://140011216649886", volume = 0.7, speed = 1, pitchJitter = 0.07, volumeJitter = 0.08, maxDuration = 0.35 }, -- wall kick: boot thunk off a hollow metal wall (custom, assets/sfx)
