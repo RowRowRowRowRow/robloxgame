@@ -110,10 +110,10 @@ function BombVisuals.dressCFrames(centre: Vector3, facing: CFrame, diameter: num
 end
 
 ----------------------------------------------------------------------------
--- The art-sprint bomb (ArtTemplates "Bomb"): drawn in place of the plain ball, its outer ring
--- spinning and its core lit in the fuse colour. Also used by the first-person carry (CarryView).
+-- The art-sprint bomb (ArtTemplates "Bomb"): drawn in place of the plain ball, its equator ring (A)
+-- spinning about the vertical and its inner ring (B) about X, and its core lit in the fuse colour. Also used by the first-person carry (CarryView).
 
-export type ArtBomb = { model: Model, parts: { { part: BasePart, offset: CFrame, spin: boolean } }, core: BasePart?, glows: { BasePart } }
+export type ArtBomb = { model: Model, parts: { { part: BasePart, offset: CFrame, spin: string? } }, core: BasePart?, glows: { BasePart } }
 
 local BOMB_BASE = Color3.fromRGB(25, 25, 25) -- the server's ball colour (Fx blinks it while carried)
 local CORE_GOLD = Color3.fromRGB(255, 210, 63)
@@ -131,7 +131,7 @@ function BombVisuals.newArtBomb(diameter: number, parent: Instance): ArtBomb?
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CastShadow = false
-			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame), spin = d.Name:find("RingA") ~= nil })
+			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame), spin = if d.Name:find("RingA") then "A" elseif d.Name:find("RingB") then "B" else nil })
 			if d.Name == "Core" then
 				art.core = d
 			elseif d.Material == Enum.Material.Neon then
@@ -146,10 +146,10 @@ end
 -- Place it at `cf` (the outer ring turning), lit in `fuse` (the server ball's blink colour; while
 -- carried its dark phase dims the core, so the fuse blink shows).
 function BombVisuals.poseArtBomb(art: ArtBomb, cf: CFrame, now: number, fuse: Color3?, hidden: boolean, carried: boolean)
-	local spin = CFrame.Angles(0, now * 1.6, 0)
+	local spinA, spinB = CFrame.Angles(0, now * 1.6, 0), CFrame.Angles(now * -2.3, 0, 0)
 	local lit = if fuse and fuse ~= BOMB_BASE then fuse elseif carried then CORE_DIM else CORE_GOLD
 	for _, e in art.parts do
-		e.part.CFrame = if e.spin then cf * spin * e.offset else cf * e.offset
+		e.part.CFrame = if e.spin == "A" then cf * spinA * e.offset elseif e.spin == "B" then cf * spinB * e.offset else cf * e.offset
 		e.part.LocalTransparencyModifier = if hidden then 1 else 0
 	end
 	if art.core and art.core.Color ~= lit then

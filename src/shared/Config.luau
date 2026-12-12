@@ -546,7 +546,7 @@ Config.Carry = {
 Config.Art = {
 	Enabled = true,
 	ImportScale = 0.01, -- the FBX files import 100x too big (1 Blender unit read as 1 cm)
-	BombId = 112634774465131,
+	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
 	-- The Foundry decor around the Rect pitch (art/scripts/foundry_export.py), one Model per Blender
