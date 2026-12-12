@@ -561,6 +561,26 @@ Config.Art = {
 		{ name = "Machinery", id = 79449470506005, size = Vector3.new(206.967, 57.5, 184.967), centre = Vector3.new(0, 28.75, 0) },
 		{ name = "CrucibleCore", id = 73215401562750, size = Vector3.new(193.27, 37.093, 171.439), centre = Vector3.new(0, 40, 0) },
 	},
+	-- The lobby and practice-room dressing (Codex's "rooftop oval", art/lobby/codex, exported by
+	-- art/lobby/integration/export_lobby.py). Same fields as Foundry; size/centre relative to the lobby
+	-- origin (0, 0, 250) or the practice origin (-250, 0, 250). Display only: World.dressVenues lays it
+	-- over the code-built rooms, whose floors, walls, spawn, triggers and prompts stay as they are.
+	Lobby = {
+		{ name = "Plaza", id = 72962027931146, size = Vector3.new(80, 1.016, 60), centre = Vector3.new(0, 0.508, 0) },
+		{ name = "Crown", id = 133953290230779, size = Vector3.new(70.59, 8.777, 52.826), centre = Vector3.new(0, 24.331, 0.01) },
+		{ name = "Arena", id = 137034819637149, size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
+		{ name = "Vote", id = 107109109070675, size = Vector3.new(34.929, 6.27, 10.497), centre = Vector3.new(0, 3.085, 15.751) },
+		{ name = "Portal", id = 113431217077089, size = Vector3.new(7.97, 11.9, 16), centre = Vector3.new(-36.765, 5.95, 0) },
+		{ name = "Legends", id = 103603410891737, size = Vector3.new(15.43, 17.5, 36), centre = Vector3.new(35.785, 8.75, 0) },
+		{ name = "Club", id = 73015034898771, size = Vector3.new(47.557, 16, 9.95), centre = Vector3.new(0.021, 8, -28.525) },
+		{ name = "Stadium", id = 88349714176074, size = Vector3.new(94.135, 31.15, 74.135), centre = Vector3.new(0, 15.575, 0) },
+		{ name = "Gallery", id = 104406776842215, size = Vector3.new(94, 22.4, 74), centre = Vector3.new(0, 10.4, 0) },
+	},
+	Practice = {
+		{ name = "Training", id = 126926607674311, size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
+	},
+	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
+	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
 }
 
 Config.Swing = {

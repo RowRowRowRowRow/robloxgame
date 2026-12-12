@@ -207,6 +207,46 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	glow_white = { Config.Palette.WarmWhite, M.Neon },
 }
 local FOUNDRY_FALLBACK = LOOK.Steel
+-- The lobby set's materials (art/lobby/codex/palette.csv): parts are named "<Piece>_<Material>".
+local function hex(h: string, m: Enum.Material): { any }
+	return { Color3.fromHex(h), m }
+end
+local PALETTE: { [string]: { any } } = {
+	BR_PaintedMetal_Orange = hex("FF7138", M.SmoothPlastic),
+	BR_PaintedMetal_Blue = hex("38C8FF", M.SmoothPlastic),
+	BR_PaintedMetal_Green = hex("B7FF43", M.SmoothPlastic),
+	BR_PaintedMetal_Violet = hex("A77BFF", M.SmoothPlastic),
+	BR_PaintedMetal_WarmWhite = hex("F2EBDD", M.SmoothPlastic),
+	BR_DarkStructural = hex("252C38", M.Metal),
+	BR_SteelGrey = hex("414B5B", M.Metal),
+	BR_BrushedAccent = hex("9AA3B0", M.Metal),
+	BR_BrassAccent = hex("C49C48", M.Metal),
+	BR_CoreDark = hex("0B0E16", M.SmoothPlastic),
+	BR_Emissive_Violet = hex("A77BFF", M.Neon),
+	BR_Emissive_White = hex("F2EBDD", M.Neon),
+	BR_Emissive_Gold = hex("FFD23F", M.Neon),
+	RT_court = hex("8292A4", M.SmoothPlastic),
+	RT_ice = hex("CAD9DB", M.SmoothPlastic),
+	RT_ink = hex("192943", M.SmoothPlastic),
+	RT_glassblue = hex("245575", M.SmoothPlastic),
+	RT_turf = hex("534576", M.SmoothPlastic),
+	RT_leaf = hex("269580", M.SmoothPlastic),
+	RT_lime = hex("86D56A", M.SmoothPlastic),
+	RT_wood = hex("D67B45", M.SmoothPlastic),
+	RT_cup = hex("F5AE36", M.Metal),
+}
+
+-- Colour and material for a decor part: Foundry parts end in "__<look>", lobby parts are
+-- "<Piece>_<Material>". Glow parts cast no shadow.
+local function decorLook(name: string): ({ any }, boolean)
+	local key = name:match("__([%w_]+)$")
+	if key then
+		return FOUNDRY_LOOK[key] or FOUNDRY_FALLBACK, key:sub(1, 5) == "glow_"
+	end
+	local mat = name:match("^%w-_(.+)$")
+	local l = mat and PALETTE[mat]
+	return l or FOUNDRY_FALLBACK, l ~= nil and l[2] == M.Neon
+end
 
 -- World-axis bounds of a model's parts.
 local function bounds(model: Instance): (Vector3, Vector3)
@@ -225,21 +265,21 @@ local function bounds(model: Instance): (Vector3, Vector3)
 	return lo, hi
 end
 
-local foundry: { Model } = {}
+-- Decor sets (Config.Art.Foundry, Lobby, Practice): each set's pieces, all or nothing.
+local decorSets: { [string]: { Model } } = {}
 
--- One Foundry piece: coloured, non-colliding, turned the right way (the importer brings it in turned
--- half round) and scaled and moved so its bounds match `spec.size` about `spec.centre` (pitch origin
--- at the world origin).
-local function loadFoundry(spec: { name: string, id: number, size: Vector3, centre: Vector3 }): Model?
+-- One decor piece: coloured, non-colliding, turned the right way (the importer brings it in turned
+-- half round) and scaled and moved so its bounds match `spec.size` about `spec.centre` (the set's
+-- origin at the world origin).
+local function loadDecor(spec: { name: string, id: number, size: Vector3, centre: Vector3 }): Model?
 	local container = InsertService:LoadAsset(spec.id)
 	local model = (container:FindFirstChildWhichIsA("Model") or container) :: Model
 	model.Parent = nil
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			local key = d.Name:match("__([%w_]+)$")
-			local l = (key and FOUNDRY_LOOK[key]) or FOUNDRY_FALLBACK
+			local l, glow = decorLook(d.Name)
 			d.Color, d.Material = l[1], l[2]
-			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, key ~= nil and key:sub(1, 5) ~= "glow_"
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, not glow
 		end
 	end
 	transform(model, CFrame.Angles(0, math.pi, 0))
@@ -250,7 +290,7 @@ local function loadFoundry(spec: { name: string, id: number, size: Vector3, cent
 	end
 	local k = spec.size.X / size.X
 	if math.abs(size.Z * k - spec.size.Z) > 0.03 * spec.size.Z then
-		warn(("[BombRush] Foundry %s has unexpected proportions %s"):format(spec.name, tostring(size)))
+		warn(("[BombRush] decor %s has unexpected proportions %s"):format(spec.name, tostring(size)))
 		return nil
 	end
 	transform(model, CFrame.new(-(lo + hi) / 2))
@@ -258,7 +298,7 @@ local function loadFoundry(spec: { name: string, id: number, size: Vector3, cent
 	model.WorldPivot = CFrame.identity
 	model:ScaleTo(model:GetScale() * k)
 	transform(model, CFrame.new(spec.centre))
-	model.Name = "Foundry_" .. spec.name
+	model.Name = spec.name
 	return model
 end
 
@@ -293,47 +333,58 @@ function ArtAssets.load()
 			end
 		end)
 	end
-	local pieces: { Model? } = {}
-	for i, spec in A.Foundry or {} do
-		pending += 1
-		task.spawn(function()
-			local ok, res = pcall(loadFoundry, spec)
-			if ok then
-				pieces[i] = res
-			else
-				warn(("[BombRush] Foundry %s failed: %s"):format(spec.name, tostring(res)))
-			end
-			pending -= 1
-			if pending == 0 then
-				done:Fire()
-			end
-		end)
+	local sets: { [string]: { any }? } = { Foundry = A.Foundry, Lobby = A.Lobby, Practice = A.Practice }
+	local pieces: { [string]: { Model? } } = {}
+	for set, specs in sets do
+		pieces[set] = {}
+		for i, spec in specs or {} do
+			pending += 1
+			task.spawn(function()
+				local ok, res = pcall(loadDecor, spec)
+				if ok then
+					pieces[set][i] = res
+				else
+					warn(("[BombRush] %s decor %s failed: %s"):format(set, spec.name, tostring(res)))
+				end
+				pending -= 1
+				if pending == 0 then
+					done:Fire()
+				end
+			end)
+		end
 	end
 	if pending > 0 then
 		done.Event:Wait()
 	end
-	-- All or nothing: World only swaps its dressing for the Foundry when every piece is there.
-	if A.Foundry and #A.Foundry > 0 then
-		for i = 1, #A.Foundry do
-			if not pieces[i] then
-				table.clear(foundry)
+	-- All or nothing: World only swaps its own dressing for a set when every piece of it is there.
+	for set, specs in sets do
+		local list: { Model } = {}
+		for i = 1, if specs then #specs else 0 do
+			local m = pieces[set][i]
+			if not m then
+				list = {}
 				break
 			end
-			table.insert(foundry, pieces[i] :: Model)
+			table.insert(list, m)
+		end
+		if #list > 0 then
+			decorSets[set] = list
 		end
 	end
 	done:Destroy()
 	folder.Parent = ReplicatedStorage
 end
 
--- The Foundry decor around a Rect pitch at `origin` (a new Model), or nil if any piece didn't load.
-function ArtAssets.foundry(origin: Vector3): Model?
-	if #foundry == 0 then
+-- A decor set ("Foundry", "Lobby" or "Practice") placed with its origin at `origin` (a new Model),
+-- or nil if any piece of it didn't load.
+function ArtAssets.decor(set: string, origin: Vector3): Model?
+	local list = decorSets[set]
+	if not list then
 		return nil
 	end
 	local decor = Instance.new("Model")
-	decor.Name = "FoundryDecor"
-	for _, piece in foundry do
+	decor.Name = set .. "Decor"
+	for _, piece in list do
 		local m = piece:Clone()
 		transform(m, CFrame.new(origin))
 		m.Parent = decor

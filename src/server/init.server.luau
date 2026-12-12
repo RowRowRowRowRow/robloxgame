@@ -38,6 +38,7 @@ local pitches = {
 }
 local match = Match.new(pitches, lobby)
 local practiceRoom = World.buildPractice(lobby)
+World.dressVenues(lobby, practiceRoom)
 local practice = Practice.new(practiceRoom)
 
 -- Players in practice must be out of it before a match places them.

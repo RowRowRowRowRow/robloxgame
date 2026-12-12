@@ -51,6 +51,8 @@ export type PracticeRoom = {
 }
 
 local P = Config.Palette
+local LOBBY_ORIGIN = Vector3.new(0, 0, 250)
+local PRACTICE_ORIGIN = Vector3.new(-250, 0, 250)
 local GUNMETAL = P.Gunmetal
 local WARM = P.WarmWhite
 local ACCENTS = { P.Orange, P.Blue, P.Green, P.Violet }
@@ -377,7 +379,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 
 	-- Stadium dressing, outside the walls only: the Foundry decor (art sprint, display only) when it
 	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
-	local foundry = ArtAssets.foundry(origin)
+	local foundry = ArtAssets.decor("Foundry", origin)
 	if foundry then
 		foundry.Parent = model
 		local glow = Instance.new("PointLight") -- the Crucible Core's warm light over the pitch
@@ -524,7 +526,7 @@ end
 function World.buildLobby(): Lobby
 	local model = Instance.new("Model")
 	model.Name = "Lobby"
-	local origin = Vector3.new(0, 0, 250)
+	local origin = LOBBY_ORIGIN
 	fillLights(model, origin, 40, 30, WARM)
 
 	part(model, "Floor", Vector3.new(80, 2, 60), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.1), {
@@ -637,7 +639,7 @@ end
 function World.buildPractice(lobby: Lobby): PracticeRoom
 	local model = Instance.new("Model")
 	model.Name = "PracticeRoom"
-	local origin = Vector3.new(-250, 0, 250)
+	local origin = PRACTICE_ORIGIN
 	local violet = P.Violet
 	local L, W = Config.Practice.RoomLength, Config.Practice.RoomWidth
 	local halfL, halfW = L / 2, W / 2
@@ -719,6 +721,57 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 		clamp = clamp,
 		lobbySpawn = lobby.spawn,
 	}
+end
+
+-- The code-built dressing that the rooftop-oval art replaces (by part name): floor lines, wall trim,
+-- banners, the how-to board (the menu has HOW TO PLAY), the practice signs and centre marks, pipes,
+-- and the portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
+local LOBBY_LEGACY = {
+	Line = true, Trim = true, Banner = true, BannerStripe = true, HowTo = true,
+	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
+}
+local PRACTICE_LEGACY = {
+	Trim = true, Halfway = true, CentreRing = true, CentreRingCore = true, CentreSpot = true, Pipe = true, PipeBand = true,
+	PracticeSign = true, PracticeSignStripe = true,
+	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
+}
+
+-- A collidable one (the how-to board) is only hidden, so the walkable space stays exactly the same.
+local function swapDressing(model: Model, legacy: { [string]: boolean }, art: Model)
+	for _, d in model:GetChildren() do
+		if legacy[d.Name] and d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency, d.CastShadow = 1, false
+				d:ClearAllChildren() -- its SurfaceGui text
+			else
+				d:Destroy()
+			end
+		end
+	end
+	art.Parent = model
+end
+
+-- Lay the rooftop-oval art (Config.Art.Lobby / Practice, loaded by ArtAssets) over the code-built
+-- lobby and practice room, once the art has loaded. Display only: with a set missing, its room keeps
+-- the code-built look.
+function World.dressVenues(lobby: Lobby, practice: PracticeRoom)
+	local lobbyArt = ArtAssets.decor("Lobby", LOBBY_ORIGIN)
+	if lobbyArt then
+		-- The landmark: the game's own bomb, hung in the Crown.
+		local core = ArtAssets.clone("Bomb")
+		if core then
+			local c = Config.Art.LobbyCore
+			core:ScaleTo(core:GetScale() * c.diameter / 2.6)
+			core:PivotTo(CFrame.new(LOBBY_ORIGIN + c.centre))
+			core.Name = "LobbyCore"
+			core.Parent = lobbyArt
+		end
+		swapDressing(lobby.model, LOBBY_LEGACY, lobbyArt)
+	end
+	local practiceArt = ArtAssets.decor("Practice", PRACTICE_ORIGIN)
+	if practiceArt then
+		swapDressing(practice.model, PRACTICE_LEGACY, practiceArt)
+	end
 end
 
 -- Dusk-circuit lighting (2026-12-06): a low sun and violet haze over a floodlit stadium (full night
