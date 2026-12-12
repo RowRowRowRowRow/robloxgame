@@ -128,3 +128,10 @@ Same weights (identity 20, cohesion 20, silhouette 20, gameplay 15, technical 15
 - Armour: team colour reads well from across the arena (distance.png) and the octagon chest/back badge repeats the goal's motif. But the body under the armour is a boxy full-length dark suit, so the silhouette is blocky rather than athletic; the shoulder pads are on the large side; the cap-and-headphones helmet is friendly but generic. Untested on a real R15 rig (joint clearance, knee pads across the bend).
 - Gauntlets: the cradle is the strongest piece (fingers clearly support the bomb, little screen covered). The hammer grip forearms are very large in first person and fill the lower screen, the fingers are blocky, and the render used the old hammer rather than the art-sprint hammer. Not tested against the in-game poses.
 Uploaded to Rowan's account for a test place (all approved): BR_Armor_orange 77105213952551, BR_Armor_blue 122938308289610, BR_Gauntlet_GripL_orange 114109418447466, BR_Gauntlet_GripR_orange 113607636733830, BR_Gauntlet_CradleR_orange 128630740916889.
+
+## Roblox test (2026-12-12)
+Inserted into the main place as a display-only folder, `Workspace.BR_GearTest` (floor slab centred at (256, 0, 282), beside BR_ArtShowcase); no game code uses it.
+- **Scale:** correct as exported (armour 5.35 studs tall, fitting a standard R15 character of 5.18). The 0.01 export scale fixed the earlier 100x problem.
+- **Colours:** still dropped to grey by the importer; restored by the part-name suffix (_Team, _White, _dark, _rubber, _steel).
+- **Fit:** both sets sit on standard R15 characters (`R15_Orange`, `R15_Blue`) with helmet, pads, chest, pack, belt, gloves, knees and boots lined up, after turning them 180 degrees (they import facing +Z; characters face -Z).
+- **Not tested:** the armour is placed as one static model, not as per-part Accessories on a moving character, so joint clearance in motion (knees, shoulders) and the first-person gauntlets in the real view poses are still unverified. These are package copies: the colour fix lives only in the place.
