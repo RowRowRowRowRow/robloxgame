@@ -12,3 +12,8 @@ Rebuild everything: run bomb.py, hammer.py, goal.py, foundry.py, showcase.py (an
 Fixed: brlib.finish parenting now uses plain local offsets (parent-inverse broke appended/rotated goals).
 ## Remaining (see ART_SPRINT_REPORT sections 8-9)
 Bomb v2 (raised plates, <6k tris), Foundry pass 3 + export by collection, reference-board comparison renders, wireframe sheet, Roblox import test (Rowan).
+
+## Afternoon sprint 2026-12-12 (brief: docs/briefs/afternoon-sprint-2026-12-12.md)
+- Part 4 Codex lobby started in background at sprint start (codex exec -m gpt-6.3-astra, writes art/lobby/codex + docs/LOBBY_CODEX.md).
+- Part 1 DONE: Foundry exported (art/scripts/foundry_export.py), uploaded, loaded by ArtAssets (scaled by known bounds: importer shrinks big models to fit 2048-stud parts and turns them 180 deg), placed by World.buildRectPitch. See ART_SPRINT_REPORT "The Foundry in game".
+- Studio patch helper: scratch mkpatch.py (git base -> working tree exact replacements + hash checks); recreate if scratch is gone.

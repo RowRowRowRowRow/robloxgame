@@ -1,7 +1,7 @@
 """The Foundry: artistic layer around the existing Rect pitch (World.buildRectPitch: 160 x 130, walls 12 high, goals at x=+-71).
 Blender X = Roblox X (orange end -X), Blender Y = Roblox -Z. Gameplay geometry (collection Gameplay) only mirrors World.luau
 for reference and is never exported as art. Everything in Decor_* is non-colliding dressing: flush floor graphics inside
-the pitch, everything else outside the walls or >= 40 studs up (the Crucible Core landmark at z=46).
+the pitch, everything else outside the walls or >= 40 studs up (the Crucible Core landmark centred at z=40).
 Usage: blender -b -P foundry.py"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -84,7 +84,7 @@ def build():
         so.location = (s * (hL + 1.95), 0, 18); so.rotation_euler = (math.pi / 2, 0, -math.pi / 2 * s)
         cu.materials.append(M["paint_white"])
     # ---------------- landmark: the Crucible Core (giant reactor sphere, the bomb's motif at arena scale)
-    CZ = 38
+    CZ = 40  # orbit ring's lowest point ~21 studs: clear of the play space below 20
     finish(sphere(10.5, loc=(0, 0, CZ), segs=32, rings=16), "LM_Core", M["glow_gold"], LM)
     shell = []
     for k in range(8):   # 8 vertical shell staves with gaps, warm white, like the bomb's panels
@@ -129,7 +129,7 @@ def run():
     for (x, y) in corners:
         a = area((x * 0.8, y * 0.8, 40), (0, 0, 0), 60000, 12, (1, 0.95, 0.88), "Flood")
     pl = bpy.data.lights.new("CoreLight", 'POINT'); pl.energy = 2e5; pl.color = (1, 0.82, 0.4); pl.shadow_soft_size = 8
-    po = bpy.data.objects.new("CoreLight", pl); po.location = (0, 0, 38); bpy.context.scene.collection.objects.link(po)
+    po = bpy.data.objects.new("CoreLight", pl); po.location = (0, 0, 40); bpy.context.scene.collection.objects.link(po)
     save(os.path.join(ROOT, "blender", "foundry.blend"))
     out = os.path.join(ROOT, "renders", "iterations")
     cam = camera((-60, -250, 150), (0, 0, 6), 40, "Overview"); render(os.path.join(out, "foundry_v2_overview.png"), cam, (1280, 720), 40)

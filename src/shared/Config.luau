@@ -549,6 +549,16 @@ Config.Art = {
 	BombId = 112634774465131,
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
+	-- The Foundry decor around the Rect pitch (art/scripts/foundry_export.py), one Model per Blender
+	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
+	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
+	-- by Size instead of ImportScale. Display only; if any piece fails, the code-built dressing stays.
+	Foundry = {
+		{ name = "Floor", id = 111287446483429, size = Vector3.new(170, 0.06, 128), centre = Vector3.new(0, 0.03, 0) },
+		{ name = "Walls", id = 111843399877176, size = Vector3.new(166, 17, 184), centre = Vector3.new(0, 8.5, 0) },
+		{ name = "Machinery", id = 79449470506005, size = Vector3.new(206.967, 57.5, 184.967), centre = Vector3.new(0, 28.75, 0) },
+		{ name = "CrucibleCore", id = 73215401562750, size = Vector3.new(193.27, 37.093, 171.439), centre = Vector3.new(0, 40, 0) },
+	},
 }
 
 Config.Swing = {

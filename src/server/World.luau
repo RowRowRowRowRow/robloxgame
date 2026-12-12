@@ -375,12 +375,24 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	edgeGlow(model, origin + Vector3.new(halfL - 0.5, 0, -halfW), origin + Vector3.new(halfL - 0.5, 0, halfW), blue)
 	skyline(model, origin, 150, 260, 34, 7, { VENUES[2], VENUES[3], VENUES[4] })
 
-	-- Stadium dressing, outside the walls only.
+	-- Stadium dressing, outside the walls only: the Foundry decor (art sprint, display only) when it
+	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
+	local foundry = ArtAssets.foundry(origin)
+	if foundry then
+		foundry.Parent = model
+		local glow = Instance.new("PointLight") -- the Crucible Core's warm light over the pitch
+		glow.Color, glow.Brightness, glow.Range, glow.Shadows = Config.Palette.CoreGold, 1.5, 60, false
+		local holder = deco(model, "CoreLight", Vector3.new(1, 1, 1), CFrame.new(origin + Vector3.new(0, 40, 0)), WARM)
+		holder.Transparency = 1
+		glow.Parent = holder
+	end
 	for _, sign in { -1, 1 } do
-		bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
-		pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
-		for _, z in { -14, 14 } do
-			hazardPanel(model, origin + Vector3.new(sign * (halfL + 9), 0, z), origin + Vector3.new(0, 0, z), 10, 5)
+		if not foundry then
+			bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
+			pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
+			for _, z in { -14, 14 } do
+				hazardPanel(model, origin + Vector3.new(sign * (halfL + 9), 0, z), origin + Vector3.new(0, 0, z), 10, 5)
+			end
 		end
 		for _, zs in { -1, 1 } do
 			pylon(model, origin + Vector3.new(sign * (halfL + 8), 0, zs * (halfW + 8)), origin)

@@ -189,6 +189,79 @@ local function load(name: string, assetId: number, normalize: (Model) -> boolean
 	return model :: Model
 end
 
+-- The Foundry decor (Config.Art.Foundry). Each part's name ends in "__<look>", the Blender material
+-- it had (art/scripts/foundry_export.py).
+local FOUNDRY_LOOK: { [string]: { any } } = {
+	paint_orange = { Config.Palette.Orange, M.SmoothPlastic },
+	paint_blue = { Config.Palette.Blue, M.SmoothPlastic },
+	paint_white = LOOK.WarmWhite,
+	dark = LOOK.Dark,
+	steel = LOOK.Steel,
+	brushed = LOOK.Brushed,
+	brass = LOOK.Brass,
+	rubber = LOOK.Rubber,
+	void = LOOK.CoreDark,
+	glow_gold = LOOK.Gold,
+	glow_orange = { Config.Palette.Orange, M.Neon },
+	glow_blue = { Config.Palette.Blue, M.Neon },
+	glow_white = { Config.Palette.WarmWhite, M.Neon },
+}
+local FOUNDRY_FALLBACK = LOOK.Steel
+
+-- World-axis bounds of a model's parts.
+local function bounds(model: Instance): (Vector3, Vector3)
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local cf, h = d.CFrame, d.Size / 2
+			local e = Vector3.new(
+				math.abs(cf.RightVector.X) * h.X + math.abs(cf.UpVector.X) * h.Y + math.abs(cf.LookVector.X) * h.Z,
+				math.abs(cf.RightVector.Y) * h.X + math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z,
+				math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+			)
+			lo, hi = lo:Min(cf.Position - e), hi:Max(cf.Position + e)
+		end
+	end
+	return lo, hi
+end
+
+local foundry: { Model } = {}
+
+-- One Foundry piece: coloured, non-colliding, turned the right way (the importer brings it in turned
+-- half round) and scaled and moved so its bounds match `spec.size` about `spec.centre` (pitch origin
+-- at the world origin).
+local function loadFoundry(spec: { name: string, id: number, size: Vector3, centre: Vector3 }): Model?
+	local container = InsertService:LoadAsset(spec.id)
+	local model = (container:FindFirstChildWhichIsA("Model") or container) :: Model
+	model.Parent = nil
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local key = d.Name:match("__([%w_]+)$")
+			local l = (key and FOUNDRY_LOOK[key]) or FOUNDRY_FALLBACK
+			d.Color, d.Material = l[1], l[2]
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, key ~= nil and key:sub(1, 5) ~= "glow_"
+		end
+	end
+	transform(model, CFrame.Angles(0, math.pi, 0))
+	local lo, hi = bounds(model)
+	local size = hi - lo
+	if size.X <= 0 or size.Z <= 0 then
+		return nil
+	end
+	local k = spec.size.X / size.X
+	if math.abs(size.Z * k - spec.size.Z) > 0.03 * spec.size.Z then
+		warn(("[BombRush] Foundry %s has unexpected proportions %s"):format(spec.name, tostring(size)))
+		return nil
+	end
+	transform(model, CFrame.new(-(lo + hi) / 2))
+	model.PrimaryPart = nil -- else ScaleTo scales about the primary part, not WorldPivot
+	model.WorldPivot = CFrame.identity
+	model:ScaleTo(model:GetScale() * k)
+	transform(model, CFrame.new(spec.centre))
+	model.Name = "Foundry_" .. spec.name
+	return model
+end
+
 -- Load the three templates (yields for the downloads). Safe to call once at server start.
 function ArtAssets.load()
 	local folder = Instance.new("Folder")
@@ -220,11 +293,52 @@ function ArtAssets.load()
 			end
 		end)
 	end
+	local pieces: { Model? } = {}
+	for i, spec in A.Foundry or {} do
+		pending += 1
+		task.spawn(function()
+			local ok, res = pcall(loadFoundry, spec)
+			if ok then
+				pieces[i] = res
+			else
+				warn(("[BombRush] Foundry %s failed: %s"):format(spec.name, tostring(res)))
+			end
+			pending -= 1
+			if pending == 0 then
+				done:Fire()
+			end
+		end)
+	end
 	if pending > 0 then
 		done.Event:Wait()
 	end
+	-- All or nothing: World only swaps its dressing for the Foundry when every piece is there.
+	if A.Foundry and #A.Foundry > 0 then
+		for i = 1, #A.Foundry do
+			if not pieces[i] then
+				table.clear(foundry)
+				break
+			end
+			table.insert(foundry, pieces[i] :: Model)
+		end
+	end
 	done:Destroy()
 	folder.Parent = ReplicatedStorage
+end
+
+-- The Foundry decor around a Rect pitch at `origin` (a new Model), or nil if any piece didn't load.
+function ArtAssets.foundry(origin: Vector3): Model?
+	if #foundry == 0 then
+		return nil
+	end
+	local decor = Instance.new("Model")
+	decor.Name = "FoundryDecor"
+	for _, piece in foundry do
+		local m = piece:Clone()
+		transform(m, CFrame.new(origin))
+		m.Parent = decor
+	end
+	return decor
 end
 
 -- A fresh copy of a template ("Hammer", "Bomb" or "Goal"), or nil if it didn't load.

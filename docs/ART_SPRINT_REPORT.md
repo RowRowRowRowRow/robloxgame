@@ -88,3 +88,10 @@ What the import needed (fixed on the inserted copies):
 - **Orientation:** correct as imported (hammers upright, goal hoops facing their pads); the orange goal was turned 180° to face the blue one.
 - Bright orange Neon reads yellowish in Roblox, as in the renders' note.
 - They are packages: these fixes live only on the copies in the place. Re-inserting the asset IDs brings back the grey, 100x versions. Re-export with a 0.01 FBX scale (or publish the repaired copies) before using them in game code.
+
+## The Foundry in game (2026-12-12 afternoon)
+- Exported by collection with `art/scripts/foundry_export.py` (sign text converted to mesh; the halfway line and centre ring are left to World.luau). Each part is named `<name>__<look>` so `ArtAssets` restores its colour and material.
+- Uploaded as Model assets (approved): Decor_Floor 111287446483429, Decor_Walls 111843399877176, Decor_Machinery 79449470506005, Landmark_CrucibleCore 73215401562750 (an earlier landmark upload, 93257302764814, is unused: had the core at 38 studs; the core is now at 40 so its orbit ring stays above 20 studs). 13.2k tris in all.
+- **Import quirk:** large models are not imported at a fixed 100x: the importer shrinks the whole model so its largest part fits Roblox's 2048-stud limit (floor 12.96x, machinery 34.1x), and turns it 180 degrees about Y. `ArtAssets` therefore turns each piece back and scales it to its known bounds (`Config.Art.Foundry` size/centre) instead of `ImportScale`.
+- `World.buildRectPitch` adds the decor (anchored, no collision, query or touch) and then skips its own bleachers, pipes and hazard panels; floodlight pylons stay. If any piece fails to load, nothing changes from before.
+- In-game screenshots: `art/renders/ingame/foundry_overview.jpg`, `foundry_gameplay_goal.jpg`, `foundry_gameplay_centre.jpg`.
