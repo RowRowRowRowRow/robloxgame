@@ -71,3 +71,20 @@ Fixes already made: hammer v2 (the shape language was the biggest gain), goal gl
 - Replace the code-built goal ring visuals with the hoop and pad meshes (scoring code unchanged, housing non-colliding)?
 - Replace `HammerModel`'s part-built warhammer with the mesh hammer? This changes the look in first person too.
 - How to bring the Foundry decor into Roblox: as MeshParts loaded by `World.luau`, or a hand-placed model?
+
+## Roblox import (2026-12-12, after the sprint)
+Uploaded as Model assets on Rowan's account (all approved by moderation) and inserted into the open place as a showcase, `Workspace.BR_ArtShowcase`, on a 100 x 44 floor slab centred at (250, 0, 250), clear of the code-built venues:
+| Asset | Asset ID |
+|---|---|
+| BR_Bomb | 112634774465131 |
+| BR_Hammer_orange | 108258368970977 |
+| BR_Hammer_blue | 93330959337834 |
+| BR_Goal_orange | 119103228089827 |
+| BR_Goal_blue | 102822182086942 |
+What the import needed (fixed on the inserted copies):
+- **Scale:** the FBX files arrive 100x too big (1 Blender unit read as 1 cm). Scaled by 0.01: bomb 2.7 studs across, hammer 7.0 long, goal about 13 x 13 x 17.
+- **Colours and materials:** every part arrived default grey Plastic. Restored from the Blender materials by part name: emissive → Neon, metals → Metal, rubber → Rubber, painted → SmoothPlastic; collision proxies made invisible. The hammer's collision proxy was not in its FBX.
+- **Anchored**, CanCollide/CanTouch/CanQuery off (display only).
+- **Orientation:** correct as imported (hammers upright, goal hoops facing their pads); the orange goal was turned 180° to face the blue one.
+- Bright orange Neon reads yellowish in Roblox, as in the renders' note.
+- They are packages: these fixes live only on the copies in the place. Re-inserting the asset IDs brings back the grey, 100x versions. Re-export with a 0.01 FBX scale (or publish the repaired copies) before using them in game code.
