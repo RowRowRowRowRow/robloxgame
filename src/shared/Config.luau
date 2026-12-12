@@ -490,15 +490,12 @@ Config.Carry = {
 	-- The drop: the bomb pops out of the carrier's hands and bounces to where it lands.
 	DropPopTime = 0.45,
 	DropPopHeight = 3,
-	-- First person: the ball low in the bottom-right corner, the open left hand bottom-left. Positions
-	-- are in screen heights from the named screen edge (so any aspect ratio frames them the same).
+	-- First person: the ball low in the bottom-right corner. Positions are in screen heights from the
+	-- named screen edge (so any aspect ratio frames them the same).
 	BallDiameter = 1.9,
 	BallDepth = 2.6, -- studs in front of the camera
 	BallFromRight = 0.22,
 	BallFromBottom = 0.18,
-	LeftFromLeft = 0.17,
-	LeftFromBottom = 0.04,
-	LeftDepth = 2.3,
 	-- Pickup: the hammer drops out of the bottom, a beat of empty view, the ball rises in (and the
 	-- reverse when you lose it).
 	WeaponOutTime = 0.15,
@@ -510,7 +507,7 @@ Config.Carry = {
 	CarrySwayAmount = 0.05, -- studs sideways
 	CarryBobRate = 8, -- radians/s at walking speed
 	TurnLag = 1.2, -- times the hammer's turn lag
-	-- The Bomb Bash in first person (the rules are Config.Bash): the left hand swings up, then shoves
+	-- The Bomb Bash in first person (the rules are Config.Bash): the ball pulls back, then rams forward
 	-- at the crosshair landing on the server's resolve (Bash.Windup), holds, and drops back.
 	ShoveRaise = 0.06,
 	ShoveHold = 0.2,
@@ -519,6 +516,11 @@ Config.Carry = {
 	ImpactRings = 3,
 	ImpactSparks = 30,
 	ImpactShake = 1.2, -- degrees
+	-- A warm glow round the screen edges while you carry: a brighter flash on pickup that settles.
+	GlowPeak = 0.35, -- edge transparency at the pickup flash (0 opaque, 1 none)
+	GlowCarry = 0.8, -- edge transparency while carrying
+	GlowSettle = 0.6, -- seconds from the flash to the carry glow
+	GlowWidth = 0.22, -- of the screen height, each edge
 }
 
 Config.Swing = {

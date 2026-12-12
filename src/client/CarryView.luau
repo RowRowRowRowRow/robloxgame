@@ -1,10 +1,10 @@
 --!strict
 -- First-person bomb carry (client-only, purely visual). While you carry the bomb in first person,
--- the camera holds the ball low in the bottom-right corner, cradled by your right gauntlet, with your
--- open left hand low in the bottom-left; the centre of the screen stays clear. Picking the bomb up
--- drops the hammer out of view, then the ball rises in (losing it plays the reverse). Your Bomb
--- Bash swings the left hand up and shoves it at the crosshair, landing on the server's resolve
--- (Config.Bash.Windup); a lock-on ring tightens round an enemy in reach.
+-- the camera holds the ball low in the bottom-right corner, cradled by your right gauntlet; the
+-- centre of the screen stays clear. Picking the bomb up drops the hammer out of view, then the ball
+-- rises in (losing it plays the reverse). Your Bomb Bash rams the ball itself forward at the
+-- crosshair, landing on the server's resolve (Config.Bash.Windup); a lock-on ring tightens round an
+-- enemy in reach. While you carry, a warm glow lines the screen edges (a brighter flash on pickup).
 -- The rules are untouched: the server still decides pickups, drops and every bash.
 -- Tune it in Config.Carry.
 
@@ -52,15 +52,12 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 end
 
 ----------------------------------------------------------------------------
--- The models: the ball with the right hand under it, and the open left hand. Each is built round
--- its own origin and moved with PivotTo.
+-- The ball with the right hand under it, built round its own origin and moved with PivotTo.
 
 local ballModel: Model? = nil
-local leftModel: Model? = nil
-local leftParts: { { part: BasePart, base: number } } = {} -- for the fade-in
 
--- The ball at the origin, emblem toward +Z (the camera); the right hand cradles it from below and
--- behind on the right, the forearm running off the bottom-right of the screen.
+-- The ball at the origin, emblem toward +Z (the camera); the right hand cradles it from below, its
+-- fingers round the lower-left side (the side you see), the forearm off the bottom-right corner.
 local function buildBall(): Model
 	local m = Instance.new("Model")
 	m.Name = "BR_CarryBall"
@@ -72,50 +69,17 @@ local function buildBall(): Model
 	local dressed = BombVisuals.dress(m, d)
 	local bandCf, emblemCf = BombVisuals.dressCFrames(Vector3.zero, CFrame.identity, d)
 	dressed.band.CFrame, dressed.emblem.CFrame = bandCf, emblemCf
-	-- Right hand: a palm under the ball, fingers wrapping round its lower-left side (the side you see).
 	part("RightPalm", Vector3.new(0.62, 0.2, 0.7), C.CarrierColor, Enum.Material.Metal, m,
 		CFrame.new(r * 0.1, -r - 0.06, 0.2) * CFrame.Angles(0, 0, math.rad(-10)))
 	for i, deg in { -160, -140, -120, -100 } do
 		local a = math.rad(deg)
 		local pos = Vector3.new(math.cos(a) * (r + 0.07), math.sin(a) * (r + 0.07), 0.38 - i * 0.12)
-		local finger = part("RightFinger", Vector3.new(0.15, 0.42, 0.15), GUNMETAL, Enum.Material.Metal, m,
-			CFrame.new(pos) * CFrame.Angles(0, 0, a))
-		finger.Name = "RightFinger" .. i
+		part("RightFinger" .. i, Vector3.new(0.15, 0.42, 0.15), GUNMETAL, Enum.Material.Metal, m, CFrame.new(pos) * CFrame.Angles(0, 0, a))
 	end
 	local cuffCf = CFrame.new(r * 0.75, -r - 0.45, 0.75) * CFrame.Angles(math.rad(-35), 0, math.rad(25))
 	part("RightCuff", Vector3.new(0.5, 0.14, 0.5), C.CarrierColor, Enum.Material.Neon, m, cuffCf)
-	part("RightForearm", Vector3.new(0.46, 2.4, 0.46), C.CarrierColor, Enum.Material.Metal, m,
-		cuffCf * CFrame.new(0, -1.25, 0))
+	part("RightForearm", Vector3.new(0.46, 2.4, 0.46), C.CarrierColor, Enum.Material.Metal, m, cuffCf * CFrame.new(0, -1.25, 0))
 	part("RightPlate", Vector3.new(0.5, 1.2, 0.2), GUNMETAL, Enum.Material.Metal, m, cuffCf * CFrame.new(0, -0.8, 0.22))
-	return m
-end
-
--- The left hand at its wrist (the origin): fingers along +Y, the palm facing -Z, the forearm running
--- back down -Y. Open and loosely spread, the fingers a little curled (a relaxed claw).
-local function buildLeft(): Model
-	local m = Instance.new("Model")
-	m.Name = "BR_CarryLeft"
-	local root = part("Wrist", Vector3.new(0.5, 0.18, 0.46), GUNMETAL, Enum.Material.Metal, m, CFrame.identity)
-	m.PrimaryPart = root
-	part("LeftPalm", Vector3.new(0.6, 0.62, 0.18), C.CarrierColor, Enum.Material.Metal, m, CFrame.new(0, 0.38, 0))
-	for i, x in { -0.22, -0.075, 0.075, 0.22 } do
-		local spread = math.rad(-x * 60) -- fanned out
-		local base = CFrame.new(x, 0.7, 0) * CFrame.Angles(0, 0, spread)
-		part("LeftFinger" .. i, Vector3.new(0.13, 0.3, 0.13), GUNMETAL, Enum.Material.Metal, m, base * CFrame.new(0, 0.15, 0))
-		part("LeftTip" .. i, Vector3.new(0.12, 0.26, 0.12), GUNMETAL, Enum.Material.Metal, m,
-			base * CFrame.new(0, 0.3, 0) * CFrame.Angles(math.rad(-35), 0, 0) * CFrame.new(0, 0.13, 0))
-	end
-	part("LeftThumb", Vector3.new(0.14, 0.4, 0.14), GUNMETAL, Enum.Material.Metal, m,
-		CFrame.new(-0.36, 0.3, -0.05) * CFrame.Angles(0, 0, math.rad(50)))
-	part("LeftCuff", Vector3.new(0.52, 0.14, 0.52), C.CarrierColor, Enum.Material.Neon, m, CFrame.new(0, -0.12, 0))
-	part("LeftForearm", Vector3.new(0.48, 2.6, 0.48), C.CarrierColor, Enum.Material.Metal, m, CFrame.new(0, -1.45, 0))
-	part("LeftPlate", Vector3.new(0.52, 1.4, 0.2), GUNMETAL, Enum.Material.Metal, m, CFrame.new(0, -1.0, 0.24))
-	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") and d ~= root then
-			table.insert(leftParts, { part = d, base = d.Transparency })
-		end
-	end
-	table.insert(leftParts, { part = root, base = 0 })
 	return m
 end
 
@@ -123,15 +87,13 @@ end
 -- Screen placement: a point given in screen heights from an edge (or from the centre), at a depth,
 -- as a camera-space position. The same offsets frame it the same at any aspect ratio.
 
-type Spot = { anchor: string, x: number, y: number, depth: number, rot: Vector3, faceCam: boolean? }
+type Spot = { anchor: string, x: number, y: number, depth: number, rot: Vector3 }
 
 local function camPoint(cam: Camera, s: Spot): Vector3
 	local view = cam.ViewportSize
 	local w, h = math.max(view.X, 1), math.max(view.Y, 1)
 	local px, py
-	if s.anchor == "left" then
-		px, py = s.x * h, h - s.y * h
-	elseif s.anchor == "right" then
+	if s.anchor == "right" then
 		px, py = w - s.x * h, h - s.y * h
 	else -- "centre": x right, y up
 		px, py = w / 2 + s.x * h, h / 2 - s.y * h
@@ -141,20 +103,17 @@ local function camPoint(cam: Camera, s: Spot): Vector3
 	return Vector3.new((px - w / 2) / (h / 2) * tanY * d, (h / 2 - py) / (h / 2) * tanY * d, -d)
 end
 
+-- Turned so the ball's emblem (+Z) points straight back at the camera, then by `rot` (degrees).
 local function spotCFrame(cam: Camera, s: Spot): CFrame
 	local r = s.rot
 	local p = camPoint(cam, s)
-	-- faceCam: turned so its +Z (the ball's emblem) points straight back at the camera.
-	local base = if s.faceCam then CFrame.lookAt(p, p * 2) else CFrame.new(p)
-	return base * CFrame.Angles(math.rad(r.X), math.rad(r.Y), math.rad(r.Z))
+	return CFrame.lookAt(p, p * 2) * CFrame.Angles(math.rad(r.X), math.rad(r.Y), math.rad(r.Z))
 end
 
--- Poses (rotations in degrees, pitch/yaw/roll).
-local BALL_REST: Spot = { anchor = "right", x = C.BallFromRight, y = C.BallFromBottom, depth = C.BallDepth, rot = Vector3.new(0, 0, 0), faceCam = true }
-local BALL_DIP: Spot = { anchor = "right", x = C.BallFromRight - 0.04, y = C.BallFromBottom - 0.09, depth = C.BallDepth, rot = Vector3.new(6, 0, -6), faceCam = true }
-local LEFT_REST: Spot = { anchor = "left", x = C.LeftFromLeft, y = C.LeftFromBottom, depth = C.LeftDepth, rot = Vector3.new(-40, -20, -38) }
-local LEFT_RAISED: Spot = { anchor = "centre", x = -0.22, y = -0.06, depth = 2.4, rot = Vector3.new(-25, -15, -35) }
-local LEFT_SHOVE: Spot = { anchor = "centre", x = -0.09, y = -0.07, depth = 3.0, rot = Vector3.new(-55, -30, -8) }
+-- Poses: at rest; pulled back for the ram (closer and lower); rammed forward at the crosshair.
+local BALL_REST: Spot = { anchor = "right", x = C.BallFromRight, y = C.BallFromBottom, depth = C.BallDepth, rot = Vector3.zero }
+local BALL_BACK: Spot = { anchor = "right", x = C.BallFromRight - 0.03, y = C.BallFromBottom - 0.08, depth = C.BallDepth - 0.35, rot = Vector3.new(10, 0, -8) }
+local BALL_RAM: Spot = { anchor = "centre", x = 0.04, y = -0.08, depth = 4.4, rot = Vector3.new(-6, 0, 4) }
 
 local function easeIn(k: number): number
 	return k * k * k
@@ -172,8 +131,8 @@ local function easeOutBack(k: number): number
 end
 
 ----------------------------------------------------------------------------
--- Carry state: carrying or not, and when it last changed (drives both this view's transitions and
--- the hammer's, in ViewModel).
+-- Carry state: carrying or not, and when it last changed (drives this view's transitions, the
+-- glow, and the hammer's in ViewModel).
 
 local carrying = false
 local changedAt = -math.huge
@@ -215,11 +174,82 @@ local function ballIn(): number
 end
 
 ----------------------------------------------------------------------------
--- The shove (your Bomb Bash).
+-- The screen-edge glow while you carry.
 
-local shoveAt: number? = nil
+local glowEdges: { Frame } = {}
 
--- The lock-on ring round an enemy in reach when you bash.
+local function glowGui(): { Frame }
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return {}
+	end
+	if #glowEdges > 0 and glowEdges[1].Parent and glowEdges[1].Parent.Parent == pg then
+		return glowEdges
+	end
+	table.clear(glowEdges)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BR_CarryGlow"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 1 -- under the HUD
+	-- One frame per edge, opaque at the edge and fading inward (the gradient's 0 end is the edge).
+	for _, e in {
+		{ anchor = Vector2.new(0.5, 1), pos = UDim2.fromScale(0.5, 1), rot = -90 }, -- bottom
+		{ anchor = Vector2.new(0.5, 0), pos = UDim2.fromScale(0.5, 0), rot = 90 }, -- top
+		{ anchor = Vector2.new(0, 0.5), pos = UDim2.fromScale(0, 0.5), rot = 0 }, -- left
+		{ anchor = Vector2.new(1, 0.5), pos = UDim2.fromScale(1, 0.5), rot = 180 }, -- right
+	} do
+		local f = Instance.new("Frame")
+		f.AnchorPoint = e.anchor
+		f.Position = e.pos
+		f.BackgroundColor3 = C.CarrierColor
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		local g = Instance.new("UIGradient")
+		g.Rotation = e.rot
+		g.Transparency = NumberSequence.new(0, 1)
+		g.Parent = f
+		f:SetAttribute("Vertical", e.rot == 0 or e.rot == 180)
+		f.Parent = gui
+		table.insert(glowEdges, f)
+	end
+	gui.Parent = pg
+	return glowEdges
+end
+
+-- Edge transparency now (1 = none): a flash on pickup settling to the carry glow; off when not carrying.
+local function glowLevel(alive: boolean): number
+	if not carrying or not alive then
+		return 1
+	end
+	local k = math.clamp((os.clock() - changedAt) / C.GlowSettle, 0, 1)
+	return C.GlowPeak + (C.GlowCarry - C.GlowPeak) * easeOut(k)
+end
+
+local function stepGlow(cam: Camera?, alive: boolean)
+	local level = glowLevel(alive)
+	if level >= 1 and #glowEdges == 0 then
+		return
+	end
+	local edges = glowGui()
+	local view = if cam then cam.ViewportSize else Vector2.new(1, 1)
+	local band = C.GlowWidth * view.Y
+	for _, f in edges do
+		if f:GetAttribute("Vertical") then
+			f.Size = UDim2.new(0, band, 1, 0)
+		else
+			f.Size = UDim2.new(1, 0, 0, band)
+		end
+		f.BackgroundTransparency = level
+	end
+end
+
+----------------------------------------------------------------------------
+-- The ram (your Bomb Bash).
+
+local ramAt: number? = nil
+
+-- The lock-on ring round an enemy in reach and in sight when you bash.
 local function lockOn()
 	local character = player.Character
 	local cam = Workspace.CurrentCamera
@@ -299,35 +329,32 @@ local function lockOn()
 	end)
 end
 
--- Your Bomb Bash pressed (Input): play the shove, and the lock-on ring.
+-- Your Bomb Bash pressed (Input): ram the ball, and the lock-on ring.
 function CarryView.shove()
 	if not carrying then
 		return
 	end
-	shoveAt = os.clock()
+	ramAt = os.clock()
 	if CameraController.isFirstPersonActive() then
 		lockOn()
 	end
 end
 
--- The poses at `t` seconds into the shove: the ball's and the left hand's, as Spots to blend.
--- Returns nil when it's over.
-local function shovePose(t: number): (Spot?, Spot?, number, Spot?, Spot?, number)
-	local raise, strike = C.ShoveRaise, Config.Bash.Windup
+-- The ball's pose `t` seconds into the ram: from, to and the blend. Nil when it's over.
+local function ramPose(t: number): (Spot?, Spot?, number)
+	local back, strike = C.ShoveRaise, Config.Bash.Windup
 	local holdEnd = strike + C.ShoveHold
 	local endT = holdEnd + C.ShoveRecover
-	if t < raise then
-		local k = easeOut(t / raise)
-		return BALL_REST, BALL_DIP, k, LEFT_REST, LEFT_RAISED, k
+	if t < back then
+		return BALL_REST, BALL_BACK, easeOut(t / back)
 	elseif t < strike then
-		return BALL_DIP, BALL_DIP, 1, LEFT_RAISED, LEFT_SHOVE, easeIn((t - raise) / (strike - raise))
+		return BALL_BACK, BALL_RAM, easeIn((t - back) / (strike - back))
 	elseif t < holdEnd then
-		return BALL_DIP, BALL_DIP, 1, LEFT_SHOVE, LEFT_SHOVE, 1
+		return BALL_RAM, BALL_RAM, 1
 	elseif t < endT then
-		local k = easeInOut((t - holdEnd) / C.ShoveRecover)
-		return BALL_DIP, BALL_REST, k, LEFT_SHOVE, LEFT_REST, k
+		return BALL_RAM, BALL_REST, easeInOut((t - holdEnd) / C.ShoveRecover)
 	end
-	return nil, nil, 0, nil, nil, 0
+	return nil, nil, 0
 end
 
 ----------------------------------------------------------------------------
@@ -340,9 +367,6 @@ local bobPhase = 0
 local function hide()
 	if ballModel then
 		ballModel.Parent = nil
-	end
-	if leftModel then
-		leftModel.Parent = nil
 	end
 	lastCam = nil
 	lag = Vector2.zero
@@ -357,47 +381,38 @@ local function step(dt: number)
 	local fp = camera ~= nil and CameraController.isFirstPersonActive()
 	local alive = humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
 	local inPlay = character ~= nil and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
+	stepGlow(camera, alive)
 	BombVisuals.setHideOwn(fp and carrying) -- the real ball on your body would sit in your face
 	local amount = ballIn()
 	if not (fp and alive and inPlay) or amount <= 0 then
 		hide()
 		if not carrying then
-			shoveAt = nil
+			ramAt = nil
 		end
 		return
 	end
 	local cam = camera :: Camera
 	if not ballModel then
 		ballModel = buildBall()
-		leftModel = buildLeft()
 	end
-	local bm, lm = ballModel :: Model, leftModel :: Model
-	bm.Parent, lm.Parent = folder, folder
-	-- The left hand fades in as the ball rises.
-	local fade = 1 - math.clamp(amount, 0, 1)
-	for _, e in leftParts do
-		e.part.Transparency = e.base + (1 - e.base) * fade
-	end
-	-- Shove or rest.
+	local bm = ballModel :: Model
+	bm.Parent = folder
+	-- Ram or rest.
 	local ballCf = spotCFrame(cam, BALL_REST)
-	local leftCf = spotCFrame(cam, LEFT_REST)
-	if shoveAt then
-		local b0, b1, bk, l0, l1, lk = shovePose(os.clock() - shoveAt)
-		if b0 and b1 and l0 and l1 then
-			ballCf = spotCFrame(cam, b0):Lerp(spotCFrame(cam, b1), bk)
-			leftCf = spotCFrame(cam, l0):Lerp(spotCFrame(cam, l1), lk)
+	if ramAt then
+		local a, b, k = ramPose(os.clock() - ramAt)
+		if a and b then
+			ballCf = spotCFrame(cam, a):Lerp(spotCFrame(cam, b), k)
 		else
-			shoveAt = nil
+			ramAt = nil
 		end
 	end
-	-- Heavy, bouncy bob: the ball bounces and sways with each step, the left hand swings opposite.
+	-- Heavy, bouncy bob: the ball bounces and sways with each step.
 	local speed = if hrp then Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude else 0
 	local walk = math.clamp(speed / Config.Movement.WalkSpeed, 0, 1.5)
 	bobPhase += dt * C.CarryBobRate * math.max(walk, 0.01)
-	local now = os.clock()
-	local idle = math.sin(now * VM.IdleRate) * VM.IdleAmount
-	local ballBob = Vector3.new(math.sin(bobPhase) * C.CarrySwayAmount * walk, -math.abs(math.sin(bobPhase)) * C.CarryBobAmount * walk + idle, 0)
-	local leftBob = Vector3.new(-math.sin(bobPhase) * C.CarrySwayAmount * walk, -math.abs(math.cos(bobPhase)) * C.CarryBobAmount * 0.7 * walk + idle * 0.6, -math.sin(bobPhase) * 0.08 * walk)
+	local idle = math.sin(os.clock() * VM.IdleRate) * VM.IdleAmount
+	local bob = Vector3.new(math.sin(bobPhase) * C.CarrySwayAmount * walk, -math.abs(math.sin(bobPhase)) * C.CarryBobAmount * walk + idle, 0)
 	-- Turn lag, like the hammer's.
 	local base = CameraController.baseCFrame() or cam.CFrame
 	if lastCam then
@@ -411,9 +426,7 @@ local function step(dt: number)
 	local sway = CFrame.Angles(-lag.Y * 0.6 * C.TurnLag, -lag.X * 0.6 * C.TurnLag, 0)
 	-- In from below (pickup) or out of the bottom (losing it).
 	local rise = Vector3.new(0, -(1 - amount) * 2.4, 0)
-	local leftRise = Vector3.new(0, -(1 - math.clamp(amount, 0, 1)) * 1.6, 0)
-	bm:PivotTo(cam.CFrame * sway * CFrame.new(ballBob + rise) * ballCf)
-	lm:PivotTo(cam.CFrame * sway * CFrame.new(leftBob + leftRise) * leftCf)
+	bm:PivotTo(cam.CFrame * sway * CFrame.new(bob + rise) * ballCf)
 end
 
 function CarryView.isCarrying(): boolean
