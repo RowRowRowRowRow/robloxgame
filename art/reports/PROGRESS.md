@@ -20,3 +20,5 @@ Bomb v2 (raised plates, <6k tris), Foundry pass 3 + export by collection, refere
 - Part 2 DONE: bomb v2 (118199499826886), see ART_SPRINT_REPORT "Bomb v2".
 - Part 3 DONE: gear v3 (mitten grip, paddle carry, full-cover armour on R15), carry framing from screen centre; see CHARACTER_ART "Gear v3". v2 test models in ServerStorage.BR_GearTest_v2.
 - Part 4 next: Claude lobby in art/lobby/claude (Codex's is finished in art/lobby/codex; do not look before mine is done).
+- Part 4: Claude lobby built (art/lobby/claude/scripts/lobby.py, doc docs/LOBBY_CLAUDE.md); final renders+export running; then read Codex's lobby and write docs/LOBBY_COMPARISON.md.
+- Part 4 DONE: both lobbies, docs/LOBBY_COMPARISON.md with art/lobby/comparison/*.jpg. Sprint complete; Rowan picks a lobby.

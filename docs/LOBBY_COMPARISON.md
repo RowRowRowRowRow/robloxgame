@@ -1,0 +1,50 @@
+# The Rush Terminal: two lobby prototypes, side by side
+
+Two independent prototypes from the same brief (Part 4 of `docs/briefs/afternoon-sprint-2026-12-12.md`), built without seeing each other: **Claude's** (`docs/LOBBY_CLAUDE.md`, `art/lobby/claude/`) and **Codex's** (gpt-6.3-astra; `docs/LOBBY_CODEX.md`, `art/lobby/codex/`). Neither is uploaded or wired into the game. Rowan picks one (or a mix).
+
+Side-by-side sheets (Claude left, Codex right): `art/lobby/comparison/spawn.jpg`, `plan.jpg`, `matchmaking.jpg`, `legends.jpg`, `hero.jpg`, `training.jpg`.
+
+## In one line each
+- **Claude: "hub and spokes".** A new, bigger building (144 × 124 studs): an octagonal plaza under the game's own bomb v2 hung at 21 studs, with four colour-coded wings (Matchmaking north, Training west, RUSH LEGENDS east, Spawn south), the training drills inside the lobby, and the functional geometry exported separately.
+- **Codex: "rooftop oval".** A dressing of the existing 80 × 60 lobby slab: a stadium rooftop with a painted track round a lightning crest, a broadcast scoreboard over the arena shutter, three vote terminals in a fan, a podium and trophy wall, plus a re-dressed separate practice room.
+
+## Scores (Claude's judgement, same rubric as the art sprint)
+Weights: identity 20%, cohesion 20%, silhouette 20%, gameplay 15%, technical 15%, originality 10%.
+
+| | Identity | Cohesion | Silhouette | Gameplay | Technical | Originality | **Weighted** |
+|---|---|---|---|---|---|---|---|
+| Claude | 7.5 | 7 | 7.5 | 8.5 | 7.5 | 6.5 | **7.4** |
+| Codex | 8.5 | 8 | 8 | 7.5 | 7 | 7 | **7.8** |
+
+I scored my own work lower: Codex's renders look clearly more finished (mine are also over-bright: the white walls and floor blow out in daylight). My higher marks are for layout and handover, not looks.
+
+## Claude's: strengths and weaknesses
+**Strengths**
+- From the spawn, the core, the MATCHMAKING mouth, the NEXT MATCH board and both side wings (TRAINING, RUSH LEGENDS) are all in one view. Colour-coded floor lanes (gold, green, violet) lead to each wing; no turning needed to understand the space.
+- Uses the actual bomb v2 model as the landmark, so the lobby and the match share one object.
+- The training area is in the lobby itself: dummies, parry posts, ramp and ledge, wall-kick walls, a mini goal, plus a portal to the existing practice room.
+- A clean `Functional` collection (floors, collision walls, spawn, vote pads, triggers, podium and training blocks) is exported apart from the `Decor_*` FBXs, and the modular kit is real instancing. 53.1k tris for the whole lobby including the training area (Decor_Shell 23.5k; the 3D sign lettering alone is ~8k and is the first thing to cut, e.g. to SurfaceGui text).
+- Flat floor everywhere; everything over the walkable floor is above 12 studs, and the core above 15.
+
+**Weaknesses**
+- Looks plainer and over-bright: walls repeat one panel with a black bay, the white walls and floor blow out in daylight, signage is plain text on boards (default Blender font), and there are no plants, seating variety or crowd.
+- Much bigger than today's lobby, so it means rebuilding `World.buildLobby`'s footprint (spawn, vote and practice positions) rather than dressing it.
+- The training area is a placeholder: props with nothing wired.
+- The canopy ring throws a dark band round the plaza in sunlight, and the scoreboard has no real content.
+
+## Codex's: strengths and weaknesses
+**Strengths**
+- The most finished look: strong graphic design (lightning crest, team flags, bold condensed lettering), a broadcast-style scoreboard, plants and benches, stands and skyline. It feels like a sports venue straight away.
+- Fits the existing 80 × 60 slab and the current spawn, practice-trigger and practice-room coordinates, so integration is a re-dress, not a rebuild.
+- A good composition from the spawn: core, scoreboard, ARENA and all three modes in one frame.
+- Thorough technical notes: per-file extents, Blender round-trip verification and a material palette CSV.
+
+**Weaknesses**
+- Heavy overall: 78.6k tris exported, though 56.5k is the occupied lobby (comparable to Claude's 53.1k); the rest is the practice room (16k) and skyline (5.8k). The stadium (18k) is the first trimming candidate for low-end devices.
+- No functional/decor split in the exports. It relies on the existing code-built collision, and its podium steps and benches are walk-through decor.
+- Its core is built from the **v1** bomb language (open apertures, twin arcs), not today's bomb v2, so the landmark and the match ball no longer match.
+- Adds a new emblem (the lightning bolt) that isn't in the established identity, uses the Windows Impact font for its lettering, and the skyline is generic.
+- RUSH LEGENDS and the arena gate sit outside the spawn view (its own note); the training lives only in the separate room.
+
+## My recommendation
+Take **Codex's** look and dressing (its graphics, scoreboard, legends wall and props) if the lobby stays at today's size; it's the better-looking prototype and the cheaper integration. Budget a trimming pass (stadium and skyline first) and swap its core for the bomb v2 model. Choose **Claude's** layout if you want a bigger hub that shows all four areas and the training drills from the spawn. A mix is also possible: Claude's hub-and-spokes plan and functional split, dressed with Codex's signage and props.

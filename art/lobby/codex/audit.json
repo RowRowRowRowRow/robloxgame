@@ -1,0 +1,332 @@
+{
+  "Core": {
+    "studs": [
+      10.668,
+      11.144,
+      10.706
+    ],
+    "minXYZ": [
+      -5.3340935707092285,
+      -6.35322904586792,
+      12.177976608276367
+    ],
+    "maxXYZ": [
+      5.334092617034912,
+      4.353229522705078,
+      23.322023391723633
+    ],
+    "triangles": 7448,
+    "parts": {
+      "Core_BR_Emissive_Gold": 784,
+      "Core_BR_PaintedMetal_WarmWhite": 1752,
+      "Core_BR_BrassAccent": 1136,
+      "Core_BR_DarkStructural": 3776
+    }
+  },
+  "Crown": {
+    "studs": [
+      70.59,
+      8.777,
+      52.826
+    ],
+    "minXYZ": [
+      -35.2948112487793,
+      -26.42296028137207,
+      19.94188690185547
+    ],
+    "maxXYZ": [
+      35.29481887817383,
+      26.40308952331543,
+      28.719341278076172
+    ],
+    "triangles": 2320,
+    "parts": {
+      "Crown_BR_DarkStructural": 688,
+      "Crown_BR_PaintedMetal_WarmWhite": 512,
+      "Crown_BR_Emissive_Gold": 512,
+      "Crown_BR_BrassAccent": 560,
+      "Crown_BR_BrushedAccent": 48
+    }
+  },
+  "Plaza": {
+    "studs": [
+      80.0,
+      1.016,
+      60.0
+    ],
+    "minXYZ": [
+      -40.000003814697266,
+      -30.0000057220459,
+      0.0
+    ],
+    "maxXYZ": [
+      40.000003814697266,
+      30.0000057220459,
+      1.0160000324249268
+    ],
+    "triangles": 6661,
+    "parts": {
+      "Plaza_RT_court": 556,
+      "Plaza_BR_SteelGrey": 848,
+      "Plaza_RT_ink": 2029,
+      "Plaza_BR_PaintedMetal_WarmWhite": 2144,
+      "Plaza_RT_ice": 188,
+      "Plaza_BR_Emissive_Gold": 896
+    }
+  },
+  "Arena": {
+    "studs": [
+      40.0,
+      20.27,
+      11.55
+    ],
+    "minXYZ": [
+      -20.000003814697266,
+      -33.000003814697266,
+      -0.2698320150375366
+    ],
+    "maxXYZ": [
+      19.999998092651367,
+      -21.450000762939453,
+      20.0
+    ],
+    "triangles": 2474,
+    "parts": {
+      "Arena_RT_ink": 344,
+      "Arena_BR_PaintedMetal_WarmWhite": 1036,
+      "Arena_BR_PaintedMetal_Orange": 56,
+      "Arena_BR_DarkStructural": 132,
+      "Arena_BR_Emissive_White": 322,
+      "Arena_BR_PaintedMetal_Blue": 56,
+      "Arena_BR_SteelGrey": 484,
+      "Arena_BR_CoreDark": 44
+    }
+  },
+  "Vote": {
+    "studs": [
+      34.929,
+      6.27,
+      10.497
+    ],
+    "minXYZ": [
+      -17.464277267456055,
+      -21.0,
+      -0.04999995231628418
+    ],
+    "maxXYZ": [
+      17.464275360107422,
+      -10.502971649169922,
+      6.21999979019165
+    ],
+    "triangles": 2470,
+    "parts": {
+      "Vote_BR_DarkStructural": 504,
+      "Vote_BR_PaintedMetal_WarmWhite": 440,
+      "Vote_RT_ink": 132,
+      "Vote_BR_Emissive_White": 438,
+      "Vote_BR_SteelGrey": 132,
+      "Vote_BR_PaintedMetal_Orange": 296,
+      "Vote_BR_PaintedMetal_Blue": 296,
+      "Vote_BR_PaintedMetal_Green": 116,
+      "Vote_BR_PaintedMetal_Violet": 116
+    }
+  },
+  "Portal": {
+    "studs": [
+      7.97,
+      11.9,
+      16.0
+    ],
+    "minXYZ": [
+      -40.75,
+      -7.999996662139893,
+      0.0
+    ],
+    "maxXYZ": [
+      -32.779998779296875,
+      8.000003814697266,
+      11.899999618530273
+    ],
+    "triangles": 932,
+    "parts": {
+      "Portal_BR_DarkStructural": 132,
+      "Portal_BR_PaintedMetal_WarmWhite": 160,
+      "Portal_BR_PaintedMetal_Violet": 192,
+      "Portal_BR_Emissive_Violet": 240,
+      "Portal_BR_Emissive_White": 196,
+      "Portal_RT_turf": 12
+    }
+  },
+  "Legends": {
+    "studs": [
+      15.43,
+      17.5,
+      36.0
+    ],
+    "minXYZ": [
+      28.069997787475586,
+      -18.000003814697266,
+      0.0
+    ],
+    "maxXYZ": [
+      43.500003814697266,
+      17.999996185302734,
+      17.5
+    ],
+    "triangles": 8572,
+    "parts": {
+      "Legends_RT_ink": 772,
+      "Legends_BR_BrassAccent": 1784,
+      "Legends_BR_Emissive_White": 1153,
+      "Legends_BR_PaintedMetal_WarmWhite": 1724,
+      "Legends_BR_CoreDark": 88,
+      "Legends_RT_cup": 2079,
+      "Legends_BR_DarkStructural": 788,
+      "Legends_BR_BrushedAccent": 92,
+      "Legends_RT_wood": 92
+    }
+  },
+  "Club": {
+    "studs": [
+      47.557,
+      16.0,
+      9.95
+    ],
+    "minXYZ": [
+      -23.757122039794922,
+      23.549999237060547,
+      0.0
+    ],
+    "maxXYZ": [
+      23.800003051757812,
+      33.500003814697266,
+      16.0
+    ],
+    "triangles": 2952,
+    "parts": {
+      "Club_BR_DarkStructural": 228,
+      "Club_BR_PaintedMetal_WarmWhite": 428,
+      "Club_RT_ink": 434,
+      "Club_BR_SteelGrey": 592,
+      "Club_RT_lime": 120,
+      "Club_RT_leaf": 192,
+      "Club_RT_wood": 264,
+      "Club_BR_Emissive_White": 694
+    }
+  },
+  "Stadium": {
+    "studs": [
+      94.135,
+      31.15,
+      74.135
+    ],
+    "minXYZ": [
+      -47.067630767822266,
+      -37.06763458251953,
+      0.0
+    ],
+    "maxXYZ": [
+      47.067630767822266,
+      37.06763458251953,
+      31.149999618530273
+    ],
+    "triangles": 18000,
+    "parts": {
+      "Stadium_BR_DarkStructural": 3056,
+      "Stadium_BR_PaintedMetal_WarmWhite": 3392,
+      "Stadium_BR_Emissive_White": 2544,
+      "Stadium_BR_SteelGrey": 704,
+      "Stadium_BR_PaintedMetal_Orange": 1576,
+      "Stadium_BR_PaintedMetal_Green": 1576,
+      "Stadium_RT_ink": 224,
+      "Stadium_RT_wood": 528,
+      "Stadium_RT_lime": 480,
+      "Stadium_RT_leaf": 768,
+      "Stadium_BR_PaintedMetal_Violet": 1576,
+      "Stadium_BR_PaintedMetal_Blue": 1576
+    }
+  },
+  "Gallery": {
+    "studs": [
+      94.0,
+      22.4,
+      74.0
+    ],
+    "minXYZ": [
+      -47.000003814697266,
+      -37.000003814697266,
+      -0.8000001907348633
+    ],
+    "maxXYZ": [
+      47.0,
+      37.000003814697266,
+      21.600000381469727
+    ],
+    "triangles": 4688,
+    "parts": {
+      "Gallery_BR_DarkStructural": 976,
+      "Gallery_BR_PaintedMetal_WarmWhite": 848,
+      "Gallery_RT_glassblue": 352,
+      "Gallery_BR_Emissive_White": 352,
+      "Gallery_BR_SteelGrey": 1248,
+      "Gallery_BR_BrushedAccent": 912
+    }
+  },
+  "Skyline": {
+    "studs": [
+      216.519,
+      72.949,
+      220.124
+    ],
+    "minXYZ": [
+      -104.43708038330078,
+      -109.00350952148438,
+      -12.000000953674316
+    ],
+    "maxXYZ": [
+      112.08236694335938,
+      111.12054443359375,
+      60.949371337890625
+    ],
+    "triangles": 5784,
+    "parts": {
+      "Skyline_RT_glassblue": 1408,
+      "Skyline_RT_ice": 1660,
+      "Skyline_RT_court": 2172,
+      "Skyline_BR_SteelGrey": 224,
+      "Skyline_BR_PaintedMetal_WarmWhite": 224,
+      "Skyline_BR_DarkStructural": 96
+    }
+  },
+  "Training": {
+    "studs": [
+      131.625,
+      31.15,
+      84.0
+    ],
+    "minXYZ": [
+      -65.81227111816406,
+      -42.0,
+      0.0
+    ],
+    "maxXYZ": [
+      65.81227111816406,
+      42.0,
+      31.149999618530273
+    ],
+    "triangles": 16261,
+    "parts": {
+      "Training_RT_turf": 24,
+      "Training_BR_SteelGrey": 1840,
+      "Training_RT_ink": 1360,
+      "Training_BR_PaintedMetal_WarmWhite": 3388,
+      "Training_BR_PaintedMetal_Violet": 2504,
+      "Training_BR_Emissive_Violet": 324,
+      "Training_BR_DarkStructural": 2260,
+      "Training_BR_Emissive_White": 3697,
+      "Training_RT_glassblue": 176,
+      "Training_BR_BrushedAccent": 432,
+      "Training_BR_Emissive_Gold": 256
+    }
+  }
+}

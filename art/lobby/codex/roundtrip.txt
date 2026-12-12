@@ -1,0 +1,12 @@
+Core 4 meshes 7448 tris 0.000001 max error
+Crown 5 meshes 2320 tris 0.000002 max error
+Plaza 6 meshes 6661 tris 0.000002 max error
+Arena 8 meshes 2474 tris 0.000002 max error
+Vote 9 meshes 2470 tris 0.000001 max error
+Portal 6 meshes 932 tris 0.000001 max error
+Legends 9 meshes 8572 tris 0.000002 max error
+Club 8 meshes 2952 tris 0.000002 max error
+Stadium 12 meshes 18000 tris 0.000003 max error
+Gallery 6 meshes 4688 tris 0.000003 max error
+Skyline 6 meshes 5784 tris 0.000008 max error
+Training 11 meshes 16261 tris 0.000004 max error
