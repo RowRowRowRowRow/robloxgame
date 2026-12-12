@@ -95,3 +95,9 @@ What the import needed (fixed on the inserted copies):
 - **Import quirk:** large models are not imported at a fixed 100x: the importer shrinks the whole model so its largest part fits Roblox's 2048-stud limit (floor 12.96x, machinery 34.1x), and turns it 180 degrees about Y. `ArtAssets` therefore turns each piece back and scales it to its known bounds (`Config.Art.Foundry` size/centre) instead of `ImportScale`.
 - `World.buildRectPitch` adds the decor (anchored, no collision, query or touch) and then skips its own bleachers, pipes and hazard panels; floodlight pylons stay. If any piece fails to load, nothing changes from before.
 - In-game screenshots: `art/renders/ingame/foundry_overview.jpg`, `foundry_gameplay_goal.jpg`, `foundry_gameplay_centre.jpg`.
+
+## Bomb v2 (2026-12-12 afternoon)
+- Closed shell: six dark panels with raised warm-white plates and rivet bands; the core glows through the seams instead of open windows. Ring B is a full ring inside ring A's bore, so it spins (client: `BombVisuals`, about X) instead of rocking. 4.1k tris (v1 8.0k; target under 6k).
+- Uploaded as BR_Bomb_v2, asset 118199499826886 (approved); `Config.Art.BombId` switched (v1 112634774465131).
+- Renders: `art/renders/iterations/bomb_v2_sheet.jpg` (stable, warning, critical, off, ring test, v1 for comparison), `art/renders/final/lineup.png` (beside the goal and hammer). In game: `art/renders/ingame/bomb_v2_world.jpg`, `bomb_v2_carried_thirdperson.jpg`; the first-person carry is checked with Part 3's carry framing.
+- Self-score v2: identity 8, cohesion 8, silhouette 7.5, gameplay 7.5, technical 8, originality 6.5 → **7.7** (v1 6.8). Weaknesses left: ring B's glow inlay faces outward, so it reads weakly side-on; the raised plates are plain squares; the shell is dark, so at a distance the bomb leans on its glow lines.
