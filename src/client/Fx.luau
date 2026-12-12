@@ -23,6 +23,8 @@ local SkidPose = require(script.Parent.SkidPose)
 local SkidClient = require(script.Parent.SkidClient)
 local State = require(script.Parent.State)
 local ViewModel = require(script.Parent.ViewModel)
+local CarryView = require(script.Parent.CarryView)
+local BombVisuals = require(script.Parent.BombVisuals)
 local SwingAnim = require(script.Parent.SwingAnim)
 local KickPose = require(script.Parent.KickPose)
 
@@ -371,6 +373,11 @@ function Fx.ownSwing(slam: boolean)
 	ownSwingAt = os.clock()
 	ViewModel.swing(slam)
 	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3), nil, true)
+end
+
+-- Your own Bomb Bash, on the press (Input): the first-person shove.
+function Fx.ownBash()
+	CarryView.shove()
 end
 
 -- Your own parry raise, on the press (Input); the server's echo only plays it if that didn't.
@@ -927,6 +934,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.DangerRed, 2, 12, 0.35)
 		burst(pos, Palette.WarmWhite, 1, 7, 0.2)
 		floatingText(pos, "K.O.!", Palette.DangerRed)
+		if BombVisuals.wasCarrier(model, 0.5) then
+			BombVisuals.carrierBurst(pos) -- the carrier bursts into sparks (the bomb drops)
+		end
 		if not explosion then
 			-- The hammer clang at its own pitch, on top: it was slowed to 0.7x and buried under the
 			-- K.O. thud (every hammer hit is a K.O., so this is the only hit sound). Only for the
@@ -1042,10 +1052,16 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.CoreGold, 2, 12, 0.3)
 		burst(pos, Palette.WarmWhite, 1, 6, 0.2)
 		ring(pos, Palette.CoreGold, 14, 0.35)
+		BombVisuals.bashBurst(pos) -- white flash, thin shock rings, spark streaks
 		floatingText(pos, "BASH!", Palette.CoreGold)
 		local info = if typeof(extra) == "table" then extra else {}
 		local model = info.model
 		playMine({ info.attacker, model }, "Bash", pos)
+		if isMe(info.attacker) then
+			-- Your shove connected: a white flash and a short shake.
+			screenFlash(Palette.WarmWhite, 0.75, 0.2)
+			CameraController.shake(Config.Carry.ImpactShake, 0.2)
+		end
 		local stun = if typeof(info.stun) == "number" then info.stun else Config.Bash.Stun
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			startTint("stun", model, Palette.CoreGold, stun, true, true)
@@ -1238,7 +1254,10 @@ local function updateBomb()
 	local left = fuseLeft()
 	local visible = b ~= nil and (b.state == "Carried" or b.state == "Loose" or b.state == "AtCentre") and bomb.Transparency < 1
 	local gui, label = bombGui :: BillboardGui, bombLabel :: TextLabel
-	gui.Enabled = visible
+	-- Not over your own carried bomb in first person: it would float in your face (the HUD has the fuse).
+	local mineFp = b ~= nil and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId
+		and CameraController.isFirstPersonActive()
+	gui.Enabled = visible and not mineFp
 	if not visible or not left then
 		return
 	end

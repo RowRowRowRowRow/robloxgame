@@ -136,6 +136,7 @@ local function bash(): Enum.ContextActionResult
 	end
 	committedUntil = os.clock() + Config.Bash.Windup
 	SwingAnim.playBash(player.Character) -- the shoulder ram starts now; the server sends the lunge
+	Fx.ownBash() -- the first-person shove
 	SwingRemote:FireServer(dir)
 	return Enum.ContextActionResult.Sink
 end

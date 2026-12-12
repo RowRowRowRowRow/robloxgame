@@ -89,6 +89,23 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	return chip
 end
 
+-- The match bomb's carrier (their body), if someone has it: a player by user id, a bot by the
+-- body the match bomb is welded to.
+local function matchCarrier(): Model?
+	local b = State.bomb
+	if not b or b.state ~= "Carried" then
+		return nil
+	end
+	if typeof(b.carrierUserId) == "number" then
+		local p = Players:GetPlayerByUserId(b.carrierUserId)
+		return p and p.Character
+	end
+	local bomb = Workspace:FindFirstChild("Bomb") :: BasePart?
+	local root = bomb and not bomb.Anchored and bomb.AssemblyRootPart
+	local model = root and root.Parent
+	return if model and model:IsA("Model") and model:HasTag("BombCarrier") then model else nil
+end
+
 local function formatTime(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
 	return ("%d:%02d"):format(s // 60, s % 60)
@@ -324,6 +341,9 @@ function Hud.start()
 		cdLabels[action] = l
 	end
 	local keys = { Swing = "Click", Parry = "F/RMB", Dash = "Q", Skid = "Ctrl" }
+	-- What's in your hands: the hammer, or the bomb while you carry it.
+	local weapon = label(gui, "Weapon", UDim2.fromOffset(200, 30), UDim2.new(0, 12, 1, -48), 22)
+	weapon.TextXAlignment = Enum.TextXAlignment.Left
 
 	local scoreChips: { Frame } = {}
 	local lastMessage: string? = nil
@@ -403,8 +423,14 @@ function Hud.start()
 		-- Objective hint
 		local side = State.mySide()
 		if active and side and m then
+			local carrier = matchCarrier()
+			local carrierSide = carrier and carrier:GetAttribute("BR_Side")
 			if State.amCarrier() then
 				hint.Text = "YOU HAVE THE BOMB - stand on the enemy goal ring!  [Click] bash enemies away"
+			elseif carrier and m.mode ~= "FFA" and carrierSide == side then
+				hint.Text = "YOUR TEAM HAS THE BOMB - clear the way!"
+			elseif carrier then
+				hint.Text = "ENEMY HAS THE BOMB - stop them!"
 			elseif m.mode ~= "FFA" then
 				if #m.scores == 2 then
 					local other = if m.scores[1].side == side then m.scores[2].side else m.scores[1].side
@@ -445,6 +471,9 @@ function Hud.start()
 		-- Cooldowns
 		cdFrame.Visible = (State.inMatch() or practicing) and State.settings.hints
 		local carrying = State.amCarrier()
+		weapon.Visible = State.inMatch() or practicing
+		weapon.Text = if carrying then "💣 BOMB" else "🔨 HAMMER"
+		weapon.TextColor3 = if carrying then Config.Carry.CarrierColor else Palette.WarmWhite
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
 		for action, l in cdLabels do
 			-- Carriers get a Bash row in the Swing slot (same button).

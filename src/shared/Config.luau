@@ -471,6 +471,56 @@ Config.ViewModel = {
 	LookDownCloser = 0.6,
 }
 
+-- Carrying the bomb: purely visual (client), on top of the bomb rules above (pickup by touch,
+-- Bomb Bash, drops, goals). The bomb's look in the world, the carrier's colour and head marker, and
+-- the first-person carry view (client/CarryView, client/BombVisuals). Sizes in studs, times in s.
+Config.Carry = {
+	CarrierColor = Color3.fromRGB(255, 140, 0), -- the carrier's arms and body glow (also Highlight.CarrierFill)
+	EmblemImage = "", -- your emblem ("rbxassetid://..."); "" draws the built-in one (EmblemText in a ring)
+	EmblemText = "B",
+	EmblemColor = Color3.fromRGB(255, 221, 0), -- bright yellow
+	BandColor = Color3.fromRGB(196, 156, 72), -- brass rim round the bomb
+	Reflectance = 0, -- the shell is near-black Metal: glossy highlights (reflectance shows the sky, pale blue)
+	-- On the ground: a glowing gold ring (spinning, pulsing) and a beam of light, and a label.
+	RingDiameter = 6,
+	RingSpin = 0.8, -- radians/s
+	RingPulseRate = 3, -- radians/s
+	BeamHeight = 40,
+	BeamWidth = 2.2,
+	-- The drop: the bomb pops out of the carrier's hands and bounces to where it lands.
+	DropPopTime = 0.45,
+	DropPopHeight = 3,
+	-- First person: the ball low in the bottom-right corner, the open left hand bottom-left. Positions
+	-- are in screen heights from the named screen edge (so any aspect ratio frames them the same).
+	BallDiameter = 1.9,
+	BallDepth = 2.6, -- studs in front of the camera
+	BallFromRight = 0.22,
+	BallFromBottom = 0.18,
+	LeftFromLeft = 0.17,
+	LeftFromBottom = 0.04,
+	LeftDepth = 2.3,
+	-- Pickup: the hammer drops out of the bottom, a beat of empty view, the ball rises in (and the
+	-- reverse when you lose it).
+	WeaponOutTime = 0.15,
+	EmptyTime = 0.1,
+	BallInTime = 0.15,
+	BallInOvershoot = 1.8, -- ease-out-back strength (0 = no overshoot)
+	-- Sway (heavier and bouncier than the hammer's).
+	CarryBobAmount = 0.13, -- studs up/down per step at walking speed
+	CarrySwayAmount = 0.05, -- studs sideways
+	CarryBobRate = 8, -- radians/s at walking speed
+	TurnLag = 1.2, -- times the hammer's turn lag
+	-- The Bomb Bash in first person (the rules are Config.Bash): the left hand swings up, then shoves
+	-- at the crosshair landing on the server's resolve (Bash.Windup), holds, and drops back.
+	ShoveRaise = 0.06,
+	ShoveHold = 0.2,
+	ShoveRecover = 0.25,
+	LockOnTime = 0.3, -- the ring that tightens round the target in reach
+	ImpactRings = 3,
+	ImpactSparks = 30,
+	ImpactShake = 1.2, -- degrees
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down
@@ -597,8 +647,8 @@ Config.Highlight = {
 	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
 	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
 	-- The current carrier: drawn through walls so everyone can find the bomb holder.
-	CarrierFill = Color3.fromRGB(255, 210, 63), -- core gold
-	CarrierFillTransparency = 0.45,
+	CarrierFill = Color3.fromRGB(255, 140, 0), -- Carry.CarrierColor (core gold until 2026-12-11)
+	CarrierFillTransparency = 0.35,
 	CarrierOutline = Color3.fromRGB(242, 235, 221), -- warm white
 }
 

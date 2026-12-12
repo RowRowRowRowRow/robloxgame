@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local CameraController = require(script.Parent.CameraController)
+local CarryView = require(script.Parent.CarryView)
 
 local VM = Config.ViewModel
 local Palette = Config.Palette
@@ -384,7 +385,10 @@ local function step(dt: number)
 		and humanoid.Health > 0
 		and humanoid:GetState() ~= Enum.HumanoidStateType.Dead -- a K.O. ragdoll keeps its hammer
 		and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
-		and not character:HasTag("BombCarrier") -- the carrier holds the bomb instead
+	-- Picking up the bomb drops the hammer out of the bottom of the view (CarryView holds the ball);
+	-- losing it brings the hammer back up.
+	local away = CarryView.hammerAway()
+	show = show and away < 1
 	local g = screenGui()
 	if crosshair then
 		crosshair.Visible = CameraController.isFirstPersonActive() and g ~= nil
@@ -453,7 +457,7 @@ local function step(dt: number)
 	lastCam = base
 	local pitch = math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1))
 	local lookDown = math.clamp(-pitch / math.rad(60), 0, 1)
-	local offset = Vector3.new(0, lookDown * VM.LookDownLift, lookDown * VM.LookDownCloser) + bob
+	local offset = Vector3.new(0, lookDown * VM.LookDownLift - away * 4.5, lookDown * VM.LookDownCloser) + bob
 	local sway = CFrame.Angles(-lag.Y * 0.6, -lag.X * 0.6, 0) -- trails behind the turn
 	place(cam.CFrame * sway * CFrame.new(offset) * poseCFrame(pose))
 end
