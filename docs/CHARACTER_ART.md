@@ -252,3 +252,8 @@ $files = foreach ($name in 'turn_orange','hammer','carry','gauntlets','distance'
 - Armour: clearly better. Bare forearms, a tapered waist and shorts-like lower layer read more athletic than v1's full-length suit; the octagon badge on the helmet gives the headgear its own identity; shoulders are a little smaller. Still blocky overall (it is shaped round a blocky R15 body), and the bare-skin forearms depend on the avatar's own body, so the look varies by player avatar.
 - Gauntlets: forearms are much smaller and the view is clearer. But the segmented hammer-grip fingers (orange caps, white knuckles) read busy, like keyboard keys, and in the bomb-carry shot the white fingertips over the ball read as a row of teeth. The carried bomb is now mostly cut off by the screen corner.
 - Codex's log shows it listed all 23 references; its claim to have opened each one at full size is believable but the log does not record image views, so it is not independently verified.
+
+## Roblox test, v2 (2026-12-12)
+v2 replaced v1 in `Workspace.BR_GearTest` (asset IDs, all approved: BR_Armor_orange_v2 102147552558016, BR_Armor_blue_v2 72196100829557, BR_Gauntlet_GripL_orange_v2 109446953037614, BR_Gauntlet_GripR_orange_v2 96463547524801, BR_Gauntlet_CradleR_orange_v2 131814741167515).
+- Scale correct (armour 5.40 tall); it now imports facing -Z (only a 1 degree correction needed). Colours again restored by name suffix.
+- On the default R15 test characters the armour looks blockier than in the renders: the athletic arms and waist in the renders come from Codex's own fit model, and Roblox shows the player's own avatar body under the armour. Getting the render look in game needs a matching body (or the armour taking over more of the body).
