@@ -105,6 +105,7 @@ def run():
     cam = camera((4.6, -5.6, 2.4), (0, 0, 0.05), 32, "Cam")
     out = os.path.join(ROOT, "renders", "iterations"); os.makedirs(out, exist_ok=True)
     save(os.path.join(ROOT, "blender", "bomb.blend"))
+    export_fbx(os.path.join(ROOT, 'exports', 'bomb', 'BR_Bomb.fbx'), objs)
     names = []
     for st in (st_arg or ["stable", "warning", "critical", "off"]):
         apply_state(M, st); gl.color = hexc(STATES[st][0])[:3] if st != "off" else (0.3, 0.3, 0.3)

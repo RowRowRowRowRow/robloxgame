@@ -70,8 +70,8 @@ def lib():
     M["floor_orange"] = mat("BR_Floor_Orange", "#5A3A30", 0.35, 0.55)
     M["floor_blue"] = mat("BR_Floor_Blue", "#2F4A5C", 0.35, 0.55)
     M["void"] = mat("BR_CoreDark", PAL["core_dark"], 0.2, 0.3)
-    for k, hx, s in (("orange", PAL["orange"], 6), ("blue", PAL["blue"], 6), ("green", PAL["green"], 6),
-                     ("violet", PAL["violet"], 6), ("white", PAL["white"], 4), ("gold", PAL["gold"], 8),
+    for k, hx, s in (("orange", PAL["orange"], 2.5), ("blue", PAL["blue"], 3), ("green", PAL["green"], 2.5),
+                     ("violet", PAL["violet"], 3), ("white", PAL["white"], 4), ("gold", PAL["gold"], 8),
                      ("red", PAL["red"], 8)):
         M["glow_" + k] = mat("BR_Emissive_" + k.capitalize(), hx, 0.0, 0.3, emit=hx, estr=s)
     M["glass"] = mat("BR_EnergyGlass", "#9FE8FF", 0.0, 0.05, emit="#38C8FF", estr=0.4, alpha=0.25)
@@ -233,8 +233,8 @@ def render(path, cam, res=(1280, 720), samples=48, engine='CYCLES', bloom=True):
         sc.cycles.max_bounces = 6
         try: sc.cycles.use_adaptive_sampling = True
         except Exception: pass
-    sc.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in sc.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
-    try: sc.view_settings.look = 'AgX - Medium High Contrast'
+    sc.view_settings.view_transform = 'Standard'  # closest to Roblox Neon: keeps team hues saturated (AgX pushed orange glow to yellow)
+    try: sc.view_settings.look = 'None'
     except Exception: pass
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
