@@ -478,6 +478,7 @@ Config.ViewModel = {
 	TurnLagMax = math.rad(6),
 	LookDownLift = 0.9, -- studs the hammer rises when you look straight down (more shaft and fists in view)
 	LookDownCloser = 0.6,
+	ArtLookDownLift = 0.3, -- the art hammer rises less: its idle shaft crosses the crosshair above ~0.6
 }
 
 -- Carrying the bomb: purely visual (client), on top of the bomb rules above (pickup by touch,

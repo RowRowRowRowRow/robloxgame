@@ -487,7 +487,8 @@ local function step(dt: number)
 	lastCam = base
 	local pitch = math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1))
 	local lookDown = math.clamp(-pitch / math.rad(60), 0, 1)
-	local offset = Vector3.new(0, lookDown * VM.LookDownLift - away * 4.5, lookDown * VM.LookDownCloser) + bob
+	local lift = if usedArt then VM.ArtLookDownLift else VM.LookDownLift
+	local offset = Vector3.new(0, lookDown * lift - away * 4.5, lookDown * VM.LookDownCloser) + bob
 	local sway = CFrame.Angles(-lag.Y * 0.6, -lag.X * 0.6, 0) -- trails behind the turn
 	place(cam.CFrame * sway * CFrame.new(offset) * poseCFrame(pose))
 end
