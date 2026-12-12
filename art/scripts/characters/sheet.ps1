@@ -14,14 +14,14 @@ $g.Clear([Drawing.Color]::FromArgb(20,23,30))
 $g.InterpolationMode='HighQualityBicubic'
 $g.TextRenderingHint='AntiAliasGridFit'
 $font=[Drawing.Font]::new('Arial',18,[Drawing.FontStyle]::Bold)
-$names='CONTESTANT','HAMMER GRIP','BOMB CARRY'
+$names='CONTESTANT','HAMMER GRIP','BOMB CARRY','GAUNTLETS','DISTANCE'
 $y=0
 for($i=0;$i -lt $files.Count;$i++){
     $im=[Drawing.Image]::FromFile((Resolve-Path $files[$i]).Path)
     $row=[int][math]::Floor($i/$cols)
     $x=[int](($i%$cols)*($w+12))
     $s=[math]::Min($w/$im.Width,$h/$im.Height)
-    $tag=if($x){'FINAL'}else{'DRAFT'}
+    $tag=if($out -like '*before_after_v2.jpg'){if($x){'V2'}else{'V1'}}elseif($x){'FINAL'}else{'DRAFT'}
     $g.DrawString(($tag+'    /    '+$names[$row]),$font,[Drawing.Brushes]::White,($x+24),($y+16))
     $g.DrawImage($im,$x,($y+62),[int]($s*$im.Width),[int]($s*$im.Height))
     $im.Dispose()

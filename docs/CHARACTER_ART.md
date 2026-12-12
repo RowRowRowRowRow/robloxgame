@@ -135,3 +135,120 @@ Inserted into the main place as a display-only folder, `Workspace.BR_GearTest` (
 - **Colours:** still dropped to grey by the importer; restored by the part-name suffix (_Team, _White, _dark, _rubber, _steel).
 - **Fit:** both sets sit on standard R15 characters (`R15_Orange`, `R15_Blue`) with helmet, pads, chest, pack, belt, gloves, knees and boots lined up, after turning them 180 degrees (they import facing +Z; characters face -Z).
 - **Not tested:** the armour is placed as one static model, not as per-part Accessories on a moving character, so joint clearance in motion (knees, shoulders) and the first-person gauntlets in the real view poses are still unverified. These are package copies: the colour fix lives only in the place.
+
+## Reference study (full size)
+
+I opened all 23 original JPEGs individually, in filename order. The second column describes the image and the third records what I would carry into Relay.
+
+| ID | Subject | Application |
+|---|---|---|
+| 018081fb | Small figure carrying a banded sphere up a causeway to a pink portal | The sphere survives the glare because the cage is thick. Keep dark gaps between coloured fingertips and leave the radiant centre to the prop. |
+| 267481f5 | White spherical shell with a blue eye and two thin handles | Broad curved leaves meet around a deep black socket. Frame one ear insert with a stepped lip, skip the scratches. |
+| 2f2081f5 | Blue stadium goal with ball above the crossbar | Follow the softened corners with a continuous band. The outline reads long after the hex mesh disappears. |
+| 30c881f5 | Pink and lime ink across a scrapyard under red trusses | Large saturated areas hold against intricate dull scrap. Put uninterrupted colour high on the torso. |
+| 336481f5 | Mill alley with pipe recesses and a round sign over an arch | Let diagonal cuts lead into the badge. Pair broad painted surfaces with dark recessed hardware. |
+| 360481f5 | Illustrated orange machine with articulated hands and flexible hoses | Short armour sections turn around dark joints. Use bright bevel planes, taper the tips and leave the bend visible. |
+| 3fc881f5 | Low view of a space stadium with amber uprights | Repeated bright ends punctuate very long quiet spans. Separate wrist and shoulder colour with a quiet elbow. |
+| 487c81f5 | Metallic polygon ball with recessed blue cells | A slim highlight and black gasket give each tile thickness. Use a small number of deeper sockets at head scale. |
+| 49b881f5 | Eight brass and black sci-fi prop silhouettes | Curved gold fairings dominate small green details. Give each cuff one sweeping mass over a dark liner. |
+| 503c81f5 | Glassy cyan globe surrounding a hot filament core | Rings step inward in value before the bright centre. Translate depth into nested solid finishes and keep the energy effect on the objective. |
+| 7f8c81f5 | Wide space pitch with orange and blue rails and a floor arrow | Thick angled rails establish sides even against a busy sky. Run colour around the flank and align accents to movement. |
+| 8ea081f5 | Hangar concept with red pods, hanging cables and luminous oval doorway | Rounded housings stand out against flat cut panels. Soften the crown while keeping a crisp projecting brow. |
+| 8f6881fb | Squat orange turbine with paired grey hoops | Wide soft rolled edges and two tiny lights sell heavy enamel. Use a thick rim and a compact unlit hub on the ear. |
+| a59481f5 | Locker, framed crates, teal vessel and other props | Clipped rectangular borders unify very different sizes. Leave a clean panel inside the border and cluster details at ends. |
+| b28081f5 | Pale gold floating ball with inset circular lids | A dark seam does more work than fine engraving. Separate white hard trim from the shell with a visible shadow line. |
+| bdf481f5 | Grey and orange modular equipment including a platform and shelving | Orange corner guards wrap onto adjoining faces. Give protection colour at impact points and keep vents grouped. |
+| bf3881f5 | Yellow and violet ink in a dim concrete hall | Colour reads across changes of plane without glow. Carry the team patch from front to side and check it against dark walls. |
+| c7b081f5 | Tiny suited figure against a radial amber machine | Repeated blocks have bright ends and dark mesh middles. Stagger the plated digits around a common arc. |
+| d02c81f5 | Elevated mill lane view with overhanging signs and crates | Top planes catch sun while recesses stay dark. Extend team paint over the shoulder crest for high camera angles. |
+| d20c81f5 | Street-level mill arch, red and white rays and round OPEN sign | A disc interrupts the arch at its centre. Use a focal clasp where the helmet rim changes direction. |
+| e03081f5 | Straight and curved modular barriers with orange caps | The same chamfer and broad colour split survive every width. Reserve tiny arrows for close views. |
+| e67881fb | Compact blue-grey machinery with a ribbed hose and vent box | Dense detail gathers in one service area. Confine vents to the pack and keep sleeves clean. |
+| f9d481f5 | Dark segmented portal on white feet with cyan lamps inside | Light structural feet anchor the silhouette. Use a white shoe edge and dark tread with small repeated breaks. |
+
+Six priorities for Relay
+
+1. Read the athlete through the spaces at the neck, waist, elbows and knees.
+2. Wrap broad team panels over the top and sides so the colour survives foreshortening.
+3. Give painted shells generous bevel highlights and leave dark flexible joints between them.
+4. Set a polygonal hub inside a stepped rim where panels converge.
+5. Concentrate small repeated details at the hands and rear vent.
+6. Let the bomb and arena own the brightest lights. Use solid contrasting paint on players.
+
+
+## Relay v2 fit and art direction
+
+I read ART_DIRECTION, ASSET_SPECIFICATIONS and ART_SPRINT_REPORT and viewed the five original sprint finals individually. In hero.png and lineup.png the hammer encapsulates a short team barrel between dark octagons. The bomb has the same dark belt but white plates and a gold aperture. In arena_overview.png the suspended Crucible repeats the bomb at building scale. The bright concentric goal in goal_orange_from_field.png sits inside a thick, softly bevelled octagon. In gameplay_camera.png those large shapes and the colour split survive distance while the small hardware vanishes. The v1 winged badge already belonged beside those props. Its flat cap peak, circular headphones, rectangular fingertips and uninterrupted dark limbs carried less of that design. The large sleeves also competed with the hammer.
+
+### Current attachment and import notes
+
+These notes supersede the v1 fit, counts and poses above. The twelve rigid pieces keep their v1 R15 hosts, sockets and rest pivots. The slimmer belt, gloves, boots, knees, pack and shoulder shells are shaped around those pivots. The shoulder surfaces move 0.085 stud inward and 0.072 down. Each cap is about 17% narrower. The chest paint now tapers farther down the ribs. There is one new material object for the rubber helmet liner.
+
+The **Fit** collection in each armour blend shows a compatible athletic body, jersey, exposed arms, shorts and socks. As in v1 it stays out of the accessory FBX. The 1.26-stud waist and tapered arms depend on the underlying avatar. A box torso or large R15 hands can protrude through the narrower gear. A static v1 Studio fit does not establish v2 clearance.
+
+The source blends face Blender +Y. After saving each blend the exporter bakes a half turn about vertical into the armour vertices and pivots together. This compensates for the +Z facing observed on the old Roblox imports and targets Roblox -Z. The FBX round trip puts the chest on Blender -Y and PadR on -X as expected after that turn. The original table describes the desired final character space. Check facing before applying any manual rotation in Studio. The gauntlets keep their original axes.
+
+### First-person fit
+
+The three wrist origins and local target vectors from v1 remain unchanged. The elbow end now reaches 1.197 studs behind the wrist. The long sleeve section is 34% narrower and 32% shorter. The glove flexes visually through dark seams between tapered plates. Each pose remains a rigid mesh assembly.
+
+- Both previews use 1600 x 900 and 70 degrees vertical. For hammer.png the script loads art/blender/hammer.blend directly. The earlier script also referenced that file. Its custom translation and extra barrel roll gave a different view.
+- Use Config.ViewModel.ArtPoses.Idle at scale 1. The butt is at (-2.4,-1.76,-2.09) and the axis points towards (3.6,0.35,-2.0) in Roblox camera space. Project camera right onto the plane perpendicular to that axis and offset the origin from the butt by the measured 2.9 studs as in ViewModel.poseCFrame. GripL sits at -1.08 along the shaft from its midpoint with +0.22 rad roll. GripR sits at +0.21 with +1.07 rad roll. These are custom hand stations for the wrapped section and the gap between collars.
+- For carry.png the 1.9-stud ball uses CarryView's resting projection at depth 2.6, 0.22 screen heights from the right and 0.18 from the bottom. Wrist rotation in Roblox axes is Rz(-0.89) Rx(-0.23) Ry(0.24). Subtract the rotated local target from the ball centre. I chose a static ring orientation for a clear gold window. These are Blender pose studies without camera sway or live animation.
+
+
+## Relay v2 review
+
+These are self-scores from the second pass. I used the independent review as a check on my earlier judgement. A lower score than my first armour estimate reflects the dependency on the avatar and the lack of a moving fit test.
+
+| Criterion | Armour | Gauntlets |
+|---|---|---|
+| Artistic identity 20% | **8**. The white crown stripe ends at a dark octagonal brow hub above the visible face. The winged chest and vented back give distinct views. | **7**. The white cuff, inset wrist disc and orange finger scales repeat across hands. The palm looks plain by itself. |
+| Cross-asset cohesion 20% | **8**. The lineup shows the same clipped casing, white hub and team paint as the hammer. The raised chest stripes are busier than the barrel. | **8**. Painted knuckles step down into dark rubber like the hammer collars. The white tips are very bright beside the bomb. |
+| Silhouette and readability 20% | **8**. Air between arms and waist, flared shorts and separate shoes break up the outline. The helmet, shoulders and chest survive the distance view. The blue back still loses contrast near the goal. | **8**. Four separate finger ends and a clear thumb cross the upper grip. The carry thumb and most of the palm fall outside the crop. |
+| Gameplay suitability 15% | **7**. Team colours work from front and back without extra glow. The knees still cross the joint and raised-arm clearance is unknown. | **8**. The idle cuffs sit near the bottom and the screen centre stays clear. The head and ball crop at the right edge. Other aspect ratios and swings remain untested. |
+| Technical quality 15% | **6**. The largest mesh is 696 triangles and the socket layout survives export. The kit needs 37 meshes per player and a compatible body. | **7**. Five meshes per hand pass geometry and reimport checks. Rigid finger poses depend on precise placement and thumb contact is tight. |
+| Originality 10% | **7**. The brow, winged plate and rear air unit form a distinctive set, though the cap profile remains familiar. | **6**. The staggered white tips help distinguish Relay, but the basic wrist guard and armoured glove are conventional. |
+
+| Assembly | Triangles | Largest MeshPart | Meshes |
+|---|---:|---:|---:|
+| Armour | 6,772 | 696 | 37 |
+| GripL | 3,860 | 1,172 | 5 |
+| GripR | 3,860 | 1,172 | 5 |
+| CradleR | 2,844 | 820 | 5 |
+
+The helmet totals 2,020 triangles across its materials. Chest 856, pack 708 and belt 220. Per side the pad uses 376, glove 504, knee 148 and boot 456. Eight kits total 54,176 triangles across 296 meshes before bodies and props.
+
+For v2 run the Blender command above with modes check, inspect, final, gloves and export. Check writes v2_check_* previews. Rebuild the comparison with the following from the repo root.
+
+~~~powershell
+$d = 'art/renders/characters'
+$files = foreach ($name in 'turn_orange','hammer','carry','gauntlets','distance') {
+    "$d/v1/$name.png"
+    "$d/final/$name.png"
+}
+& ./art/scripts/characters/sheet.ps1 "$d/iterations/before_after_v2.jpg" 2 960 540 $files
+~~~
+
+
+## Relay v2 final report
+
+| Asset | v1 self | v1 independent | v2 weighted self | Triangles |
+|---|---:|---:|---:|---:|
+| Armour | 7.95 | 7.00 | **7.45** | 6,772 |
+| Gauntlets | 7.30 | 6.60 | **7.45** | 3,860 per grip, 2,844 cradle |
+
+- Viewed all 23 full-size JPEGs separately, all five sprint finals, all seven v2 finals and the [comparison](../art/renders/characters/iterations/before_after_v2.jpg). Broad paint across corners, bevels over dark flexible seams and stepped hubs read best. The objective keeps the glow.
+- Armour gains a tapered sports fit, smaller pads, deeper team chest panel and open striped helmet with an octagonal brow. The fit body and clothes stay in Blender. The narrower accessories require a compatible avatar and moving R15 checks.
+- The shorter, slimmer sleeves and segmented fingers leave the centre clear in the 70-degree art hammer idle and carry views. The carry thumb is hidden and the upper grip needs precise alignment. Live swings and mobile cost remain untested.
+- [Final renders](../art/renders/characters/final/) include turn_orange.png, turn_blue.png, lineup.png, distance.png, hammer.png, carry.png and gauntlets.png. All seven [v1 originals](../art/renders/characters/v1/) matched their original file hashes.
+- Updated [scripts](../art/scripts/characters/), 12 [Blender files](../art/blender/characters/) and 12 [FBXs](../art/exports/characters/). Kept 0.01 export scale, unique suffix names and one material per mesh. All 12 passed Blender reimport after retrying a file write. No isolated solids reported. Armour has a baked half turn targeting Roblox -Z. Studio orientation and colours remain unverified. No uploads or game changes.
+
+## Independent review of v2 (Claude, 2026-12-12)
+| Asset | Identity | Cohesion | Silhouette | Gameplay | Technical | Originality | Weighted | v1 (Claude) |
+|---|---|---|---|---|---|---|---|---|
+| Armour | 7.5 | 8 | 7 | 7.5 | 6.5 | 6.5 | **7.3** | 7.0 |
+| Gauntlets | 7 | 8 | 6.5 | 7 | 6.5 | 6.5 | **7.0** | 6.6 |
+- Armour: clearly better. Bare forearms, a tapered waist and shorts-like lower layer read more athletic than v1's full-length suit; the octagon badge on the helmet gives the headgear its own identity; shoulders are a little smaller. Still blocky overall (it is shaped round a blocky R15 body), and the bare-skin forearms depend on the avatar's own body, so the look varies by player avatar.
+- Gauntlets: forearms are much smaller and the view is clearer. But the segmented hammer-grip fingers (orange caps, white knuckles) read busy, like keyboard keys, and in the bomb-carry shot the white fingertips over the ball read as a row of teeth. The carried bomb is now mostly cut off by the screen corner.
+- Codex's log shows it listed all 23 references; its claim to have opened each one at full size is believable but the log does not record image views, so it is not independently verified.
