@@ -119,3 +119,12 @@ Target under 2,000 triangles per gear MeshPart. Eight simultaneous kits cost 50,
 - Gauntlets scored **7.30/10** after 5.75. The tighter grip clears the collar, the fingers visibly support the bomb and the faceted cuffs have continuous bands. Each grip uses **3,684 triangles** and the cradle **3,324**. The carry thumb stays mostly hidden and the upper grip requires the documented shaft position.
 - Used brlib FBX with +Y up, -Z forward, applied unit scale 0.01 at export only, one material per mesh. All 12 Blender round trips passed. Blender reported an extension cache warning but completed the renders and exports. Studio scale, colours, animation and mobile performance remain unverified. No gameplay files changed, no uploads and no Studio integration.
 
+## Independent review (Claude, 2026-12-12)
+Same weights (identity 20, cohesion 20, silhouette 20, gameplay 15, technical 15, originality 10), scored from the final renders.
+| Asset | Identity | Cohesion | Silhouette | Gameplay | Technical | Originality | Weighted |
+|---|---|---|---|---|---|---|---|
+| Armour | 7 | 8 | 7 | 7 | 6 | 6 | **7.0** |
+| Gauntlets | 7 | 8 | 6 | 6 | 6 | 6 | **6.6** |
+- Armour: team colour reads well from across the arena (distance.png) and the octagon chest/back badge repeats the goal's motif. But the body under the armour is a boxy full-length dark suit, so the silhouette is blocky rather than athletic; the shoulder pads are on the large side; the cap-and-headphones helmet is friendly but generic. Untested on a real R15 rig (joint clearance, knee pads across the bend).
+- Gauntlets: the cradle is the strongest piece (fingers clearly support the bomb, little screen covered). The hammer grip forearms are very large in first person and fill the lower screen, the fingers are blocky, and the render used the old hammer rather than the art-sprint hammer. Not tested against the in-game poses.
+Uploaded to Rowan's account for a test place (all approved): BR_Armor_orange 77105213952551, BR_Armor_blue 122938308289610, BR_Gauntlet_GripL_orange 114109418447466, BR_Gauntlet_GripR_orange 113607636733830, BR_Gauntlet_CradleR_orange 128630740916889.
