@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local State = require(script.Parent.State)
 
 local S = Config.Swing
 local C = Config.CarryPose
@@ -300,11 +301,13 @@ local function stepHolders(dt: number)
 			dropHolder(model, holder) -- gone, disarmed or knocked out (the ragdoll takes over)
 			continue
 		end
-		-- Your own hammer is faded so the big head doesn't block your view (others see it solid).
+		-- Your own hammer is faded so the big head doesn't block your view (others see it solid); in
+		-- first person it's hidden (the viewmodel hammer is drawn instead).
 		if model == Players.LocalPlayer.Character then
+			local fade = if State.settings.firstPerson then 1 else Config.Hammer.OwnFade
 			for _, part in hammer:GetDescendants() do
 				if part:IsA("BasePart") then
-					part.LocalTransparencyModifier = Config.Hammer.OwnFade
+					part.LocalTransparencyModifier = fade
 				end
 			end
 		end

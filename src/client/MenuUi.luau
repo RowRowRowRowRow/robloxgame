@@ -206,7 +206,12 @@ function MenuUi.start()
 		end, { { label = "SWAP", run = function()
 			st.hints = not st.hints
 		end } })
-		local note = text(b, "Mouse sensitivity is in the Roblox menu (Esc).", UDim2.new(1, -48, 0, 40), UDim2.fromOffset(24, 240), Enum.Font.GothamBold, nil, 14)
+		settingRow(b, 230, "View", function()
+			return if st.firstPerson then "1ST" else "3RD"
+		end, { { label = "SWAP", run = function()
+			st.firstPerson = not st.firstPerson
+		end } })
+		local note = text(b, "Mouse sensitivity is in the Roblox menu (Esc).", UDim2.new(1, -48, 0, 40), UDim2.fromOffset(24, 290), Enum.Font.GothamBold, nil, 14)
 		note.TextWrapped = true
 		note.TextTransparency = 0.3
 	end

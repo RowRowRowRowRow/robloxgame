@@ -423,6 +423,52 @@ Config.Camera = {
 	Distance = 10, -- fixed zoom in studs (Roblox's default is 12.5); scroll zoom is disabled
 	FieldOfView = 70, -- vertical degrees
 	SkidZoomOut = 3, -- studs the camera pulls back while skidding (eased; plus a small FOV push)
+	-- First person (2026-12-11 trial): the camera sits in the head, your body is hidden and a
+	-- viewmodel hammer is drawn instead (client/ViewModel). The default; Settings > View switches.
+	FirstPerson = true,
+	FirstPersonDistance = 0.5, -- studs (Roblox treats under ~1 as first person and hides your body)
+}
+
+-- The first-person hammer (client/ViewModel): purely visual, gameplay is unchanged.
+-- Poses are the butt and top of the shaft in camera space (x right, y up, -z forward), in studs.
+Config.ViewModel = {
+	ShaftLength = 7,
+	AccentColor = Color3.fromRGB(255, 210, 63), -- glowing strips, panels and rings (warm yellow)
+	Poses = {
+		Idle = { b = Vector3.new(-1.6, -3.0, -1.6), t = Vector3.new(3.6, 1.6, -4.2) }, -- bottom-left to top-right, head off-screen
+		Dip = { b = Vector3.new(-1.2, -4.2, -1.2), t = Vector3.new(2.6, 0.0, -4.4) }, -- dips out of the bottom of the frame
+		Raised = { b = Vector3.new(0.2, -1.0, -1.4), t = Vector3.new(0.3, 4.6, 1.6) }, -- overhead: forearms and fists centre-top
+		Strike = { b = Vector3.new(0.0, -2.0, -1.2), t = Vector3.new(0.0, -0.4, -8.0) }, -- slammed down onto the crosshair
+	},
+	-- Swing timing. The downstroke always ends on the server's resolve (Swing.StrikeTime 0.35, or
+	-- SlamStrikeTime for a slam); these shape the rest.
+	DipTime = 0.05, -- the shaft dips before the lift
+	RaisedHold = 0.04, -- a beat overhead before the chop (a slam holds longer: its strike is later)
+	StrikeTime = 0.07, -- the downstroke itself
+	ImpactHold = 0.25, -- planted upright after the hit
+	RecoveryTime = 0.5, -- sweeps back to the idle diagonal
+	-- Impact effects (your own screen).
+	FlashBloom = 1.2, -- Lighting bloom intensity at the peak
+	FlashBrightness = 0.25, -- colour-correction brightness at the peak (white-blue tint)
+	FlashHold = 0.1,
+	FlashFade = 0.2,
+	TintStrength = 0.45, -- red-orange glow at the bottom of the screen (0 opaque, 1 clear)
+	TintFade = 0.3,
+	BlastDistance = 6, -- studs ahead when the crosshair points at nothing in reach
+	BlastRadius = 7, -- shockwave size, studs
+	Sparks = 40,
+	Streaks = 24,
+	ShakeDegrees = 1.6,
+	ShakeTime = 0.25,
+	-- Sway.
+	IdleRate = 1.3, -- radians/s of the slow idle bob
+	IdleAmount = 0.03, -- studs
+	WalkBob = 0.09, -- studs at walking speed
+	WalkBobRate = 9, -- radians/s at walking speed
+	TurnLagReturn = 10, -- how fast turn lag settles (per second)
+	TurnLagMax = math.rad(6),
+	LookDownLift = 0.9, -- studs the hammer rises when you look straight down (more shaft and fists in view)
+	LookDownCloser = 0.6,
 }
 
 Config.Swing = {
@@ -461,7 +507,7 @@ Config.Hammer = {
 	-- where it was at Scale 1 (HoldFromEnd below the Grip point), so the extra length goes toward the head.
 	Scale = 2.5,
 	HandleLength = 3.2, -- at Scale 1
-	OwnFade = 0.6, -- your own hammer is drawn this see-through (0-1) so it doesn't block your view
+	OwnFade = 0.6, -- your own hammer is drawn this see-through (0-1) so it doesn't block your view (3rd person)
 	HoldFromEnd = 1.6, -- studs from the handle's bottom end to the Grip point (its centre at Scale 1; the hand is ~0.6 above the end)
 }
 

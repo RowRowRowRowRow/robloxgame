@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local State = {
@@ -19,7 +20,7 @@ local State = {
 	matchScreenUp = false,
 	menuOpen = false, -- a lobby menu panel is open (the shoulder camera frees the mouse)
 	-- Player settings (MenuUi), for this session.
-	settings = { volume = 1, shake = true, hints = true }, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
+	settings = { volume = 1, shake = true, hints = true, firstPerson = Config.Camera.FirstPerson }, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
 }

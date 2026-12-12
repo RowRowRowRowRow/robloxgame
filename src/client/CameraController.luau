@@ -71,7 +71,7 @@ local function applyZoomAndFov(camera: Camera?)
 	fovPush += (fovPushTarget - fovPush) * ease
 	zoomPush += (zoomPushTarget - zoomPush) * ease
 	lastFovTick = now
-	local d = Config.Camera.Distance + zoomPush
+	local d = if CameraController.isFirstPerson() then Config.Camera.FirstPersonDistance else Config.Camera.Distance + zoomPush
 	if math.abs(player.CameraMaxZoomDistance - d) > 1e-3 or math.abs(player.CameraMinZoomDistance - d) > 1e-3 then
 		-- Order matters: Min may not exceed Max.
 		if d > player.CameraMaxZoomDistance then
@@ -120,7 +120,7 @@ local function update()
 	-- Re-applied every frame: the default camera scripts reset MouseBehavior, and a respawn brings a new humanoid.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	h.AutoRotate = false
-	h.CameraOffset = Config.Camera.ShoulderOffset + currentKick()
+	h.CameraOffset = (if CameraController.isFirstPerson() then Vector3.zero else Config.Camera.ShoulderOffset) + currentKick()
 	local look = if holdDir and os.clock() < holdUntil then holdDir else cam.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 1e-3 then
@@ -195,6 +195,12 @@ local function postEffects()
 			shakeDuration = 0
 		end
 	end
+end
+
+-- First person (Settings > View, Config.Camera.FirstPerson): the camera in the head, the
+-- viewmodel hammer drawn instead of your body. Not on touch-only devices (they keep the default camera).
+function CameraController.isFirstPerson(): boolean
+	return State.settings.firstPerson == true and supported()
 end
 
 function CameraController.isShiftLocked(): boolean

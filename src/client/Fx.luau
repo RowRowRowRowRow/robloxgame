@@ -22,6 +22,7 @@ local CombatCues = require(script.Parent.CombatCues)
 local SkidPose = require(script.Parent.SkidPose)
 local SkidClient = require(script.Parent.SkidClient)
 local State = require(script.Parent.State)
+local ViewModel = require(script.Parent.ViewModel)
 local SwingAnim = require(script.Parent.SwingAnim)
 local KickPose = require(script.Parent.KickPose)
 
@@ -368,6 +369,7 @@ function Fx.ownSwing(slam: boolean)
 	end
 	local windup = if slam then Config.Combat.SlamWindup else Config.Combat.SwingWindup
 	ownSwingAt = os.clock()
+	ViewModel.swing(slam)
 	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3), nil, true)
 end
 
@@ -817,9 +819,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			CombatCues.clearMarker(model)
 			SwingAnim.stopBash(model)
 			clearSlamWarning(model)
-			if isMe(model) and ownSwingSound then
-				ownSwingSound:Stop()
-				ownSwingSound = nil
+			if isMe(model) then
+				ViewModel.cancel()
+				if ownSwingSound then
+					ownSwingSound:Stop()
+					ownSwingSound = nil
+				end
 			end
 		end
 	end,
