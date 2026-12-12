@@ -12,6 +12,8 @@ out=os.path.join(ROOT,'renders','characters')
 V=Vector
 X=pi/2
 zero=(0,0,0)
+# v3: built against the default blocky R15 body (arm centres +-1.5, leg centres +-0.5, 1.0-stud limbs)
+XA,LX=1.5,.5
 def start(team='orange'):
     global sc,M,parts,pivots
     sc=reset()
@@ -89,17 +91,24 @@ if mode=='concepts': concepts()
 
 def armour():
     piece('Fit',zero)
-    # Fit only. Cropped jersey, running shorts, bare forearms and compression socks.
-    loft('Cloth',[(2.19,1.43,.85),(2.56,1.28,.77),(2.72,1.26,.75),
-                  (3.14,1.54,.88),(3.68,1.88,1),(3.89,1.63,.88),(3.97,1.05,.71)],cut=.43)
-    loft('rubber',[(1.99,1.28,.8),(2.21,1.63,.92),(2.48,1.42,.85)])
-    D('Skin',(0,0,4.025),.34,.37)
-    D('Team',(0,0,3.964),.453,.094,k=12)
-    B('Skin',(0,0,4.61),(1.26,1.17,1.18),.29,n=3)
+    # Fit only (v3): the default blocky R15 body at its real part sizes, as players' avatars are.
+    B('Cloth',(0,0,3.206),(1.943,1.004,1.698),.05)
+    B('Cloth',(0,0,2.206),(1.991,1.004,.401),.04)
+    B('Skin',(0,0,4.592),(1.159,1.161,1.182),.29,n=3)
     for s in (-1,1):
-        B('void',(s*.235,.582,4.54),(.083,.034,.18),.016,n=2)
-        B('void',(s*.11,.585,4.267),(.14,.024,.032),.008,(0,-s*.37,0))
-    B('void',(0,.585,4.245),(.13,.025,.032),.009)
+        B('Cloth',(s*XA,0,3.375),(1.0,1.0,1.242),.04)
+        B('Cloth',(s*XA,0,2.782),(1.0,1.0,1.118),.04)
+        B('Skin',(s*XA,0,2.156),(.984,1.028,.316),.04)
+        B('Cloth',(s*LX,0,1.585),(.993,.973,1.363),.04)
+        B('Cloth',(s*LX,0,.805),(.993,.973,1.301),.04)
+        B('Cloth',(s*LX,0,.156),(1.009,1.0,.312),.04)
+        B('void',(s*.235,.582,4.62),(.083,.034,.18),.016,n=2)
+        B('void',(s*.11,.585,4.347),(.14,.024,.032),.008,(0,-s*.37,0))
+    B('void',(0,.585,4.325),(.13,.025,.032),.009)
+    # v3 cover: a dark suit shell over the avatar's torso, with the team collar (was Fit-only in v2)
+    piece('Torso',(0,0,3.206))
+    loft('dark',[(2.36,2.0,1.06),(2.42,2.08,1.12),(3.86,2.08,1.12),(4.0,1.78,.98)],cut=.5)
+    D('Team',(0,0,4.02),.5,.1,k=12)
     piece('Helmet',(0,0,5.2))
     loft('dark',[(4.74,1.42,1.38),(4.86,1.48,1.467),(5.12,1.19,1.2),(5.24,1.07,1.01)])
     loft('Team',[(4.84,1.56,1.57),(4.98,1.54,1.52),(5.22,1.31,1.33),(5.33,.97,1.06),(5.36,.73,.82)])
@@ -138,20 +147,25 @@ def armour():
     B('steel',(0,.562,2.47),(.6,.119,.36),.055)
     B('Team',(0,.627,2.47),(.38,.065,.18),.025)
     for s,L in [(1,'R'),(-1,'L')]:
-        x=s*1.47
-        u=.517*s
-        piece('Fit',zero)
-        loft('Skin',[(2.28,.47,.5),(2.61,.54,.57),(2.88,.635,.67,-s*.043),
-                     (3.03,.559,.6,-s*.058),(3.45,.681,.72,-s*.077)],(x,0,0),cut=.43)
-        loft('Cloth',[(3.13,.637,.688),(3.36,.743,.76),(3.8,.824,.871)],(x-.079*s,0,0))
-        loft('White',[(3.132,.654,.713),(3.155,.68,.734),(3.203,.698,.747),
-                      (3.214,.681,.736)],(x-.079*s,0,0))
-        loft('Cloth',[(.4,.52,.54),(.8,.604,.66),(1.04,.694,.74),
-                     (1.23,.61,.68),(1.85,.807,.822)],(u,0,0),cut=.41)
-        loft('rubber',[(1.638,.8,.875),(1.75,.853,.893),(2.09,.933,.937,-.085*s),
-                       (2.258,.82,.841,-.115*s)],(u,0,0))
-        loft('Team',[(1.65,.823,.896),(1.734,.87,.917)],(u,0,0))
-        B('Team',(u+.388*s,0,1.918),(.095,.381,.503),.04,(0,-.096*s,0))
+        x=s*XA
+        u=LX*s
+        # v3 cover: shorts (Fit-only in v2) and dark suit shells over the avatar's own limbs
+        piece('Shorts'+L,(u,0,1.585))
+        loft('rubber',[(1.62,1.08,1.06),(1.75,1.12,1.1),(2.09,1.16,1.12,-.06*s),
+                       (2.28,1.1,1.08,-.08*s)],(u,0,0))
+        loft('Team',[(1.63,1.12,1.1),(1.72,1.15,1.13)],(u,0,0))
+        B('Team',(u+.57*s,0,1.94),(.08,.42,.46),.03)
+        piece('Thigh'+L,(u,0,1.585))
+        loft('dark',[(1.12,1.04,1.02),(1.18,1.09,1.07),(1.68,1.09,1.07)],(u,0,0),cut=.62)
+        piece('Shin'+L,(u,0,.805))
+        loft('dark',[(.6,1.04,1.02),(.66,1.09,1.07),(1.16,1.07,1.05),(1.2,1.02,1.0)],(u,0,0),cut=.62)
+        B('Team',(u,.55,.95),(.42,.05,.16),.02)
+        piece('Sleeve'+L,(x,0,3.375))
+        loft('dark',[(2.8,1.06,1.06),(2.86,1.11,1.11),(3.52,1.11,1.11)],(x,0,0),cut=.62)
+        loft('Team',[(2.97,1.13,1.13),(3.07,1.13,1.13)],(x,0,0),cut=.62)
+        piece('Forearm'+L,(x,0,2.782))
+        loft('dark',[(2.34,1.06,1.06),(2.4,1.11,1.11),(2.74,1.09,1.09),(2.8,1.04,1.04)],(x,0,0),cut=.62)
+        B('White',(x,.566,2.6),(.46,.05,.08),.02)
         piece('Pad'+L,(x,0,3.99))
         rot=(0,s*.266,0)
         p=(x,0,3.74)
@@ -173,18 +187,16 @@ def armour():
     if rev: details()
     # Size each rigid assembly around its socket without moving that socket.
     for (name,m),bits in parts.items():
-        scale={'Belt':(.773,.86,.8),'Pad':(.826,.86,.845),'Glove':(.81,.84,.87),
-               'Knee':(.834,.89,.83),'Boot':(.872,.92,.96),'Pack':(.94,.84,.91)}
+        # v3: sized to enclose the blocky R15 parts (v2 shrank them for the slim fit model)
+        scale={'Belt':(1.08,1.0,.9),'Glove':(1.24,1.16,1.0),
+               'Knee':(1.1,1.0,1.0),'Boot':(1.08,1.0,1.0),'Pack':(1.0,.95,.95)}
         key=name.rstrip('RL')
         if key not in scale: continue
         pivot=V(pivots[name])
         for bm in bits:
             for v in bm.verts:
                 v.co=pivot+Matrix.Diagonal(V(scale[key]))@(v.co-pivot)
-                if key=='Pad':
-                    v.co.x-=.085*math.copysign(1,pivot.x)
-                    v.co.z-=.072
-                if key=='Knee': v.co.y-=.055
+                if key=='Knee': v.co.y+=.03
     return bake('BR_Armor_')
 
 def stage():
@@ -242,6 +254,17 @@ def digit(a,b,w,normal,paint,tip=False):
                 (h-w*.18,w*taper,w*.42),(h,w*taper*.8,w*.2)],
          mid+up*(w*.52),rot,.64)
 
+def paddle(a,b,width,thick,normal,m):
+    # v3 carry hand: one wide curved plate per knuckle row instead of four separate fingers.
+    a,b=V(a),V(b)
+    axis=(b-a).normalized()
+    across=V(normal).cross(axis).normalized()
+    up=axis.cross(across)
+    rot=Matrix((across,up,axis)).transposed().to_euler()
+    L=(b-a).length
+    B('rubber',(a+b)*.5,(width,thick,L+thick*.6),thick*.3,rot)
+    B(m,(a+b)*.5+up*(thick*.42),(width*.9,thick*.5,L*1.12),thick*.2,rot)
+
 def cuff(m,y,rad,h,b):
     d=2*rad
     a=y-h/2
@@ -260,13 +283,10 @@ def gauntlet(side,carry=False):
         else: D(m,(0,y,0),rad,h,r,8,.019)
     if carry:
         B('rubber',(-.187,.302,-.006),(.77,.685,.287),.135,(0,.18,.09),2)
-        for i in range(4):
-            y=.101+i*.151
-            reach=[.94,1,.965,.83][i]
-            pts=[(-.409-reach*dx,y+(i-1.5)*dx*.035,z)
-                 for dx,z in [(0,.032),(.362,.125),(.672,.313),(.881,.528)]]
-            for j in range(3):
-                digit(pts[j],pts[j+1],.145,(-.45,0,-1),['steel','Team','White'][j],j==2)
+        # v3: one mitten paddle curling under the ball (v2's four white fingertips read as teeth)
+        pts=[(-.409-.93*dx,.328,z) for dx,z in [(0,.032),(.362,.125),(.672,.313),(.881,.528)]]
+        for j in range(3):
+            paddle(pts[j],pts[j+1],.64,.16,(-.45,0,-1),'Team')
         link('rubber',(.052,.263,.049),(.328,.342,.286),.216)
         link('Team',(.328,.342,.286),(.44,.449,.544),.199)
         B('Team',(-.205,.275,-.132),(.586,.549,.154),.069,(0,.18,.09),2)
@@ -275,13 +295,13 @@ def gauntlet(side,carry=False):
         c=-s*.23
         B('rubber',(s*.102,.35,0),(.259,.681,.728),.121,(0,0,-s*.07),2)
         B('Team',(s*.217,.355,0),(.163,.531,.61),.074,(0,0,-s*.07),2)
-        for i in range(4):
-            z=(i-1.5)*.171
-            pts=[(c+s*x,.43+y,z) for x,y in [(.332,.054),(.199,.296),(-.137,.324),
-                 (-.337,.11),(-.339,-.076),(-.236,-.196+.018*abs(i-2))]]
-            for j in range(5):
-                normal=(pts[j][0]+pts[j+1][0]-2*c,pts[j][1]+pts[j+1][1]-.86,0)
-                digit(pts[j],pts[j+1],.157,normal,['steel','Team','steel','Team','White'][j],j==4)
+        # v3: a mitten wrap round the shaft plus one knuckle guard, in place of v2's 20 finger
+        # scales (they read as keyboard keys). Wrap arc from the palm side over the top to the thumb.
+        a0,a1=(-.12,3.9) if s>0 else (pi-3.9,pi+.12)
+        k0,k1=(.55,2.0) if s>0 else (pi-2.0,pi-.55)
+        add('rubber',band(.36,.2,.7,(c,.43,0),zero,24,a0,a1))
+        add('Team',band(.395,.33,.62,(c,.43,0),zero,24,a0+.1,a1-.1))
+        add('dark',band(.44,.38,.44,(c,.43,0),zero,16,k0,k1))
         link('rubber',(s*.045,.087,.176),(c-s*.183,.111,.263),.235)
         link('Team',(c-s*.183,.111,.263),(c-s*.353,.292,.185),.222)
     if rev:
@@ -307,8 +327,8 @@ def fp(carry):
     start()
     groups=[]
     if carry:
-        height=2*2.6*math.tan(radians(35))
-        p=V(((8/9-.22)*height,2.6,(.18-.5)*height))
+        height=2*3.2*math.tan(radians(35))
+        p=V(((8/9-.34)*height,3.2,(.30-.5)*height))   # v3: Config.Carry BallDepth 3.2, BallFromRight .34, BallFromBottom .30
         obj,_=append('bomb.blend','BR_Bomb','Ball',p)
         obj.scale=(1.9/2.6,)*3
         obj.rotation_euler=(.99,0,-.68)
@@ -365,13 +385,13 @@ def details():
     for i in range(3):
         B('dark',(0,-1.062,3.41+(i-1)*.085),(.234,.026,.036),.008)
     for s,L in [(1,'R'),(-1,'L')]:
-        x=s*1.47
-        u=.517*s
+        x=s*XA
+        u=LX*s
         piece('Pad'+L,(x,0,3.99))
         for y in [-1,1]:
             B('White',(x+s*.037,y*.608,3.75),(.182,.078,.37),.028,(0,-s*.344,0))
-        D('dark',(s*2.057,0,3.582),.239,.077,(0,X+.266*s,0),8)
-        D('White',(s*2.095,0,3.572),.145,.058,(0,X+.266*s,0),8)
+        D('dark',(s*(2.057+XA-1.47),0,3.582),.239,.077,(0,X+.266*s,0),8)
+        D('White',(s*(2.095+XA-1.47),0,3.572),.145,.058,(0,X+.266*s,0),8)
         piece('Glove'+L,(x,0,2.019))
         for j in range(4):
             B('steel',(x+s*.342,.289-j*.192,1.877),(.224,.176,.306),.064)
@@ -385,7 +405,7 @@ def details():
         B('dark',(u,.527,.532),(.482,.428,.141),.064,(-.432,0,0))
         for j in range(2):
             B('White',(u,.524+j*.121,.617-j*.058),(.389,.064,.045),.015,(-.432,0,0))
-        B('Team',(s*.97,-.004,.403),(.081,.672,.141),.038,(.413,0,0))
+        B('Team',(s*(.97+LX-.517),-.004,.403),(.081,.672,.141),.038,(.413,0,0))
         piece('Belt',(0,0,2.47))
         B('steel',(s*.721,-.51,2.48),(.28,.18,.361),.066)
 def glove_details(s,carry):

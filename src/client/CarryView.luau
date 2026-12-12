@@ -118,8 +118,9 @@ local function spotCFrame(cam: Camera, s: Spot): CFrame
 end
 
 -- Poses: at rest; pulled back for the ram (closer and lower); rammed forward at the crosshair.
-local BALL_REST: Spot = { anchor = "right", x = C.BallFromRight, y = C.BallFromBottom, depth = C.BallDepth, rot = Vector3.zero }
-local BALL_BACK: Spot = { anchor = "right", x = C.BallFromRight - 0.03, y = C.BallFromBottom - 0.08, depth = C.BallDepth - 0.35, rot = Vector3.new(10, 0, -8) }
+local BALL_REST: Spot = { anchor = "centre", x = C.BallFromCentre, y = -C.BallBelowCentre, depth = C.BallDepth, rot = Vector3.zero }
+local BALL_BACK: Spot =
+	{ anchor = "centre", x = C.BallFromCentre + 0.03, y = -C.BallBelowCentre - 0.08, depth = C.BallDepth - 0.35, rot = Vector3.new(10, 0, -8) }
 local BALL_RAM: Spot = { anchor = "centre", x = 0.04, y = -0.08, depth = 4.4, rot = Vector3.new(-6, 0, 4) }
 
 local function easeIn(k: number): number

@@ -500,12 +500,14 @@ Config.Carry = {
 	-- The drop: the bomb pops out of the carrier's hands and bounces to where it lands.
 	DropPopTime = 0.45,
 	DropPopHeight = 3,
-	-- First person: the ball low in the bottom-right corner. Positions are in screen heights from the
-	-- named screen edge (so any aspect ratio frames them the same).
+	-- First person: the ball low and to the right, all of it on screen. Positions are in screen heights
+	-- from the screen centre, so wide screens don't push it far off-axis where perspective swells it
+	-- (2026-12-12; until then 0.22 / 0.18 from the bottom-right corner at depth 2.6, which cut most of
+	-- the art bomb off).
 	BallDiameter = 1.9,
-	BallDepth = 2.6, -- studs in front of the camera
-	BallFromRight = 0.22,
-	BallFromBottom = 0.18,
+	BallDepth = 3.2, -- studs in front of the camera
+	BallFromCentre = 0.56, -- right of centre (clear of the fuse bar; fits 16:9 and wider)
+	BallBelowCentre = 0.17,
 	-- Pickup: the hammer drops out of the bottom, a beat of empty view, the ball rises in (and the
 	-- reverse when you lose it).
 	WeaponOutTime = 0.15,

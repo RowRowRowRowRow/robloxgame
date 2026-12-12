@@ -17,3 +17,6 @@ Bomb v2 (raised plates, <6k tris), Foundry pass 3 + export by collection, refere
 - Part 4 Codex lobby started in background at sprint start (codex exec -m gpt-6.3-astra, writes art/lobby/codex + docs/LOBBY_CODEX.md).
 - Part 1 DONE: Foundry exported (art/scripts/foundry_export.py), uploaded, loaded by ArtAssets (scaled by known bounds: importer shrinks big models to fit 2048-stud parts and turns them 180 deg), placed by World.buildRectPitch. See ART_SPRINT_REPORT "The Foundry in game".
 - Studio patch helper: scratch mkpatch.py (git base -> working tree exact replacements + hash checks); recreate if scratch is gone.
+- Part 2 DONE: bomb v2 (118199499826886), see ART_SPRINT_REPORT "Bomb v2".
+- Part 3 DONE: gear v3 (mitten grip, paddle carry, full-cover armour on R15), carry framing from screen centre; see CHARACTER_ART "Gear v3". v2 test models in ServerStorage.BR_GearTest_v2.
+- Part 4 next: Claude lobby in art/lobby/claude (Codex's is finished in art/lobby/codex; do not look before mine is done).
