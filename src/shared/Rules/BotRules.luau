@@ -1,0 +1,99 @@
+--!strict
+-- Pure bot navigation and target choice.
+
+type Point = { X: number, Y: number, Z: number }
+
+local BotRules = {}
+
+-- The playable plus is the union of two perpendicular rectangles. If both
+-- endpoints share an arm the entire segment fits by convexity. Otherwise,
+-- check whether it enters the second arm before leaving the first.
+function BotRules.plusWaypoint(centre: Point, halfWidth: number, halfLength: number, start: Point, target: Point): Point
+	local sx, sz = start.X - centre.X, start.Z - centre.Z
+	local tx, tz = target.X - centre.X, target.Z - centre.Z
+	local startX = math.abs(sx) <= halfLength and math.abs(sz) <= halfWidth
+	local startZ = math.abs(sz) <= halfLength and math.abs(sx) <= halfWidth
+	local targetX = math.abs(tx) <= halfLength and math.abs(tz) <= halfWidth
+	local targetZ = math.abs(tz) <= halfLength and math.abs(tx) <= halfWidth
+	if (startX and targetX) or (startZ and targetZ) then
+		return target
+	end
+	if startZ and targetX then
+		sx, sz = sz, sx
+		tx, tz = tz, tx
+	elseif not (startX and targetZ) then
+		return centre
+	end
+
+	local edgeZ = if tz > 0 then halfWidth else -halfWidth
+	local exit = (edgeZ - sz) / (tz - sz)
+	local exitX = sx + (tx - sx) * exit
+	return if math.abs(exitX) <= halfWidth then target else centre
+end
+
+function BotRules.attackTarget<T>(carrier: T?, carrierDistance: number, nearest: T?, nearestDistance: number, range: number): T?
+	if carrier and carrierDistance <= range then
+		return carrier
+	end
+	return if nearestDistance <= range then nearest else nil
+end
+
+function BotRules.shouldSkid(
+	isCarrier: boolean,
+	cooldownReady: boolean,
+	speed: number,
+	distance: number,
+	alignment: number,
+	roll: number,
+	minSpeed: number,
+	cfg: { SkidMinDistance: number, SkidMaxTurn: number, SkidChance: number }
+): boolean
+	return not isCarrier
+		and cooldownReady
+		and speed >= minSpeed
+		and distance > cfg.SkidMinDistance
+		and alignment >= math.cos(cfg.SkidMaxTurn)
+		and roll < cfg.SkidChance
+end
+
+-- Human-like bots: a { skill 0, skill 1 } pair interpolated by a bot's skill (0..1).
+function BotRules.bySkill(pair: { number }, skill: number): number
+	local k = math.clamp(skill, 0, 1)
+	return pair[1] + (pair[2] - pair[1]) * k
+end
+
+-- A chance given for a skill-1 bot, scaled down to `lowFactor` of it at skill 0.
+function BotRules.scaledChance(chance: number, skill: number, lowFactor: number): number
+	local k = math.clamp(skill, 0, 1)
+	return chance * (lowFactor + (1 - lowFactor) * k)
+end
+
+-- Reaction delay for a bot of `skill`, given a standard-normal draw `z`: the mean slides from
+-- ReactionSlow (skill 0) to ReactionFast (skill 1), spread by ReactionSpread, clamped.
+function BotRules.reactionDelay(
+	skill: number,
+	z: number,
+	cfg: { ReactionSlow: number, ReactionFast: number, ReactionSpread: number, ReactionMin: number, ReactionMax: number }
+): number
+	local mean = BotRules.bySkill({ cfg.ReactionSlow, cfg.ReactionFast }, skill)
+	return math.clamp(mean + z * cfg.ReactionSpread, cfg.ReactionMin, cfg.ReactionMax)
+end
+
+-- Rotate a horizontal direction by `angle` radians about the vertical (aim error). Y is kept.
+function BotRules.rotateFlat(dir: Point, angle: number): Point
+	local c, s = math.cos(angle), math.sin(angle)
+	return { X = dir.X * c - dir.Z * s, Y = dir.Y, Z = dir.X * s + dir.Z * c }
+end
+
+-- Where to walk: `target`, pushed sideways (perpendicular to the path from `from`) by `side`
+-- studs. Used for wandering paths and weaving. A zero-length path is returned unchanged.
+function BotRules.sidestep(from: Point, target: Point, side: number): Point
+	local dx, dz = target.X - from.X, target.Z - from.Z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 or side == 0 then
+		return target
+	end
+	return { X = target.X + (-dz / len) * side, Y = target.Y, Z = target.Z + (dx / len) * side }
+end
+
+return BotRules

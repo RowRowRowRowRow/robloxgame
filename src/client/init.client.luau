@@ -1,12 +1,53 @@
 --!strict
 -- Bomb Rush grey-box client entry point.
 
+local ChatClear = require(script.ChatClear)
 local Input = require(script.Input)
 local KnockbackClient = require(script.KnockbackClient)
 local Fx = require(script.Fx)
 local Hud = require(script.Hud)
+local SkidClient = require(script.SkidClient)
+local SkidPose = require(script.SkidPose)
+local KickPose = require(script.KickPose)
+local WallKick = require(script.WallKick)
+local SwingAnim = require(script.SwingAnim)
+local CameraController = require(script.CameraController)
+local VoteUi = require(script.VoteUi)
+local RoundStats = require(script.RoundStats)
+local HowToPlay = require(script.HowToPlay)
+local MenuUi = require(script.MenuUi)
+local Nameplates = require(script.Nameplates)
+local ViewModel = require(script.ViewModel)
+local CarryView = require(script.CarryView)
+local BombVisuals = require(script.BombVisuals)
 
+-- No Roblox health bar: a hit is a knockout, so the bar only ever flashed empty as you died.
+task.spawn(function()
+	local StarterGui = game:GetService("StarterGui")
+	for _ = 1, 10 do -- SetCoreGuiEnabled can fail until the core scripts have loaded
+		if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Health, false) then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+ChatClear.shrinkChat()
 KnockbackClient.start()
 Fx.start()
 Hud.start()
+RoundStats.start()
+HowToPlay.start()
+MenuUi.start()
+Nameplates.start()
+SwingAnim.start()
+SkidClient.start()
+SkidPose.start()
+KickPose.start()
+WallKick.start()
+CameraController.start()
+ViewModel.start()
+CarryView.start()
+BombVisuals.start()
+VoteUi.start()
 Input.start()

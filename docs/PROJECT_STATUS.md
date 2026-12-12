@@ -1,0 +1,43 @@
+# Project status
+
+_Last updated: 2026-12-06._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+
+## Milestone
+
+**M0 grey-box kill test** (see README): find out cheaply whether the core loop is fun. All of M0's planned features are in; it's waiting on playtests with real players.
+
+Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `main` (not merged).
+
+## Done in M0
+
+Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that eliminate, parry stun with a costly missed parry, whiff recovery, dash i-frames, spawn protection, enemy-only telegraphs), bots, lobby vote with three modes (FFA, 2 Teams, 4 Teams on a plus arena), AFK kick and sit-out, always-on over-the-shoulder camera, procedural hammer swing, sounds, respawn countdown, centred top UI with score chips, TextChatService with a smaller chat window, Bomb Bash (carrier's Q: a telegraphed, parryable shove that knocks back and stuns; replaced Fuse Burn on 2026-12-03).
+
+2026-12-03 autonomous polish session (Claude leading, Codex auditing and implementing; log in `.agent-logs/`): health bars hidden, three Codex audits' worth of fixes (bot routing on the plus arena, swings blocked by walls, skid/dash/landing input fixes, respawn countdown from the server, facing held through the swing, anti-cheat that allows knockback and dash impulses, winning goal pause, FFA leaver standings, vote locking and deadline, effect-tracking leaks), plus new polish: bots skid, practice sparring switch, slide-jump CHAIN counter, PHOTO FINISH banner, practice K.O.s kept out of the match kill feed.
+
+2026-12-04 to 12-06 (Claude leading, Codex reviewing): wall kick with carried momentum, speed-scaled slam radius, vertical swing aim, goals as small floor rings, a wider 160 x 130 arena, gravity 0.7x, the dusk-circuit look (skyline, floodlights, neon edges), match screens (VS intro, ROUND STATS with awards, K.O. streak calls, GOAL! sweep, winner celebration), session leaderstats, a first-join how-to-play card, and fixes from two Codex audits (AFK solo vote-back, wall-kick carry on teleport, airborne goals, cooldown resets, motion samples). See `docs/systems/ui.md` and `docs/systems/movement.md`.
+
+## Known issues and untested areas
+
+- Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Bomb Bash (0.6 s stun, ~14 studs knockback, not yet tested by hand) makes carriers too hard to stop, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
+- Not seen live: the AFK countdown freezing during a goal pause.
+- Untested input/devices: gamepad navigation of the vote buttons; phone screens.
+- Sounds were chosen by description (can't be listened to by the agents); the user should judge them.
+- Anti-cheat only drops the bomb and logs; no kick or server correction. Carrier teleports into a goal are blocked (per-frame check).
+- Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.
+- Practice room tested in Studio by script (joining, dummy K.O. and respawn, pickup, goal and bomb return, exit, practice surviving a vote cycle). Not checked by eye: the look of the portals and room.
+- Skid prototype (`docs/systems/movement.md`) was tested in Studio by script and simulated keys only; nobody has played it by hand. Check feel, the slide pose (and how it looks on other players), and touch steering. Bots skid (Studio bot match: skid cues fire, no leftover skid state).
+- Visual pass (`docs/art-direction.md`: Orange vs Blue, scrap-tech arena, palette UI) was checked by script only (geometry, collision, colours, orientations); nobody has looked at it yet. Judge the floor tint (team colour 70% towards gunmetal), lighting and bloom by eye.
+- Checked by script only, not by eye or hand: the sparring switch, the PHOTO FINISH banner, the winning-goal pause (unit-tested), the CHAIN counter, and the impulse-aware anti-cheat under real latency.
+- Not checked by hand: the new match screens on phones, how the dusk lighting reads to people, the wall kick and vertical aim with a real mouse.
+- Studio's open place (`BombRush.rbxl`, untracked) must be synced by hand (`tools/studio_sync.*`) and saved by the user.
+
+## Observations for the next decision
+
+- Pace with lethal combat (bot-only matches): 2 Teams 26-101 s of live play to 3 goals, FFA ~40 s, 4 Teams ~85 s, all well under the 3:00 clock. If rounds feel too short with people, raise `Config.Match.GoalsToWin` rather than slowing combat.
+- Parry and kill numbers were tuned against bots (perfect information, fixed reaction times); see `docs/systems/combat.md` for the data and the reasoning behind each value.
+
+## Next steps
+
+In progress: the combat and movement overhaul experiment in `docs/proposals/combat-movement-overhaul.md`. Step 0, telemetry, is done (`docs/systems/telemetry.md`). Pass A (combat retune and feedback) is in, checked by script and bot matches in Studio; the baseline playtest was skipped at the user's choice. Pass B (slide-jump) is in too, built by Claude Code and Codex together (`docs/AI_TEAM.md`, `docs/handoff/slide-jump.md`) and checked by script with keyboard input in Studio. The hammer is now held in both hands with a smoother overhead swing, and knocked-out bodies ragdoll (fling and fall). Next: Playtest B with 4-6 humans (the full experiment), comparing telemetry and the survey with earlier builds. Other candidate work, only when the user asks:
+- Run a multi-player playtest (Studio "Start" with 2-4 clients) for the vote and team modes.
+- Act on playtest feedback (tuning lives in `Config.luau`).

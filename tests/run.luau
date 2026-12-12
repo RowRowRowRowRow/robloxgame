@@ -1,10 +1,16 @@
 -- Runs the pure-logic test suites under Lune:  lune run tests/run
 -- Only Shared/Rules modules are covered: they have no Roblox dependencies.
 
+local BotRules = require("../src/shared/Rules/BotRules")
 local BombRules = require("../src/shared/Rules/BombRules")
 local MatchRules = require("../src/shared/Rules/MatchRules")
 local CombatRules = require("../src/shared/Rules/CombatRules")
-local PositionHistory = require("../src/shared/Rules/PositionHistory")
+local VoteRules = require("../src/shared/Rules/VoteRules")
+local AntiCheatRules = require("../src/shared/Rules/AntiCheatRules")
+local MovementRules = require("../src/shared/Rules/MovementRules")
+local SoundRules = require("../src/shared/Rules/SoundRules")
+local TelemetryRules = require("../src/shared/Rules/TelemetryRules")
+local StatsRules = require("../src/shared/Rules/StatsRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -38,6 +44,95 @@ end
 local function v(x: number, y: number, z: number)
 	return { X = x, Y = y, Z = z }
 end
+
+----------------------------------------------------------------------------
+suite("BotRules")
+
+local botSkidCfg = { SkidMinDistance = 18, SkidMaxTurn = math.rad(30), SkidChance = 0.35 }
+
+test("skids at minimum speed and maximum turn when the roll succeeds", function()
+	eq(BotRules.shouldSkid(false, true, 10, 19, math.cos(math.rad(30)), 0.34, 10, botSkidCfg), true)
+end)
+
+test("does not skid while carrying or on cooldown", function()
+	eq(BotRules.shouldSkid(true, true, 15, 20, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, false, 15, 20, 1, 0, 10, botSkidCfg), false)
+end)
+
+test("rejects low speed, close targets, sharp turns and failed skid rolls", function()
+	eq(BotRules.shouldSkid(false, true, 9, 20, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 18, 1, 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 20, math.cos(math.rad(31)), 0, 10, botSkidCfg), false)
+	eq(BotRules.shouldSkid(false, true, 15, 20, 1, 0.35, 10, botSkidCfg), false)
+end)
+
+local plusCentre = v(400, 0, 0)
+
+test("routes between perpendicular arms through the centre when a wall blocks the diagonal", function()
+	local east, north = v(460, 0, 0), v(400, 0, -60)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, east, north), plusCentre)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, north, east), plusCentre)
+end)
+
+test("goes straight along an arm", function()
+	local east = v(460, 0, 10)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, v(430, 0, -10), east), east)
+end)
+
+test("goes straight between arms when the diagonal clears the corner", function()
+	local east, south = v(430, 0, 0), v(400, 0, 30)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, east, south), south)
+	eq(BotRules.plusWaypoint(plusCentre, 20, 75, south, east), east)
+end)
+
+test("keeps choosing the nearest target while the carrier is out of range", function()
+	eq(BotRules.attackTarget("carrier", 8, "nearest", 3, 7), "nearest")
+	eq(BotRules.attackTarget("carrier", 9, "nearest", 3, 7), "nearest")
+end)
+
+test("prioritises the carrier at the range boundary", function()
+	eq(BotRules.attackTarget("carrier", 7, "nearest", 3, 7), "carrier")
+end)
+
+test("returns no target when all enemies are out of range", function()
+	eq(BotRules.attackTarget(nil, math.huge, "nearest", 8, 7), nil)
+end)
+
+----------------------------------------------------------------------------
+test("bySkill interpolates and clamps", function()
+	near(BotRules.bySkill({ 0.3, 0.1 }, 0), 0.3)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 1), 0.1)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 0.5), 0.2)
+	near(BotRules.bySkill({ 0.3, 0.1 }, 2), 0.1)
+end)
+
+test("scaledChance: full at skill 1, lowFactor at skill 0", function()
+	near(BotRules.scaledChance(0.8, 1, 0.5), 0.8)
+	near(BotRules.scaledChance(0.8, 0, 0.5), 0.4)
+end)
+
+test("reactionDelay: mean by skill, spread by z, clamped", function()
+	local cfg = { ReactionSlow = 0.36, ReactionFast = 0.24, ReactionSpread = 0.05, ReactionMin = 0.17, ReactionMax = 0.6 }
+	near(BotRules.reactionDelay(0, 0, cfg), 0.36)
+	near(BotRules.reactionDelay(1, 0, cfg), 0.24)
+	near(BotRules.reactionDelay(1, 2, cfg), 0.34)
+	near(BotRules.reactionDelay(1, -5, cfg), 0.17) -- never superhuman
+	near(BotRules.reactionDelay(0, 10, cfg), 0.6)
+end)
+
+test("rotateFlat turns a direction about the vertical", function()
+	local r = BotRules.rotateFlat(v(1, 0, 0), math.pi / 2)
+	near(r.X, 0)
+	near(r.Z, 1)
+end)
+
+test("sidestep pushes the target sideways from the path", function()
+	local p = BotRules.sidestep(v(0, 0, 0), v(10, 0, 0), 3)
+	near(p.X, 10)
+	near(p.Z, 3)
+	local same = BotRules.sidestep(v(0, 0, 0), v(0, 0, 0), 3)
+	near(same.X, 0)
+end)
 
 ----------------------------------------------------------------------------
 suite("BombRules")
@@ -174,10 +269,14 @@ test("first to GoalsToWin wins", function()
 		m:update(t)
 	end
 	t += 5
-	eq(kinds(m:goal("Blue", t)), "Goal,MatchEnded")
+	eq(kinds(m:goal("Blue", t)), "Goal")
+	eq(m.state, "GoalPause")
+	eq(m.winner, nil)
+	eq(kinds(m:update(t + 2.9)), "")
+	eq(kinds(m:update(t + 3)), "MatchEnded")
 	eq(m.state, "Results")
 	eq(m.winner, "Blue")
-	eq(kinds(m:update(t + 6)), "ResultsEnded")
+	eq(kinds(m:update(t + 9)), "ResultsEnded")
 	eq(m.state, "Idle")
 end)
 
@@ -199,7 +298,10 @@ test("time up while tied goes to sudden death; next goal wins", function()
 	eq(kinds(m:update(183)), "SuddenDeath")
 	eq(m.state, "Live")
 	eq(kinds(m:update(300)), "") -- no repeat events
-	eq(kinds(m:goal("Blue", 301)), "Goal,MatchEnded")
+	eq(kinds(m:goal("Blue", 301)), "Goal")
+	eq(m.state, "GoalPause")
+	eq(kinds(m:update(303.9)), "")
+	eq(kinds(m:update(304)), "MatchEnded")
 	eq(m.winner, "Blue")
 end)
 
@@ -212,6 +314,41 @@ test("FFA sides and leader detection", function()
 	m:update(8)
 	m:goal("P1", 9)
 	eq(m:leader(), nil) -- tie
+end)
+
+test("removed FFA sides cannot win or tie the remaining leader at time expiry", function()
+	for _, departingGoals in { 1, 2 } do
+		local m = MatchRules.new(matchCfg)
+		m:start({ "departing", "remaining" }, 0)
+		m:update(3)
+		m:goal("remaining", 4)
+		m:update(7)
+		for i = 1, departingGoals do
+			m:goal("departing", 8 + i * 4)
+			m:update(11 + i * 4)
+		end
+		m:removeSide("departing")
+		m:removeSide("departing")
+		eq(#m.sides, 1)
+		eq(m.scores.departing, nil)
+		eq(kinds(m:goal("departing", 25)), "")
+		eq(kinds(m:update(200)), "MatchEnded")
+		eq(m.winner, "remaining")
+	end
+end)
+
+test("an FFA scorer who leaves during the winning pause cannot win", function()
+	local m = MatchRules.new(matchCfg)
+	m:start({ "departing", "remaining" }, 0)
+	m:update(3)
+	m:update(183)
+	m:goal("departing", 184)
+	m:removeSide("departing")
+	eq(kinds(m:update(187)), "PauseEnded")
+	eq(m.winner, nil)
+	m:goal("remaining", 188)
+	eq(kinds(m:update(191)), "MatchEnded")
+	eq(m.winner, "remaining")
 end)
 
 test("forfeit ends an active match", function()
@@ -227,7 +364,7 @@ end)
 ----------------------------------------------------------------------------
 suite("CombatRules")
 
-local range, half = 7.5, math.rad(65)
+local range, half = 7, math.rad(45)
 
 test("target straight ahead in range is hit", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -5), range, half), true)
@@ -238,24 +375,38 @@ test("target behind is not hit", function()
 end)
 
 test("target out of range is not hit", function()
-	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -8), range, half), false)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, -7.5), range, half), false)
 end)
 
 test("target at the cone edge", function()
-	local inside = v(math.sin(math.rad(60)) * 5, 3, -math.cos(math.rad(60)) * 5)
-	local outside = v(math.sin(math.rad(70)) * 5, 3, -math.cos(math.rad(70)) * 5)
+	local inside = v(math.sin(math.rad(40)) * 5, 3, -math.cos(math.rad(40)) * 5)
+	local outside = v(math.sin(math.rad(50)) * 5, 3, -math.cos(math.rad(50)) * 5)
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), inside, range, half), true)
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), outside, range, half), false)
 end)
 
-test("point-blank always hits, big height gap never does", function()
-	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.5, 3, 0.5), range, half), true)
+test("point-blank is not a free hit: close but outside the cone misses", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(1, 3, 0), range, half), false) -- 1 stud to the side
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.5, 3, 0.5), range, half), false) -- just behind
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0.2, 3, -1), range, half), true) -- close and in front
+end)
+
+test("a big height gap never hits", function()
 	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 20, -3), range, half), false)
 end)
 
-test("rewind and parry allowance are clamped", function()
-	near(CombatRules.rewindTime(0.1, 0.1, 0.3), 0.15)
-	near(CombatRules.rewindTime(2, 0.1, 0.3), 0.3)
+test("reach counts height: a target above is out of reach sooner", function()
+	-- 6 studs ahead (inside range 7) but 5 up: 7.8 studs away, out of reach.
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 8, -6), range, half), false)
+	-- The same spot with a body 2.5 studs tall each way: its lower body is 2.5 up, 6.5 studs away.
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 8, -6), range, half, 0.4, math.rad(25), 2.5), true)
+end)
+
+test("exactly on top of the attacker is not a hit", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), v(0, 0, -1), v(0, 3, 0), range, half), false)
+end)
+
+test("parry allowance is clamped", function()
 	near(CombatRules.parryAllowance(0.1, 0.1), 0.05)
 	near(CombatRules.parryAllowance(1, 0.1), 0.1)
 end)
@@ -292,27 +443,1005 @@ test("rate limiter allows bursts up to the limit then refills", function()
 	eq(rl:allow("k", 4, 0.3), true) -- 0.3s * 4/s = 1.2 tokens
 end)
 
-----------------------------------------------------------------------------
-suite("PositionHistory")
+test("lunge cone: a target right in front at the press is still hit", function()
+	-- Lunge 4 studs along -X from the origin; range 6, 65 degrees.
+	local o = CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-2, 0, 0), 6, math.rad(65))
+	eq(o ~= nil, true)
+	near((o :: any).X, 0) -- found from the start (the end and middle have it behind or on top)
+end)
 
-test("keeps a bounded window and finds the nearest sample", function()
-	local h = PositionHistory.new(1.0)
-	for i = 0, 30 do
-		h:push(i * 0.1, i)
+test("lunge cone: reach extends to the end point plus range, not beyond", function()
+	local half = math.rad(65)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-9.5, 0, 0), 6, half) ~= nil, true)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(-10.5, 0, 0), 6, half), nil)
+	eq(CombatRules.lungeConeOrigin(v(0, 0, 0), v(-4, 0, 0), v(-1, 0, 0), v(3, 0, 0), 6, half), nil) -- behind
+end)
+
+test("momentum: mid-skid, or just after a skid or dash ends", function()
+	eq(CombatRules.hasMomentum(true, 10, 0, 0, 0.3), true)
+	eq(CombatRules.hasMomentum(false, 10, 9.8, 0, 0.3), true) -- skid ended 0.2 s ago
+	eq(CombatRules.hasMomentum(false, 10, 9.6, 0, 0.3), false) -- too long ago
+	eq(CombatRules.hasMomentum(false, 10, 0, 9.9, 0.3), true) -- dash ended 0.1 s ago
+	eq(CombatRules.hasMomentum(false, 10, 0, 10.2, 0.3), false) -- dash still running
+	eq(CombatRules.hasMomentum(false, 10, 0, 0, 0.3), false) -- standing
+end)
+
+test("slam radius: all round the landing point, limited in height", function()
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(-9, 0, 0), 10, 8), true) -- behind counts too
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(7, 0, 7), 10, 8), true)
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(8, 0, 7), 10, 8), false)
+	eq(CombatRules.inSlamRadius(v(0, 0, 0), v(2, 9, 0), 10, 8), false) -- too high
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules.resolveSwing")
+
+test("no parrier: everyone in the cone is eliminated", function()
+	local outcome, idx, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 3, invulnerable = false },
+		{ parrying = false, distance = 5, invulnerable = false },
+	})
+	eq(outcome, "eliminated")
+	eq(idx, nil)
+	eq(#hit, 2)
+	eq(hit[1], 1)
+	eq(hit[2], 2)
+end)
+
+test("one parrier blocks the whole swing, even for targets beside it", function()
+	local outcome, idx, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = false }, -- the carrier standing next to the parrier
+		{ parrying = true, distance = 4, invulnerable = false },
+	})
+	eq(outcome, "parried")
+	eq(idx, 2)
+	eq(#hit, 0)
+end)
+
+test("two parriers: only the nearest one is credited", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = true, distance = 6, invulnerable = false },
+		{ parrying = true, distance = 3, invulnerable = false },
+	})
+	eq(outcome, "parried")
+	eq(idx, 2)
+end)
+
+test("empty swing is a whiff", function()
+	local outcome, idx, hit = CombatRules.resolveSwing({})
+	eq(outcome, "whiff")
+	eq(idx, nil)
+	eq(#hit, 0)
+end)
+
+test("invulnerable targets are ignored; others are still eliminated", function()
+	local outcome, _, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = true }, -- dashing / spawn-protected / dead
+		{ parrying = false, distance = 5, invulnerable = false },
+	})
+	eq(outcome, "eliminated")
+	eq(#hit, 1)
+	eq(hit[1], 2)
+end)
+
+test("only invulnerable targets in the cone: whiff", function()
+	local outcome, _, hit = CombatRules.resolveSwing({
+		{ parrying = false, distance = 2, invulnerable = true },
+		{ parrying = false, distance = 4, invulnerable = true },
+	})
+	eq(outcome, "whiff")
+	eq(#hit, 0)
+end)
+
+test("an invulnerable parrier does not block; the nearest vulnerable parrier does", function()
+	local outcome, idx = CombatRules.resolveSwing({
+		{ parrying = true, distance = 1, invulnerable = true },
+		{ parrying = false, distance = 3, invulnerable = false },
+		{ parrying = true, distance = 6, invulnerable = false },
+	})
+	eq(outcome, "parried")
+	eq(idx, 3)
+end)
+
+test("an invulnerable parrier alone does not block: whiff", function()
+	local outcome = CombatRules.resolveSwing({
+		{ parrying = true, distance = 1, invulnerable = true },
+	})
+	eq(outcome, "whiff")
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules.resolveSimultaneous")
+
+local function tgt(id: string, parrying: boolean, distance: number, invulnerable: boolean?)
+	return { id = id, parrying = parrying, distance = distance, invulnerable = invulnerable }
+end
+
+test("two attackers in each other's cones trade: both are eliminated", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("B", false, 4) } },
+		{ attacker = "B", targets = { tgt("A", false, 4) } },
+	})
+	eq(outcomes[1].outcome, "eliminated")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(#gone, 2)
+	eq(gone[1], "B")
+	eq(gone[2], "A")
+end)
+
+test("order does not matter: same result with the swings reversed", function()
+	local _, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "B", targets = { tgt("A", false, 4) } },
+		{ attacker = "A", targets = { tgt("B", false, 4) } },
+	})
+	eq(#gone, 2)
+end)
+
+test("a target hit by two swings is eliminated once", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", false, 3) } },
+		{ attacker = "B", targets = { tgt("C", false, 5) } },
+	})
+	eq(#gone, 1)
+	eq(gone[1], "C")
+	eq(outcomes[2].eliminated[1], "C")
+end)
+
+test("a parry blocks every same-frame swing it is inside", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", true, 3) } },
+		{ attacker = "B", targets = { tgt("C", true, 5) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[1].parrier, "C")
+	eq(outcomes[2].outcome, "parried")
+	eq(#gone, 0)
+end)
+
+test("a parried attacker can still be eliminated by another swing that frame", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { tgt("C", true, 3) } },
+		{ attacker = "D", targets = { tgt("A", false, 4) } },
+		{ attacker = "E", targets = { tgt("X", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(outcomes[3].outcome, "whiff")
+	eq(#gone, 1)
+	eq(gone[1], "A")
+end)
+
+test("a non-lethal bash hits its targets without eliminating them", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3), tgt("B", false, 5), tgt("C", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "hit")
+	eq(#outcomes[1].hit, 2)
+	eq(outcomes[1].hit[1], "A")
+	eq(outcomes[1].hit[2], "B")
+	eq(#outcomes[1].eliminated, 0)
+	eq(#gone, 0)
+end)
+
+test("a bash is parried and whiffs like a swing", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3), tgt("B", true, 5) } },
+		{ attacker = "L", lethal = false, targets = { tgt("D", false, 2, true) } },
+	})
+	eq(outcomes[1].outcome, "parried")
+	eq(outcomes[1].parrier, "B")
+	eq(#outcomes[1].hit, 0)
+	eq(outcomes[2].outcome, "whiff")
+	eq(#gone, 0)
+end)
+
+test("a bash and a hammer in the same frame: only the hammer eliminates", function()
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "K", lethal = false, targets = { tgt("A", false, 3) } },
+		{ attacker = "A", targets = { tgt("K", false, 3) } },
+	})
+	eq(outcomes[1].outcome, "hit")
+	eq(outcomes[1].hit[1], "A")
+	eq(outcomes[2].outcome, "eliminated")
+	eq(#gone, 1)
+	eq(gone[1], "K")
+end)
+
+----------------------------------------------------------------------------
+suite("CombatRules parry miss and speed penalty")
+
+test("a pending parry is missed only once its window has ended", function()
+	eq(CombatRules.parryMissed(true, 10.25, 10.2), false) -- window still open
+	eq(CombatRules.parryMissed(true, 10.25, 10.25), false) -- last instant still parries
+	eq(CombatRules.parryMissed(true, 10.25, 10.26), true)
+	eq(CombatRules.parryMissed(false, 10.25, 11), false) -- blocked (or never parried): no miss
+end)
+
+test("parryMissPenalty: lockout and slow both count from the window end", function()
+	local lockEnd, slowEnd = CombatRules.parryMissPenalty(10.25, 0.4, 1.0)
+	near(lockEnd, 10.65)
+	near(slowEnd, 11.25)
+end)
+
+test("dashEnd: the later of invulnerability and dash duration", function()
+	near(CombatRules.dashEnd(5, 0.12, 0.18), 5.18) -- i-frames shorter than the dash
+	near(CombatRules.dashEnd(5, 0.23, 0.18), 5.23)
+end)
+
+local penaltyCfg = { WindupSpeedMultiplier = 0.5, RecoverySpeedMultiplier = 0.4, ParryMissSpeedMultiplier = 0.7 }
+
+test("no penalty: full speed", function()
+	near(CombatRules.speedPenalty(false, false, false, penaltyCfg), 1)
+end)
+
+test("each penalty alone applies its own multiplier", function()
+	near(CombatRules.speedPenalty(true, false, false, penaltyCfg), 0.5)
+	near(CombatRules.speedPenalty(false, true, false, penaltyCfg), 0.4)
+	near(CombatRules.speedPenalty(false, false, true, penaltyCfg), 0.7)
+end)
+
+test("penalties don't stack: the lowest single multiplier wins", function()
+	near(CombatRules.speedPenalty(true, false, true, penaltyCfg), 0.5)
+	near(CombatRules.speedPenalty(false, true, true, penaltyCfg), 0.4)
+	near(CombatRules.speedPenalty(true, true, true, penaltyCfg), 0.4)
+end)
+
+----------------------------------------------------------------------------
+suite("AntiCheatRules.impulseAllowance")
+
+test("forced movement adds only bounded horizontal displacement", function()
+	local impulses = { { startedAt = 1, endsAt = 1.5, speed = 80 } }
+	near(AntiCheatRules.impulseAllowance(impulses, 0, 3, 40), 20)
+	local extra = AntiCheatRules.impulseAllowance(impulses, 1, 1.25, 40)
+	near(extra, 10)
+	local origin = { X = 0, Y = 0, Z = 0 }
+	eq(AntiCheatRules.tooFar(origin, { X = 20, Y = 0, Z = 0 }, 0.25, 40, 0.5, 2 + extra), false)
+	eq(AntiCheatRules.tooFar(origin, { X = 23, Y = 0, Z = 0 }, 0.25, 40, 0.5, 2 + extra), true)
+	near(AntiCheatRules.impulseAllowance(impulses, 1.5, 2, 40), 0)
+end)
+
+test("replacement impulses do not stack", function()
+	local impulses = {
+		{ startedAt = 1, endsAt = 2, speed = 80 },
+		{ startedAt = 1.25, endsAt = 2.25, speed = 20 },
+	}
+	near(AntiCheatRules.impulseAllowance(impulses, 1, 2, 40), 10)
+	AntiCheatRules.pruneImpulses(impulses, 2)
+	eq(#impulses, 1)
+	near(AntiCheatRules.impulseAllowance(impulses, 2, 3, 40), 0)
+end)
+
+suite("AntiCheatRules.tooFar")
+
+-- Carrier cap 40 studs/s, 2 studs of tolerance, at most 0.25 s of banked time.
+local function far(prev, cur, elapsed: number): boolean
+	return AntiCheatRules.tooFar(prev, cur, elapsed, 40, 0.25, 2)
+end
+
+test("a normal frame of carrier movement passes", function()
+	eq(far(v(0, 3, 0), v(0.45, 3, 0), 1 / 60), false) -- 26 studs/s (the carrier skid cap)
+end)
+
+test("a replication burst after a short stall passes", function()
+	eq(far(v(0, 3, 0), v(2.6, 3, 0), 0.1), false) -- 0.1 s of carrier sprint arriving at once
+end)
+
+test("a teleport in one frame is caught", function()
+	eq(far(v(0, 3, 0), v(30, 3, 0), 1 / 60), true)
+end)
+
+test("standing still can't bank time for a big jump", function()
+	eq(far(v(0, 3, 0), v(20, 3, 0), 5), true) -- allowed caps at 40 * 0.25 + 2 = 12 studs
+	eq(far(v(0, 3, 0), v(11, 3, 0), 5), false)
+end)
+
+test("vertical movement is ignored (falling, jumping)", function()
+	eq(far(v(0, 30, 0), v(0, 3, 0), 1 / 60), false)
+end)
+
+----------------------------------------------------------------------------
+suite("VoteRules")
+
+local MODES = { "FFA", "Team2", "Team4" }
+local function pickFirst(_n: number): number
+	return 1
+end
+local function pickLast(n: number): number
+	return n
+end
+
+test("tally counts votes per mode and ignores unknown modes", function()
+	local counts = VoteRules.tally({ a = "Team2", b = "FFA", c = "FFA", d = "Bogus" }, MODES)
+	eq(counts.Team2, 1)
+	eq(counts.FFA, 2)
+	eq(counts.Team4, 0)
+	eq(counts.Bogus, nil)
+end)
+
+test("the mode with the most votes wins, whatever played last", function()
+	eq(VoteRules.winner({ FFA = 1, Team2 = 3, Team4 = 0 }, MODES, "Team2", pickFirst), "Team2")
+	eq(VoteRules.winner({ FFA = 0, Team2 = 0, Team4 = 1 }, MODES, "Team4", pickFirst), "Team4")
+end)
+
+test("a two-way tie goes to the mode that was not played last", function()
+	eq(VoteRules.winner({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, "FFA", pickFirst), "Team2")
+	eq(VoteRules.winner({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, "Team2", pickLast), "FFA")
+end)
+
+test("a tie not involving last game's mode is random between the tied modes", function()
+	eq(VoteRules.winner({ FFA = 2, Team2 = 2, Team4 = 0 }, MODES, "Team4", pickFirst), "FFA")
+	eq(VoteRules.winner({ FFA = 2, Team2 = 2, Team4 = 0 }, MODES, "Team4", pickLast), "Team2")
+end)
+
+test("nobody voting: last game's mode is out, random between the other two", function()
+	local none = { FFA = 0, Team2 = 0, Team4 = 0 }
+	eq(VoteRules.winner(none, MODES, "FFA", pickFirst), "Team2")
+	eq(VoteRules.winner(none, MODES, "FFA", pickLast), "Team4")
+end)
+
+test("first game tie is random between all tied modes", function()
+	local none = { FFA = 0, Team2 = 0, Team4 = 0 }
+	eq(VoteRules.winner(none, MODES, nil, pickFirst), "FFA")
+	eq(VoteRules.winner(none, MODES, nil, pickLast), "Team4")
+	eq(VoteRules.winner({ FFA = 0, Team2 = 1, Team4 = 1 }, MODES, nil, pickFirst), "Team2")
+end)
+
+test("decided: a single mode is not decided until someone votes", function()
+	eq(VoteRules.decided({}, { "Team2" }, 3, nil), false)
+	eq(VoteRules.decided({ Team2 = 1 }, { "Team2" }, 2, nil), true)
+end)
+
+test("decided: everyone has voted", function()
+	eq(VoteRules.decided({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, 0, nil), true)
+end)
+
+test("decided: a lead no rival can reach even with every remaining vote", function()
+	-- 5 players: 3 for Team2, 0 elsewhere, 2 left -> a rival could get at most 2
+	eq(VoteRules.decided({ FFA = 0, Team2 = 3, Team4 = 0 }, MODES, 2, nil), true)
+	-- 4 players: 2 for Team2, 2 left -> a rival could tie
+	eq(VoteRules.decided({ FFA = 0, Team2 = 2, Team4 = 0 }, MODES, 2, nil), false)
+	-- 3 players: 1 vote, 2 left -> wide open
+	eq(VoteRules.decided({ FFA = 0, Team2 = 1, Team4 = 0 }, MODES, 2, nil), false)
+end)
+
+test("decided: a rival that can only tie loses the tie only if it was played last", function()
+	-- Team2 leads 2-0; 2 voters left could make FFA 2 or Team4 2 (a tie).
+	-- Team4 could also reach 2 and wasn't played last, so it could still win that tie.
+	eq(VoteRules.decided({ FFA = 0, Team2 = 2, Team4 = 0 }, MODES, 2, "FFA"), false)
+	-- FFA can at best tie at 3, but it was played last so the tie goes to Team2; Team4 tops out at 2.
+	eq(VoteRules.decided({ FFA = 1, Team2 = 3, Team4 = 0 }, MODES, 2, "FFA"), true)
+end)
+
+test("decided: an open tie with voters left is never certain", function()
+	eq(VoteRules.decided({ FFA = 1, Team2 = 1, Team4 = 0 }, MODES, 1, "Team4"), false)
+end)
+
+test("decided: solo player voting ends it at once", function()
+	eq(VoteRules.decided({ FFA = 0, Team2 = 0, Team4 = 1 }, MODES, 0, nil), true)
+end)
+
+----------------------------------------------------------------------------
+suite("VoteRules.canCast")
+
+test("accepts votes only while active, unlocked and before the deadline", function()
+	eq(VoteRules.canCast(true, false, 9.99, 10), true)
+	eq(VoteRules.canCast(true, false, 10, 10), false)
+	eq(VoteRules.canCast(true, false, 10.01, 10), false)
+	eq(VoteRules.canCast(true, true, 9.99, 10), false)
+	eq(VoteRules.canCast(false, false, 9.99, 10), false)
+end)
+
+suite("VoteRules.matchPlayers")
+
+test("practising players who didn't vote sit out; voters and lobby players play", function()
+	local chosen = VoteRules.matchPlayers({ "a", "b", "c", "d" }, { b = true, c = true }, { c = "FFA", d = "Team2" })
+	eq(table.concat(chosen, ","), "a,c,d")
+end)
+
+test("nobody left when every candidate is practising without a vote", function()
+	eq(#VoteRules.matchPlayers({ "a", "b" }, { a = true, b = true }, {}), 0)
+	eq(#VoteRules.matchPlayers({}, {}, {}), 0)
+end)
+
+suite("MovementRules")
+
+-- Mirrors Config.Skid (Config needs Roblox APIs, so the tests carry their own copy).
+local SKID = {
+	MinEntrySpeed = 10,
+	Boost = 8,
+	CarrierBoost = 4,
+	MaxSpeed = 40,
+	CarrierMaxSpeed = 26,
+	Friction = 7,
+	EndSpeed = 13,
+	MaxDuration = 2.2,
+	CarrierMaxDuration = 1.5,
+	JumpRetention = 1.0,
+	AirTurnRate = math.rad(40),
+	CarrierAirTurnRate = math.rad(30),
+	JumpCooldown = 0.15,
+	CarrierJumpCooldown = 0.3,
+	LandWindow = 0.25,
+	LandBoost = 4,
+	CarrierLandBoost = 2,
+	MaxAirTime = 2.0,
+	AirborneHeight = 1.5,
+	TurnRate = math.rad(110),
+	CarrierTurnRate = math.rad(70),
+	TurnSpeedLoss = 0.3,
+}
+local WALK = 18
+local FWD = { X = 0, Z = -1 }
+
+local function angleOf(d: { X: number, Z: number }): number
+	return math.atan2(d.X, -d.Z)
+end
+
+test("entry is refused below the minimum speed", function()
+	local speed, boosted = MovementRules.skidEntry(9.9, true, false, SKID)
+	eq(speed, nil)
+	eq(boosted, false)
+	eq(MovementRules.skidEntry(10, false, false, SKID), 10)
+end)
+
+test("the boost is applied only when ready", function()
+	local withBoost, used = MovementRules.skidEntry(WALK, true, false, SKID)
+	eq(withBoost, 26)
+	eq(used, true)
+	local without, usedNo = MovementRules.skidEntry(WALK, false, false, SKID)
+	eq(without, WALK)
+	eq(usedNo, false)
+	eq(MovementRules.skidEntry(WALK, true, true, SKID), 22)
+	eq(MovementRules.skidEntry(WALK, false, true, SKID), WALK)
+end)
+
+test("entry speed is capped, lower for the carrier", function()
+	eq(MovementRules.skidEntry(70, true, false, SKID), 40) -- out of a dash
+	eq(MovementRules.skidEntry(70, true, true, SKID), 26)
+	eq(MovementRules.skidEntry(24, true, true, SKID), 26)
+end)
+
+test("step clamps speed to the cap", function()
+	eq((MovementRules.skidStep(90, FWD, nil, 0.001, false, SKID)), 40)
+	eq((MovementRules.skidStep(90, FWD, nil, 0.001, true, SKID)), 26)
+end)
+
+test("friction bleeds speed and a straight skid keeps its direction", function()
+	local speed, dir = MovementRules.skidStep(30, FWD, nil, 0.5, false, SKID)
+	near(speed, 26.5)
+	near(dir.X, 0)
+	near(dir.Z, -1)
+	eq((MovementRules.skidStep(1, FWD, nil, 1, false, SKID)), 0) -- never negative
+end)
+
+test("the turn is limited by the turn rate", function()
+	local _, dir = MovementRules.skidStep(30, FWD, { X = 1, Z = 0 }, 0.1, false, SKID)
+	near(angleOf(dir), math.rad(11), 1e-6)
+	local _, small = MovementRules.skidStep(30, FWD, { X = math.sin(0.05), Z = -math.cos(0.05) }, 0.1, false, SKID)
+	near(angleOf(small), 0.05, 1e-6) -- a small turn reaches the target exactly
+	local _, left = MovementRules.skidStep(30, FWD, { X = -1, Z = 0 }, 0.1, false, SKID)
+	near(angleOf(left), -math.rad(11), 1e-6)
+end)
+
+test("the carrier turns slower", function()
+	local want = { X = 1, Z = 0 }
+	local _, normal = MovementRules.skidStep(20, FWD, want, 0.1, false, SKID)
+	local _, carrier = MovementRules.skidStep(20, FWD, want, 0.1, true, SKID)
+	near(angleOf(carrier), math.rad(7), 1e-6)
+	eq(angleOf(carrier) < angleOf(normal), true)
+end)
+
+test("turning costs speed", function()
+	local straight = MovementRules.skidStep(30, FWD, nil, 0.1, false, SKID)
+	local turning = MovementRules.skidStep(30, FWD, { X = 1, Z = 0 }, 0.1, false, SKID)
+	eq(turning < straight, true)
+	near(turning, 29.3 * (1 - 0.3 * math.rad(11) / (math.pi / 2)), 1e-6)
+end)
+
+test("skidOver by speed and by duration", function()
+	eq(MovementRules.skidOver(12.9, 0.1, SKID), true)
+	eq(MovementRules.skidOver(13, 0.1, SKID), false)
+	eq(MovementRules.skidOver(30, 2.19, SKID), false)
+	eq(MovementRules.skidOver(30, 2.2, SKID), true)
+	eq(MovementRules.skidOver(30, 1.49, SKID, true), false)
+	eq(MovementRules.skidOver(30, 1.5, SKID, true), true)
+	eq(MovementRules.skidOver(0, 3, SKID, false, true), false)
+	eq(MovementRules.skidOver(0, 3, SKID, true, true), false)
+end)
+
+test("airborne skid retains straight-line speed and steers at the air turn rates", function()
+	eq(MovementRules.skidStep(30, FWD, nil, 0.5, false, SKID, true), 30)
+	eq(MovementRules.skidStep(30, FWD, nil, 0.5, true, SKID, true), 26)
+	local want = { X = 1, Z = 0 }
+	local speed, dir = MovementRules.skidStep(30, FWD, want, 0.1, false, SKID, true)
+	near(angleOf(dir), math.rad(4), 1e-6)
+	near(speed, 30 * (1 - 0.3 * 4 / 90), 1e-6)
+	local _, carrierDir = MovementRules.skidStep(24, FWD, want, 0.1, true, SKID, true)
+	near(angleOf(carrierDir), math.rad(3), 1e-6)
+end)
+
+test("slide-jump respects both cooldowns and retains speed up to the cap", function()
+	eq(MovementRules.skidJump(30, 0.149, false, SKID), nil)
+	eq(MovementRules.skidJump(30, 0.15, false, SKID), 30)
+	eq(MovementRules.skidJump(50, 0.2, false, SKID), 40)
+	eq(MovementRules.skidJump(24, 0.299, true, SKID), nil)
+	eq(MovementRules.skidJump(24, 0.3, true, SKID), 24)
+	eq(MovementRules.skidJump(30, 0.4, true, SKID), 26)
+end)
+
+test("continuing on landing boosts and clamps speed for both carrier states", function()
+	eq(MovementRules.skidLand(30, false, SKID), 34)
+	eq(MovementRules.skidLand(38, false, SKID), 40)
+	eq(MovementRules.skidLand(20, true, SKID), 22)
+	eq(MovementRules.skidLand(25, true, SKID), 26)
+end)
+
+test("the land window includes both endpoints", function()
+	eq(MovementRules.inLandWindow(-0.001, SKID), false)
+	eq(MovementRules.inLandWindow(0, SKID), true)
+	eq(MovementRules.inLandWindow(0.25, SKID), true)
+	eq(MovementRules.inLandWindow(0.251, SKID), false)
+end)
+
+test("airborne requires missing ground or height above the threshold", function()
+	eq(MovementRules.airborne(nil, SKID), true)
+	eq(MovementRules.airborne(1.49, SKID), false)
+	eq(MovementRules.airborne(1.5, SKID), false)
+	eq(MovementRules.airborne(1.51, SKID), true)
+end)
+
+-- Runs a straight skid at 60 fps; returns distance covered and time taken.
+local function simulate(entry: number): (number, number)
+	local dt = 1 / 60
+	local speed, dir, elapsed, dist = entry, FWD, 0, 0
+	while not MovementRules.skidOver(speed, elapsed, SKID) do
+		speed, dir = MovementRules.skidStep(speed, dir, nil, dt, false, SKID)
+		dist += speed * dt
+		elapsed += dt
 	end
-	-- samples older than t=2.0 are dropped (window 1s from t=3.0)
-	eq(h:at(0) ~= nil, true)
-	eq(h:at(0), 20) -- oldest kept
-	eq(h:at(2.52), 25)
-	eq(h:size() <= 12, true)
+	return dist, elapsed
+end
+
+test("a boosted skid from walk speed goes only slightly further than walking", function()
+	local entry = MovementRules.skidEntry(WALK, true, false, SKID) :: number
+	local dist, elapsed = simulate(entry)
+	local walked = WALK * elapsed
+	eq(dist > walked, true)
+	eq(dist < walked * 1.2, true)
 end)
 
-test("empty history returns nil", function()
-	local h = PositionHistory.new(1.0)
-	eq(h:at(5), nil)
+test("spam-skidding without the boost can't beat walking", function()
+	-- Skid whenever the cooldown allows; walk in between.
+	local entry = MovementRules.skidEntry(WALK, false, false, SKID) :: number
+	local dist, elapsed = simulate(entry)
+	local cooldown = 0.35
+	local average = (dist + WALK * cooldown) / (elapsed + cooldown)
+	eq(average <= WALK, true)
 end)
 
 ----------------------------------------------------------------------------
+suite("CombatRules.inSwingCone vertical aim")
+
+local V25 = math.rad(25)
+local BODY = 2.5
+local FWD = v(0, 0, -1)
+
+test("no pitch given: a 3D reach check on the root", function()
+	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 9, math.rad(50)), true) -- 8.6 studs away
+	eq(CombatRules.inSwingCone(v(0, 10, 0), FWD, v(0, 3, -5), 8, math.rad(50)), false)
+end)
+
+test("aiming up at a target's out-of-reach upper body misses", function()
+	-- 15 ahead, 7 up, reach 16: only up to ~5.6 studs of height is reachable, so the feet (4.5 up)
+	-- count but the head doesn't. Aimed at the head (49 degrees): miss; at the feet: hit.
+	eq(CombatRules.inSwingCone(v(0, 0, 0), FWD, v(0, 7, -15), 16, math.rad(50), math.rad(49), V25, BODY), false)
+	eq(CombatRules.inSwingCone(v(0, 0, 0), FWD, v(0, 7, -15), 16, math.rad(50), math.rad(17), V25, BODY), true)
+end)
+
+test("mid-air, looking down at an enemy below: hit; looking level or up: miss", function()
+	local down = CombatRules.pitchOf(v(0, -5, -5)) -- -45 degrees
+	local up = CombatRules.pitchOf(v(0, 5, -5))
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), down, V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), 0, V25, BODY), false)
+	eq(CombatRules.inSwingCone(v(0, 8, 0), FWD, v(0, 3, -5), 8, math.rad(50), up, V25, BODY), false)
+end)
+
+test("on the ground, a low or high aim still hits a target level with you; at the sky it doesn't", function()
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(-30), V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(30), V25, BODY), true)
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -6), 8, math.rad(50), math.rad(60), V25, BODY), false)
+end)
+
+test("aiming at a close target's head counts (the whole body, not just its centre)", function()
+	local atHead = CombatRules.pitchOf(v(0, 1.5, -2)) -- 37 degrees up, 2 studs away
+	eq(CombatRules.inSwingCone(v(0, 3, 0), FWD, v(0, 3, -2), 8, math.rad(50), atHead, V25, BODY), true)
+end)
+
+test("a lunge's cone checks the pitch too", function()
+	local level = CombatRules.lungeConeOrigin(v(0, 3, 0), v(0, 3, -6), FWD, v(0, 3, -10), 8, math.rad(50), 0, V25, BODY)
+	local skyward = CombatRules.lungeConeOrigin(v(0, 3, 0), v(0, 3, -6), FWD, v(0, 3, -10), 8, math.rad(50), math.rad(65), V25, BODY)
+	assert(level ~= nil, "level aim should hit")
+	eq(skyward, nil)
+end)
+
+suite("StatsRules")
+
+local function sampleStats()
+	local s = StatsRules.new()
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	StatsRules.ensure(s, "b", "Bo", "Blue", true)
+	StatsRules.ensure(s, "c", "Cy", "Blue", false)
+	StatsRules.add(s, "a", "goals", 2)
+	StatsRules.add(s, "a", "kos", 1)
+	StatsRules.add(s, "b", "kos", 3)
+	StatsRules.add(s, "b", "steals", 2)
+	StatsRules.add(s, "c", "blocks", 3)
+	StatsRules.add(s, "c", "booms", 1)
+	StatsRules.add(s, "c", "carry", 9.5)
+	return s
+end
+
+test("adding to someone not in the match is ignored; ensure is idempotent", function()
+	local s = sampleStats()
+	StatsRules.add(s, "practice", "kos", 1)
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	eq(#s.order, 3)
+	eq(s.rows.a.goals, 2)
+end)
+
+test("sorted puts the highest score first", function()
+	local list = StatsRules.sorted(sampleStats())
+	eq(list[1].id, "a") -- 2 goals, 1 K.O.: 220
+	eq(list[2].id, "b") -- 3 K.O.s, 2 steals: 120
+end)
+
+test("awards: MVP, finisher, then standout stats, each once and capped", function()
+	local awards = StatsRules.awards(sampleStats(), "a")
+	eq(#awards, 4)
+	eq(awards[1].title, "MVP")
+	eq(awards[1].id, "a")
+	eq(awards[2].title, "FINISHER")
+	eq(awards[3].title, "BOMB THIEF")
+	eq(awards[3].id, "b")
+	eq(awards[4].title, "THE WALL")
+	local all = StatsRules.awards(sampleStats(), nil, 10)
+	eq(all[#all].title, "KABOOM")
+end)
+
+test("streaks: count K.O.s since the last death; calls from 2 up", function()
+	local s = sampleStats()
+	eq(StatsRules.knockout(s, "a", "b"), 1)
+	eq(StatsRules.knockout(s, "a", "c"), 2)
+	eq(StatsRules.streakCall(2), "DOUBLE K.O.!")
+	eq(StatsRules.knockout(s, "b", "a"), 1) -- a's streak ends
+	eq(s.rows.a.streak, 0)
+	eq(s.rows.a.bestStreak, 2)
+	eq(StatsRules.knockout(s, nil, "b"), 0) -- an explosion ends b's streak, credits nobody
+	eq(s.rows.b.streak, 0)
+	eq(StatsRules.streakCall(1), nil)
+	eq(StatsRules.streakCall(7), "UNSTOPPABLE!")
+end)
+
+test("an empty match gives no awards", function()
+	local s = StatsRules.new()
+	StatsRules.ensure(s, "a", "Ana", "Orange", false)
+	eq(#StatsRules.awards(s, nil), 0)
+end)
+
+suite("BombRules.onGoalPad")
+
+local PAD = v(0, 0, 0)
+
+test("standing on the ring scores; just outside it doesn't", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(3, 3, 2), 3, 1.5), true)
+	eq(BombRules.onGoalPad(PAD, 4, v(3.5, 3, 2.5), 3, 1.5), false)
+end)
+
+test("jumping over the ring doesn't score", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(0, 6, 0), 3, 1.5), false)
+	eq(BombRules.onGoalPad(PAD, 4, v(0, 4.4, 0), 3, 1.5), true) -- just landing
+end)
+
+test("sliding low over it still counts", function()
+	eq(BombRules.onGoalPad(PAD, 4, v(1, 2.2, 0), 3, 1.5), true)
+end)
+
+suite("CombatRules.slamRadius")
+
+local SLAM_R = { SlamRadius = 12, SlamRadiusPerSpeed = 0.36, SlamRadiusMinSpeed = 18, SlamMaxRadius = 20 }
+
+test("standing or walking: the base radius", function()
+	near(CombatRules.slamRadius(0, SLAM_R), 12)
+	near(CombatRules.slamRadius(18, SLAM_R), 12)
+end)
+
+test("faster is bigger, up to the cap", function()
+	near(CombatRules.slamRadius(28, SLAM_R), 15.6)
+	assert(CombatRules.slamRadius(35, SLAM_R) > CombatRules.slamRadius(28, SLAM_R))
+	near(CombatRules.slamRadius(200, SLAM_R), 20)
+end)
+
+suite("MovementRules.kickAirStep")
+
+local AIR = { AirDrag = 4, AirSteerAngle = math.rad(110) }
+
+test("no input: keeps going straight, bleeding a little speed", function()
+	local speed, dir = MovementRules.kickAirStep(36, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)
+	near(speed, 34)
+	near(dir.X, 1)
+	near(dir.Z, 0)
+end)
+
+test("steers toward the stick at the turn rate, keeping speed", function()
+	local speed, dir = MovementRules.kickAirStep(30, { X = 1, Z = 0 }, { X = 0, Z = 1 }, 0.1, math.rad(150), 18, AIR)
+	near(speed, 29.6)
+	near(math.atan2(dir.Z, dir.X), math.rad(15))
+end)
+
+test("still holding into the wall behind you: no brake, no turn back", function()
+	local speed, dir = MovementRules.kickAirStep(30, { X = 1, Z = 0 }, { X = -1, Z = 0.05 }, 0.1, math.rad(150), 18, AIR)
+	near(speed, 29.6)
+	near(dir.X, 1)
+	near(dir.Z, 0)
+end)
+
+test("never dragged under walking speed, never sped up to it", function()
+	near((MovementRules.kickAirStep(18.5, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)), 18)
+	near((MovementRules.kickAirStep(10, { X = 1, Z = 0 }, nil, 0.5, math.rad(150), 18, AIR)), 10)
+end)
+
+suite("MovementRules.wallKick")
+
+local KICK = {
+	BaseSpeed = 16,
+	SpeedScale = 0.45,
+	MaxSpeed = 32,
+	CarrierBaseSpeed = 12,
+	CarrierSpeedScale = 0.35,
+	CarrierMaxSpeed = 22,
+	UpSpeed = 30,
+	UpScale = 0.15,
+	MaxUp = 36,
+	CarrierUpSpeed = 26,
+	CarrierMaxUp = 28,
+	AlongKeep = 0.7,
+	MinPushFraction = 0.55,
+	MaxAwayFraction = 0.3,
+}
+local WALL = { X = 1, Z = 0 } -- a wall facing +X: you hit it moving -X
+
+local function len(d: { X: number, Z: number }): number
+	return math.sqrt(d.X * d.X + d.Z * d.Z)
+end
+
+test("straight into a wall bounces straight back, scaled by speed", function()
+	local out, up = MovementRules.wallKick({ X = -18, Z = 0 }, WALL, false, KICK)
+	assert(out, "kick refused")
+	near(out.X, 16 + 0.45 * 18)
+	near(out.Z, 0)
+	near(up, 30 + 0.15 * 18)
+end)
+
+test("faster in is faster out, up to the cap", function()
+	local slow = MovementRules.wallKick({ X = -10, Z = 0 }, WALL, false, KICK)
+	local fast = MovementRules.wallKick({ X = -30, Z = 0 }, WALL, false, KICK)
+	local capped, up = MovementRules.wallKick({ X = -80, Z = 0 }, WALL, false, KICK)
+	assert(slow and fast and capped)
+	assert(len(fast) > len(slow), "speed should scale the kick")
+	near(len(capped), 32)
+	near(up, 36)
+end)
+
+test("the carrier's kick is weaker", function()
+	local runner = MovementRules.wallKick({ X = -26, Z = 0 }, WALL, false, KICK)
+	local carrier, up = MovementRules.wallKick({ X = -26, Z = 0 }, WALL, true, KICK)
+	assert(runner and carrier)
+	assert(len(carrier) < len(runner))
+	near(len(carrier), 21.1)
+	near(up, 28)
+end)
+
+test("a glancing kick keeps speed along the wall and still pushes off", function()
+	local out = MovementRules.wallKick({ X = -6, Z = -30 }, WALL, false, KICK)
+	assert(out, "kick refused")
+	near(len(out), 16 + 0.45 * math.sqrt(36 + 900))
+	assert(out.Z < -5, "keeps going along the wall")
+	assert(out.X >= 0.55 * len(out) - 1e-6, "pushed away at least MinPushFraction")
+end)
+
+test("moving away from the wall: no kick", function()
+	local out = MovementRules.wallKick({ X = 10, Z = -5 }, WALL, false, KICK)
+	eq(out, nil)
+end)
+
+test("standing next to a wall still hops off it", function()
+	local out, up = MovementRules.wallKick({ X = 0, Z = 0 }, WALL, false, KICK)
+	assert(out)
+	near(out.X, 16)
+	near(up, 30)
+end)
+
+suite("CombatRules.deathFling")
+
+local RAGDOLL = { HitFling = 40, HitLift = 20, ExplosionFling = 10, ExplosionLift = 60 }
+
+test("a hammer K.O. throws the body away from the attacker and up", function()
+	local x, y, z = CombatRules.deathFling(v(10, 0, 0), v(0, 0, 0), "hammer", RAGDOLL)
+	near(x, 40)
+	near(y, 20)
+	near(z, 0)
+end)
+
+test("an explosion throws mostly up", function()
+	local x, y, z = CombatRules.deathFling(v(0, 0, 5), v(0, 0, 0), "explosion", RAGDOLL)
+	near(x, 0)
+	near(y, 60)
+	near(z, 10)
+end)
+
+test("no source still gives a finite fling", function()
+	local x, y, z = CombatRules.deathFling(v(3, 0, 3), nil, "hammer", RAGDOLL)
+	near(math.sqrt(x * x + z * z), 40)
+	near(y, 20)
+end)
+
+test("the carrier's own explosion throws it out along the given angle", function()
+	local x, y, z = CombatRules.deathFling(v(3, 0, 3), nil, "explosion", RAGDOLL, math.pi / 2)
+	near(x, 0)
+	near(y, 60)
+	near(z, 10)
+	-- Source at the body (the blast centre is the carrier): same as no source.
+	local x2, _, z2 = CombatRules.deathFling(v(3, 0, 3), v(3, 0, 3), "explosion", RAGDOLL, math.pi)
+	near(x2, -10)
+	near(z2, 0)
+end)
+
+----------------------------------------------------------------------------
+suite("SoundRules.pickOffset")
+
+test("no previous play: any offset in [-1, 1]", function()
+	near(SoundRules.pickOffset(0, nil, 0.4), -1)
+	near(SoundRules.pickOffset(0.5, nil, 0.4), 0)
+	near(SoundRules.pickOffset(1, nil, 0.4), 1)
+end)
+
+test("always stays at least gap away from the last offset", function()
+	for _, last in { -1, -0.7, -0.2, 0, 0.3, 0.9, 1 } do
+		for i = 0, 100 do
+			local r = SoundRules.pickOffset(i / 100, last, 0.4)
+			assert(r >= -1 - 1e-9 and r <= 1 + 1e-9, "out of range")
+			assert(math.abs(r - last) >= 0.4 - 1e-9, ("too close: last %s got %s"):format(last, r))
+		end
+	end
+end)
+
+test("spreads evenly over both sides of the gap", function()
+	-- last 0, gap 0.4: allowed [-1, -0.4] and [0.4, 1], 0.6 each
+	near(SoundRules.pickOffset(0, 0, 0.4), -1)
+	near(SoundRules.pickOffset(0.25, 0, 0.4), -0.7)
+	near(SoundRules.pickOffset(0.75, 0, 0.4), 0.7)
+	near(SoundRules.pickOffset(1, 0, 0.4), 1)
+end)
+
+---------------------------------------------------------------------------------------------------------------------------------------------------
+suite("TelemetryRules")
+
+test("recent blocks can be claimed once per attacker and expire independently", function()
+	local blocks = { first = 10, second = 11, expired = 8, stale = 9 }
+	TelemetryRules.expireBlocks(blocks, 12, 2)
+	eq(blocks.expired, nil)
+	eq(TelemetryRules.takeBlock(blocks, "first", 12, 2), true)
+	eq(TelemetryRules.takeBlock(blocks, "first", 12, 2), false)
+	eq(TelemetryRules.takeBlock(blocks, "second", 12, 2), true)
+	eq(TelemetryRules.takeBlock({ stale = 9 }, "stale", 12, 2), false)
+end)
+
+local function vstate(over: any)
+	local s = { windingUp = false, recoveryUntil = 0, stunnedUntil = 0, parryLockUntil = 0, parrySlowUntil = 0, parryReady = true, carrying = false }
+	for k, val in over do
+		s[k] = val
+	end
+	return s
+end
+
+test("classifyVictim: free victim is exposed", function()
+	eq(TelemetryRules.classifyVictim(vstate({}), 10), "exposed")
+end)
+
+test("classifyVictim: each state maps to its class", function()
+	eq(TelemetryRules.classifyVictim(vstate({ windingUp = true }), 10), "winding")
+	eq(TelemetryRules.classifyVictim(vstate({ recoveryUntil = 11 }), 10), "recovering")
+	eq(TelemetryRules.classifyVictim(vstate({ stunnedUntil = 11 }), 10), "stunned")
+	eq(TelemetryRules.classifyVictim(vstate({ parryLockUntil = 11 }), 10), "parryLocked")
+	eq(TelemetryRules.classifyVictim(vstate({ parrySlowUntil = 11 }), 10), "parrySlowed")
+	eq(TelemetryRules.classifyVictim(vstate({ parryLockUntil = 11, parrySlowUntil = 12 }), 10), "parryLocked") -- committed first
+	eq(TelemetryRules.classifyVictim(vstate({ parryReady = false }), 10), "parryCooldown")
+	eq(TelemetryRules.classifyVictim(vstate({ carrying = true }), 10), "carrying")
+end)
+
+test("classifyVictim: expired timers don't count", function()
+	eq(TelemetryRules.classifyVictim(vstate({ recoveryUntil = 10, stunnedUntil = 9, parrySlowUntil = 1 }), 10), "exposed")
+end)
+
+test("classifyVictim: priority follows victim_state order", function()
+	eq(TelemetryRules.classifyVictim(vstate({ windingUp = true, stunnedUntil = 20, carrying = true }), 10), "winding")
+	eq(TelemetryRules.classifyVictim(vstate({ stunnedUntil = 20, parryReady = false, carrying = true }), 10), "stunned")
+	eq(TelemetryRules.classifyVictim(vstate({ parryReady = false, carrying = true }), 10), "parryCooldown")
+end)
+
+test("withinWindow: inclusive, never-happened and future are false", function()
+	eq(TelemetryRules.withinWindow(10, 12, 2), true)
+	eq(TelemetryRules.withinWindow(10, 12.1, 2), false)
+	eq(TelemetryRules.withinWindow(nil, 12, 2), false)
+	eq(TelemetryRules.withinWindow(13, 12, 2), false)
+end)
+
+test("median: odd, even, empty", function()
+	eq(TelemetryRules.median({ 5, 1, 3 }), 3)
+	eq(TelemetryRules.median({ 4, 1, 3, 2 }), 2.5)
+	eq(TelemetryRules.median({}), nil)
+end)
+
+test("add: humans only count human subjects", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.add(t, false, "swings", 2)
+	TelemetryRules.add(t, true, "swings", 3)
+	eq(t.all.swings, 5)
+	eq(t.humans.swings, 2)
+end)
+
+test("summarize: derived rates", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.add(t, false, "swings", 10)
+	TelemetryRules.add(t, false, "swingsHit", 4)
+	TelemetryRules.add(t, false, "kills", 4)
+	TelemetryRules.add(t, false, "parries", 5)
+	TelemetryRules.add(t, false, "parryBlocks", 2)
+	TelemetryRules.add(t, false, "parryMisses", 3)
+	TelemetryRules.add(t, false, "missesPunished", 1)
+	TelemetryRules.add(t, false, "counterKills", 1)
+	TelemetryRules.add(t, true, "victim_exposed", 3)
+	TelemetryRules.add(t, true, "victim_winding", 1)
+	TelemetryRules.add(t, false, "fastTime", 5)
+	TelemetryRules.add(t, false, "aliveTime", 20)
+	TelemetryRules.addHold(t, false, 4, "goal")
+	TelemetryRules.addHold(t, true, 8, "drop")
+	TelemetryRules.addHold(t, true, 6, "drop")
+	local s = TelemetryRules.summarize(t)
+	near(s.rates.hitRate, 0.4)
+	near(s.rates.killsPerSwing, 0.4)
+	near(s.rates.parryBlockRate, 0.4)
+	near(s.rates.missPunishRate, 1 / 3)
+	near(s.rates.counterKillRate, 0.5)
+	near(s.rates.exposedKillShare, 0.75)
+	near(s.rates.fastTimeShare, 0.25)
+	eq(s.holds.median, 6)
+	eq(s.holds.humanMedian, 4)
+	eq(s.counts.holdEnd_drop, 2)
+	eq(s.humanCounts.victim_exposed, nil)
+end)
+
+test("summarize: skid chain statistics include zero-land skids and track humans", function()
+	local t = TelemetryRules.new()
+	TelemetryRules.addChain(t, false, 0)
+	TelemetryRules.addChain(t, false, 2)
+	TelemetryRules.addChain(t, true, 5)
+	local s = TelemetryRules.summarize(t)
+	eq(s.chainMedian, 2)
+	eq(s.chainMax, 5)
+	eq(s.humanChainMedian, 1)
+	eq(s.humanChainMax, 2)
+end)
+
+test("summarize: nothing to divide by leaves the rate out", function()
+	local s = TelemetryRules.summarize(TelemetryRules.new())
+	eq(s.rates.hitRate, nil)
+	eq(s.holds.median, nil)
+	eq(s.chainMedian, nil)
+	eq(s.chainMax, nil)
+end)
+
+-----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	error("tests failed")

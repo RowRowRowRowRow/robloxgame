@@ -11,6 +11,10 @@ Net.ClientToServer = {
 	"Combat_Swing", -- ()
 	"Combat_Parry", -- ()
 	"Combat_Dash", -- (moveDir: Vector3)
+	"Move_Skid", -- (active: boolean, phase: string?) start/release, or continue with "jump" or "land"
+	"Move_WallKick", -- (normal: Vector3) kicked off the wall facing `normal` (predicted; the server checks)
+	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
+	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
 }
 
 -- Server -> Client
@@ -19,12 +23,22 @@ Net.ServerToClient = {
 	"Bomb_State", -- ({ state, carrierName, fuseEndsAt, fuseRemaining })
 	"Knockback", -- (velocity: Vector3, duration: number) sent only to the affected player
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
+	"Move_SkidEnd", -- () the server ended or refused your skid; stop the predicted one
+	"Move_WallKickRefused", -- () the server refused your wall kick; undo the predicted one
 	"Notify", -- (text: string)
+	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
+	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
+	"Practice_State", -- ({ active: boolean, carrying: boolean }) sent to one player when they join or leave practice or their carry changes
+	-- (kind, position, extra) like Fx_Play, for cues players act on (wind-up telegraph, parry
+	-- guard/miss, eliminations), which must not be dropped. See Combat.fx / Match.fx.
+	-- "sparring" extra = { on: boolean }; sent to players in practice.
+	-- "photoFinish" extra = { fuseLeft: number, scorer: string, color: Color3 }.
+	"Fx_Cue",
 }
 
 -- Server -> Client, cosmetic only: may be dropped.
 Net.Unreliable = {
-	"Fx_Play", -- (kind: string, position: Vector3, extra: any?)
+	"Fx_Play", -- (kind: string, position: Vector3, extra: any?); "swing" extra = { dir: Vector3, model: Model? }
 }
 
 local FOLDER_NAME = "Net"
