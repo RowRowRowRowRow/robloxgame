@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local State = require(script.Parent.State)
+local ArtTemplates = require(script.Parent.ArtTemplates)
 
 local C = Config.Carry
 local Palette = Config.Palette
@@ -109,6 +110,57 @@ function BombVisuals.dressCFrames(centre: Vector3, facing: CFrame, diameter: num
 end
 
 ----------------------------------------------------------------------------
+-- The art-sprint bomb (ArtTemplates "Bomb"): drawn in place of the plain ball, its outer ring
+-- spinning and its core lit in the fuse colour. Also used by the first-person carry (CarryView).
+
+export type ArtBomb = { model: Model, parts: { { part: BasePart, offset: CFrame, spin: boolean } }, core: BasePart?, glows: { BasePart } }
+
+local BOMB_BASE = Color3.fromRGB(25, 25, 25) -- the server's ball colour (Fx blinks it while carried)
+local CORE_GOLD = Color3.fromRGB(255, 210, 63)
+local CORE_DIM = Color3.fromRGB(110, 82, 20)
+
+-- A new copy scaled to `diameter` (studs), or nil before the server has the template.
+function BombVisuals.newArtBomb(diameter: number, parent: Instance): ArtBomb?
+	local m = ArtTemplates.clone("Bomb")
+	if not m then
+		return nil
+	end
+	m:ScaleTo(m:GetScale() * diameter / 2.6)
+	local pivot = m:GetPivot()
+	local art: ArtBomb = { model = m, parts = {}, core = nil, glows = {} }
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame), spin = d.Name:find("RingA") ~= nil })
+			if d.Name == "Core" then
+				art.core = d
+			elseif d.Material == Enum.Material.Neon then
+				table.insert(art.glows, d)
+			end
+		end
+	end
+	m.Parent = parent
+	return art
+end
+
+-- Place it at `cf` (the outer ring turning), lit in `fuse` (the server ball's blink colour; while
+-- carried its dark phase dims the core, so the fuse blink shows).
+function BombVisuals.poseArtBomb(art: ArtBomb, cf: CFrame, now: number, fuse: Color3?, hidden: boolean, carried: boolean)
+	local spin = CFrame.Angles(0, now * 1.6, 0)
+	local lit = if fuse and fuse ~= BOMB_BASE then fuse elseif carried then CORE_DIM else CORE_GOLD
+	for _, e in art.parts do
+		e.part.CFrame = if e.spin then cf * spin * e.offset else cf * e.offset
+		e.part.LocalTransparencyModifier = if hidden then 1 else 0
+	end
+	if art.core and art.core.Color ~= lit then
+		art.core.Color = lit
+		for _, g in art.glows do
+			g.Color = lit
+		end
+	end
+end
+
+----------------------------------------------------------------------------
 -- World bombs (the match bomb, Workspace.Bomb, and each practice room's PracticeBomb).
 
 type Rec = {
@@ -127,6 +179,7 @@ type Rec = {
 	popAt: number?,
 	popTo: Vector3?,
 	flashAt: number?,
+	art: ArtBomb?,
 }
 
 local recs: { [BasePart]: Rec } = {}
@@ -236,6 +289,9 @@ local function untrack(bomb: BasePart)
 	end
 	r.band:Destroy()
 	r.emblem:Destroy()
+	if r.art then
+		r.art.model:Destroy()
+	end
 	r.ring:Destroy()
 	r.label:Destroy()
 	recs[bomb] = nil
@@ -314,7 +370,18 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 			r.popAt = nil
 		end
 	end
-	b.LocalTransparencyModifier = if mineHidden or popping then 1 else 0
+	-- The art-sprint bomb, once the server has it, replaces the plain ball and its rim and emblem.
+	if not r.art then
+		r.art = BombVisuals.newArtBomb(b.Size.X, folder)
+		if r.art then
+			r.band.Transparency = 1
+			local g = r.emblem:FindFirstChildOfClass("SurfaceGui")
+			if g then
+				g:Destroy()
+			end
+		end
+	end
+	b.LocalTransparencyModifier = if mineHidden or popping or r.art then 1 else 0
 	-- The server's outline and glowing rim disc are billboards the modifier doesn't hide.
 	if shown then
 		local outline = b:FindFirstChild("Outline") :: Highlight?
@@ -333,14 +400,17 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	local facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, -flat) else CFrame.identity
 	local bandCf, emblemCf = BombVisuals.dressCFrames(centre, facing, b.Size.X)
 	r.band.CFrame, r.emblem.CFrame = bandCf, emblemCf
-	r.band.Transparency = if drawBall then 0 else 1
+	r.band.Transparency = if drawBall and not r.art then 0 else 1
+	if r.art then
+		BombVisuals.poseArtBomb(r.art, CFrame.new(centre), now, b.Color, not drawBall, carried)
+	end
 	local emblemGuiInst = r.emblem:FindFirstChildOfClass("SurfaceGui")
 	if emblemGuiInst then
 		emblemGuiInst.Enabled = drawBall
 	end
 	-- If popping, a stand-in ball is drawn by the band's sibling below.
 	local stand = r.band:FindFirstChild("PopBall") :: Part?
-	if popping then
+	if popping and not r.art then -- (the art bomb pops itself: it's drawn at `centre`)
 		if not stand then
 			local s = fxPart("PopBall", b.Size, b.Color, Enum.Material.Metal, Enum.PartType.Ball)
 			s.Reflectance = C.Reflectance

@@ -530,6 +530,17 @@ Config.Carry = {
 	GlowCoreWidth = 0.3, -- of the glow band
 }
 
+-- The art-sprint models (art/, docs/ART_SPRINT_REPORT.md), uploaded as Model assets and loaded at
+-- server start (server/ArtAssets): the hammer every character holds and the first-person hammer,
+-- the bomb's look, and the goals. Purely visual; false (or a failed load) keeps the code-built looks.
+Config.Art = {
+	Enabled = true,
+	ImportScale = 0.01, -- the FBX files import 100x too big (1 Blender unit read as 1 cm)
+	BombId = 112634774465131,
+	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
+	GoalId = 119103228089827, -- the orange one
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down

@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CameraController = require(script.Parent.CameraController)
 local BombVisuals = require(script.Parent.BombVisuals)
+local ArtTemplates = require(script.Parent.ArtTemplates)
 
 local C = Config.Carry
 local VM = Config.ViewModel
@@ -55,6 +56,7 @@ end
 -- The ball with the right hand under it, built round its own origin and moved with PivotTo.
 
 local ballModel: Model? = nil
+local ballArt: BombVisuals.ArtBomb? = nil -- the art-sprint bomb, when the server has it
 
 -- The ball at the origin, emblem toward +Z (the camera); the right hand cradles it from below, its
 -- fingers round the lower-left side (the side you see), the forearm off the bottom-right corner.
@@ -66,9 +68,14 @@ local function buildBall(): Model
 	local ball = part("Ball", Vector3.one * d, Color3.fromRGB(18, 18, 22), Enum.Material.Metal, m, CFrame.identity, Enum.PartType.Ball)
 	ball.Reflectance = C.Reflectance
 	m.PrimaryPart = ball
-	local dressed = BombVisuals.dress(m, d)
-	local bandCf, emblemCf = BombVisuals.dressCFrames(Vector3.zero, CFrame.identity, d)
-	dressed.band.CFrame, dressed.emblem.CFrame = bandCf, emblemCf
+	ballArt = BombVisuals.newArtBomb(d, m)
+	if ballArt then
+		ball.Transparency = 1 -- the art bomb is drawn instead
+	else
+		local dressed = BombVisuals.dress(m, d)
+		local bandCf, emblemCf = BombVisuals.dressCFrames(Vector3.zero, CFrame.identity, d)
+		dressed.band.CFrame, dressed.emblem.CFrame = bandCf, emblemCf
+	end
 	part("RightPalm", Vector3.new(0.62, 0.2, 0.7), C.CarrierColor, Enum.Material.Metal, m,
 		CFrame.new(r * 0.1, -r - 0.06, 0.2) * CFrame.Angles(0, 0, math.rad(-10)))
 	for i, deg in { -160, -140, -120, -100 } do
@@ -418,6 +425,10 @@ local function step(dt: number)
 		return
 	end
 	local cam = camera :: Camera
+	if ballModel and not ballArt and ArtTemplates.get("Bomb") then
+		ballModel:Destroy() -- the art-sprint bomb has arrived: swap to it
+		ballModel = nil
+	end
 	if not ballModel then
 		ballModel = buildBall()
 	end
@@ -453,6 +464,10 @@ local function step(dt: number)
 	-- In from below (pickup) or out of the bottom (losing it).
 	local rise = Vector3.new(0, -(1 - amount) * 2.4, 0)
 	bm:PivotTo(cam.CFrame * sway * CFrame.new(bob + rise) * ballCf)
+	if ballArt then
+		local fuse = BombVisuals.myCarriedBomb()
+		BombVisuals.poseArtBomb(ballArt, (bm.PrimaryPart :: BasePart).CFrame, os.clock(), fuse and fuse.Color, false, fuse ~= nil)
+	end
 end
 
 function CarryView.isCarrying(): boolean

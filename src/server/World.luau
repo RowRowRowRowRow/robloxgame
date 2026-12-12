@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local BombRules = require(ReplicatedStorage:WaitForChild("Shared").Rules.BombRules)
+local ArtAssets = require(script.Parent.ArtAssets)
 
 local World = {}
 
@@ -105,12 +106,32 @@ end
 -- A goal: a small ring on the floor (team-coloured neon rim, dark core, like a hole to drop the
 -- bomb into) with a faint white column of light over it, so it reads from across the pitch. It
 -- scores only while the carrier stands on it (World.onGoal). Nothing collides or blocks rays.
+-- With the art-sprint goal (ArtAssets) the pad and a containment hoop against the end wall replace
+-- the ring parts: its rim is the same radius (Config.Goal.Radius). `outward` points at the end wall.
 local GOAL_CORE = Color3.fromRGB(8, 8, 16)
-local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3)
+local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3, outward: Vector3)
 	local r = pad.radius
 	local flat = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: stand them on end
 	local at = pad.center
 	local props = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Shape = Enum.PartType.Cylinder }
+	local art = ArtAssets.clone("Goal")
+	if art then
+		ArtAssets.tint(art, color)
+		art.Name = teamName .. "GoalArt"
+		-- The template's hoop is on -X: turn it so -X points at the end wall.
+		art:PivotTo(CFrame.fromMatrix(at, -outward, Vector3.yAxis))
+		art.Parent = model
+		local h = Config.Goal.ColumnHeight
+		local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+		column.Material = Enum.Material.Neon
+		column.Transparency = 0.94
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 14
+		light.Brightness = 2
+		light.Parent = art.PrimaryPart or column
+		return
+	end
 	-- The rim is the scoring edge: its outside is the radius (standing on the light scores).
 	local rim = part(model, teamName .. "GoalRim", Vector3.new(0.12, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, 0.06, 0)) * flat, color, props)
 	rim.Material = Enum.Material.Neon
@@ -341,8 +362,8 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		Orange = { center = origin + Vector3.new(-(halfL - G.WallGap), 0, 0), radius = G.Radius },
 		Blue = { center = origin + Vector3.new(halfL - G.WallGap, 0, 0), radius = G.Radius },
 	}
-	goal(model, "Orange", goals.Orange, orange)
-	goal(model, "Blue", goals.Blue, blue)
+	goal(model, "Orange", goals.Orange, orange, -Vector3.xAxis)
+	goal(model, "Blue", goals.Blue, blue, Vector3.xAxis)
 
 	-- Neon strips at the foot of the walls, each half in its team's colour.
 	for _, zs in { -1, 1 } do
@@ -446,7 +467,7 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		-- Goal near the end of the arm: a ring on the floor.
 		local pad: GoalPad = { center = origin + d * (R - Config.Goal.WallGap), radius = Config.Goal.Radius }
 		goals[arm.team] = pad
-		goal(model, arm.team, pad, color)
+		goal(model, arm.team, pad, color, d)
 		pipe(model, origin + d * (R + 5) + Vector3.new(0, 1.2, 0), 2 * S, not alongX)
 		for _, off in { -12, 12 } do
 			hazardPanel(model, origin + d * (R + 9) + perp * off, origin + perp * off, 10, 5)
@@ -643,7 +664,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 
 	-- Off to the side of the dummy (which stands on the centre line near this end).
 	local goalBox: GoalPad = { center = origin + Vector3.new(-(halfL - Config.Goal.WallGap), 0, -16), radius = Config.Goal.Radius }
-	goal(model, "Practice", goalBox, violet)
+	goal(model, "Practice", goalBox, violet, -Vector3.xAxis)
 
 	-- Dressing outside the walls only.
 	for _, sign in { -1, 1 } do

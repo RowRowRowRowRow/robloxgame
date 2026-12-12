@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
+local ArtAssets = require(script.Parent.ArtAssets)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
@@ -145,12 +146,26 @@ local function buildHammer(model: Model, sideColor: Color3)
 	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
 		return
 	end
-	-- The same sci-fi warhammer as the first-person viewmodel (HammerModel); its head ring glows in
-	-- the owner's side colour.
-	local length = Config.Hammer.HandleLength * Config.Hammer.Scale
-	local built = HammerModel.build(length, Config.Hammer.Thickness, Config.ViewModel.AccentColor)
-	built.ring.Color = sideColor
-	local hammer, handle = built.model, built.handle
+	-- The art-sprint hammer (ArtAssets) painted in the owner's side colour; without it, the code-built
+	-- one (HammerModel) with its head ring in that colour. Both: "Handle" is the shaft along +Y,
+	-- "Head" the head, striking face -Z.
+	local hammer: Model, handle: BasePart
+	local art = ArtAssets.clone("Hammer")
+	if art and art.PrimaryPart then
+		ArtAssets.tint(art, sideColor)
+		hammer, handle = art, art.PrimaryPart :: BasePart
+		hammer.Name = "Hammer"
+		for _, p in hammer:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored = false
+			end
+		end
+	else
+		local length = Config.Hammer.HandleLength * Config.Hammer.Scale
+		local built = HammerModel.build(length, Config.Hammer.Thickness, Config.ViewModel.AccentColor)
+		built.ring.Color = sideColor
+		hammer, handle = built.model, built.handle
+	end
 	-- Held in both hands (SwingAnim), the right hand HoldFromEnd above the bottom of the shaft.
 	hammer:PivotTo((hand :: BasePart).CFrame * Config.Hammer.Grip * CFrame.new(0, Config.hammerHandleShift(), 0))
 	for _, part in hammer:GetDescendants() do

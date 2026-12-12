@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local CombatRules = require(Shared.Rules.CombatRules)
 
+local ArtAssets = require(script.ArtAssets)
 local World = require(script.World)
 local Match = require(script.Match)
 local Vote = require(script.Vote)
@@ -29,11 +30,12 @@ for name, team in Config.Teams do
 end
 World.setupLighting()
 workspace.Gravity = Config.Movement.Gravity -- replicates to every client
+local lobby = World.buildLobby() -- first, so early players have the spawn while the art loads
+ArtAssets.load() -- the art-sprint models (yields for the downloads; the pitches below use them)
 local pitches = {
 	Rect = World.buildRectPitch(Vector3.zero, teamColors), -- Free-for-all and 2 Teams
 	Plus = World.buildPlusPitch(Vector3.new(400, 0, 0), teamColors), -- 4 Teams
 }
-local lobby = World.buildLobby()
 local match = Match.new(pitches, lobby)
 local practiceRoom = World.buildPractice(lobby)
 local practice = Practice.new(practiceRoom)

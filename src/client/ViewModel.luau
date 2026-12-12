@@ -20,6 +20,7 @@ local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local CameraController = require(script.Parent.CameraController)
 local CarryView = require(script.Parent.CarryView)
+local ArtTemplates = require(script.Parent.ArtTemplates)
 
 local VM = Config.ViewModel
 local Palette = Config.Palette
@@ -67,23 +68,39 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 	return p
 end
 
+local usedArt = false -- the model is the art-sprint hammer (rebuilt once that template arrives)
+
 local function build(): Model
-	-- The hammer itself is shared with the world hammer every character holds (HammerModel).
-	local built = HammerModel.build(L, 1, VM.AccentColor)
-	local m = built.model
+	-- The art-sprint hammer every character holds (ArtTemplates), else the code-built one
+	-- (HammerModel). Either way the shaft runs along the pivot's Y axis and the face is on -Z.
+	local art = ArtTemplates.clone("Hammer")
+	local m: Model, head: BasePart
+	local teamParts: { BasePart }
+	local upperY, lowerY = L / 2 - 1.1, -L / 2 + 0.75
+	if art and art:FindFirstChild("Head", true) then
+		m, head = art, art:FindFirstChild("Head", true) :: BasePart
+		teamParts = ArtTemplates.teamParts(art)
+		-- Fists just under the head and near the butt.
+		upperY = head.Position.Y - head.Size.Y / 2 - 0.35
+		lowerY = ArtTemplates.bottomY(art) + 0.8
+		usedArt = true
+	else
+		local built = HammerModel.build(L, 1, VM.AccentColor)
+		m, head, teamParts = built.model, built.head, { built.ring }
+		usedArt = false
+	end
 	m.Name = "BR_ViewModel"
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true -- placed by CFrame each frame; nothing is simulated
 		end
 	end
-	local head = built.head
 	-- Smear trail across the head, on during the downstroke.
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0, -0.9)
+	a0.Position = Vector3.new(0, 0, -head.Size.Z * 0.6)
 	a0.Parent = head
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, 0, 1.5)
+	a1.Position = Vector3.new(0, 0, head.Size.Z)
 	a1.Parent = head
 	local t = Instance.new("Trail")
 	t.Attachment0, t.Attachment1 = a0, a1
@@ -96,8 +113,10 @@ local function build(): Model
 	trail = t
 	-- Gauntlets (team colour, set each frame) with forearms reaching back toward the camera.
 	table.clear(gauntletParts)
-	table.insert(gauntletParts, built.ring) -- the head ring in team colour, as on the world hammer
-	for _, g in { { name = "Upper", y = L / 2 - 1.1 }, { name = "Lower", y = -L / 2 + 0.75 } } do
+	for _, p in teamParts do
+		table.insert(gauntletParts, p) -- the hammer's team-coloured parts, as on the world hammer
+	end
+	for _, g in { { name = "Upper", y = upperY }, { name = "Lower", y = lowerY } } do
 		local fist = part(g.name .. "Fist", Vector3.new(0.5, 0.42, 0.5), Palette.Orange, Enum.Material.Metal, m, CFrame.new(0, g.y, 0.05))
 		local plate = part(g.name .. "Plate", Vector3.new(0.52, 0.2, 0.3), Color3.fromRGB(60, 64, 74), Enum.Material.Metal, m, CFrame.new(0, g.y, 0.28))
 		local arm = part(g.name .. "Forearm", Vector3.new(0.38, 0.38, 1.6), Palette.Orange, Enum.Material.Metal, m,
@@ -403,6 +422,10 @@ local function step(dt: number)
 		return
 	end
 	local cam = camera :: Camera
+	if model and not usedArt and ArtTemplates.get("Hammer") then
+		model:Destroy() -- the art-sprint hammer has arrived: swap to it
+		model = nil
+	end
 	if not model then
 		model = build()
 	end
