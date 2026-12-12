@@ -440,12 +440,12 @@ Config.ViewModel = {
 		Raised = { b = Vector3.new(1.85, 0.55, -2.6), t = Vector3.new(3.3, 4.8, 2.9) }, -- wound up over the right shoulder: fist and forearm top right
 		Strike = { b = Vector3.new(0.35, -2.6, 0.6), t = Vector3.new(0.05, -0.8, -6.2) }, -- shaft upright from the bottom, head slammed onto the crosshair
 	},
-	-- The art-sprint hammer (Config.Art) in first person: smaller, with its own poses (same meaning as
-	-- Poses) that keep it low at the right edge, only the head and the top of the shaft in view.
-	ArtScale = 0.7,
+	-- The art-sprint hammer (Config.Art) in first person, with its own poses (same meaning as Poses):
+	-- held two-handed on the diagonal, the head pushed out past the top-right corner.
+	ArtScale = 1,
 	ArtPoses = {
-		Idle = { b = Vector3.new(6.2, -3.7, -2.2), t = Vector3.new(4.45, 0.5, -7.5) }, -- small head far off at the right edge, below centre
-		Dip = { b = Vector3.new(6.2, -4.5, -2.0), t = Vector3.new(4.45, -0.3, -7.3) },
+		Idle = { b = Vector3.new(-2.4, -1.76, -2.09), t = Vector3.new(3.6, 0.35, -2.0) }, -- two-handed diagonal, the head mostly off the top-right corner
+		Dip = { b = Vector3.new(-2.4, -2.56, -2.0), t = Vector3.new(3.6, -0.45, -1.9) },
 		Raised = { b = Vector3.new(2.4, 0.9, -2.4), t = Vector3.new(3.85, 5.15, 3.1) }, -- over the right shoulder
 		Strike = { b = Vector3.new(0.25, -2.35, -1.15), t = Vector3.new(-0.1, 1.15, -7.2) }, -- head onto the crosshair, far enough off that the fists stay small
 	},
