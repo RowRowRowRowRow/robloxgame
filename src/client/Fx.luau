@@ -848,6 +848,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local slam = typeof(extra) == "table" and extra.kind == "slam"
 			if mine and not bash and os.clock() - ownSwingAt > 2 then
 				Fx.ownSwing(slam) -- not heard on the press
+			elseif mine and not bash then
+				-- The server's kind wins (a predicted slam can be a swing); a slam's blast goes where it lands.
+				ViewModel.confirm(slam, if typeof(extra.landing) == "Vector3" then extra.landing else nil)
 			end
 			if slam then
 				-- The big overhead slam, and a warning circle where it will land (for everyone).

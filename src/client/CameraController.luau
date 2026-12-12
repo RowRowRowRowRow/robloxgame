@@ -71,7 +71,9 @@ local function applyZoomAndFov(camera: Camera?)
 	fovPush += (fovPushTarget - fovPush) * ease
 	zoomPush += (zoomPushTarget - zoomPush) * ease
 	lastFovTick = now
-	local d = if CameraController.isFirstPerson() then Config.Camera.FirstPersonDistance else Config.Camera.Distance + zoomPush
+	-- First-person zoom only while the camera is locked: with a menu or vote open (or dead) it
+	-- drops back to the shoulder view, so Roblox's first-person camera can't re-lock the mouse.
+	local d = if CameraController.isFirstPersonActive() then Config.Camera.FirstPersonDistance else Config.Camera.Distance + zoomPush
 	if math.abs(player.CameraMaxZoomDistance - d) > 1e-3 or math.abs(player.CameraMinZoomDistance - d) > 1e-3 then
 		-- Order matters: Min may not exceed Max.
 		if d > player.CameraMaxZoomDistance then
@@ -175,11 +177,14 @@ function CameraController.shake(degrees: number, duration: number)
 	end
 end
 
+local baseCFrame: CFrame? = nil -- this frame's camera before the freeze and shake
+
 local function postEffects()
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
 	end
+	baseCFrame = camera.CFrame
 	local now = os.clock()
 	if freezeCFrame and now < freezeUntil then
 		camera.CFrame = freezeCFrame
@@ -201,6 +206,16 @@ end
 -- viewmodel hammer drawn instead of your body. Not on touch-only devices (they keep the default camera).
 function CameraController.isFirstPerson(): boolean
 	return State.settings.firstPerson == true and supported()
+end
+
+-- First person and the camera lock is applied right now (not in a menu, a vote or dead).
+function CameraController.isFirstPersonActive(): boolean
+	return CameraController.isFirstPerson() and applied
+end
+
+-- The camera this frame before the impact freeze and shake (for viewmodel sway).
+function CameraController.baseCFrame(): CFrame?
+	return baseCFrame
 end
 
 function CameraController.isShiftLocked(): boolean

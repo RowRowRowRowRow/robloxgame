@@ -25,6 +25,11 @@ local player = Players.LocalPlayer
 
 local ViewModel = {}
 
+-- Everything lives in a client-only folder (the camera can be replaced, destroying its children).
+local folder = Instance.new("Folder")
+folder.Name = "BR_ViewModelFx"
+folder.Parent = Workspace
+
 ----------------------------------------------------------------------------
 -- Building the model. The shaft runs along its root part's Y axis, from the butt (-L/2) to the
 -- head (+L/2); the striking face is on the root's -Z side, the hooked blade on +Z.
@@ -55,7 +60,7 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Massless = true
-	p:SetAttribute("Offset", offset) -- placed from the root each frame
+	p.CFrame = offset -- relative to the root at the origin; the model moves with PivotTo
 	p.Parent = parent
 	return p
 end
@@ -132,18 +137,11 @@ local function build(): Model
 	return m
 end
 
--- Place every part from the root (one PivotTo of an anchored model is enough for the root; the
--- rest are positioned directly, which avoids welds and physics entirely).
+-- Move the whole model (anchored parts, no welds or physics).
 local function place(cf: CFrame)
 	local m = model
-	if not m then
-		return
-	end
-	for _, p in m:GetChildren() do
-		if p:IsA("BasePart") then
-			local off = p:GetAttribute("Offset")
-			p.CFrame = if typeof(off) == "CFrame" then cf * off else cf
-		end
+	if m then
+		m:PivotTo(cf)
 	end
 end
 
@@ -184,8 +182,12 @@ end
 local swingAt: number? = nil
 local swingSlam = false
 local impactDone = false
+local swingLook: Vector3? = nil -- the aim when you pressed (the server resolves that aim)
+local swingLanding: Vector3? = nil -- a slam's landing point, from the server
 
-local function timeline(slam: boolean)
+type Timeline = { dip: number, raised: number, strike: number, impactEnd: number, recoverEnd: number }
+
+local function timeline(slam: boolean): Timeline
 	local strike = if slam then Config.Swing.SlamStrikeTime else Config.Swing.StrikeTime
 	local down = VM.StrikeTime
 	local dip = VM.DipTime
@@ -198,9 +200,10 @@ local function timeline(slam: boolean)
 	}
 end
 
+local T: Timeline = timeline(false) -- the current swing's (set on each swing)
+
 -- The swing's pose at `t` seconds, or nil when it's over.
 local function swingPose(t: number): (Pose?, boolean)
-	local T = timeline(swingSlam)
 	if t < T.dip then
 		return lerpPose(P.Idle, P.Dip, easeOut(t / T.dip)), false
 	elseif t < T.raised then
@@ -322,9 +325,9 @@ local function impact()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character :: any, model :: any, Workspace:FindFirstChild("ClientFx") :: any }
-	local look = camera.CFrame.LookVector
+	local look = swingLook or camera.CFrame.LookVector
 	local hit = Workspace:Raycast(camera.CFrame.Position, look * Config.Combat.SwingRange, params)
-	local at = if hit then hit.Position else camera.CFrame.Position + look * VM.BlastDistance
+	local at = swingLanding or (if hit then hit.Position else camera.CFrame.Position + look * VM.BlastDistance)
 	-- Shockwave: a neon ball and ring that swell and fade.
 	local ball = Instance.new("Part")
 	ball.Shape = Enum.PartType.Ball
@@ -334,7 +337,7 @@ local function impact()
 	ball.Size = Vector3.one * 0.6
 	ball.Transparency = 0.1
 	ball.CFrame = CFrame.new(at)
-	ball.Parent = camera
+	ball.Parent = folder
 	TweenService:Create(ball, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.one * VM.BlastRadius,
 		Transparency = 1,
@@ -348,7 +351,7 @@ local function impact()
 	ring.Size = Vector3.new(0.1, 1, 1)
 	ring.Transparency = 0.2
 	ring.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90)) -- flat on the ground
-	ring.Parent = camera
+	ring.Parent = folder
 	TweenService:Create(ring, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.1, VM.BlastRadius * 2.2, VM.BlastRadius * 2.2),
 		Transparency = 1,
@@ -360,7 +363,7 @@ local function impact()
 	anchor.Transparency = 1
 	anchor.Size = Vector3.one * 0.2
 	anchor.CFrame = CFrame.new(at)
-	anchor.Parent = camera
+	anchor.Parent = folder
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 200, 255))
 	sparks.LightEmission = 1
@@ -401,15 +404,16 @@ local function step(dt: number)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local show = camera ~= nil
-		and CameraController.isFirstPerson()
+		and CameraController.isFirstPersonActive()
 		and character ~= nil
 		and humanoid ~= nil
 		and humanoid.Health > 0
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Dead -- a K.O. ragdoll keeps its hammer
 		and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
 		and not character:HasTag("BombCarrier") -- the carrier holds the bomb instead
 	local g = screenGui()
 	if crosshair then
-		crosshair.Visible = CameraController.isFirstPerson() and g ~= nil
+		crosshair.Visible = CameraController.isFirstPersonActive() and g ~= nil
 	end
 	if not show then
 		if model then
@@ -417,6 +421,7 @@ local function step(dt: number)
 		end
 		swingAt = nil
 		lastCam = nil
+		lag = Vector2.zero
 		return
 	end
 	local cam = camera :: Camera
@@ -424,8 +429,8 @@ local function step(dt: number)
 		model = build()
 	end
 	local m = model :: Model
-	if m.Parent ~= cam then
-		m.Parent = cam
+	if m.Parent ~= folder then
+		m.Parent = folder
 	end
 	-- Team-coloured gauntlets.
 	local teamColor = character:GetAttribute("BR_Color")
@@ -443,7 +448,7 @@ local function step(dt: number)
 		local sp, downstroke = swingPose(t)
 		if sp then
 			pose, smear = sp, downstroke
-			if not impactDone and t >= timeline(swingSlam).strike then
+			if not impactDone and t >= T.strike then
 				impactDone = true
 				impact()
 			end
@@ -464,13 +469,14 @@ local function step(dt: number)
 		math.sin(now * VM.IdleRate * 2) * VM.IdleAmount + math.abs(math.cos(bobPhase)) * -VM.WalkBob * walk,
 		0
 	)
+	local base = CameraController.baseCFrame() or cam.CFrame -- before the shake: shake isn't a turn
 	if lastCam then
-		local rel = lastCam:ToObjectSpace(cam.CFrame)
+		local rel = lastCam:ToObjectSpace(base)
 		local rx, ry = rel:ToEulerAnglesYXZ()
 		lag = (lag + Vector2.new(ry, rx)) * math.exp(-VM.TurnLagReturn * dt)
 		lag = Vector2.new(math.clamp(lag.X, -VM.TurnLagMax, VM.TurnLagMax), math.clamp(lag.Y, -VM.TurnLagMax, VM.TurnLagMax))
 	end
-	lastCam = cam.CFrame
+	lastCam = base
 	local pitch = math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1))
 	local lookDown = math.clamp(-pitch / math.rad(60), 0, 1)
 	local offset = Vector3.new(0, lookDown * VM.LookDownLift, lookDown * VM.LookDownCloser) + bob
@@ -481,6 +487,23 @@ end
 -- Your swing pressed (Input via Fx.ownSwing): play the chop, timed to land on the server resolve.
 function ViewModel.swing(slam: boolean)
 	swingAt, swingSlam, impactDone = os.clock(), slam, false
+	T = timeline(slam)
+	swingLanding = nil
+	local camera = Workspace.CurrentCamera
+	swingLook = if camera then camera.CFrame.LookVector else nil
+end
+
+-- The server's echo of your swing: if it made a predicted slam a normal swing (or the reverse),
+-- retime the chop to land when the server resolves it; a slam's blast goes where it lands.
+function ViewModel.confirm(slam: boolean, landing: Vector3?)
+	if not swingAt or impactDone then
+		return
+	end
+	if slam ~= swingSlam then
+		swingSlam = slam
+		T = timeline(slam)
+	end
+	swingLanding = if slam then landing else nil
 end
 
 -- The server cancelled your wind-up: drop back to idle without an impact.

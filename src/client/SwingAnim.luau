@@ -26,7 +26,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
-local State = require(script.Parent.State)
+local CameraController = require(script.Parent.CameraController)
 
 local S = Config.Swing
 local C = Config.CarryPose
@@ -304,7 +304,7 @@ local function stepHolders(dt: number)
 		-- Your own hammer is faded so the big head doesn't block your view (others see it solid); in
 		-- first person it's hidden (the viewmodel hammer is drawn instead).
 		if model == Players.LocalPlayer.Character then
-			local fade = if State.settings.firstPerson then 1 else Config.Hammer.OwnFade
+			local fade = if CameraController.isFirstPersonActive() then 1 else Config.Hammer.OwnFade -- shown again in menus (shoulder view)
 			for _, part in hammer:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.LocalTransparencyModifier = fade
