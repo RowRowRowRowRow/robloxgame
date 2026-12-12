@@ -69,6 +69,7 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 end
 
 local usedArt = false -- the model is the art-sprint hammer (rebuilt once that template arrives)
+local buttToPivot = L / 2 -- studs along the shaft from its bottom end to the model's pivot
 
 local function build(): Model
 	-- The art-sprint hammer every character holds (ArtTemplates), else the code-built one
@@ -78,15 +79,20 @@ local function build(): Model
 	local teamParts: { BasePart }
 	local upperY, lowerY = L / 2 - 1.1, -L / 2 + 0.75
 	if art and art:FindFirstChild("Head", true) then
+		-- Smaller in first person (VM.ArtScale), so it stays out of the way at the screen edge.
+		art:ScaleTo(art:GetScale() * VM.ArtScale)
 		m, head = art, art:FindFirstChild("Head", true) :: BasePart
 		teamParts = ArtTemplates.teamParts(art)
 		-- Fists just under the head and near the butt.
 		upperY = head.Position.Y - head.Size.Y / 2 - 0.35
-		lowerY = ArtTemplates.bottomY(art) + 0.8
+		local bottom = ArtTemplates.bottomY(art)
+		lowerY = bottom + 0.8
+		buttToPivot = -bottom
 		usedArt = true
 	else
 		local built = HammerModel.build(L, 1, VM.AccentColor)
 		m, head, teamParts = built.model, built.head, { built.ring }
+		buttToPivot = L / 2
 		usedArt = false
 	end
 	m.Name = "BR_ViewModel"
@@ -144,7 +150,7 @@ end
 -- CFrame is rebuilt from the two points, so interpolating them never bends or stretches it.
 
 type Pose = { b: Vector3, t: Vector3 }
-local P = VM.Poses :: { [string]: Pose }
+local P = VM.Poses :: { [string]: Pose } -- VM.ArtPoses for the art-sprint hammer (set in step)
 
 local function lerpPose(a: Pose, b: Pose, k: number): Pose
 	return { b = a.b:Lerp(b.b, k), t = a.t:Lerp(b.t, k) }
@@ -155,7 +161,7 @@ local function poseCFrame(p: Pose): CFrame
 	axis = if axis.Magnitude > 1e-3 then axis.Unit else Vector3.yAxis
 	local x = Vector3.xAxis - axis * Vector3.xAxis:Dot(axis)
 	x = if x.Magnitude > 1e-3 then x.Unit else Vector3.zAxis
-	local centre = p.b + axis * (L / 2)
+	local centre = p.b + axis * buttToPivot
 	return CFrame.fromMatrix(centre, x, axis)
 end
 
@@ -428,6 +434,7 @@ local function step(dt: number)
 	end
 	if not model then
 		model = build()
+		P = (if usedArt then VM.ArtPoses else VM.Poses) :: { [string]: Pose }
 	end
 	local m = model :: Model
 	if m.Parent ~= folder then
