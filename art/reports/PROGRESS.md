@@ -22,3 +22,4 @@ Bomb v2 (raised plates, <6k tris), Foundry pass 3 + export by collection, refere
 - Part 4 next: Claude lobby in art/lobby/claude (Codex's is finished in art/lobby/codex; do not look before mine is done).
 - Part 4: Claude lobby built (art/lobby/claude/scripts/lobby.py, doc docs/LOBBY_CLAUDE.md); final renders+export running; then read Codex's lobby and write docs/LOBBY_COMPARISON.md.
 - Part 4 DONE: both lobbies, docs/LOBBY_COMPARISON.md with art/lobby/comparison/*.jpg. Sprint complete; Rowan picks a lobby.
+- Lobby decision: Rowan picked Codex's rooftop oval (art/lobby/codex). Next: trim, bomb v2 core, upload, load in World.buildLobby like the Foundry.

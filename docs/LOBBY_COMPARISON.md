@@ -48,3 +48,6 @@ I scored my own work lower: Codex's renders look clearly more finished (mine are
 
 ## My recommendation
 Take **Codex's** look and dressing (its graphics, scoreboard, legends wall and props) if the lobby stays at today's size; it's the better-looking prototype and the cheaper integration. Budget a trimming pass (stadium and skyline first) and swap its core for the bomb v2 model. Choose **Claude's** layout if you want a bigger hub that shows all four areas and the training drills from the spawn. A mix is also possible: Claude's hub-and-spokes plan and functional split, dressed with Codex's signage and props.
+
+## Decision (Rowan, 2026-12-12)
+**Codex's rooftop oval** goes forward. Before integration: trim the stadium (18k tris) and skyline, swap its v1-style core for the bomb v2 model, and keep `World.buildLobby`'s collision, spawn, vote and practice trigger as the functional layer (load the art like the Foundry: by known bounds, non-colliding). Claude's prototype stays in `art/lobby/claude/` for reference only.
