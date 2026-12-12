@@ -22,14 +22,13 @@ def run():
     mode = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = os.path.join(ROOT, "renders", "final")
     if "lineup" in mode:
-        reset(); studio(floor_r=16, key=(10, -14, 12), tgt=(0, 0, 3))
-        append("goal.blend", "BR_Goal", "Goal", (-9, 3, 0), 0)
-        bpy.data.objects["Goal_Root"].scale = (0.55, 0.55, 0.55)
+        reset(); studio(floor_r=26, key=(10, -14, 12), tgt=(0, 0, 3))
+        append("goal.blend", "BR_Goal", "Goal", (-11, -2, 0), -math.pi / 2)
         append("bomb.blend", "BR_Bomb", "Bomb", (1.5, -2, 1.3))
         bpy.data.objects["BR_Bomb_Collision"].hide_render = True
         append("hammer.blend", "BR_Hammer", "Hammer", (5.0, -1, 2.95), math.radians(-60))
         bpy.data.objects["BR_Hammer_Collision"].hide_render = True
-        cam = camera((-1, -36, 8), (-1.5, 0, 3.2), 34, "Lineup")
+        cam = camera((-3, -46, 9), (-3, 0, 5.2), 34, "Lineup")
         save(os.path.join(ROOT, "blender", "lineup.blend"))
         render(os.path.join(out, "lineup.png"), cam, (1600, 800), 64); return
     foundry.build()

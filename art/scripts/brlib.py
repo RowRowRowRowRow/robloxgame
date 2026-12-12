@@ -171,13 +171,14 @@ def finish(bm, name, material, collection, pivot=(0, 0, 0), sharp_deg=32, parent
     ob = bpy.data.objects.new(name, me); ob.location = p
     if material: me.materials.append(material)
     collection.objects.link(ob)
-    if parent: ob.parent = parent; ob.matrix_parent_inverse = parent.matrix_world.inverted()
+    if parent:  # plain local offset (no parent-inverse matrix): survives append/rotate/scale
+        ob.parent = parent; ob.location = p - parent.location
     return ob
 
 def empty(name, loc, collection, kind='PLAIN_AXES', size=0.3, parent=None):
     e = bpy.data.objects.new(name, None); e.empty_display_type = kind; e.empty_display_size = size
     e.location = loc; collection.objects.link(e)
-    if parent: e.parent = parent; e.matrix_parent_inverse = parent.matrix_world.inverted()
+    if parent: e.parent = parent; e.location = Vector(loc) - parent.location
     return e
 
 def stats(objs):

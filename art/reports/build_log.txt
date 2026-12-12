@@ -1,0 +1,6 @@
+BOMB tris (render mesh): 8000  collision tris: 120
+HAMMER orange tris 3360
+HAMMER blue tris 3360
+FOUNDRY decor objects 75 tris 10712
+max part ('LM_ShellStaves', 992)
+done
