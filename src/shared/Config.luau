@@ -435,10 +435,10 @@ Config.ViewModel = {
 	ShaftLength = 7,
 	AccentColor = Color3.fromRGB(255, 210, 63), -- glowing strips, panels and rings (warm yellow)
 	Poses = {
-		Idle = { b = Vector3.new(-1.6, -3.0, -1.6), t = Vector3.new(3.6, 1.6, -4.2) }, -- bottom-left to top-right, head off-screen
-		Dip = { b = Vector3.new(-1.2, -4.2, -1.2), t = Vector3.new(2.6, 0.0, -4.4) }, -- dips out of the bottom of the frame
-		Raised = { b = Vector3.new(0.2, -1.0, -1.4), t = Vector3.new(0.3, 4.6, 1.6) }, -- overhead: forearms and fists centre-top
-		Strike = { b = Vector3.new(0.0, -2.0, -1.2), t = Vector3.new(0.0, -0.4, -8.0) }, -- slammed down onto the crosshair
+		Idle = { b = Vector3.new(-3.55, -1.7, -2.1), t = Vector3.new(3.0, 0.6, -2.0) }, -- bottom-left corner to top right, below the crosshair, head peeking top right
+		Dip = { b = Vector3.new(-3.6, -2.6, -2.0), t = Vector3.new(3.0, -0.4, -2.2) }, -- dips toward the bottom before the lift
+		Raised = { b = Vector3.new(1.85, 0.55, -2.6), t = Vector3.new(3.3, 4.8, 2.9) }, -- wound up over the right shoulder: fist and forearm top right
+		Strike = { b = Vector3.new(0.35, -2.6, 0.6), t = Vector3.new(0.05, -0.8, -6.2) }, -- shaft upright from the bottom, head slammed onto the crosshair
 	},
 	-- Swing timing. The downstroke always ends on the server's resolve (Swing.StrikeTime 0.35, or
 	-- SlamStrikeTime for a slam); these shape the rest.
