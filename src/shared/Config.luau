@@ -108,7 +108,7 @@ Config.Combat = {
 	WindupSpeedMultiplier = 0.5, -- of Movement.WalkSpeed during the wind-up
 	WhiffRecovery = 0.8, -- a swing that hits nobody leaves the attacker open this long (a miss is punishable)
 	RecoverySpeedMultiplier = 0.35, -- of Movement.WalkSpeed during whiff recovery
-	SwingRange = 16, -- studs (8 until 2026-12-11)
+	SwingRange = 18, -- studs (8, then 16 until 2026-12-11)
 	SwingHalfAngle = math.rad(50), -- cone half-angle in front of the attacker (no point-blank auto-hit); 50 limits multi-kills
 	-- Vertical aim (2026-12-06): a player's swing hits only targets with some part of the body (root
 	-- +- SwingBodyHalfHeight studs) within SwingVerticalHalfAngle of the aim's pitch (where the
@@ -388,9 +388,9 @@ Config.Bots = {
 	StrafeAmplitude = 4,
 	StrafeSwitch = { 0.35, 1.1 },
 	JumpChance = 0.04,
-	ChaseDash = { 14, 22 }, -- just past Bots.SwingRange 13: inside it they swing instead ({ 9, 15 } at the old 8-stud reach)
+	ChaseDash = { 15.5, 24 }, -- just past Bots.SwingRange: inside it they swing instead ({ 9, 15 } at 8-stud reach, { 14, 22 } at 16)
 	ChaseDashChance = 0.2,
-	SwingRange = 13, -- attack: swing at an enemy this close (about 0.8x Combat.SwingRange; 6.5 when it was 8)...
+	SwingRange = 14.5, -- attack: swing at an enemy this close (about 0.8x Combat.SwingRange; 6.5 at 8, 13 at 16)...
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BashRange = 6, -- a carrying bot bashes an enemy this close...
 	BashAngle = math.rad(55), -- ...and within this angle of its facing
@@ -503,9 +503,9 @@ Config.Swing = {
 Config.Hammer = {
 	Grip = CFrame.new(0.114, 0.344, -0.932) * CFrame.fromEulerAnglesXYZ(math.rad(-84.6), math.rad(-65.9), math.rad(-16.3)),
 	-- The model is the first-person viewmodel's sci-fi warhammer (shared/HammerModel), its shaft
-	-- HandleLength * Scale long (6 studs). The shaft's bottom end stays HoldFromEnd below the Grip point.
-	Scale = 1.875, -- 2.5 until 2026-12-11 (0.75x: it looked too big next to a character)
-	Thickness = 1.65, -- shaft thickness and head size, times the viewmodel's (seen up close it looks chunkier)
+	-- HandleLength * Scale long (5.6 studs). The shaft's bottom end stays HoldFromEnd below the Grip point.
+	Scale = 1.75, -- 2.5 until 2026-12-11 (0.7x: it looked too big next to a character)
+	Thickness = 1.54, -- shaft thickness and head size, times the viewmodel's (seen up close it looks chunkier)
 	HandleLength = 3.2, -- at Scale 1
 	OwnFade = 0.6, -- your own hammer is drawn this see-through (0-1) so it doesn't block your view (3rd person)
 	HoldFromEnd = 1.6, -- studs from the handle's bottom end to the Grip point (its centre at Scale 1; the hand is ~0.6 above the end)
