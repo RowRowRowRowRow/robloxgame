@@ -176,11 +176,11 @@ local function ensureTrail(model: Model): Trail?
 	end
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TrailTop"
-	a0.Position = Vector3.new(0, 0, -head.Size.Z / 2)
+	a0.Position = Vector3.new(0, 0, -head.Size.Z * 0.6) -- the striking face (HammerModel)
 	a0.Parent = head
 	local a1 = Instance.new("Attachment")
 	a1.Name = "TrailBottom"
-	a1.Position = Vector3.new(0, 0, head.Size.Z / 2)
+	a1.Position = Vector3.new(0, 0, head.Size.Z) -- the hooked blade
 	a1.Parent = head
 	local trail = Instance.new("Trail")
 	trail.Name = "SwingTrail"

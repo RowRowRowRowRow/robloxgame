@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local HammerModel = require(Shared.HammerModel)
 local CameraController = require(script.Parent.CameraController)
 
 local VM = Config.ViewModel
@@ -66,44 +67,16 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 end
 
 local function build(): Model
-	local m = Instance.new("Model")
+	-- The hammer itself is shared with the world hammer every character holds (HammerModel).
+	local built = HammerModel.build(L, 1, VM.AccentColor)
+	local m = built.model
 	m.Name = "BR_ViewModel"
-	local accent = VM.AccentColor
-	local dark = Color3.fromRGB(32, 34, 40)
-	local wrap = Color3.fromRGB(48, 44, 42)
-	local silver = Color3.fromRGB(175, 180, 190)
-	local r = part("Root", Vector3.new(0.1, 0.1, 0.1), dark, Enum.Material.SmoothPlastic, m, CFrame.identity)
-	r.Transparency = 1
-	m.PrimaryPart = r
-	-- Shaft: ribbed grip wrap (alternating bands) between silver collars with neon accent strips.
-	local wrapLen = L - 0.4
-	local bands = 14
-	for i = 0, bands - 1 do
-		local y = -L / 2 + 0.2 + (i + 0.5) * wrapLen / bands
-		local thick = if i % 2 == 0 then 0.24 else 0.21
-		part("Wrap", Vector3.new(wrapLen / bands, thick, thick), wrap, Enum.Material.Fabric, m,
-			CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), "cylinder")
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true -- placed by CFrame each frame; nothing is simulated
+		end
 	end
-	for _, y in { -L / 2 + 0.15, -L * 0.18, L * 0.18, L / 2 - 0.55 } do
-		part("Collar", Vector3.new(0.22, 0.31, 0.31), silver, Enum.Material.Metal, m, CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), "cylinder")
-		part("CollarGlow", Vector3.new(0.05, 0.33, 0.33), accent, Enum.Material.Neon, m, CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), "cylinder")
-	end
-	-- Head: an angular dark block across the top of the shaft, a flat striking face on -Z, a
-	-- hooked blade on +Z, neon panels and a ring.
-	local top = L / 2
-	local head = part("Head", Vector3.new(0.75, 0.85, 1.5), dark, Enum.Material.Metal, m, CFrame.new(0, top, 0))
-	part("Face", Vector3.new(0.95, 1.05, 0.35), Color3.fromRGB(58, 62, 72), Enum.Material.DiamondPlate, m, CFrame.new(0, top, -0.92))
-	part("FaceRim", Vector3.new(1.0, 1.1, 0.08), accent, Enum.Material.Neon, m, CFrame.new(0, top, -0.74))
-	-- The hooked blade: two wedges sweeping back and down from the head's +Z side.
-	part("Blade", Vector3.new(0.18, 0.8, 1.1), dark, Enum.Material.Metal, m,
-		CFrame.new(0, top + 0.05, 1.25) * CFrame.Angles(math.rad(-20), 0, 0), "wedge")
-	part("BladeHook", Vector3.new(0.18, 0.55, 0.6), dark, Enum.Material.Metal, m,
-		CFrame.new(0, top - 0.45, 1.55) * CFrame.Angles(math.rad(160), 0, 0), "wedge")
-	part("BladeEdge", Vector3.new(0.05, 0.06, 1.15), accent, Enum.Material.Neon, m,
-		CFrame.new(0.1, top + 0.32, 1.2) * CFrame.Angles(math.rad(-20), 0, 0))
-	part("PanelL", Vector3.new(0.05, 0.3, 0.7), accent, Enum.Material.Neon, m, CFrame.new(-0.385, top, -0.1))
-	part("PanelR", Vector3.new(0.05, 0.3, 0.7), accent, Enum.Material.Neon, m, CFrame.new(0.385, top, -0.1))
-	part("HeadRing", Vector3.new(0.12, 0.5, 0.5), accent, Enum.Material.Neon, m, CFrame.new(0, top - 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), "cylinder")
+	local head = built.head
 	-- Smear trail across the head, on during the downstroke.
 	local a0 = Instance.new("Attachment")
 	a0.Position = Vector3.new(0, 0, -0.9)
@@ -122,6 +95,7 @@ local function build(): Model
 	trail = t
 	-- Gauntlets (team colour, set each frame) with forearms reaching back toward the camera.
 	table.clear(gauntletParts)
+	table.insert(gauntletParts, built.ring) -- the head ring in team colour, as on the world hammer
 	for _, g in { { name = "Upper", y = L / 2 - 1.1 }, { name = "Lower", y = -L / 2 + 0.75 } } do
 		local fist = part(g.name .. "Fist", Vector3.new(0.5, 0.42, 0.5), Palette.Orange, Enum.Material.Metal, m, CFrame.new(0, g.y, 0.05))
 		local plate = part(g.name .. "Plate", Vector3.new(0.52, 0.2, 0.3), Color3.fromRGB(60, 64, 74), Enum.Material.Metal, m, CFrame.new(0, g.y, 0.28))

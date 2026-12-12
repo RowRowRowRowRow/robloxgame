@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local HammerModel = require(Shared.HammerModel)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
@@ -144,54 +145,24 @@ local function buildHammer(model: Model, sideColor: Color3)
 	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
 		return
 	end
-	local hammer = Instance.new("Model")
-	hammer.Name = "Hammer"
-	local k = Config.Hammer.Scale
-	local length = Config.Hammer.HandleLength * k
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.35 * k, length, 0.35 * k)
-	handle.Color = Color3.fromRGB(110, 75, 45)
-	handle.Massless = true
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.CanTouch = false
-	handle.Parent = hammer
-	local head = Instance.new("Part")
-	head.Name = "Head"
-	head.Size = Vector3.new(1.3, 1.3, 2.2) * k
-	head.Color = Config.Palette.Gunmetal
-	head.Material = Enum.Material.Metal
-	head.Massless = true
-	head.CanCollide = false
-	head.CanQuery = false
-	head.CanTouch = false
-	head.Parent = hammer
-	head.CFrame = handle.CFrame * CFrame.new(0, length / 2, 0)
-	-- Thin neon band round the head in the owner's side colour.
-	local band = Instance.new("Part")
-	band.Name = "Band"
-	band.Size = Vector3.new(1.4, 0.3, 2.3) * k
-	band.Color = sideColor
-	band.Material = Enum.Material.Neon
-	band.Massless = true
-	band.CanCollide = false
-	band.CanQuery = false
-	band.CanTouch = false
-	band.Parent = hammer
-	band.CFrame = head.CFrame
-	local w0 = Instance.new("WeldConstraint")
-	w0.Part0, w0.Part1 = head, band
-	w0.Parent = band
-	local w1 = Instance.new("WeldConstraint")
-	w1.Part0, w1.Part1 = handle, head
-	w1.Parent = head
-	-- Held in both hands (SwingAnim), the right hand HoldFromEnd above the bottom of the handle.
-	handle.CFrame = (hand :: BasePart).CFrame * Config.Hammer.Grip * CFrame.new(0, Config.hammerHandleShift(), 0)
-	head.CFrame = handle.CFrame * CFrame.new(0, length / 2, 0)
-	local w2 = Instance.new("WeldConstraint")
-	w2.Part0, w2.Part1 = hand :: BasePart, handle
-	w2.Parent = handle
+	-- The same sci-fi warhammer as the first-person viewmodel (HammerModel); its head ring glows in
+	-- the owner's side colour.
+	local length = Config.Hammer.HandleLength * Config.Hammer.Scale
+	local built = HammerModel.build(length, Config.Hammer.Thickness, Config.ViewModel.AccentColor)
+	built.ring.Color = sideColor
+	local hammer, handle = built.model, built.handle
+	-- Held in both hands (SwingAnim), the right hand HoldFromEnd above the bottom of the shaft.
+	hammer:PivotTo((hand :: BasePart).CFrame * Config.Hammer.Grip * CFrame.new(0, Config.hammerHandleShift(), 0))
+	for _, part in hammer:GetDescendants() do
+		if part:IsA("BasePart") and part ~= handle then
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = handle, part
+			w.Parent = part
+		end
+	end
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = hand :: BasePart, handle
+	w.Parent = handle
 	hammer:AddTag("Hammer") -- clients pose every hammer holder (SwingAnim)
 	hammer.Parent = model
 end
