@@ -176,14 +176,15 @@ end
 ----------------------------------------------------------------------------
 -- The screen-edge glow while you carry.
 
-local glowEdges: { Frame } = {}
+type Edge = { frame: Frame, core: Frame, vertical: boolean, crackleAt: number }
+local glowEdges: { Edge } = {}
 
-local function glowGui(): { Frame }
+local function glowGui(): { Edge }
 	local pg = player:FindFirstChildOfClass("PlayerGui")
 	if not pg then
 		return {}
 	end
-	if #glowEdges > 0 and glowEdges[1].Parent and glowEdges[1].Parent.Parent == pg then
+	if #glowEdges > 0 and glowEdges[1].frame.Parent and glowEdges[1].frame.Parent.Parent == pg then
 		return glowEdges
 	end
 	table.clear(glowEdges)
@@ -209,9 +210,18 @@ local function glowGui(): { Frame }
 		g.Rotation = e.rot
 		g.Transparency = NumberSequence.new(0, 1)
 		g.Parent = f
-		f:SetAttribute("Vertical", e.rot == 0 or e.rot == 180)
 		f.Parent = gui
-		table.insert(glowEdges, f)
+		-- The hot inner edge: a thinner, brighter band along the same edge.
+		local core = Instance.new("Frame")
+		core.AnchorPoint = e.anchor
+		core.Position = e.pos
+		core.BackgroundColor3 = C.GlowCoreColor
+		core.BackgroundTransparency = 1
+		core.BorderSizePixel = 0
+		local cg = g:Clone()
+		cg.Parent = core
+		core.Parent = gui
+		table.insert(glowEdges, { frame = f, core = core, vertical = e.rot == 0 or e.rot == 180, crackleAt = -math.huge })
 	end
 	gui.Parent = pg
 	return glowEdges
@@ -226,7 +236,7 @@ local function glowLevel(alive: boolean): number
 	return C.GlowPeak + (C.GlowCarry - C.GlowPeak) * easeOut(k)
 end
 
-local function stepGlow(cam: Camera?, alive: boolean)
+local function stepGlow(cam: Camera?, alive: boolean, dt: number)
 	local level = glowLevel(alive)
 	if level >= 1 and #glowEdges == 0 then
 		return
@@ -234,13 +244,29 @@ local function stepGlow(cam: Camera?, alive: boolean)
 	local edges = glowGui()
 	local view = if cam then cam.ViewportSize else Vector2.new(1, 1)
 	local band = C.GlowWidth * view.Y
-	for _, f in edges do
-		if f:GetAttribute("Vertical") then
-			f.Size = UDim2.new(0, band, 1, 0)
+	local coreBand = band * C.GlowCoreWidth
+	local now = os.clock()
+	for _, e in edges do
+		if e.vertical then
+			e.frame.Size = UDim2.new(0, band, 1, 0)
+			e.core.Size = UDim2.new(0, coreBand, 1, 0)
 		else
-			f.Size = UDim2.new(1, 0, 0, band)
+			e.frame.Size = UDim2.new(1, 0, 0, band)
+			e.core.Size = UDim2.new(1, 0, 0, coreBand)
 		end
-		f.BackgroundTransparency = level
+		if level >= 1 then
+			e.frame.BackgroundTransparency, e.core.BackgroundTransparency = 1, 1
+			continue
+		end
+		-- Electric: a jitter every frame, and now and then a crackle (a quick bright flash).
+		if math.random() < C.CrackleRate * dt then
+			e.crackleAt = now
+		end
+		local crackle = math.clamp(1 - (now - e.crackleAt) / C.CrackleTime, 0, 1)
+		local jitter = (math.random() * 2 - 1) * C.GlowFlicker
+		local t = math.clamp(level + jitter - crackle * C.CrackleStrength, 0, 1)
+		e.frame.BackgroundTransparency = t
+		e.core.BackgroundTransparency = math.clamp(t + 0.15 - crackle * 0.3, 0, 1)
 	end
 end
 
@@ -381,7 +407,7 @@ local function step(dt: number)
 	local fp = camera ~= nil and CameraController.isFirstPersonActive()
 	local alive = humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
 	local inPlay = character ~= nil and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
-	stepGlow(camera, alive)
+	stepGlow(camera, alive, dt)
 	BombVisuals.setHideOwn(fp and carrying) -- the real ball on your body would sit in your face
 	local amount = ballIn()
 	if not (fp and alive and inPlay) or amount <= 0 then

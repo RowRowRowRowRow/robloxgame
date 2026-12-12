@@ -516,11 +516,18 @@ Config.Carry = {
 	ImpactRings = 3,
 	ImpactSparks = 30,
 	ImpactShake = 1.2, -- degrees
-	-- A warm glow round the screen edges while you carry: a brighter flash on pickup that settles.
-	GlowPeak = 0.35, -- edge transparency at the pickup flash (0 opaque, 1 none)
-	GlowCarry = 0.8, -- edge transparency while carrying
+	-- An electric glow round the screen edges while you carry: a bright flash on pickup that settles,
+	-- flickering, with quick crackles and a thin hot inner edge.
+	GlowPeak = 0.2, -- edge transparency at the pickup flash (0 opaque, 1 none)
+	GlowCarry = 0.6, -- edge transparency while carrying (0.8 until 2026-12-11)
 	GlowSettle = 0.6, -- seconds from the flash to the carry glow
 	GlowWidth = 0.22, -- of the screen height, each edge
+	GlowFlicker = 0.12, -- random transparency jitter each frame, per edge
+	CrackleRate = 3, -- crackles per second, per edge (on average)
+	CrackleStrength = 0.4, -- how much brighter a crackle flashes
+	CrackleTime = 0.07,
+	GlowCoreColor = Color3.fromRGB(255, 236, 140), -- the hot inner edge and crackles (yellow-white)
+	GlowCoreWidth = 0.3, -- of the glow band
 }
 
 Config.Swing = {
