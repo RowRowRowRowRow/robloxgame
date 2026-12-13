@@ -183,51 +183,6 @@ local function edgeGlow(model: Model, a: Vector3, b: Vector3, color: Color3)
 	strip.Transparency = 0.1
 end
 
--- A night skyline around a venue (2026-12-06 "night circuit" pass): dark tower blocks with a few
--- neon window bands facing the venue, between `inner` and `outer` studs from `centre`, skipping
--- anything within the `avoid` circles (other venues). Decoration only.
-local SKYLINE_LIGHTS = { P.Violet, P.Blue, P.Violet, P.WarmWhite, P.Orange, P.Green, P.Blue }
-local function skyline(model: Model, centre: Vector3, inner: number, outer: number, count: number, seed: number, avoid: { { at: Vector3, r: number } })
-	local rng = Random.new(seed)
-	local body = GUNMETAL:Lerp(P.Violet, 0.22) -- hazy violet-grey, not a black slab against the dusk sky
-	local placed = 0
-	local tries = 0
-	while placed < count and tries < count * 6 do
-		tries += 1
-		local a = rng:NextNumber(0, math.pi * 2)
-		local d = rng:NextNumber(inner, outer)
-		local at = centre + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
-		local w, dep = rng:NextNumber(14, 30), rng:NextNumber(14, 30)
-		local blocked = false
-		for _, zone in avoid do
-			if Vector3.new(at.X - zone.at.X, 0, at.Z - zone.at.Z).Magnitude < zone.r + math.max(w, dep) then
-				blocked = true
-				break
-			end
-		end
-		if blocked then
-			continue
-		end
-		placed += 1
-		local h = rng:NextNumber(40, 150)
-		local cf = CFrame.lookAt(at + Vector3.new(0, h / 2 - 2, 0), Vector3.new(centre.X, h / 2 - 2, centre.Z))
-		local tower = deco(model, "Tower", Vector3.new(w, h, dep), cf, body, Enum.Material.SmoothPlastic)
-		tower.CastShadow = false
-		local light = SKYLINE_LIGHTS[rng:NextInteger(1, #SKYLINE_LIGHTS)]
-		local bands = rng:NextInteger(1, 4)
-		for k = 1, bands do
-			local y = -h / 2 + h * (k / (bands + 1)) + rng:NextNumber(-3, 3)
-			local band = deco(model, "TowerLights", Vector3.new(w * rng:NextNumber(0.4, 0.9), rng:NextNumber(1, 2.4), 0.3), cf * CFrame.new(0, y, -dep / 2 - 0.1), light, Enum.Material.Neon)
-			band.Transparency = rng:NextNumber(0.05, 0.35)
-			band.CastShadow = false
-		end
-		if rng:NextNumber() < 0.35 then
-			local cap = deco(model, "TowerCap", Vector3.new(w * 0.5, 0.6, dep * 0.5), cf * CFrame.new(0, h / 2 + 0.3, 0), light, Enum.Material.Neon)
-			cap.CastShadow = false
-		end
-	end
-end
-
 -- Soft overhead fill lights for an indoor-ish space (lobby, practice) under the dusk sky.
 local function fillLights(model: Model, origin: Vector3, halfX: number, halfZ: number, color: Color3)
 	for _, sx in { -0.5, 0.5 } do
@@ -243,14 +198,6 @@ local function fillLights(model: Model, origin: Vector3, halfX: number, halfZ: n
 		end
 	end
 end
-
--- Where the venues are (World.build* origins), so a skyline never lands on one.
-local VENUES = {
-	{ at = Vector3.new(0, 0, 0), r = 125 }, -- Rect pitch with its stands
-	{ at = Vector3.new(400, 0, 0), r = 125 }, -- Plus pitch
-	{ at = Vector3.new(0, 0, 250), r = 60 }, -- lobby
-	{ at = Vector3.new(-250, 0, 250), r = 80 }, -- practice room
-}
 
 -- Stepped bleachers outside a wall. `base` is on the wall's outer face at floor level, `out` points
 -- away from the field, `along` runs parallel to the wall.
@@ -376,7 +323,6 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	end
 	edgeGlow(model, origin + Vector3.new(-(halfL - 0.5), 0, -halfW), origin + Vector3.new(-(halfL - 0.5), 0, halfW), orange)
 	edgeGlow(model, origin + Vector3.new(halfL - 0.5, 0, -halfW), origin + Vector3.new(halfL - 0.5, 0, halfW), blue)
-	skyline(model, origin, 150, 260, 34, 7, { VENUES[2], VENUES[3], VENUES[4] })
 
 	-- Stadium dressing, outside the walls only: the Foundry decor (art sprint, display only) when it
 	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
@@ -435,7 +381,6 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	-- Neutral centre square; each arm is tinted towards its team.
 	part(model, "FloorCentre", Vector3.new(2 * S, 2, 2 * S), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.12), { Material = Enum.Material.DiamondPlate })
 	centreSpot(model, origin)
-	skyline(model, origin, 140, 240, 30, 11, { VENUES[1], VENUES[3], VENUES[4] })
 	part(model, "CeilingX", Vector3.new(2 * R, 2, 2 * S), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
 	part(model, "CeilingZ", Vector3.new(2 * S, 2, 2 * R), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
 

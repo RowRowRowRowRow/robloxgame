@@ -205,6 +205,11 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	glow_orange = { Config.Palette.Orange, M.Neon },
 	glow_blue = { Config.Palette.Blue, M.Neon },
 	glow_white = { Config.Palette.WarmWhite, M.Neon },
+	glow_green = { Config.Palette.Green, M.Neon },
+	glow_violet = { Config.Palette.Violet, M.Neon },
+	concrete = { rgb(58, 64, 78), M.Concrete }, -- the halls (art/scripts/halls.py)
+	panel = { rgb(74, 82, 98), M.Metal },
+	roof = { rgb(35, 41, 55), M.Metal },
 }
 local FOUNDRY_FALLBACK = LOOK.Steel
 -- The lobby set's materials (art/lobby/codex/palette.csv): parts are named "<Piece>_<Material>".
@@ -334,6 +339,11 @@ function ArtAssets.load()
 		end)
 	end
 	local sets: { [string]: { any }? } = { Foundry = A.Foundry, Lobby = A.Lobby, Practice = A.Practice }
+	for name, spec in A.Halls do -- each hall is its own one-piece set, "Hall<Name>"
+		if spec.id ~= 0 then
+			sets["Hall" .. name] = { spec }
+		end
+	end
 	local pieces: { [string]: { Model? } } = {}
 	for set, specs in sets do
 		pieces[set] = {}
@@ -375,7 +385,7 @@ function ArtAssets.load()
 	folder.Parent = ReplicatedStorage
 end
 
--- A decor set ("Foundry", "Lobby" or "Practice") placed with its origin at `origin` (a new Model),
+-- A decor set ("Foundry", "Lobby", "Practice" or "Hall<Name>") placed with its origin at `origin` (a new Model),
 -- or nil if any piece of it didn't load.
 function ArtAssets.decor(set: string, origin: Vector3): Model?
 	local list = decorSets[set]

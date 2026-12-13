@@ -24,3 +24,7 @@ Bomb v2 (raised plates, <6k tris), Foundry pass 3 + export by collection, refere
 - Part 4 DONE: both lobbies, docs/LOBBY_COMPARISON.md with art/lobby/comparison/*.jpg. Sprint complete; Rowan picks a lobby.
 - Lobby decision: Rowan picked Codex's rooftop oval (art/lobby/codex). Next: trim, bomb v2 core, upload, load in World.buildLobby like the Foundry.
 - Lobby integrated (rooftop oval): see LOBBY_COMPARISON "Integration".
+
+## Evening sprint 2026-12-12 (brief: docs/briefs/evening-sprint-2026-12-12.md)
+- Part 1 DONE: indoor halls in Blender (art/scripts/halls.py: clad walls, columns, neon band per wall, arched roof on Warren trusses, roof LED strips, lamp rig with "Lamp<i>" lenses). Exports art/exports/halls/BR_Hall_<Name>.fbx; uploaded Rect 82520021475708, Plus 130406154620962, Lobby 137849461555168, Practice 85934927723733 (Config.Art.Halls). src/server/Hall.luau adds apron floor + invisible collision walls/roof (Config.Halls) and a code-built fallback shell. Skyline removed. Verified in Studio (all four loaded, screenshots).
+- Next: part 2 lighting (SpotLights on Lamp parts, indoor Lighting settings).

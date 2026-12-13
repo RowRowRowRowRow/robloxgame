@@ -579,8 +579,32 @@ Config.Art = {
 	Practice = {
 		{ name = "Training", id = 126926607674311, size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
 	},
+	-- The indoor halls (art/scripts/halls.py; server/Hall.luau), one model each, relative to the venue
+	-- origin (Config.Halls). Lamp lenses are parts named "Lamp<i>": Hall hangs the lights on them.
+	Halls = {
+		Rect = { name = "Rect", id = 82520021475708, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
+		Plus = { name = "Plus", id = 130406154620962, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
+		Lobby = { name = "Lobby", id = 137849461555168, size = Vector3.new(112, 56, 92.406), centre = Vector3.new(0, 26, 0) },
+		Practice = { name = "Practice", id = 85934927723733, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
+	},
 	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
 	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
+}
+
+-- The indoor halls (2026-12-12 evening sprint, server/Hall.luau): every venue is enclosed by walls and a
+-- roof built from code, outside and above the play space. Sizes in studs from the venue origin
+-- (World.build*): halfX/halfZ to the walls' inner faces, height to the eaves (the arched roof rises above
+-- it; the pitches' invisible ceiling is at 92, Foundry towers ~57, lobby/practice stands ~31).
+-- The look is Blender art (art/scripts/halls.py, Config.Art.Halls); the code adds the collision.
+-- accents = the neon band colour on the -X, +X, -Z and +Z walls (Palette names).
+Config.Halls = {
+	Rect = { origin = Vector3.new(0, 0, 0), halfX = 114, halfZ = 100, height = 96, accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
+	Plus = { origin = Vector3.new(400, 0, 0), halfX = 98, halfZ = 98, height = 96, accents = { "Orange", "Blue", "Green", "Violet" } },
+	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 52, halfZ = 42, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" } },
+	Practice = { origin = Vector3.new(-250, 0, 250), halfX = 72, halfZ = 48, height = 40, accents = { "Violet", "Violet", "Violet", "Violet" } },
+	WallThickness = 4,
+	PilasterSpacing = 24, -- studs between wall columns and between roof trusses
+	BandHeight = 0.32, -- the neon band, as a fraction of the hall height
 }
 
 Config.Swing = {

@@ -12,6 +12,7 @@ local CombatRules = require(Shared.Rules.CombatRules)
 
 local ArtAssets = require(script.ArtAssets)
 local World = require(script.World)
+local Hall = require(script.Hall)
 local Match = require(script.Match)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
@@ -39,6 +40,9 @@ local pitches = {
 local match = Match.new(pitches, lobby)
 local practiceRoom = World.buildPractice(lobby)
 World.dressVenues(lobby, practiceRoom)
+for _, venue in { "Rect", "Plus", "Lobby", "Practice" } do
+	Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
+end
 local practice = Practice.new(practiceRoom)
 
 -- Players in practice must be out of it before a match places them.
