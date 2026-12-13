@@ -319,7 +319,7 @@ local function lightingEffects()
 	if not bloom or not bloom.Parent then
 		local b = Instance.new("BloomEffect")
 		b.Name = "BR_ImpactBloom"
-		b.Intensity, b.Size, b.Threshold = 0, 40, 0.8
+		b.Intensity, b.Size, b.Threshold = 0, VM.FlashSize, VM.FlashThreshold
 		b.Parent = Lighting
 		bloom = b
 	end
@@ -340,10 +340,10 @@ local function impact()
 	lightingEffects()
 	local b, c = bloom :: BloomEffect, grade :: ColorCorrectionEffect
 	-- Flash: up fast, then fade.
-	b.Intensity, b.Threshold = VM.FlashBloom, 0.6
+	b.Intensity = VM.FlashBloom
 	c.Brightness, c.TintColor = VM.FlashBrightness, Color3.fromRGB(225, 240, 255)
 	task.delay(VM.FlashHold, function()
-		TweenService:Create(b, TweenInfo.new(VM.FlashFade), { Intensity = 0, Threshold = 0.8 }):Play()
+		TweenService:Create(b, TweenInfo.new(VM.FlashFade), { Intensity = 0 }):Play()
 		TweenService:Create(c, TweenInfo.new(VM.FlashFade), { Brightness = 0, TintColor = Color3.new(1, 1, 1) }):Play()
 	end)
 	-- Lower-screen tint.

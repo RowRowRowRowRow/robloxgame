@@ -1,6 +1,6 @@
 """Integration export of Codex's rooftop oval (art/lobby/codex/RushTerminal.blend) for the game.
 Same convention as Codex's publish.py (material batches named <Piece>_<Material>, FBX Y-up -Z forward, 0.01 scale),
-with the agreed trims: the Stadium loses its four inner planters; Core (replaced in game by the bomb v2 template) and
+with the agreed trims: the Stadium loses its four inner planters, Training its DASH/SPAR/SCORE words; Core (replaced in game by the bomb v2 template) and
 Skyline (the game builds its own) are not exported. Writes art/exports/lobby/BR_Lobby_<Piece>.fbx and prints each
 piece's bounds in Roblox axes (size and centre, relative to its origin) for Config.Art.
 Usage: blender -b art/lobby/codex/RushTerminal.blend -P art/lobby/integration/export_lobby.py"""
@@ -23,6 +23,13 @@ for o in list(bpy.data.collections["Stadium"].all_objects):
     if any((Vector((c.x, c.y)) - Vector((sx * 26, sy * 23))).length < 2.2 for sx in (-1, 1) for sy in (-1, 1)):
         bpy.data.objects.remove(o, do_unlink=True); removed += 1
 print("TRIM removed", removed, "planter objects")
+
+# trim (2026-12-13, Rowan): the practice-room zone words over the far wall
+for word in ("DASH", "SPAR", "SCORE"):
+    o = bpy.data.objects.get(word)
+    if o:
+        bpy.data.objects.remove(o, do_unlink=True)
+        print("TRIM removed practice word", word)
 
 for name in PIECES:
     origin = Vector((-250, 0, 0)) if name == "Training" else Vector((0, 0, 0))

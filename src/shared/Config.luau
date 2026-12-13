@@ -480,8 +480,13 @@ Config.ViewModel = {
 	ImpactHold = 0.25, -- planted upright after the hit
 	RecoveryTime = 0.5, -- sweeps back to the idle diagonal
 	-- Impact effects (your own screen).
-	FlashBloom = 1.2, -- Lighting bloom intensity at the peak
-	FlashBrightness = 0.25, -- colour-correction brightness at the peak (white-blue tint)
+	-- Toned down 2026-12-13: indoors the floors are bright, and a low threshold bloomed the whole
+	-- screen white on every hit (worst swinging at the practice dummy). Now only neon and the
+	-- shockwave bloom.
+	FlashBloom = 0.45, -- Lighting bloom intensity at the peak
+	FlashThreshold = 1.3, -- only things brighter than this bloom (neon, the shockwave)
+	FlashSize = 24,
+	FlashBrightness = 0.06, -- colour-correction brightness at the peak (white-blue tint)
 	FlashHold = 0.1,
 	FlashFade = 0.2,
 	TintStrength = 0.45, -- red-orange glow at the bottom of the screen (0 opaque, 1 clear)
@@ -605,7 +610,8 @@ Config.Art = {
 		{ name = "Gallery", id = 104406776842215, size = Vector3.new(94, 22.4, 74), centre = Vector3.new(0, 10.4, 0) },
 	},
 	Practice = {
-		{ name = "Training", id = 126926607674311, size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
+		{ name = "Training", id = 85620996612092, -- v2 (2026-12-13): without the DASH/SPAR/SCORE words
+			size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
 	},
 	-- The indoor halls (art/scripts/halls.py; server/Hall.luau), one model each, relative to the venue
 	-- origin (Config.Halls). Lamp lenses are parts named "Hall<Name>Lamp<i>__glow_white": Hall lights them.
@@ -654,7 +660,7 @@ Config.Lighting = {
 		ExposureCompensation = 0,
 	},
 	Atmosphere = { Density = 0.26, Offset = 0, Color = Color3.fromRGB(150, 152, 172), Decay = Color3.fromRGB(70, 74, 96), Glare = 0, Haze = 0.6 },
-	Bloom = { Intensity = 0.6, Size = 24, Threshold = 0.92 },
+	Bloom = { Intensity = 0.5, Size = 24, Threshold = 1.2 }, -- above the lit floors: only neon blooms
 	ColorCorrection = { Saturation = 0.12, Contrast = 0.12, Brightness = 0, TintColor = Color3.fromRGB(255, 250, 244) },
 	-- The hall lamp rigs (Hall.luau): a SpotLight under each lamp lens where the rig is low enough
 	-- to reach the floor (lobby and practice; the pitch rigs hang ~68 up, beyond a light's 60-stud
