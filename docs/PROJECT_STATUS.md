@@ -16,6 +16,19 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 2026-12-04 to 12-06 (Claude leading, Codex reviewing): wall kick with carried momentum, speed-scaled slam radius, vertical swing aim, goals as small floor rings, a wider 160 x 130 arena, gravity 0.7x, the dusk-circuit look (skyline, floodlights, neon edges), match screens (VS intro, ROUND STATS with awards, K.O. streak calls, GOAL! sweep, winner celebration), session leaderstats, a first-join how-to-play card, and fixes from two Codex audits (AFK solo vote-back, wall-kick carry on teleport, airborne goals, cooldown resets, motion samples). See `docs/systems/ui.md` and `docs/systems/movement.md`.
 
+## Evening sprint 2026-12-12 (brief: docs/briefs/evening-sprint-2026-12-12.md)
+All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art/reports/PROGRESS.md`.
+- **Indoors** (Hall.luau, art/scripts/halls.py): Blender halls round all four venues; invisible collision walls/roof outside the play space, code-built fallback shell. **Lighting** (Config.Lighting): neutral overhead key, cool ambient, light haze; SpotLights on the lobby/practice lamp rigs.
+- **Low-end** (client/Performance.luau): the scene measured light (~2.9k instances, worst view ~122k tris / 183 draw calls); low spec turns off lights, bloom and haze and thins particles at graphics quality <= 3 or sustained fps < 40.
+- **Controllers** (client/Controls.luau): device-aware hints (PreferredInput), Y menu with selection navigation, B back, D-pad vote, practice prompt on L1. Still on ContextActionService (works with gamepads); the Input Action System migration needs `Workspace.PlayerScriptsUseInputActionSystem` set by hand.
+- **Carrier**: head marker removed; team-coloured highlight with a flickering gold rim and electric arcs.
+- **Gear** (Gear.luau): gear v3 armour on every combatant, fitted per R15 part.
+- **Bots**: rate-limited steering with sway and hesitation (turn-rate p50 0 -> 20 deg/s, p99 1600 -> 401, snap turns 2.3% -> 0.2%).
+- **Leaderboard** (PlayerStats.luau, Rules/LifetimeRules): lifetime K.O.s, wins and goals for real players in DataStores; RUSH LEGENDS board from OrderedDataStores; offline fallback.
+- **Playtest (part 7)**: two full Team2 matches (54 s, 35 s; 4 and 3 goals; 12 and 10 K.O.s) with no client or server errors or warnings. Weaknesses found and fixed during the sprint (each in its part's commit): duplicate Blender object names broke lamp glow; the stats board claimed "All-time" while offline and retried an impossible DataStore; gamepad Y/B fought the how-to card; the carrier rim stuck after a drop; armour collided in the ragdoll; a turn-limited bot could orbit a goal ring.
+- **Unverified**: real gamepad and touch play (the MCP cannot emulate them); DataStores against a live server (Studio has no API access here); first-person gauntlets in the view model (not done: CarryView keeps the code-built hands); bot movement against real player data (none recorded yet: the Telemetry samples can be used once people play); deep-flexion clipping of the armour on non-blocky avatars.
+- **For Rowan**: enable Studio API access (Game Settings > Security) or test lifetime stats in a published server; try a controller; save the place (it holds every change, unsaved); publish.
+
 ## Known issues and untested areas
 
 - Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Bomb Bash (0.6 s stun, ~14 studs knockback, not yet tested by hand) makes carriers too hard to stop, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
