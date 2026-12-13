@@ -3,3 +3,4 @@ build/*.rbxl.lock
 sourcemap.json
 .agent-logs/
 __pycache__/
+art/leaderboard/refs/
