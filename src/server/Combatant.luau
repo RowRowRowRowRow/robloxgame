@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local ArtAssets = require(script.Parent.ArtAssets)
+local Gear = require(script.Parent.Gear)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
@@ -211,6 +212,7 @@ function Combatant.attach(self: Combatant, model: Model)
 		end
 	end)
 	buildHammer(model, self.color)
+	Gear.dress(model, self.color) -- the armour, in the side colour (players and bots alike)
 
 	if not model:FindFirstChild("SideHighlight") then
 		local h = Instance.new("Highlight")
@@ -275,7 +277,7 @@ function Combatant.setCarrying(self: Combatant, carrying: boolean)
 end
 
 -- Undo attach's marks on the character when it leaves play (match over, removed, left practice):
--- the highlight, hammer, carry tag, and the BR_Combatant tag and BR_Side/BR_Color/BR_Name that
+-- the highlight, hammer, armour, carry tag, and the BR_Combatant tag and BR_Side/BR_Color/BR_Name that
 -- clients read for nameplates and targeting (left behind, a lobby player kept a stale side tag).
 function Combatant.detachVisuals(self: Combatant)
 	local model = self.model
@@ -288,6 +290,7 @@ function Combatant.detachVisuals(self: Combatant)
 		if hammer then
 			hammer:Destroy()
 		end
+		Gear.strip(model)
 		model:RemoveTag("BombCarrier")
 		CollectionService:RemoveTag(model, "BR_Combatant")
 		model:SetAttribute("BR_Side", nil)
@@ -671,14 +674,16 @@ function Combatant.ragdoll(self: Combatant, fling: Vector3)
 		end
 	end
 	local hammer = model:FindFirstChild("Hammer")
+	local gear = model:FindFirstChild("BR_Gear")
 	for _, part in model:GetDescendants() do
 		if not part:IsA("BasePart") or part.Anchored then
 			continue
 		end
-		-- Limbs land on the floor instead of sinking through it. The hammer stays welded and
-		-- non-colliding; the root rides the pelvis (colliding, it would prop the body up).
+		-- Limbs land on the floor instead of sinking through it. The hammer and the armour stay
+		-- welded and non-colliding; the root rides the pelvis (colliding, it would prop the body up).
 		local inHammer = hammer ~= nil and part:IsDescendantOf(hammer)
-		part.CanCollide = not inHammer and part.Name ~= "HumanoidRootPart"
+		local inGear = gear ~= nil and part:IsDescendantOf(gear)
+		part.CanCollide = not inHammer and not inGear and part.Name ~= "HumanoidRootPart"
 		part.CollisionGroup = RAGDOLL
 		pcall(function()
 			part:SetNetworkOwner(nil)

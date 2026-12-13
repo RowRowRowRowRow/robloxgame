@@ -662,6 +662,33 @@ Config.Controls = {
 	VoteGamepadNames = { "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down" },
 }
 
+-- The contestant armour on every combatant (server/Gear.luau; docs/CHARACTER_ART.md "Gear v3").
+-- Rest: each R15 part's rest position and size relative to the armour model's pivot, measured on the
+-- default blocky R15 rig the armour was fitted to (Workspace.BR_GearTest, 2026-12-12); a piece is
+-- scaled by its host part's size over this rest size.
+Config.Gear = {
+	Enabled = true,
+	ArmorId = 113703994957734, -- BR_Armor_orange_v3; the _Team parts are recoloured per side
+	HideHeadAccessories = true, -- hats, hair and face accessories would poke through the helmet
+	Rest = {
+		Head = { Vector3.new(0, 4.6, 0.085), Vector3.new(1.159, 1.182, 1.161) },
+		UpperTorso = { Vector3.new(0, 3.214, 0.085), Vector3.new(1.943, 1.698, 1.004) },
+		LowerTorso = { Vector3.new(0, 2.214, 0.085), Vector3.new(1.991, 0.401, 1.004) },
+		LeftUpperArm = { Vector3.new(-1.5, 3.383, 0.085), Vector3.new(1.001, 1.242, 1.002) },
+		RightUpperArm = { Vector3.new(1.5, 3.383, 0.085), Vector3.new(1.001, 1.242, 1.002) },
+		LeftLowerArm = { Vector3.new(-1.5, 2.79, 0.085), Vector3.new(1.001, 1.118, 1.002) },
+		RightLowerArm = { Vector3.new(1.5, 2.79, 0.085), Vector3.new(1.001, 1.118, 1.002) },
+		LeftHand = { Vector3.new(-1.5, 2.164, 0.085), Vector3.new(0.984, 0.316, 1.028) },
+		RightHand = { Vector3.new(1.5, 2.164, 0.085), Vector3.new(0.984, 0.316, 1.028) },
+		LeftUpperLeg = { Vector3.new(-0.5, 1.593, 0.085), Vector3.new(0.993, 1.363, 0.973) },
+		RightUpperLeg = { Vector3.new(0.5, 1.593, 0.085), Vector3.new(0.993, 1.363, 0.973) },
+		LeftLowerLeg = { Vector3.new(-0.5, 0.813, 0.085), Vector3.new(0.993, 1.301, 0.973) },
+		RightLowerLeg = { Vector3.new(0.5, 0.813, 0.085), Vector3.new(0.993, 1.301, 0.973) },
+		LeftFoot = { Vector3.new(-0.5, 0.164, 0.085), Vector3.new(1.009, 0.312, 1.001) },
+		RightFoot = { Vector3.new(0.5, 0.164, 0.085), Vector3.new(1.009, 0.312, 1.001) },
+	},
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down
