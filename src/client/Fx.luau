@@ -1262,7 +1262,8 @@ local function updateBomb()
 	-- Not over your own carried bomb in first person: it would float in your face (the HUD has the fuse).
 	local mineFp = b ~= nil and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId
 		and CameraController.isFirstPersonActive()
-	gui.Enabled = visible and not mineFp
+	-- The number only while someone carries it: on the ground the bomb shows no countdown (2026-12-13).
+	gui.Enabled = visible and not mineFp and b ~= nil and b.state == "Carried"
 	if not visible or not left then
 		return
 	end
