@@ -739,41 +739,30 @@ function World.dressVenues(lobby: Lobby, practice: PracticeRoom)
 	end
 end
 
--- Dusk-circuit lighting (2026-12-06): a low sun and violet haze over a floodlit stadium (full night
--- and later dusk read too dark in Studio: the gunmetal floors went black). Ambient
--- stays high so characters read clearly; neon trim and the skyline carry the colour. Effects are
--- only created if missing.
-function World.setupLighting()
-	Lighting.ClockTime = 17.45
-	Lighting.Brightness = 2.8
-	Lighting.Ambient = Color3.fromRGB(170, 160, 195)
-	Lighting.OutdoorAmbient = Color3.fromRGB(175, 165, 205)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 185, 220)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.6
+-- Indoor lighting (2026-12-12 evening sprint; every venue is inside a hall, Hall.luau): no sky is
+-- seen, so the sun stands high as a neutral overhead key (the hall never casts shadows, and
+-- GlobalShadows is off for low-end devices), with a cool ambient fill, a light neutral haze for depth
+-- under the roof, and gentle bloom on the neon. Values in Config.Lighting. Characters and the bomb
+-- must stay readable: ambient stays high.
+local function effect(className: string): Instance
+	local e = Lighting:FindFirstChildOfClass(className)
+	if not e then
+		e = Instance.new(className)
+		e.Parent = Lighting
+	end
+	return e :: Instance
+end
 
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local a = Instance.new("Atmosphere")
-		a.Density = 0.36
-		a.Offset = 0.25
-		a.Color = Color3.fromRGB(200, 130, 220)
-		a.Decay = Color3.fromRGB(90, 80, 170)
-		a.Glare = 0.6
-		a.Haze = 1.6
-		a.Parent = Lighting
+function World.setupLighting()
+	local c = Config.Lighting
+	for k, v in c.Lighting do
+		(Lighting :: any)[k] = v
 	end
-	if not Lighting:FindFirstChildOfClass("BloomEffect") then
-		local b = Instance.new("BloomEffect")
-		b.Intensity = 0.55
-		b.Size = 26
-		b.Threshold = 0.95
-		b.Parent = Lighting
-	end
-	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
-		local c = Instance.new("ColorCorrectionEffect")
-		c.Saturation = 0.15
-		c.Contrast = 0.1
-		c.Parent = Lighting
+	for className, props in { Atmosphere = c.Atmosphere, BloomEffect = c.Bloom, ColorCorrectionEffect = c.ColorCorrection } do
+		local e = effect(className)
+		for k, v in props do
+			(e :: any)[k] = v
+		end
 	end
 end
 

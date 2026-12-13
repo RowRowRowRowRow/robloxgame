@@ -62,9 +62,17 @@ function Hall.build(name: string): HallInfo
 	model.Name = name .. "Hall"
 	local art = ArtAssets.decor("Hall" .. name, o)
 	if art then
+		local lamp = Config.Lighting.Lamp
 		for _, d in art:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.CastShadow = false
+				if cfg.lampLights and d.Name:match("Lamp%d+__") then
+					local light = Instance.new("SpotLight")
+					light.Face = Enum.NormalId.Bottom
+					light.Color, light.Brightness, light.Range, light.Angle = lamp.Color, lamp.Brightness, lamp.Range, lamp.Angle
+					light.Shadows = false
+					light.Parent = d
+				end
 			end
 		end
 		art.Parent = model

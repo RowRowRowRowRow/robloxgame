@@ -8,7 +8,7 @@ the collision (walls, roof, apron floor) and the lights at the "Lamp" parts.
 Axes: Blender X = Roblox X, Blender Y = Roblox -Z, Blender Z = Roblox Y. Each hall is built about its
 venue origin. Export: one FBX per hall (art/exports/halls/BR_Hall_<Name>.fbx), meshes merged per look
 and named "<Hall>_<piece>__<look>" (src/server/ArtAssets.luau restores colour and material from the
-look); each lamp lens is its own object named "Lamp<i>__glow_white" so the game can light it.
+look); each lamp lens is its own object named "Hall<Name>Lamp<i>__glow_white" so the game can light it.
 Usage: blender -b -P art/scripts/halls.py [-- render]"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -199,7 +199,7 @@ def build_hall(name, cfg, M, C):
     def lamp(px, py, idx):
         add("dark", box((3.0, 3.0, 1.8), loc=(px, py, rz - 1.2), bevel=0.25))
         add("steel", box((0.5, 0.5, 1.0), loc=(px, py, rz - 0.1)))
-        ob = finish(box((2.4, 2.4, 0.3), loc=(px, py, rz - 2.2)), f"Lamp{idx}__glow_white", M["glow_white"], C, pivot=(px, py, rz - 2.2))
+        ob = finish(box((2.4, 2.4, 0.3), loc=(px, py, rz - 2.2)), f"Hall{name}Lamp{idx}__glow_white", M["glow_white"], C, pivot=(px, py, rz - 2.2))
         lamps.append(ob)
 
     idx = 1

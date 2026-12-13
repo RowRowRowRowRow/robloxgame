@@ -580,12 +580,12 @@ Config.Art = {
 		{ name = "Training", id = 126926607674311, size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
 	},
 	-- The indoor halls (art/scripts/halls.py; server/Hall.luau), one model each, relative to the venue
-	-- origin (Config.Halls). Lamp lenses are parts named "Lamp<i>": Hall hangs the lights on them.
+	-- origin (Config.Halls). Lamp lenses are parts named "Hall<Name>Lamp<i>__glow_white": Hall lights them.
 	Halls = {
-		Rect = { name = "Rect", id = 82520021475708, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
-		Plus = { name = "Plus", id = 130406154620962, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
-		Lobby = { name = "Lobby", id = 137849461555168, size = Vector3.new(112, 56, 92.406), centre = Vector3.new(0, 26, 0) },
-		Practice = { name = "Practice", id = 85934927723733, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
+		Rect = { name = "Rect", id = 95938108591434, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
+		Plus = { name = "Plus", id = 78132613651814, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
+		Lobby = { name = "Lobby", id = 96694179691231, size = Vector3.new(112, 56, 92.406), centre = Vector3.new(0, 26, 0) },
+		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
 	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
 	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
@@ -600,11 +600,35 @@ Config.Art = {
 Config.Halls = {
 	Rect = { origin = Vector3.new(0, 0, 0), halfX = 114, halfZ = 100, height = 96, accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
 	Plus = { origin = Vector3.new(400, 0, 0), halfX = 98, halfZ = 98, height = 96, accents = { "Orange", "Blue", "Green", "Violet" } },
-	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 52, halfZ = 42, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" } },
-	Practice = { origin = Vector3.new(-250, 0, 250), halfX = 72, halfZ = 48, height = 40, accents = { "Violet", "Violet", "Violet", "Violet" } },
+	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 52, halfZ = 42, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" }, lampLights = true },
+	Practice = { origin = Vector3.new(-250, 0, 250), halfX = 72, halfZ = 48, height = 40, accents = { "Violet", "Violet", "Violet", "Violet" }, lampLights = true },
 	WallThickness = 4,
 	PilasterSpacing = 24, -- studs between wall columns and between roof trusses
 	BandHeight = 0.32, -- the neon band, as a fraction of the hall height
+}
+
+-- Indoor lighting (World.setupLighting; the venues are inside halls, see Config.Halls). Each table's
+-- keys are set as properties on Lighting and on its effects.
+Config.Lighting = {
+	Lighting = {
+		ClockTime = 14, -- a high sun: a neutral overhead key, like the lamp rigs (no sky is visible indoors)
+		GeographicLatitude = 20,
+		Brightness = 1.7,
+		Ambient = Color3.fromRGB(118, 122, 140),
+		OutdoorAmbient = Color3.fromRGB(128, 130, 150),
+		ColorShift_Top = Color3.fromRGB(255, 238, 215),
+		ColorShift_Bottom = Color3.fromRGB(0, 0, 0),
+		EnvironmentDiffuseScale = 0.35,
+		EnvironmentSpecularScale = 0.5,
+		ExposureCompensation = 0,
+	},
+	Atmosphere = { Density = 0.26, Offset = 0, Color = Color3.fromRGB(150, 152, 172), Decay = Color3.fromRGB(70, 74, 96), Glare = 0, Haze = 0.6 },
+	Bloom = { Intensity = 0.6, Size = 24, Threshold = 0.92 },
+	ColorCorrection = { Saturation = 0.12, Contrast = 0.12, Brightness = 0, TintColor = Color3.fromRGB(255, 250, 244) },
+	-- The hall lamp rigs (Hall.luau): a SpotLight under each lamp lens where the rig is low enough
+	-- to reach the floor (lobby and practice; the pitch rigs hang ~68 up, beyond a light's 60-stud
+	-- range, and the floodlight pylons light those floors). No shadows.
+	Lamp = { Color = Color3.fromRGB(255, 240, 220), Brightness = 2.2, Range = 50, Angle = 100 },
 }
 
 Config.Swing = {
