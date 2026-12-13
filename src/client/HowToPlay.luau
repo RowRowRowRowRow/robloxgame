@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -25,6 +26,14 @@ local LINES_KEYBOARD = {
 	{ "CTRL", "Slide; jump while sliding to keep your speed" },
 	{ "SPACE x2", "Jump, then jump again at a wall to wall-kick" },
 	{ "AIR + CLICK", "Slam: the faster you are, the bigger it hits" },
+}
+local LINES_GAMEPAD = {
+	{ "R2", "Swing the hammer  (Bomb Bash while carrying)" },
+	{ "L2", "Parry: block a swing, stun the attacker" },
+	{ "X", "Dash  (8 s; ready again on a K.O. or goal)" },
+	{ "B", "Slide; jump while sliding to keep your speed" },
+	{ "A x2", "Jump, then jump again at a wall to wall-kick" },
+	{ "AIR + R2", "Slam: the faster you are, the bigger it hits" },
 }
 local LINES_TOUCH = {
 	{ "SWING", "Swing the hammer  (BASH while carrying)" },
@@ -97,9 +106,9 @@ function HowToPlay.show()
 	)
 	goal.TextSize = 16
 
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local device = Controls.device()
 	local y = 140
-	for _, line in (if touch then LINES_TOUCH else LINES_KEYBOARD) do
+	for _, line in (if device == "Touch" then LINES_TOUCH elseif device == "Gamepad" then LINES_GAMEPAD else LINES_KEYBOARD) do
 		local key = label(line[1], UDim2.fromOffset(130, 26), UDim2.fromOffset(24, y), Enum.Font.GothamBlack, Palette.CoreGold)
 		key.TextXAlignment = Enum.TextXAlignment.Right
 		local what = label(line[2], UDim2.fromOffset(W - 200, 26), UDim2.fromOffset(170, y), Enum.Font.GothamBold, nil, false)
@@ -113,7 +122,7 @@ function HowToPlay.show()
 	play.Position = UDim2.new(0.5, -100, 0, H - 64)
 	play.BackgroundColor3 = Palette.CoreGold
 	play.Font = Enum.Font.FredokaOne
-	play.Text = if touch then "LET'S GO" else "PRESS ANY KEY" -- the shoulder camera holds the mouse
+	play.Text = if device == "Touch" then "LET'S GO" elseif device == "Gamepad" then "PRESS ANY BUTTON" else "PRESS ANY KEY" -- the shoulder camera holds the mouse
 	play.TextScaled = true
 	play.TextColor3 = Palette.Gunmetal
 	play.Parent = card

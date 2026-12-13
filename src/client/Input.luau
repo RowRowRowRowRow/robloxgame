@@ -4,13 +4,13 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 local CameraController = require(script.Parent.CameraController)
 local Fx = require(script.Parent.Fx)
 local SkidClient = require(script.Parent.SkidClient)
@@ -43,11 +43,6 @@ local function locked(): boolean
 	return os.clock() < committedUntil or recovering()
 end
 
--- Touch-only devices: the SKID button toggles the slide instead of being held.
-local function touchOnly(): boolean
-	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-end
-
 local function root(): BasePart?
 	local character = player.Character
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -64,7 +59,7 @@ local function aimDirection(): Vector3?
 	if not r then
 		return nil
 	end
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+	if Controls.touch() then
 		return flat(r.CFrame.LookVector)
 	end
 	local camera = Workspace.CurrentCamera
@@ -80,7 +75,7 @@ aimRay.FilterType = Enum.RaycastFilterType.Exclude
 local function aimDirection3D(): Vector3?
 	local r = root()
 	local camera = Workspace.CurrentCamera
-	if not r or not camera or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
+	if not r or not camera or Controls.touch() then
 		return aimDirection()
 	end
 	aimRay.FilterDescendantsInstances = { player.Character :: Instance }
@@ -231,8 +226,10 @@ end
 
 -- Hold to skid (touch: tap to toggle). A press starts a skid, or continues a slide-jump chain when
 -- held through a landing or pressed just after it; a release ends a skid on the ground.
-local function onSkid(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-	local toggle = touchOnly()
+local function onSkid(_: string, inputState: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+	-- Toggle for a touch press (the on-screen button), by the input itself: the preferred device can
+	-- change between a press and its release.
+	local toggle = input.UserInputType == Enum.UserInputType.Touch
 	if inputState ~= Enum.UserInputState.Begin then
 		if not toggle then
 			SkidClient.release() -- no-op when not skidding; mid-air the landing decides

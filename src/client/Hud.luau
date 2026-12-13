@@ -15,6 +15,7 @@ local Net = require(Shared.Net)
 local Palette = Config.Palette
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local player = Players.LocalPlayer
 
@@ -340,7 +341,7 @@ function Hud.start()
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		cdLabels[action] = l
 	end
-	local keys = { Swing = "Click", Parry = "F/RMB", Dash = "Q", Skid = "Ctrl" }
+	local key = Controls.label -- the key names follow the input device (Config.Controls)
 	-- What's in your hands: the hammer, or the bomb while you carry it.
 	local weapon = label(gui, "Weapon", UDim2.fromOffset(200, 30), UDim2.new(0, 12, 1, -48), 22)
 	weapon.TextXAlignment = Enum.TextXAlignment.Left
@@ -426,7 +427,7 @@ function Hud.start()
 			local carrier = matchCarrier()
 			local carrierSide = carrier and carrier:GetAttribute("BR_Side")
 			if State.amCarrier() then
-				hint.Text = "YOU HAVE THE BOMB - stand on the enemy goal ring!  [Click] bash enemies away"
+				hint.Text = ("YOU HAVE THE BOMB - stand on the enemy goal ring!  [%s] bash enemies away"):format(key("Swing"))
 			elseif carrier and m.mode ~= "FFA" and carrierSide == side then
 				hint.Text = "YOUR TEAM HAS THE BOMB - clear the way!"
 			elseif carrier then
@@ -497,13 +498,13 @@ function Hud.start()
 			local left = readyAt - nowServer
 			local slowLeft = if shown == "Parry" then (State.cooldownReadyAt.ParrySlow or 0) - nowServer else 0
 			if slowLeft > 0.05 then
-				l.Text = ("PARRY [%s]  MISSED %.1f"):format(keys.Parry, slowLeft)
+				l.Text = ("PARRY [%s]  MISSED %.1f"):format(key("Parry"), slowLeft)
 				l.TextColor3 = Palette.DangerRed
 			elseif left > 0.05 then
-				l.Text = ("%s [%s]  %.1f"):format(string.upper(shown), keys[action], left)
+				l.Text = ("%s [%s]  %.1f"):format(string.upper(shown), key(action), left)
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 			else
-				l.Text = ("%s [%s]  READY"):format(string.upper(shown), keys[action])
+				l.Text = ("%s [%s]  READY"):format(string.upper(shown), key(action))
 				l.TextColor3 = Palette.Green
 			end
 		end

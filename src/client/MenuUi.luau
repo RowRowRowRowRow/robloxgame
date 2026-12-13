@@ -3,6 +3,8 @@
 -- the panels they open. Shown outside matches (lobby and practice). M toggles it; an open panel
 -- frees the mouse (State.menuOpen, CameraController). Touch players tap the buttons directly.
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -13,6 +15,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local HowToPlay = require(script.Parent.HowToPlay)
+local Controls = require(script.Parent.Controls)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -92,10 +95,14 @@ function MenuUi.start()
 	local railScale = Instance.new("UIScale")
 	railScale.Parent = rail
 
-	local hint = text(rail, "[M] MENU", UDim2.fromOffset(RAIL_W, 22), UDim2.fromOffset(0, 0), Enum.Font.GothamBlack, Palette.CoreGold, 16)
+	local hint = text(rail, "", UDim2.fromOffset(RAIL_W, 22), UDim2.fromOffset(0, 0), Enum.Font.GothamBlack, Palette.CoreGold, 16)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	hint.Visible = not touch
+	local function showHint()
+		hint.Text = ("[%s] MENU"):format(Controls.label("Menu"))
+		hint.Visible = not Controls.touch()
+	end
+	showHint()
+	Controls.onChanged(showHint)
 
 	local entries = {
 		{ key = "practice", label = "PRACTICE", color = Palette.Violet },
@@ -139,12 +146,37 @@ function MenuUi.start()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 
+	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
+	local function selectIn(container: Instance)
+		if not Controls.gamepad() then
+			return
+		end
+		local first: GuiObject? = nil
+		for _, d in container:GetDescendants() do
+			if d:IsA("TextButton") and d.Visible then
+				if d.Text ~= "X" then
+					GuiService.SelectedObject = d
+					return
+				end
+				first = first or d
+			end
+		end
+		GuiService.SelectedObject = first
+	end
+	local function selectionIn(container: Instance): boolean
+		local s = GuiService.SelectedObject
+		return s ~= nil and s:IsDescendantOf(container)
+	end
+
 	local function closePanel()
 		openKey = nil
 		panel.Visible = false
 		if body then
 			body:Destroy()
 			body = nil
+		end
+		if State.menuOpen and not selectionIn(rail) then
+			selectIn(rail)
 		end
 	end
 
@@ -162,6 +194,7 @@ function MenuUi.start()
 		local close = button(b, "X", UDim2.fromOffset(36, 36), UDim2.new(1, -48, 0, 14), Palette.WarmWhite)
 		close.Activated:Connect(closePanel)
 		panel.Visible = true
+		task.defer(selectIn, b) -- once the rows are built
 		return b
 	end
 
@@ -236,8 +269,13 @@ function MenuUi.start()
 
 	local function setOpen(open: boolean)
 		State.menuOpen = open
-		if not open then
+		if open then
+			selectIn(rail)
+		else
 			closePanel()
+			if selectionIn(gui) then
+				GuiService.SelectedObject = nil
+			end
 		end
 	end
 
@@ -260,6 +298,9 @@ function MenuUi.start()
 	end)
 	buttons.help.Activated:Connect(function()
 		closePanel()
+		if selectionIn(gui) then
+			GuiService.SelectedObject = nil -- the card takes over; it closes on any button
+		end
 		HowToPlay.show() -- keeps the mouse free until the card closes
 	end)
 	buttons.practice.Activated:Connect(function()
@@ -283,6 +324,29 @@ function MenuUi.start()
 		end
 		setOpen(not State.menuOpen)
 	end)
+	-- Gamepad: Y opens and closes the menu; B closes the open panel, then the menu (and passes
+	-- through to the game's own B, the slide, while the menu is closed).
+	local function cardOpen(): boolean -- the how-to card handles its own buttons (any closes it)
+		return player.PlayerGui:FindFirstChild("BombRushHowToPlay") ~= nil
+	end
+	ContextActionService:BindActionAtPriority("BR_MenuPad", function(_, inputState)
+		if inputState ~= Enum.UserInputState.Begin or State.inMatch() or cardOpen() then
+			return Enum.ContextActionResult.Pass
+		end
+		setOpen(not State.menuOpen)
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Config.Controls.MenuGamepad)
+	ContextActionService:BindActionAtPriority("BR_MenuBack", function(_, inputState)
+		if inputState ~= Enum.UserInputState.Begin or not State.menuOpen or cardOpen() then
+			return Enum.ContextActionResult.Pass
+		end
+		if openKey ~= nil then
+			closePanel()
+		else
+			setOpen(false)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
 
 	-- Visibility: outside matches only; the PRACTICE button reads JOIN or LEAVE.
 	local lastPractice: boolean? = nil

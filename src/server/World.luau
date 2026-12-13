@@ -652,6 +652,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	sparringPrompt.ActionText = if pc.DummySwings then "Turn off" else "Turn on"
 	sparringPrompt.HoldDuration = pc.SparringPromptHoldDuration
 	sparringPrompt.MaxActivationDistance = pc.SparringPromptDistance
+	sparringPrompt.GamepadKeyCode = Config.Controls.PromptGamepad -- X is dash
 	sparringPrompt.Parent = pedestal
 
 	model.Parent = Workspace

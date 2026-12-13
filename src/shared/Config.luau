@@ -642,6 +642,26 @@ Config.Performance = {
 	ParticleScale = 0.4,
 }
 
+-- Controls (client/Controls.luau): the on-screen key names per input device (UserInputService.
+-- PreferredInput), and the gamepad buttons for the menus. Gameplay bindings are in client/Input.luau
+-- (swing R2, parry L2, dash X, skid B, jump A; slam = swing in the air, bash = swing while carrying).
+Config.Controls = {
+	Labels = {
+		Swing = { KeyboardAndMouse = "Click", Gamepad = "R2", Touch = "SWING" },
+		Parry = { KeyboardAndMouse = "F/RMB", Gamepad = "L2", Touch = "PARRY" },
+		Dash = { KeyboardAndMouse = "Q", Gamepad = "X", Touch = "DASH" },
+		Skid = { KeyboardAndMouse = "Ctrl", Gamepad = "B", Touch = "SKID" },
+		Jump = { KeyboardAndMouse = "Space", Gamepad = "A", Touch = "JUMP" },
+		Menu = { KeyboardAndMouse = "M", Gamepad = "Y", Touch = "MENU" },
+		Prompt = { KeyboardAndMouse = "E", Gamepad = "L1", Touch = "TAP" },
+	},
+	MenuGamepad = Enum.KeyCode.ButtonY, -- opens/closes the menu; B also closes it
+	PromptGamepad = Enum.KeyCode.ButtonL1, -- ProximityPrompts (X is dash)
+	-- The vote: the D-pad picks a mode, in Config.ModeOrder order.
+	VoteGamepad = { Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadUp, Enum.KeyCode.DPadRight, Enum.KeyCode.DPadDown },
+	VoteGamepadNames = { "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down" },
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down

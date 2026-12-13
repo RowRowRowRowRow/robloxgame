@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local player = Players.LocalPlayer
 
@@ -49,7 +50,7 @@ local holdDir: Vector3? = nil
 local holdUntil = 0
 
 local function supported(): boolean
-	return not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	return not Controls.touch()
 end
 
 local function release(humanoid: Humanoid?)

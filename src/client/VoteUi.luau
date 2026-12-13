@@ -22,6 +22,7 @@ local VoteRules = require(Shared.Rules.VoteRules)
 local Net = require(Shared.Net)
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 local Palette = Config.Palette
 
 local player = Players.LocalPlayer
@@ -223,20 +224,37 @@ function VoteUi.start()
 	textStroke(header, 2)
 
 	local buttons: { [string]: SlantButton } = {}
+	local padHints: { TextLabel } = {}
+	local function cast(mode: string): boolean
+		local v = State.vote
+		if v and not State.inMatch()
+			and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
+		then
+			VoteRemote:FireServer(mode)
+			return true
+		end
+		return false
+	end
 	for i, mode in modes do
 		local colors = COLORS[mode] or { Color3.new(0.8, 0.8, 0.8), Color3.new(0.5, 0.5, 0.5) }
 		local label = (Config.Modes :: any)[mode].label
 		local b = slantButton(panel, 20 + (i - 1) * (BUTTON_W + 16), 52, label, colors[1], colors[2])
 		b.root.Name = mode
 		b.click.Activated:Connect(function()
-			local v = State.vote
-			if v and not State.inMatch()
-				and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
-			then
-				VoteRemote:FireServer(mode)
-			end
+			cast(mode)
 		end)
 		buttons[mode] = b
+		-- Gamepad: which D-pad direction votes for this mode (Config.Controls.VoteGamepad).
+		local pad = Instance.new("TextLabel")
+		pad.BackgroundTransparency = 1
+		pad.Position = UDim2.fromOffset(20 + (i - 1) * (BUTTON_W + 16), 52 + BUTTON_H + 1)
+		pad.Size = UDim2.fromOffset(BUTTON_W - SLANT, 14)
+		pad.Font = Enum.Font.GothamBlack
+		pad.TextSize = 13
+		pad.TextColor3 = Palette.CoreGold
+		pad.Text = Config.Controls.VoteGamepadNames[i] or ""
+		pad.Parent = panel
+		table.insert(padHints, pad)
 	end
 
 	-- Vote buttons take precedence over the practice swing action on mouse clicks.
@@ -257,6 +275,20 @@ function VoteUi.start()
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.ContextActionPriority.High.Value, Enum.UserInputType.MouseButton1)
 
+	-- Gamepad: the D-pad votes (left, up, right, down = the modes in order), anywhere, no cursor needed.
+	ContextActionService:BindActionAtPriority("BR_VotePad", function(_, inputState, input)
+		if inputState ~= Enum.UserInputState.Begin or not gui.Enabled then
+			return Enum.ContextActionResult.Pass
+		end
+		local index = table.find(Config.Controls.VoteGamepad, input.KeyCode)
+		local mode = index and modes[index]
+		if mode and cast(mode) then
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.ContextActionPriority.High.Value, 
+		Config.Controls.VoteGamepad[1], Config.Controls.VoteGamepad[2], Config.Controls.VoteGamepad[3], Config.Controls.VoteGamepad[4])
+
 	RunService.RenderStepped:Connect(function()
 		local v = State.vote
 		local open = v ~= nil and v.active == true and not State.inMatch()
@@ -272,7 +304,10 @@ function VoteUi.start()
 		local left = math.max(0, math.ceil(endsAt - now))
 		title.Text = ("Game Starting in %d %s"):format(left, if left == 1 then "Second" else "Seconds")
 		local winner = if v.locked then v.winner else nil
-		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif State.inPractice() and canCast then "Hold Alt to vote" else "Vote for the next gamemode"
+		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif canCast and Controls.gamepad() then "D-pad to vote" elseif State.inPractice() and canCast then "Hold Alt to vote" else "Vote for the next gamemode"
+		for _, p in padHints do
+			p.Visible = canCast and Controls.gamepad()
+		end
 		local mine = v.votes and v.votes[tostring(player.UserId)]
 		for _, mode in modes do
 			local b = buttons[mode]
