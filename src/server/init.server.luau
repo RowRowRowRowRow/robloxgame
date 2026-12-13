@@ -14,6 +14,7 @@ local ArtAssets = require(script.ArtAssets)
 local World = require(script.World)
 local Hall = require(script.Hall)
 local Gear = require(script.Gear)
+local PlayerStats = require(script.PlayerStats)
 local Match = require(script.Match)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
@@ -46,6 +47,8 @@ for _, venue in { "Rect", "Plus", "Lobby", "Practice" } do
 	Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
 end
 local practice = Practice.new(practiceRoom)
+PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
+PlayerStats.start() -- lifetime K.O.s, wins and goals (DataStores; offline-safe)
 
 -- Players in practice must be out of it before a match places them.
 match.beforeStart = function(players)

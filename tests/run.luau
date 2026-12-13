@@ -11,6 +11,7 @@ local MovementRules = require("../src/shared/Rules/MovementRules")
 local SoundRules = require("../src/shared/Rules/SoundRules")
 local TelemetryRules = require("../src/shared/Rules/TelemetryRules")
 local StatsRules = require("../src/shared/Rules/StatsRules")
+local LifetimeRules = require("../src/shared/Rules/LifetimeRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -1439,6 +1440,69 @@ test("summarize: nothing to divide by leaves the rate out", function()
 	eq(s.holds.median, nil)
 	eq(s.chainMedian, nil)
 	eq(s.chainMax, nil)
+end)
+
+suite("LifetimeRules")
+
+test("normalize: nil, junk and negatives become zero; numbers are floored", function()
+	local z = LifetimeRules.normalize(nil)
+	eq(z.kos, 0)
+	eq(z.wins, 0)
+	eq(z.goals, 0)
+	local t = LifetimeRules.normalize({ kos = 12.7, wins = -3, goals = "5", extra = 9 })
+	eq(t.kos, 12)
+	eq(t.wins, 0)
+	eq(t.goals, 0)
+	eq(LifetimeRules.normalize({ kos = 0 / 0 }).kos, 0)
+	eq(LifetimeRules.normalize("broken").wins, 0)
+end)
+
+test("merge adds pending to saved without changing either", function()
+	local saved = { kos = 10, wins = 2, goals = 4 }
+	local pending = { kos = 3, wins = 1, goals = 0 }
+	local m = LifetimeRules.merge(saved, pending)
+	eq(m.kos, 13)
+	eq(m.wins, 3)
+	eq(m.goals, 4)
+	eq(saved.kos, 10)
+	eq(pending.kos, 3)
+end)
+
+test("subtract keeps increments made while a save was in flight", function()
+	local pending = { kos = 5, wins = 1, goals = 2 }
+	local snapshot = LifetimeRules.copy(pending)
+	pending.kos += 2 -- a K.O. during the save
+	LifetimeRules.subtract(pending, snapshot)
+	eq(pending.kos, 2)
+	eq(pending.wins, 0)
+	eq(pending.goals, 0)
+	eq(LifetimeRules.isEmpty(pending), false)
+	LifetimeRules.subtract(pending, { kos = 9, wins = 0, goals = 0 })
+	eq(pending.kos, 0) -- never negative
+	eq(LifetimeRules.isEmpty(pending), true)
+end)
+
+test("apply merges once per operation id and keeps the last few ids", function()
+	local snap = { kos = 2, wins = 1, goals = 0 }
+	local r1 = LifetimeRules.apply({ kos = 5, wins = 0, goals = 1 }, snap, "a", 3)
+	eq(r1.kos, 7)
+	eq(r1.wins, 1)
+	local again = LifetimeRules.apply(r1, snap, "a", 3) -- the retry of a save that did commit
+	eq(again.kos, 7)
+	local r = LifetimeRules.apply(nil, snap, "b", 3)
+	r = LifetimeRules.apply(r, snap, "c", 3)
+	r = LifetimeRules.apply(r, snap, "d", 3)
+	r = LifetimeRules.apply(r, snap, "e", 3)
+	eq(#r.ops, 3)
+	eq(r.ops[1], "c")
+	eq(r.kos, 8)
+end)
+
+test("retryDelay doubles and caps", function()
+	eq(LifetimeRules.retryDelay(1, 1, 8), 1)
+	eq(LifetimeRules.retryDelay(2, 1, 8), 2)
+	eq(LifetimeRules.retryDelay(3, 1, 8), 4)
+	eq(LifetimeRules.retryDelay(5, 1, 8), 8)
 end)
 
 -----

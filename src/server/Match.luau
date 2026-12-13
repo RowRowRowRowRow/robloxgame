@@ -20,6 +20,7 @@ local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
 local Bots = require(script.Parent.Bots)
 local Telemetry = require(script.Parent.Telemetry)
+local PlayerStats = require(script.Parent.PlayerStats)
 
 type Combatant = Combatant.Combatant
 
@@ -84,11 +85,17 @@ export type Match = typeof(setmetatable(
 local liveStats: StatsRules.Stats? = nil
 
 -- The Roblox player list (leaderstats): session totals of wins, goals and K.O.s.
+-- Also counts toward the player's lifetime stats (PlayerStats; real players only: bots have none).
+local LIFETIME_FIELD = { ["K.O.s"] = "kos", Wins = "wins", Goals = "goals" }
 local function bumpLeaderstat(player: Player?, name: string)
 	local folder = player and player:FindFirstChild("leaderstats")
 	local value = folder and folder:FindFirstChild(name)
 	if value and value:IsA("IntValue") then
 		value.Value += 1
+	end
+	local field = LIFETIME_FIELD[name]
+	if field then
+		PlayerStats.add(player, field)
 	end
 end
 

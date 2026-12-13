@@ -689,6 +689,36 @@ Config.Gear = {
 	},
 }
 
+-- Lifetime stats and the RUSH LEGENDS board (server/PlayerStats.luau): real players' K.O.s, wins and
+-- goals in a DataStore keyed by user ID, one OrderedDataStore per stat for the board. Bump the _v
+-- suffixes to start the stats over.
+Config.Lifetime = {
+	Enabled = true,
+	Store = "BR_Lifetime_v1",
+	Boards = { kos = "BR_TopKOs_v1", wins = "BR_TopWins_v1", goals = "BR_TopGoals_v1" },
+	Retries = 4,
+	RetryBase = 1, -- seconds, doubling per retry
+	RetryCap = 8,
+	KeepOps = 10, -- recent save IDs kept in each record, so a retried save never counts twice
+	SaveInterval = 60, -- seconds between autosaves (also on leave and at shutdown)
+	RefreshInterval = 60, -- seconds between board refreshes
+	BoardRows = 3,
+	-- Over the dark panel of the lobby's RUSH LEGENDS art (lobby origin 0,0,250; it faces -X).
+	-- The art's own trophy stands in front of the centre, so the lists sit either side of it
+	-- (Zones: x, y, width, height as fractions of the board; the note goes under WINS).
+	Board = {
+		Centre = Vector3.new(37.22, 6.8, 250),
+		Size = Vector2.new(30.6, 8.6),
+		Facing = Vector3.new(-1, 0, 0),
+		Zones = {
+			kos = { 0.03, 0.04, 0.32, 0.45 },
+			goals = { 0.03, 0.51, 0.32, 0.45 },
+			wins = { 0.65, 0.04, 0.32, 0.45 },
+			note = { 0.65, 0.6, 0.32, 0.2 },
+		},
+	},
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down
