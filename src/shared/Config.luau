@@ -755,6 +755,20 @@ Config.Lifetime = {
 			note = { 0.03, 0.83, 0.94, 0.13 },
 		},
 	},
+	-- The top three by Field stand on the leaderboard's podiums as their own avatars (server/PlayerStats),
+	-- facing the lobby. Spots: the tops of podiums 1, 2 and 3 (world positions: lobby origin 0,0,250 added).
+	-- The name and count are on a plaque (PlaqueSize studs) in front of each podium: its centre PlaqueOffset
+	-- out along Facing and PlaqueHeight up, leaning back PlaqueTilt degrees.
+	Podiums = {
+		Field = "wins",
+		Unit = "WINS",
+		Spots = { Vector3.new(33.733, 2.848, 250), Vector3.new(33.733, 2.355, 244.781), Vector3.new(33.733, 1.913, 255.219) },
+		Facing = Vector3.new(-1, 0, 0),
+		PlaqueSize = Vector2.new(5, 1.4),
+		PlaqueOffset = 3.5,
+		PlaqueHeight = 0.35,
+		PlaqueTilt = 65,
+	},
 }
 
 Config.Swing = {

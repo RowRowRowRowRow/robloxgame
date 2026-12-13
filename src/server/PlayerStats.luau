@@ -145,8 +145,8 @@ end
 -- The board ----------------------------------------------------------------------------------------
 
 local COLUMNS = { { field = "kos", title = "K.O.s" }, { field = "wins", title = "WINS" }, { field = "goals", title = "GOALS" } }
-type Row = { name: TextLabel, value: TextLabel }
-local columnLabels: { [string]: { Row } } = {}
+type BoardRow = { name: TextLabel, value: TextLabel }
+local columnLabels: { [string]: { BoardRow } } = {}
 local footer: TextLabel? = nil
 local names: { [number]: string } = {}
 
@@ -176,6 +176,119 @@ local function label(parent: Instance, text: string, pos: UDim2, size: UDim2, co
 	l.TextXAlignment = align or Enum.TextXAlignment.Center
 	l.Parent = parent
 	return l
+end
+
+-- The podiums ---------------------------------------------------------------------------------------
+-- The top three by Config.Lifetime.Podiums.Field (wins) stand on the leaderboard's podiums as their own
+-- avatars (still, anchored, non-colliding; not combatants), with their name and count on a plaque.
+
+type Row = { id: number, name: string, value: number }
+type Slot = { plaque: SurfaceGui, name: TextLabel, value: TextLabel, id: number?, avatar: Model?, gen: number, loadingGen: number? }
+local slots: { Slot } = {}
+local podiumFolder: Folder? = nil
+
+-- The player's avatar as a still R15 model standing at `spot` facing `facing`, or nil. Yields.
+local function avatar(userId: number, spot: Vector3, facing: Vector3): Model?
+	local ok, model = pcall(function()
+		local desc = Players:GetHumanoidDescriptionFromUserId(userId)
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if not ok or not model then
+		warn(("[BombRush] podium avatar %d: %s"):format(userId, tostring(model)))
+		return nil
+	end
+	local m = model :: Model
+	local humanoid = m:FindFirstChildOfClass("Humanoid")
+	local root = m:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root then
+		m:Destroy()
+		return nil
+	end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.BreakJointsOnDeath = false
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+		elseif d:IsA("LocalScript") or d:IsA("Script") then
+			d:Destroy() -- the Animate script: the figure stands still
+		end
+	end
+	m.PrimaryPart = root
+	local at = spot + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	m:PivotTo(CFrame.lookAt(at, at + facing))
+	m.Name = "PodiumAvatar"
+	return m
+end
+
+-- A plaque leaning back at the foot of each podium carries the name and count (a label over the
+-- avatar's head would cover the board behind it).
+local function buildPodiums(lobby: Model)
+	local c = L.Podiums
+	local folder = Instance.new("Folder")
+	folder.Name = "Podiums"
+	for rank, spot in c.Spots do
+		local plaque = Instance.new("Part")
+		plaque.Name = "PodiumPlaque" .. rank
+		plaque.Anchored, plaque.CanCollide, plaque.CanQuery, plaque.CanTouch, plaque.CastShadow = true, false, false, false, false
+		plaque.Transparency = 1
+		plaque.Size = Vector3.new(c.PlaqueSize.X, c.PlaqueSize.Y, 0.05)
+		local at = Vector3.new(spot.X, c.PlaqueHeight, spot.Z) + c.Facing * c.PlaqueOffset
+		plaque.CFrame = CFrame.lookAt(at, at + c.Facing) * CFrame.Angles(math.rad(c.PlaqueTilt), 0, 0)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Front
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 60
+		sg.LightInfluence = 0
+		sg.Brightness = 1.4
+		sg.Enabled = false
+		local name = label(sg, "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.6), P.WarmWhite, Enum.Font.GothamBold)
+		name.TextStrokeTransparency = 0.5
+		local value = label(sg, "", UDim2.fromScale(0, 0.6), UDim2.fromScale(1, 0.4), P.CoreGold, Enum.Font.FredokaOne)
+		value.TextStrokeTransparency = 0.5
+		sg.Parent = plaque
+		plaque.Parent = folder
+		slots[rank] = { plaque = sg, name = name, value = value, gen = 0 }
+	end
+	folder.Parent = lobby
+	podiumFolder = folder
+end
+
+-- Put the top rows on the podiums. A podium loads a new avatar when its player changes, or again
+-- when an earlier load failed; loads run in their own threads (gen drops a stale one).
+local function showPodiums(rows: { Row })
+	local c = L.Podiums
+	for rank, slot in slots do
+		local row = rows[rank]
+		slot.plaque.Enabled = row ~= nil
+		slot.name.Text = if row then row.name else ""
+		slot.value.Text = if row then ("%d %s"):format(row.value, c.Unit) else ""
+		local id = if row then row.id else nil
+		if id ~= slot.id then
+			slot.id = id
+			slot.gen += 1
+			if slot.avatar then
+				slot.avatar:Destroy()
+				slot.avatar = nil
+			end
+		end
+		if id and not slot.avatar and slot.loadingGen ~= slot.gen then
+			local gen = slot.gen
+			slot.loadingGen = gen
+			task.spawn(function()
+				local m = avatar(id, c.Spots[rank], c.Facing)
+				if slot.loadingGen == gen then
+					slot.loadingGen = nil
+				end
+				if m and slot.gen == gen and podiumFolder then
+					m.Parent = podiumFolder
+					slot.avatar = m
+				elseif m then
+					m:Destroy() -- the podium changed hands while this one loaded
+				end
+			end)
+		end
+	end
 end
 
 -- Build the live board on the lobby leaderboard's screen in `lobby` (Config.Lifetime.Board).
@@ -208,7 +321,7 @@ function PlayerStats.buildBoard(lobby: Model)
 		label(column, col.title, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), P.CoreGold, Enum.Font.FredokaOne)
 		-- Each row: rank and name on the left (cut short if too long), the count on the right, all at
 		-- one text size so a long name doesn't shrink its row.
-		local rows: { Row } = {}
+		local rows: { BoardRow } = {}
 		local h = 0.78 / L.BoardRows * 0.86
 		local px = math.floor(h * z[4] * b.Size.Y * 40 * 0.72)
 		for r = 1, L.BoardRows do
@@ -230,9 +343,10 @@ function PlayerStats.buildBoard(lobby: Model)
 	footer = note
 	sg.Parent = part
 	part.Parent = lobby
+	buildPodiums(lobby)
 end
 
-local function show(field: string, rows: { { name: string, value: number } })
+local function show(field: string, rows: { Row })
 	local labels = columnLabels[field]
 	if not labels then
 		return
@@ -248,7 +362,7 @@ end
 local function refresh()
 	local everyGlobal = true
 	for _, col in COLUMNS do
-		local rows: { { name: string, value: number } } = {}
+		local rows: { Row } = {}
 		local board = boards[col.field]
 		local got = false
 		if online and board then
@@ -262,7 +376,7 @@ local function refresh()
 				for _, item in page do
 					local id = tonumber(item.key)
 					if id and item.value > 0 then
-						table.insert(rows, { name = nameOf(id), value = item.value })
+						table.insert(rows, { id = id, name = nameOf(id), value = item.value })
 					end
 				end
 			end
@@ -272,7 +386,7 @@ local function refresh()
 			for _, p in Players:GetPlayers() do
 				local v = (PlayerStats.totals(p) :: any)[col.field]
 				if v > 0 then
-					table.insert(rows, { name = p.DisplayName, value = v })
+					table.insert(rows, { id = p.UserId, name = p.DisplayName, value = v })
 				end
 			end
 			table.sort(rows, function(a, b)
@@ -280,6 +394,9 @@ local function refresh()
 			end)
 		end
 		show(col.field, rows)
+		if col.field == L.Podiums.Field then
+			showPodiums(rows)
+		end
 	end
 	if footer then
 		footer.Text = if everyGlobal then "All-time leaders  ·  real players only" else "This server only  ·  lifetime stats offline"
