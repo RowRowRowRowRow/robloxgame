@@ -273,6 +273,9 @@ function Combatant.setCarrying(self: Combatant, carrying: boolean)
 	end
 end
 
+-- Undo attach's marks on the character when it leaves play (match over, removed, left practice):
+-- the highlight, hammer, carry tag, and the BR_Combatant tag and BR_Side/BR_Color/BR_Name that
+-- clients read for nameplates and targeting (left behind, a lobby player kept a stale side tag).
 function Combatant.detachVisuals(self: Combatant)
 	local model = self.model
 	if model then
@@ -284,6 +287,11 @@ function Combatant.detachVisuals(self: Combatant)
 		if hammer then
 			hammer:Destroy()
 		end
+		model:RemoveTag("BombCarrier")
+		CollectionService:RemoveTag(model, "BR_Combatant")
+		model:SetAttribute("BR_Side", nil)
+		model:SetAttribute("BR_Color", nil)
+		model:SetAttribute("BR_Name", nil)
 	end
 end
 

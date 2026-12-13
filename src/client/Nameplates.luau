@@ -18,7 +18,8 @@ local player = Players.LocalPlayer
 
 local Nameplates = {}
 
-type Plate = { gui: BillboardGui, label: TextLabel, stroke: UIStroke }
+-- `humanoid`/`display`: the Roblox overhead name hidden while our plate shows, restored on remove.
+type Plate = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, humanoid: Humanoid?, display: Enum.HumanoidDisplayDistanceType? }
 local plates: { [Model]: Plate } = {}
 
 local function build(model: Model): Plate?
@@ -45,10 +46,11 @@ local function build(model: Model): Plate?
 	stroke.Parent = label
 	gui.Parent = head
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local display = if humanoid then humanoid.DisplayDistanceType else nil
 	if humanoid then
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
-	return { gui = gui, label = label, stroke = stroke }
+	return { gui = gui, label = label, stroke = stroke, humanoid = humanoid, display = display }
 end
 
 local function refresh(model: Model, plate: Plate)
@@ -79,6 +81,10 @@ local function remove(model: Instance)
 	local plate = plates[model :: Model]
 	if plate then
 		plate.gui:Destroy()
+		-- Out of play (back in the lobby): bring back the normal overhead name.
+		if plate.humanoid and plate.display and plate.humanoid.Parent then
+			plate.humanoid.DisplayDistanceType = plate.display
+		end
 		plates[model :: Model] = nil
 	end
 end
