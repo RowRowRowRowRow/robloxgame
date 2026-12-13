@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local BombRules = require(ReplicatedStorage:WaitForChild("Shared").Rules.BombRules)
 local ArtAssets = require(script.Parent.ArtAssets)
+local LobbyCollision = require(script.Parent.LobbyCollision) :: { [string]: { { number } } }
 
 local World = {}
 
@@ -751,6 +752,23 @@ local function swapDressing(model: Model, legacy: { [string]: boolean }, art: Mo
 	art.Parent = model
 end
 
+-- The art never collides, so its props (benches, planters, podium, kiosks, trophies, gate posts) get
+-- invisible boxes (LobbyCollision, generated from the source scene) to stop players running through.
+local function propCollision(model: Model, origin: Vector3, boxes: { { number } })
+	local folder = Instance.new("Folder")
+	folder.Name = "PropCollision"
+	for _, b in boxes do
+		local p = Instance.new("Part")
+		p.Name = "PropCollider"
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, true, false, true, false
+		p.Transparency = 1
+		p.Size = Vector3.new(b[10], b[11], b[12])
+		p.CFrame = CFrame.fromMatrix(origin + Vector3.new(b[1], b[2], b[3]), Vector3.new(b[4], b[5], b[6]), Vector3.new(b[7], b[8], b[9]))
+		p.Parent = folder
+	end
+	folder.Parent = model
+end
+
 -- Lay the rooftop-oval art (Config.Art.Lobby / Practice, loaded by ArtAssets) over the code-built
 -- lobby and practice room, once the art has loaded. Display only: with a set missing, its room keeps
 -- the code-built look.
@@ -767,10 +785,12 @@ function World.dressVenues(lobby: Lobby, practice: PracticeRoom)
 			core.Parent = lobbyArt
 		end
 		swapDressing(lobby.model, LOBBY_LEGACY, lobbyArt)
+		propCollision(lobby.model, LOBBY_ORIGIN, LobbyCollision.Lobby)
 	end
 	local practiceArt = ArtAssets.decor("Practice", PRACTICE_ORIGIN)
 	if practiceArt then
 		swapDressing(practice.model, PRACTICE_LEGACY, practiceArt)
+		propCollision(practice.model, PRACTICE_ORIGIN, LobbyCollision.Practice)
 	end
 end
 
