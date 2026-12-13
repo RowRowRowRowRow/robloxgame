@@ -388,6 +388,22 @@ Config.Bots = {
 	StrafeAmplitude = 4,
 	StrafeSwitch = { 0.35, 1.1 },
 	JumpChance = 0.04,
+	-- Steering (2026-12-12, Bots.steer): bots turn toward where they're going at a limited rate
+	-- (rad/s, skill 0..1, +/-15% per bot) like a mouse or stick turn, so paths curve and overshoot
+	-- instead of snapping straight. A new goal more than HesitateTurn away from the last one costs a
+	-- beat (with HesitateChance, for reaction time x HesitateScale); DoubtChance per decision, a
+	-- short stop (Doubt seconds). They stop within ArriveDistance of the spot.
+	TurnRate = { math.rad(200), math.rad(420) },
+	HesitateTurn = math.rad(100),
+	HesitateChance = { 0.7, 0.35 },
+	HesitateScale = 1,
+	DoubtChance = 0.008,
+	Doubt = { 0.15, 0.4 },
+	ArriveDistance = 1.5,
+	SnapDistance = 7, -- closer than this, steer straight at the spot (no circling a goal ring)
+	SwayAngle = math.rad(9), -- the heading sways this far either side of the way to go...
+	SwayPeriod = { 1.1, 2.3 }, -- ...over this many seconds (per bot)...
+	SwayMinDistance = 8, -- ...except this close to the spot (a goal ring is small)
 	ChaseDash = { 15.5, 24 }, -- just past Bots.SwingRange: inside it they swing instead ({ 9, 15 } at 8-stud reach, { 14, 22 } at 16)
 	ChaseDashChance = 0.2,
 	SwingRange = 14.5, -- attack: swing at an enemy this close (about 0.8x Combat.SwingRange; 6.5 at 8, 13 at 16)...

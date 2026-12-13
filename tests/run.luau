@@ -136,6 +136,20 @@ test("sidestep pushes the target sideways from the path", function()
 end)
 
 ----------------------------------------------------------------------------
+test("steer turns toward the desired direction by at most maxTurn", function()
+	local h = BotRules.steer({ X = 1, Y = 0, Z = 0 }, { X = 0, Y = 0, Z = 5 }, math.rad(30))
+	near(math.atan2(h.Z, h.X), math.rad(30), 1e-6)
+	near(h.X * h.X + h.Z * h.Z, 1, 1e-6)
+	local h2 = BotRules.steer({ X = 1, Y = 0, Z = 0 }, { X = 0, Y = 0, Z = -5 }, math.rad(30))
+	near(math.atan2(h2.Z, h2.X), math.rad(-30), 1e-6)
+	local snap = BotRules.steer({ X = 1, Y = 0, Z = 0 }, { X = 3, Y = 0, Z = 0.1 }, math.rad(30))
+	near(snap.Z, 0.1 / math.sqrt(9.01), 1e-6) -- within reach: takes the desired direction
+	local fromZero = BotRules.steer({ X = 0, Y = 0, Z = 0 }, { X = 0, Y = 0, Z = 2 }, 0.1)
+	eq(fromZero.Z, 1)
+	local keep = BotRules.steer({ X = 0, Y = 0, Z = 1 }, { X = 0, Y = 0, Z = 0 }, 0.1)
+	eq(keep.Z, 1)
+end)
+
 suite("BombRules")
 
 local bombCfg = { FuseDuration = 12, FuseResetsOnPickup = false, RepickupCooldown = 1, RespawnDelay = 2 }

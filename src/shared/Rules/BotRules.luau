@@ -85,6 +85,27 @@ function BotRules.rotateFlat(dir: Point, angle: number): Point
 	return { X = dir.X * c - dir.Z * s, Y = dir.Y, Z = dir.X * s + dir.Z * c }
 end
 
+-- Human-like steering (2026-12-12): turn the flat unit heading `heading` toward the flat direction
+-- `desired` by at most `maxTurn` radians, the way a player turns with a mouse or stick instead of
+-- snapping. A zero heading or desired direction just takes the other one (or keeps the heading).
+function BotRules.steer(heading: Point, desired: Point, maxTurn: number): Point
+	local dl = math.sqrt(desired.X * desired.X + desired.Z * desired.Z)
+	if dl < 1e-6 then
+		return heading
+	end
+	local dx, dz = desired.X / dl, desired.Z / dl
+	local hl = math.sqrt(heading.X * heading.X + heading.Z * heading.Z)
+	if hl < 1e-6 then
+		return { X = dx, Y = 0, Z = dz }
+	end
+	local hx, hz = heading.X / hl, heading.Z / hl
+	local angle = math.atan2(hx * dz - hz * dx, hx * dx + hz * dz) -- signed, from heading to desired
+	if math.abs(angle) <= maxTurn then
+		return { X = dx, Y = 0, Z = dz }
+	end
+	return BotRules.rotateFlat({ X = hx, Y = 0, Z = hz }, math.sign(angle) * maxTurn)
+end
+
 -- Where to walk: `target`, pushed sideways (perpendicular to the path from `from`) by `side`
 -- studs. Used for wandering paths and weaving. A zero-length path is returned unchanged.
 function BotRules.sidestep(from: Point, target: Point, side: number): Point

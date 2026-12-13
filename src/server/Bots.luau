@@ -40,6 +40,16 @@ type Brain = {
 	reachGuess: number, -- the reach this bot believes it has against its current target
 	reachAt: number, -- when to judge it again
 	moveTarget: Vector3?,
+	-- Steering (2026-12-12): the bot walks along `heading`, turned toward moveTarget every frame by
+	-- at most turnRate rad/s (curves and overshoot instead of instant turns), and stands still until
+	-- hesitateUntil (a beat to take in a new goal, or a moment's doubt).
+	heading: Vector3,
+	turnRate: number,
+	steerAt: number,
+	hesitateUntil: number,
+	lastWant: Vector3?,
+	swayPhase: number, -- a slow left-right sway of the heading: nobody runs a perfectly straight line
+	swayPeriod: number,
 	skid: Skid?,
 	nextThink: number,
 	targetId: string?,
@@ -120,7 +130,15 @@ function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 		targetId = nil,
 		reactAt = 0,
 		reactions = {},
+		heading = Vector3.zero,
+		turnRate = 0,
+		steerAt = 0,
+		hesitateUntil = 0,
+		swayPhase = rng:NextNumber(0, 2 * math.pi),
+		swayPeriod = rng:NextNumber(B.SwayPeriod[1], B.SwayPeriod[2]),
 	}
+	local brain = brains[c]
+	brain.turnRate = BotRules.bySkill(B.TurnRate, brain.skill) * rng:NextNumber(0.85, 1.15)
 	return c
 end
 
@@ -143,6 +161,8 @@ function Bots.respawn(c: Combatant, folder: Folder)
 	local brain = brains[c]
 	if brain then
 		brain.moveTarget = nil
+		brain.heading = Vector3.zero -- a new body starts fresh
+		brain.lastWant = nil
 		brain.targetId = nil
 		brain.reactions = {}
 		brain.counterAt, brain.counterTarget = nil, nil
@@ -200,7 +220,7 @@ local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 end
 
 -- weave: an enemy to weave sideways against while walking (nil: just a wandering path).
-local function moveTo(match: any, brain: Brain, humanoid: Humanoid, pos: Vector3, target: Vector3, t: number?, weave: Vector3?)
+local function moveTo(match: any, brain: Brain, _humanoid: Humanoid, pos: Vector3, target: Vector3, t: number?, weave: Vector3?)
 	local pitch = match.pitch
 	if t then
 		local B = Config.Bots
@@ -234,7 +254,51 @@ local function moveTo(match: any, brain: Brain, humanoid: Humanoid, pos: Vector3
 	end
 	local moveTarget = Vector3.new(target.X, pos.Y, target.Z)
 	brain.moveTarget = moveTarget
-	humanoid:MoveTo(moveTarget)
+	-- A new goal in a very different direction: a beat to take it in, as a player would (and now
+	-- and then a moment's doubt on the way). Steering (steer) does the walking.
+	if t then
+		local B = Config.Bots
+		local want = flat(moveTarget - pos)
+		local last = brain.lastWant
+		if want.Magnitude > 1e-3 then
+			if last and last.Magnitude > 1e-3 and want.Unit:Dot(last.Unit) < math.cos(B.HesitateTurn)
+				and rng:NextNumber() < BotRules.bySkill(B.HesitateChance, brain.skill)
+			then
+				brain.hesitateUntil = t + reactionDelay(brain) * B.HesitateScale
+			elseif rng:NextNumber() < B.DoubtChance then
+				brain.hesitateUntil = t + rng:NextNumber(B.Doubt[1], B.Doubt[2])
+			end
+			brain.lastWant = want
+		end
+	end
+end
+
+-- Walk along the bot's heading, turned toward its move target by at most its turn rate. Every
+-- frame (Bots.think), except while it skids (the skid driver steers) or stands still.
+local function steer(c: Combatant, brain: Brain, humanoid: Humanoid, t: number)
+	local dt = math.clamp(t - brain.steerAt, 0, 0.25)
+	brain.steerAt = t
+	local pos = c:position()
+	local target = brain.moveTarget
+	if not pos or not target or t < brain.hesitateUntil then
+		humanoid:Move(Vector3.zero)
+		return
+	end
+	local want = flat(target - pos)
+	if want.Magnitude < Config.Bots.ArriveDistance then
+		humanoid:Move(Vector3.zero)
+		return
+	end
+	if want.Magnitude > Config.Bots.SwayMinDistance then
+		local sway = Config.Bots.SwayAngle * math.sin(brain.swayPhase + 2 * math.pi * t / brain.swayPeriod)
+		local r = BotRules.rotateFlat(want, sway)
+		want = Vector3.new(r.X, 0, r.Z)
+	end
+	-- Close in, aim straight at it (a limited turn could circle a small goal ring forever).
+	local maxTurn = if want.Magnitude < Config.Bots.SnapDistance then math.pi else brain.turnRate * dt
+	local h = BotRules.steer(brain.heading, want, maxTurn)
+	brain.heading = Vector3.new(h.X, 0, h.Z)
+	humanoid:Move(brain.heading)
 end
 
 local function stepSkid(match: any, c: Combatant, brain: Brain, t: number)
@@ -653,6 +717,10 @@ function Bots.think(match: any, t: number)
 		defend(match, c, brain, t)
 		counterAttack(match, c, brain, t)
 		stepSkid(match, c, brain, t)
+		local h = c.humanoid
+		if h and not brain.skid and match:isLive() and c:isValid() and not c:isStunned(t) then
+			steer(c, brain, h, t)
+		end
 		if t < brain.nextThink then
 			continue
 		end
@@ -666,7 +734,8 @@ function Bots.think(match: any, t: number)
 			continue
 		end
 		if not match:isLive() or c:isStunned(t) then
-			humanoid:MoveTo(pos)
+			brain.moveTarget = nil
+			humanoid:Move(Vector3.zero)
 			continue
 		end
 
