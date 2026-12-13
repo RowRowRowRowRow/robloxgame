@@ -145,7 +145,8 @@ end
 -- The board ----------------------------------------------------------------------------------------
 
 local COLUMNS = { { field = "kos", title = "K.O.s" }, { field = "wins", title = "WINS" }, { field = "goals", title = "GOALS" } }
-local columnLabels: { [string]: { TextLabel } } = {}
+type Row = { name: TextLabel, value: TextLabel }
+local columnLabels: { [string]: { Row } } = {}
 local footer: TextLabel? = nil
 local names: { [number]: string } = {}
 
@@ -177,7 +178,7 @@ local function label(parent: Instance, text: string, pos: UDim2, size: UDim2, co
 	return l
 end
 
--- Build the live board over the RUSH LEGENDS art in `lobby` (Config.Lifetime.Board).
+-- Build the live board on the lobby leaderboard's screen in `lobby` (Config.Lifetime.Board).
 function PlayerStats.buildBoard(lobby: Model)
 	local b = L.Board
 	local part = Instance.new("Part")
@@ -189,7 +190,7 @@ function PlayerStats.buildBoard(lobby: Model)
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 40
+	sg.PixelsPerStud = 40 -- (the row text size below assumes 40)
 	sg.LightInfluence = 0
 	sg.Brightness = 1.4
 	local bg = Instance.new("Frame")
@@ -205,10 +206,21 @@ function PlayerStats.buildBoard(lobby: Model)
 		column.Size = UDim2.fromScale(z[3], z[4])
 		column.Parent = bg
 		label(column, col.title, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), P.CoreGold, Enum.Font.FredokaOne)
-		local rows: { TextLabel } = {}
+		-- Each row: rank and name on the left (cut short if too long), the count on the right, all at
+		-- one text size so a long name doesn't shrink its row.
+		local rows: { Row } = {}
+		local h = 0.78 / L.BoardRows * 0.86
+		local px = math.floor(h * z[4] * b.Size.Y * 40 * 0.72)
 		for r = 1, L.BoardRows do
 			local y = 0.22 + (r - 1) * (0.78 / L.BoardRows)
-			table.insert(rows, label(column, "", UDim2.fromScale(0, y), UDim2.fromScale(1, 0.78 / L.BoardRows * 0.86), P.WarmWhite, Enum.Font.GothamBold, Enum.TextXAlignment.Left))
+			local name = label(column, "", UDim2.fromScale(0, y), UDim2.fromScale(0.68, h), P.WarmWhite, Enum.Font.GothamBold, Enum.TextXAlignment.Left)
+			local value = label(column, "", UDim2.fromScale(0.68, y), UDim2.fromScale(0.32, h), P.CoreGold, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+			for _, l in { name, value } do
+				l.TextScaled = false
+				l.TextSize = px
+				l.TextTruncate = Enum.TextTruncate.AtEnd
+			end
+			table.insert(rows, { name = name, value = value })
 		end
 		columnLabels[col.field] = rows
 	end
@@ -227,7 +239,8 @@ local function show(field: string, rows: { { name: string, value: number } })
 	end
 	for r, l in labels do
 		local row = rows[r]
-		l.Text = if row then ("%d. %s  %d"):format(r, row.name, row.value) else ""
+		l.name.Text = if row then ("%d. %s"):format(r, row.name) else ""
+		l.value.Text = if row then tostring(row.value) else ""
 	end
 end
 
@@ -269,7 +282,7 @@ local function refresh()
 		show(col.field, rows)
 	end
 	if footer then
-		footer.Text = if everyGlobal then "All-time leaders\nreal players only" else "This server only\n(lifetime stats offline)"
+		footer.Text = if everyGlobal then "All-time leaders  ·  real players only" else "This server only  ·  lifetime stats offline"
 	end
 end
 

@@ -604,7 +604,9 @@ Config.Art = {
 		{ name = "Arena", id = 137034819637149, size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
 		{ name = "Vote", id = 107109109070675, size = Vector3.new(34.929, 6.27, 10.497), centre = Vector3.new(0, 3.085, 15.751) },
 		{ name = "Portal", id = 113431217077089, size = Vector3.new(7.97, 11.9, 16), centre = Vector3.new(-36.765, 5.95, 0) },
-		{ name = "Legends", id = 103603410891737, size = Vector3.new(15.43, 17.5, 36), centre = Vector3.new(35.785, 8.75, 0) },
+		-- The leaderboard: Codex's "Split Wing" kit (art/leaderboard, docs/LEADERBOARD_CODEX.md; picked 2026-12-13)
+		-- at 0.85 scale, in place of the old RUSH LEGENDS piece (103603410891737). Its screen is the live board.
+		{ name = "Leaderboard", id = 94082818021619, size = Vector3.new(11.356, 22.083, 35.13), centre = Vector3.new(36.937, 11.042, 0) },
 		{ name = "Club", id = 73015034898771, size = Vector3.new(47.557, 16, 9.95), centre = Vector3.new(0.021, 8, -28.525) },
 		{ name = "Stadium", id = 88349714176074, size = Vector3.new(94.135, 31.15, 74.135), centre = Vector3.new(0, 15.575, 0) },
 		{ name = "Gallery", id = 104406776842215, size = Vector3.new(94, 22.4, 74), centre = Vector3.new(0, 10.4, 0) },
@@ -740,18 +742,17 @@ Config.Lifetime = {
 	SaveInterval = 60, -- seconds between autosaves (also on leave and at shutdown)
 	RefreshInterval = 60, -- seconds between board refreshes
 	BoardRows = 3,
-	-- Over the dark panel of the lobby's RUSH LEGENDS art (lobby origin 0,0,250; it faces -X).
-	-- The art's own trophy stands in front of the centre, so the lists sit either side of it
-	-- (Zones: x, y, width, height as fractions of the board; the note goes under WINS).
+	-- On the leaderboard's screen (Config.Art.Lobby "Leaderboard"; lobby origin 0,0,250; it faces -X):
+	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).
 	Board = {
-		Centre = Vector3.new(37.22, 6.8, 250),
-		Size = Vector2.new(30.6, 8.6),
+		Centre = Vector3.new(38.24, 12.155, 250),
+		Size = Vector2.new(26.35, 7.65),
 		Facing = Vector3.new(-1, 0, 0),
 		Zones = {
-			kos = { 0.03, 0.04, 0.32, 0.45 },
-			goals = { 0.03, 0.51, 0.32, 0.45 },
-			wins = { 0.65, 0.04, 0.32, 0.45 },
-			note = { 0.65, 0.6, 0.32, 0.2 },
+			kos = { 0.03, 0.05, 0.3, 0.74 },
+			wins = { 0.35, 0.05, 0.3, 0.74 },
+			goals = { 0.67, 0.05, 0.3, 0.74 },
+			note = { 0.03, 0.83, 0.94, 0.13 },
 		},
 	},
 }

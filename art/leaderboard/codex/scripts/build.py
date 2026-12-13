@@ -209,7 +209,7 @@ modules['Wall'].hide_render=True
 start('Header')
 panel('steel',[(-10,17.42),(10,17.42),(8.25,19.86),(-8.25,19.86)],-.37,2.4,.11)
 panel('void',[(-9.48,17.58),(9.48,17.58),(8.03,19.68),(-8.03,19.68)],-1.61,.32,.065)
-letters('TOTAL WINS',0,-1.85,18.62,10.5,1.41,'glow_white')
+letters('ALL-TIME',0,-1.85,18.62,8.6,1.41,'glow_white')
 for s,p,g,wing in teams():
     for i in range(3):
         x=5.8+i*.83

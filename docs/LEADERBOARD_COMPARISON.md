@@ -26,3 +26,5 @@ needs a SurfaceGui header or three plaques. The podium tops use the rubber look.
 B is cleaner and more modular (a separate 16:9 freestanding display and wall unit, and a header
 screen for the category). But it reads as a generic sci-fi monitor next to A, with flatter
 materials and smaller numerals.
+
+**Decision (2026-12-13):** Rowan picked A, Split Wing. It is in the game: the header plaque now reads ALL-TIME (the board shows three stats), and the kit stands at 0.85 scale so it clears the gallery balcony and stands. See `art/leaderboard/integration/export_board.py` and `Config.Art.Lobby`.
