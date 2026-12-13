@@ -631,6 +631,17 @@ Config.Lighting = {
 	Lamp = { Color = Color3.fromRGB(255, 240, 220), Brightness = 2.2, Range = 50, Angle = 100 },
 }
 
+-- Low-end devices (client/Performance.luau): "low spec" turns off bloom, haze and dynamic lights and
+-- thins particles, when the player's graphics quality is at or below LowQualityLevel, or for the rest
+-- of the session once the frame rate stays under LowFps for SamplesToSwitch samples in a row.
+Config.Performance = {
+	SampleSeconds = 3,
+	LowFps = 40,
+	SamplesToSwitch = 3,
+	LowQualityLevel = 3, -- of 1-10 (0 = Automatic, judged by frame rate)
+	ParticleScale = 0.4,
+}
+
 Config.Swing = {
 	-- Cosmetic two-handed hammer (client-only). Everyone holds the hammer in both hands in a ready
 	-- stance (the left hand is kept on the handle by IK); a swing raises it overhead, smashes it down

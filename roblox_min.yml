@@ -23,6 +23,7 @@ globals:
   NumberSequenceKeypoint: {any: true}
   NumberRange: {any: true}
   RaycastParams: {any: true}
+  UserSettings: {any: true}
   task: {any: true}
   typeof: {any: true}
   warn: {any: true}

@@ -20,6 +20,7 @@ local Nameplates = require(script.Nameplates)
 local ViewModel = require(script.ViewModel)
 local CarryView = require(script.CarryView)
 local BombVisuals = require(script.BombVisuals)
+local Performance = require(script.Performance)
 
 -- No Roblox health bar: a hit is a knockout, so the bar only ever flashed empty as you died.
 task.spawn(function()
@@ -33,6 +34,7 @@ task.spawn(function()
 end)
 
 ChatClear.shrinkChat()
+Performance.start()
 KnockbackClient.start()
 Fx.start()
 Hud.start()
