@@ -4,8 +4,9 @@
 --   your camera. On the ground it sits in a spinning, pulsing gold ring under a beam of light, with a
 --   PICK UP label.
 -- * A drop: the bomb pops out of the carrier's hands and bounces to where the server put it down.
--- * The carrier: a marker over their head, seen through walls (their body glow is the server's
---   SideHighlight, Config.Highlight.CarrierFill). A carrier knocked out bursts into sparks.
+-- * The carrier: electric arcs crackling around their body, and a flickering rim on their
+--   see-through-walls glow (the server's SideHighlight, in their side's colour). A carrier knocked
+--   out bursts into sparks.
 -- Tune it in Config.Carry.
 
 local CollectionService = game:GetService("CollectionService")
@@ -441,55 +442,86 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 end
 
 ----------------------------------------------------------------------------
--- Carriers: the head marker, and sparks when one is knocked out.
+-- Carriers: electric arcs and a flickering highlight rim, and sparks when one is knocked out.
+-- (A head marker was here until 2026-12-12; it sat a little off the carrier and was removed.)
 
-local markers: { [Model]: BillboardGui } = {}
+type Glow = { root: BasePart, beams: { Beam }, atts: { Attachment }, nextAt: number }
+local glows: { [Model]: Glow } = {}
 local lastCarrierAt: { [Model]: number } = {}
+local H = Config.Highlight
+local rng = Random.new()
 
-local function addMarker(model: Model)
-	if model == player.Character or markers[model] then
+local function addGlow(model: Model)
+	if model == player.Character or glows[model] then
+		return -- not on yourself: the arcs would flash across your own view
+	end
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
 		return
 	end
-	local head = model:FindFirstChild("Head") :: BasePart?
-	if not head then
-		return
+	local g: Glow = { root = root, beams = {}, atts = {}, nextAt = 0 }
+	for _ = 1, H.ArcCount do
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Name, a1.Name = "BR_Arc", "BR_Arc"
+		a0.Parent, a1.Parent = root, root
+		local beam = Instance.new("Beam")
+		beam.Name = "BR_Arc"
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Width0, beam.Width1 = H.ArcWidth, H.ArcWidth * 0.5
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Segments = 8
+		beam.Transparency = NumberSequence.new(0)
+		beam.Parent = root
+		table.insert(g.beams, beam)
+		table.insert(g.atts, a0)
+		table.insert(g.atts, a1)
 	end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "CarrierMarker"
-	gui.Size = UDim2.fromOffset(64, 64)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
-	gui.AlwaysOnTop = true -- seen through walls
-	gui.LightInfluence = 0
-	gui.Adornee = head
-	local arrow = Instance.new("TextLabel")
-	arrow.Size = UDim2.fromScale(1, 0.6)
-	arrow.Position = UDim2.fromScale(0, 0.4)
-	arrow.BackgroundTransparency = 1
-	arrow.Font = Enum.Font.FredokaOne
-	arrow.Text = "▼"
-	arrow.TextScaled = true
-	arrow.TextColor3 = C.CarrierColor
-	arrow.TextStrokeTransparency = 0
-	arrow.Parent = gui
-	local word = Instance.new("TextLabel")
-	word.Size = UDim2.fromScale(1, 0.42)
-	word.BackgroundTransparency = 1
-	word.Font = Enum.Font.FredokaOne
-	word.Text = "BOMB"
-	word.TextScaled = true
-	word.TextColor3 = C.CarrierColor
-	word.TextStrokeTransparency = 0
-	word.Parent = gui
-	gui.Parent = folder
-	markers[model] = gui
+	glows[model] = g
 end
 
-local function removeMarker(model: Model)
+local function removeGlow(model: Model)
 	lastCarrierAt[model] = os.clock()
-	local gui = markers[model]
-	if gui then
-		gui:Destroy()
-		markers[model] = nil
+	local g = glows[model]
+	if g then
+		local highlight = model:FindFirstChild("SideHighlight") :: Highlight?
+		if highlight then
+			highlight.OutlineTransparency = 0 -- the server's value in both states, so it won't resend it
+		end
+		for _, b in g.beams do
+			b:Destroy()
+		end
+		for _, a in g.atts do
+			a:Destroy()
+		end
+		glows[model] = nil
+	end
+end
+
+-- Re-roll the arcs (every ArcInterval) and flicker the highlight rim.
+local function stepGlow(model: Model, g: Glow, now: number)
+	local highlight = model:FindFirstChild("SideHighlight") :: Highlight?
+	if highlight then
+		highlight.OutlineTransparency = 0.25 + 0.25 * math.sin(now * H.PulseSpeed) + (if rng:NextNumber() < 0.08 then 0.4 else 0)
+	end
+	if now < g.nextAt then
+		return
+	end
+	g.nextAt = now + H.ArcInterval
+	local color = ColorSequence.new(H.ArcColor)
+	local function point(): Vector3 -- on a shell around the body, so the arcs wrap round it
+		local a = rng:NextNumber(0, 2 * math.pi)
+		local r = rng:NextNumber(H.ArcRadius.Min, H.ArcRadius.Max)
+		return Vector3.new(math.cos(a) * r, rng:NextNumber(-H.ArcHeight, H.ArcHeight), math.sin(a) * r)
+	end
+	for i, beam in g.beams do
+		g.atts[2 * i - 1].Position = point()
+		g.atts[2 * i].Position = point()
+		beam.CurveSize0 = rng:NextNumber(-H.ArcCurve, H.ArcCurve)
+		beam.CurveSize1 = rng:NextNumber(-H.ArcCurve, H.ArcCurve)
+		beam.Color = color
+		beam.Enabled = rng:NextNumber() > 0.15 -- a flicker now and then
 	end
 end
 
@@ -617,17 +649,17 @@ function BombVisuals.start()
 	end)
 	for _, m in CollectionService:GetTagged("BombCarrier") do
 		if m:IsA("Model") then
-			addMarker(m)
+			addGlow(m)
 		end
 	end
 	CollectionService:GetInstanceAddedSignal("BombCarrier"):Connect(function(m)
 		if m:IsA("Model") then
-			addMarker(m)
+			addGlow(m)
 		end
 	end)
 	CollectionService:GetInstanceRemovedSignal("BombCarrier"):Connect(function(m)
 		if m:IsA("Model") then
-			removeMarker(m)
+			removeGlow(m)
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
@@ -636,10 +668,16 @@ function BombVisuals.start()
 		for _, r in recs do
 			stepBomb(r, now, cam)
 		end
-		for m, gui in markers do
-			if not m.Parent then
-				gui:Destroy()
-				markers[m] = nil
+		for _, m in CollectionService:GetTagged("BombCarrier") do
+			if m:IsA("Model") and not glows[m] then
+				addGlow(m) -- the tag can arrive before the root part: retry until it's there
+			end
+		end
+		for m, g in glows do
+			if not m.Parent or not g.root.Parent then
+				removeGlow(m)
+			else
+				stepGlow(m, g, now)
 			end
 		end
 		for m, at in lastCarrierAt do

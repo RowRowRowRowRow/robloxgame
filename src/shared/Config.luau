@@ -485,7 +485,7 @@ Config.ViewModel = {
 -- Bomb Bash, drops, goals). The bomb's look in the world, the carrier's colour and head marker, and
 -- the first-person carry view (client/CarryView, client/BombVisuals). Sizes in studs, times in s.
 Config.Carry = {
-	CarrierColor = Color3.fromRGB(255, 140, 0), -- the carrier's arms and body glow (also Highlight.CarrierFill)
+	CarrierColor = Color3.fromRGB(255, 140, 0), -- the carrier's first-person arms and drop sparks
 	EmblemImage = "", -- your emblem ("rbxassetid://..."); "" draws the built-in one (EmblemText in a ring)
 	EmblemText = "B",
 	EmblemColor = Color3.fromRGB(255, 221, 0), -- bright yellow
@@ -787,10 +787,21 @@ Config.Highlight = {
 	BombOutline = Color3.fromRGB(255, 226, 120), -- core gold, lightened so the rim glows
 	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
 	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
-	-- The current carrier: drawn through walls so everyone can find the bomb holder.
-	CarrierFill = Color3.fromRGB(255, 140, 0), -- Carry.CarrierColor (core gold until 2026-12-11)
-	CarrierFillTransparency = 0.35,
-	CarrierOutline = Color3.fromRGB(242, 235, 221), -- warm white
+	-- The current carrier: drawn through walls so everyone can find the bomb holder, in their own
+	-- side's colour (lightened) with an electric-gold rim (the head marker was removed 2026-12-12).
+	CarrierFillLighten = 0.3, -- side colour toward white
+	CarrierFillTransparency = 0.3,
+	CarrierOutline = Color3.fromRGB(255, 226, 120), -- electric gold
+	-- Electric arcs crackling around the carrier (client BombVisuals): a few thin glowing beams
+	-- between random points on the body, re-rolled every ArcInterval. Cheap: no lights, no particles.
+	ArcCount = 4,
+	ArcInterval = 0.06,
+	ArcWidth = 0.36,
+	ArcRadius = NumberRange.new(1.7, 2.4), -- endpoints on a shell this far out from the root (outside the body)
+	ArcHeight = 2.8, -- and up to this far above or below it
+	ArcCurve = 1.6, -- max sideways bend
+	ArcColor = Color3.fromRGB(255, 244, 190), -- white-hot gold: stands out on any side colour
+	PulseSpeed = 7, -- rim flicker (radians/s)
 }
 
 -- Art direction palette (docs/art-direction.md).

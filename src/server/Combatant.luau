@@ -220,7 +220,8 @@ function Combatant.attach(self: Combatant, model: Model)
 	self:_styleHighlight()
 end
 
--- Side colour normally; a bright see-through-walls glow while carrying the bomb.
+-- Side colour normally; while carrying the bomb, a bright see-through-walls glow in the side's own
+-- colour with an electric-gold rim (the client adds the crackling arcs, BombVisuals).
 function Combatant._styleHighlight(self: Combatant)
 	local model = self.model
 	local highlight = model and model:FindFirstChild("SideHighlight") :: Highlight?
@@ -228,7 +229,7 @@ function Combatant._styleHighlight(self: Combatant)
 		return
 	end
 	if self.carrying then
-		highlight.FillColor = Config.Highlight.CarrierFill
+		highlight.FillColor = self.color:Lerp(Color3.new(1, 1, 1), Config.Highlight.CarrierFillLighten)
 		highlight.OutlineColor = Config.Highlight.CarrierOutline
 		highlight.FillTransparency = Config.Highlight.CarrierFillTransparency
 		highlight.OutlineTransparency = 0
