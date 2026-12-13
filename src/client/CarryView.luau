@@ -76,6 +76,19 @@ local function buildBall(): Model
 		local bandCf, emblemCf = BombVisuals.dressCFrames(Vector3.zero, CFrame.identity, d)
 		dressed.band.CFrame, dressed.emblem.CFrame = bandCf, emblemCf
 	end
+	-- The art cradle gauntlet (gear v3) when the server has it, else the code-built hand below.
+	local cradle = ArtTemplates.clone("GauntletCradle")
+	if cradle then
+		local k = d / 1.9 -- the cradle was built round a 1.9-stud ball
+		cradle:ScaleTo(cradle:GetScale() * k)
+		local turn = C.CradleTurn
+		local wrist = CFrame.Angles(turn.X, 0, 0) * CFrame.Angles(0, turn.Y, 0)
+		cradle:PivotTo(CFrame.new(-(wrist * (C.CradleTarget * k))) * wrist)
+		ArtTemplates.tint(cradle, C.CarrierColor)
+		cradle.Name = "RightCradle"
+		cradle.Parent = m
+		return m
+	end
 	part("RightPalm", Vector3.new(0.62, 0.2, 0.7), C.CarrierColor, Enum.Material.Metal, m,
 		CFrame.new(r * 0.1, -r - 0.06, 0.2) * CFrame.Angles(0, 0, math.rad(-10)))
 	for i, deg in { -160, -140, -120, -100 } do
@@ -426,7 +439,7 @@ local function step(dt: number)
 		return
 	end
 	local cam = camera :: Camera
-	if ballModel and not ballArt and ArtTemplates.get("Bomb") then
+	if ballModel and ((not ballArt and ArtTemplates.get("Bomb")) or (not ballModel:FindFirstChild("RightCradle") and ArtTemplates.get("GauntletCradle"))) then
 		ballModel:Destroy() -- the art-sprint bomb has arrived: swap to it
 		ballModel = nil
 	end

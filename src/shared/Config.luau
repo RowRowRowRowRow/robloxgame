@@ -459,6 +459,13 @@ Config.ViewModel = {
 	-- The art-sprint hammer (Config.Art) in first person, with its own poses (same meaning as Poses):
 	-- held two-handed on the diagonal, the head pushed out past the top-right corner.
 	ArtScale = 1,
+	-- The art gauntlets on the shaft (Config.Art.Gauntlets): the right hand at the upper grip, the
+	-- left at the lower, each turned about the shaft by GauntletRoll (radians, from the gear doc's
+	-- first-person registration) and a half turn (the import faces the forearm away from the camera).
+	GauntletRoll = { GripR = 1.07, GripL = 0.59 },
+	-- Where the shaft runs through each fist, in the gauntlet's import frame (studs from its pivot;
+	-- the shaft is parallel to its Y axis). Fitted by eye in first person, 2026-12-13.
+	GauntletGrip = { GripR = Vector3.new(0.13, 0, -0.254), GripL = Vector3.new(-0.171, 0, -0.204) },
 	ArtPoses = {
 		Idle = { b = Vector3.new(-2.4, -1.76, -2.09), t = Vector3.new(3.6, 0.35, -2.0) }, -- two-handed diagonal, the head mostly off the top-right corner
 		Dip = { b = Vector3.new(-2.4, -2.56, -2.0), t = Vector3.new(3.6, -0.45, -1.9) },
@@ -524,6 +531,11 @@ Config.Carry = {
 	BallDepth = 3.2, -- studs in front of the camera
 	BallFromCentre = 0.56, -- right of centre (clear of the fuse bar; fits 16:9 and wider)
 	BallBelowCentre = 0.17,
+	-- The art cradle gauntlet under the ball (Config.Art.Gauntlets.Cradle): the ball's centre from the
+	-- wrist, for a 1.9-stud ball (scaled to BallDiameter), with the wrist turned by CradleTurn
+	-- (radians about X then Y, camera axes), from the gear doc's first-person registration.
+	CradleTarget = Vector3.new(0.398, 0.924, -0.485),
+	CradleTurn = Vector2.new(-0.39, 0.73),
 	-- Pickup: the hammer drops out of the bottom, a beat of empty view, the ball rises in (and the
 	-- reverse when you lose it).
 	WeaponOutTime = 0.15,
@@ -603,6 +615,9 @@ Config.Art = {
 		Lobby = { name = "Lobby", id = 96694179691231, size = Vector3.new(112, 56, 92.406), centre = Vector3.new(0, 26, 0) },
 		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
+	-- The first-person gauntlets (gear v3, orange; team colour painted on): hammer grip, left and
+	-- right hands, and the right hand under the carried bomb (client ViewModel and CarryView).
+	Gauntlets = { GripL = 98617470004537, GripR = 117468054866387, Cradle = 110601518391824 },
 	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
 	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
 }

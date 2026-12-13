@@ -307,6 +307,45 @@ local function loadDecor(spec: { name: string, id: number, size: Vector3, centre
 	return model
 end
 
+-- The first-person gauntlets (docs/CHARACTER_ART.md "Gear v3"; Config.Art.Gauntlets): they import
+-- at true size (no ImportScale), coloured by name suffix (_Team / _White / _dark / _steel / _rubber),
+-- kept in the import frame with the pivot at its origin (the wrist), for client/ViewModel and
+-- client/CarryView to place.
+local GAUNTLET_FINISH: { [string]: { any } } = {
+	White = LOOK.WarmWhite,
+	dark = LOOK.Dark,
+	steel = LOOK.Steel,
+	rubber = LOOK.Rubber,
+}
+local function loadGauntlet(assetId: number): Model?
+	local container = InsertService:LoadAsset(assetId)
+	local model = (container:FindFirstChildWhichIsA("Model") or container) :: Model
+	model.Parent = nil
+	local primary: BasePart? = nil
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow, d.Massless = true, false, false, false, false, true
+			local finish = d.Name:match("_(%a+)$")
+			if finish == "Team" then
+				d.Material = M.SmoothPlastic
+				d:SetAttribute("BR_Team", "paint")
+			elseif finish and GAUNTLET_FINISH[finish] then
+				local l = GAUNTLET_FINISH[finish]
+				d.Color, d.Material = l[1], l[2]
+			end
+			primary = primary or d
+		end
+	end
+	if not primary then
+		return nil
+	end
+	model.WorldPivot = CFrame.identity
+	model.PrimaryPart = primary
+	primary.PivotOffset = primary.CFrame:Inverse() -- keeps the pivot at the import origin
+	ArtAssets.tint(model, Config.Palette.Orange)
+	return model
+end
+
 -- Load the three templates (yields for the downloads). Safe to call once at server start.
 function ArtAssets.load()
 	local folder = Instance.new("Folder")
@@ -319,6 +358,22 @@ function ArtAssets.load()
 	-- The three downloads at once.
 	local pending = 0
 	local done = Instance.new("BindableEvent")
+	for name, id in A.Gauntlets do
+		pending += 1
+		task.spawn(function()
+			local ok, res = pcall(loadGauntlet, id)
+			if ok and res then
+				res.Name = "Gauntlet" .. name
+				res.Parent = folder
+			else
+				warn(("[BombRush] gauntlet %s failed: %s"):format(name, tostring(res)))
+			end
+			pending -= 1
+			if pending == 0 then
+				done:Fire()
+			end
+		end)
+	end
 	for name, spec in { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, normalizeBomb }, Goal = { A.GoalId, normalizeGoal } } do
 		pending += 1
 		task.spawn(function()

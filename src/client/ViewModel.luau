@@ -69,6 +69,7 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 end
 
 local usedArt = false -- the model is the art-sprint hammer (rebuilt once that template arrives)
+local artHands = false -- the hands are the art gauntlets (rebuilt once those templates arrive)
 local buttToPivot = L / 2 -- studs along the shaft from its bottom end to the model's pivot
 
 local function build(): Model
@@ -122,7 +123,38 @@ local function build(): Model
 	for _, p in teamParts do
 		table.insert(gauntletParts, p) -- the hammer's team-coloured parts, as on the world hammer
 	end
+	-- The art gauntlets (gear v3) when the server has them: the right hand on the upper grip, the
+	-- left on the lower, the shaft through VM.GauntletGrip, forearm toward the camera. Else the
+	-- code-built fists below.
+	local pivot = m:GetPivot()
+	artHands = true
+	for _, g in { { name = "GripR", y = upperY }, { name = "GripL", y = lowerY } } do
+		local hand = ArtTemplates.clone("Gauntlet" .. g.name)
+		if not hand then
+			artHands = false
+			break
+		end
+		hand:ScaleTo(hand:GetScale() * VM.ArtScale) -- the same size change as the hammer
+		local onShaft = (VM.GauntletGrip :: any)[g.name] * VM.ArtScale
+		hand:PivotTo(pivot * CFrame.new(0, g.y, 0) * CFrame.Angles(0, (VM.GauntletRoll :: any)[g.name] + math.pi, 0) * CFrame.new(-onShaft))
+		hand.Name = g.name
+		hand.Parent = m
+		for _, p in ArtTemplates.teamParts(hand) do
+			table.insert(gauntletParts, p)
+		end
+	end
+	if not artHands then
+		for _, name in { "GripR", "GripL" } do
+			local h = m:FindFirstChild(name)
+			if h then
+				h:Destroy()
+			end
+		end
+	end
 	for _, g in { { name = "Upper", y = upperY }, { name = "Lower", y = lowerY } } do
+		if artHands then
+			break
+		end
 		local fist = part(g.name .. "Fist", Vector3.new(0.5, 0.42, 0.5), Palette.Orange, Enum.Material.Metal, m, CFrame.new(0, g.y, 0.05))
 		local plate = part(g.name .. "Plate", Vector3.new(0.52, 0.2, 0.3), Color3.fromRGB(60, 64, 74), Enum.Material.Metal, m, CFrame.new(0, g.y, 0.28))
 		local arm = part(g.name .. "Forearm", Vector3.new(0.38, 0.38, 1.6), Palette.Orange, Enum.Material.Metal, m,
@@ -428,7 +460,7 @@ local function step(dt: number)
 		return
 	end
 	local cam = camera :: Camera
-	if model and not usedArt and ArtTemplates.get("Hammer") then
+	if model and ((not usedArt and ArtTemplates.get("Hammer")) or (not artHands and ArtTemplates.get("GauntletGripR") and ArtTemplates.get("GauntletGripL"))) then
 		model:Destroy() -- the art-sprint hammer has arrived: swap to it
 		model = nil
 	end
