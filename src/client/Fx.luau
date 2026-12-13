@@ -1130,7 +1130,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if not myRoot or (myRoot.Position - pos).Magnitude < 200 then
 			playSound("Goal", pos)
 		end
-		if myRoot and (myRoot.Position - pos).Magnitude < 200 then
+		-- The screen effects only for players in that venue: in the match (or the practice room, for
+		-- its goal). By distance alone, the lobby's edge is about 210 studs from the arena's goals, so
+		-- a goal next door flashed lobby players' screens (2026-12-13).
+		local inVenue = if State.inPractice() then myRoot ~= nil and (myRoot.Position - pos).Magnitude < 120
+			else State.inMatch() and myRoot ~= nil and (myRoot.Position - pos).Magnitude < 200
+		if inVenue then
 			goalSweep(c)
 			-- Everyone in the venue feels a goal.
 			local J = Config.Juice
