@@ -21,6 +21,7 @@ local Combat = require(script.Parent.Combat)
 local Bots = require(script.Parent.Bots)
 local Telemetry = require(script.Parent.Telemetry)
 local PlayerStats = require(script.Parent.PlayerStats)
+local Progress = require(script.Parent.Progress)
 
 type Combatant = Combatant.Combatant
 
@@ -99,7 +100,8 @@ local function bumpLeaderstat(player: Player?, name: string)
 	end
 end
 
-Combat.onBlock = function(parrier: Combatant, _attacker: Combatant, _t: number)
+Combat.onBlock = function(parrier: Combatant, _attacker: Combatant, t: number)
+	Progress.onBlock(parrier, t)
 	if liveStats then
 		StatsRules.add(liveStats, parrier.id, "blocks", 1)
 	end
@@ -332,6 +334,7 @@ function Match.dropBomb(self: Match, t: number)
 		return
 	end
 	Telemetry.holdEnd("drop", t)
+	Progress.onDrop() -- after a K.O. (handled first) this keeps the pending steal
 	local pos = if carrier then carrier:position() else nil
 	local drop = self.pitch.clamp(pos or self.pitch.centre)
 	drop = Vector3.new(drop.X, self.pitch.floorY + 1.5, drop.Z)
@@ -349,6 +352,7 @@ function Match._addCombatant(self: Match, c: Combatant)
 	if self.stats then
 		StatsRules.ensure(self.stats, c.id, c.name, c.side, c.player == nil)
 	end
+	Progress.joined(c) -- no-op before the match starts
 	if c.player then
 		self.byPlayer[c.player] = c
 	end
@@ -549,6 +553,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	for _, c in self.roster do
 		StatsRules.ensure(self.stats, c.id, c.name, c.side, c.player == nil)
 	end
+	Progress.matchStart(self.roster)
 	self:_broadcast(t)
 	self:_broadcastBomb(t)
 end
@@ -570,6 +575,7 @@ end
 
 function Match._cleanup(self: Match)
 	Telemetry.finish(now(), false, nil) -- no-op if the match already finished with a result
+	Progress.matchEnd(self.roster, nil, false) -- no-op if it already ended with a result (abandoned: nothing paid)
 	for _, c in self.roster do
 		local player = c.player
 		if player then
@@ -731,6 +737,7 @@ function Match._handleRuleEvents(self: Match, events: { MatchRules.Event }, t: n
 				then scorer.id
 				else nil
 			self.winnerSide = winner
+			Progress.matchEnd(self.roster, winner, true)
 			if winner then
 				for _, c in self.roster do
 					if c.side == winner then
@@ -783,6 +790,11 @@ function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 		StatsRules.add(self.stats, carrier.id, "goals", 1)
 	end
 	bumpLeaderstat(carrier.player, "Goals")
+	local byId = {}
+	for _, c in self.roster do
+		byId[c.id] = c
+	end
+	Progress.onGoal(carrier, byId, t)
 	self.lastScorer = carrier -- FINISHER, if MatchEnded confirms this goal won it
 	self.message = carrier.name .. " SCORES!"
 	self:_broadcast(t)
@@ -793,6 +805,7 @@ function Match._scoreGoal(self: Match, carrier: Combatant, t: number)
 end
 
 function Match._explode(self: Match, carrierId: string, t: number)
+	Progress.onBombReset()
 	local carrier: Combatant? = nil
 	for _, c in self.roster do
 		if c.id == carrierId then
@@ -868,6 +881,7 @@ function Match.eliminate(
 		end
 	end
 	if cause == "hammer" and by and by ~= c then
+		Progress.onKO(by, c, by.swingKind == "slam", t)
 		bumpLeaderstat(by.player, "K.O.s")
 		Combat.onKO(by, t)
 	end
@@ -1192,6 +1206,7 @@ function Match.update(self: Match, dt: number)
 			if best then
 				self.bomb:pickUp(best.id, t)
 				Combat.onPickup(best, t)
+				Progress.onPickup(best, t)
 				Telemetry.holdStart(best, t)
 				self:_attachBombTo(best)
 				FxRemote:FireAllClients("pickup", bombPos, { color = best.color, model = best.model })
@@ -1323,10 +1338,11 @@ function Match.playerSwing(self: Match, player: Player, lookDir: Vector3?)
 	if c then
 		self:_markActive(c)
 		-- The carrier's attack is Bomb Bash (it can't swing the hammer).
-		if self:carrier() == c then
-			Combat.bash(self :: any, c, lookDir, now())
-		else
-			Combat.swing(self :: any, c, lookDir, now())
+		local accepted = if self:carrier() == c
+			then Combat.bash(self :: any, c, lookDir, now())
+			else Combat.swing(self :: any, c, lookDir, now())
+		if accepted then
+			Progress.onAction(c) -- the progression activity check counts accepted actions only
 		end
 	end
 end
@@ -1343,7 +1359,9 @@ function Match.playerParry(self: Match, player: Player)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
-		Combat.parry(self :: any, c, now())
+		if Combat.parry(self :: any, c, now()) then
+			Progress.onAction(c)
+		end
 	end
 end
 
@@ -1428,7 +1446,9 @@ function Match.playerDash(self: Match, player: Player, dir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		self:_markActive(c)
-		Combat.dash(self :: any, c, dir, now())
+		if Combat.dash(self :: any, c, dir, now()) then
+			Progress.onAction(c)
+		end
 	end
 end
 

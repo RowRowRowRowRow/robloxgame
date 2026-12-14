@@ -363,6 +363,11 @@ end
 -- Fitted to the wind-up: natural speed for a swing (0.35 s), deeper and slower for a slam (0.6 s).
 local ownSwingAt = -math.huge
 local ownSwingSound: Sound? = nil
+-- A UI sound (not placed in the world): progression pops, level-ups, the shop.
+function Fx.ui(name: string, speedMul: number?)
+	playSound(name, Vector3.zero, speedMul, nil, true)
+end
+
 function Fx.ownSwing(slam: boolean)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -1046,6 +1051,86 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	dash = function(pos, extra)
 		burst(pos, Palette.WarmWhite, 2, 4, 0.2)
 		playMine({ if typeof(extra) == "table" then extra.model else nil }, "Dash", pos)
+	end,
+	-- Dash-slot abilities (Config.Abilities; server/Combat useAbility).
+	-- Blink: a shimmer at the start (the tell), then a streak to where it lands.
+	blinkStart = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		burst(pos, Palette.Violet, 1, 5, info.windup or 0.15)
+		playSound("Dash", pos, 1.35, 0.8)
+	end,
+	blink = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local to = if typeof(info.to) == "Vector3" then info.to else pos
+		burst(pos, Palette.Violet, 3, 0.5, 0.25)
+		burst(to, Palette.Violet, 0.5, 4, 0.25)
+		local len = (to - pos).Magnitude
+		if len > 0.5 then
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.Material = Enum.Material.Neon
+			p.Color = Palette.Violet
+			p.Transparency = 0.3
+			p.Size = Vector3.new(0.6, 0.6, len)
+			p.CFrame = CFrame.lookAt((pos + to) / 2, to)
+			p.Parent = folder
+			TweenService:Create(p, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(0.05, 0.05, len) }):Play()
+			Debris:AddItem(p, 0.35)
+		end
+		playSound("Dash", to, 1.6)
+	end,
+	-- Grapple: a rope from the hand to the hook for the reel-in.
+	grapple = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local to = if typeof(info.to) == "Vector3" then info.to else pos
+		local model = if typeof(info.model) == "Instance" and info.model:IsA("Model") then info.model else nil
+		local duration = if typeof(info.duration) == "number" then math.min(info.duration, 1) else 0.4
+		local rope = Instance.new("Part")
+		rope.Anchored, rope.CanCollide, rope.CanQuery, rope.CanTouch, rope.CastShadow = true, false, false, false, false
+		rope.Material = Enum.Material.Neon
+		rope.Color = Palette.CoreGold
+		rope.Size = Vector3.new(0.15, 0.15, 1)
+		rope.Parent = folder
+		burst(to, Palette.CoreGold, 0.5, 3, 0.25)
+		playSound("WallKick", to, 1.3, 0.7)
+		local t0 = os.clock()
+		local conn: RBXScriptConnection? = nil
+		conn = RunService.RenderStepped:Connect(function()
+			local root = model and model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local from = if root then root.Position + Vector3.new(0, 1, 0) else pos
+			local len = (to - from).Magnitude
+			if os.clock() - t0 > duration + 0.1 or len < 0.5 then
+				rope:Destroy()
+				if conn then
+					conn:Disconnect()
+				end
+				return
+			end
+			rope.Size = Vector3.new(0.15, 0.15, len)
+			rope.CFrame = CFrame.lookAt((from + to) / 2, to)
+		end)
+	end,
+	grappleMiss = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		playMine({ info.model }, "Dash", pos, 0.8, 0.6)
+	end,
+	-- Shockwave: a red floor ring that grows over the wind-up (the tell), then the burst.
+	shockwaveStart = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local radius = if typeof(info.radius) == "number" then info.radius else 8
+		local windup = if typeof(info.windup) == "number" then info.windup else 0.25
+		ring(pos - Vector3.new(0, 2.8, 0), Palette.DangerRed, radius * 2, windup + 0.1)
+		playSound("ParryRaise", pos, 0.8)
+	end,
+	shockwave = function(pos, extra)
+		local info = if typeof(extra) == "table" then extra else {}
+		local radius = if typeof(info.radius) == "number" then info.radius else 8
+		ring(pos - Vector3.new(0, 2.6, 0), Palette.WarmWhite, radius * 2.4, 0.35)
+		burst(pos, Palette.WarmWhite, 2, radius, 0.25)
+		playSound("SlamImpact", pos, 1.2, 0.8)
+		if isMe(info.model) then
+			CameraController.shake(0.6, 0.15)
+		end
 	end,
 	-- A Bomb Bash reached `model`: knocked back and stunned by the carrier.
 	bash = function(pos, extra)

@@ -15,7 +15,9 @@ local World = require(script.World)
 local Hall = require(script.Hall)
 local Gear = require(script.Gear)
 local PlayerStats = require(script.PlayerStats)
+local Progress = require(script.Progress)
 local Match = require(script.Match)
+local Combat = require(script.Combat)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
 
@@ -49,6 +51,10 @@ end
 local practice = Practice.new(practiceRoom)
 PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
 PlayerStats.start() -- lifetime K.O.s, wins and goals (DataStores; offline-safe)
+Progress.start() -- levels, coins, quests and items (DataStores; offline-safe)
+Combat.abilityOf = function(c) -- the dash slot: each player's equipped ability (bots: Dash)
+	return Progress.ability(c.player)
+end
 
 -- Players in practice must be out of it before a match places them.
 match.beforeStart = function(players)
@@ -141,6 +147,21 @@ Net.event("Move_WallKick").OnServerEvent:Connect(function(player, normal)
 		else
 			match:playerWallKick(player, normal)
 		end
+	end
+end)
+
+-- The locker and shop: buy, pick (the free level-up ability), equip, reroll today's quests, or sync
+-- (send me my progress).
+local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, sync = true }
+Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
+	if typeof(action) ~= "string" or not PROGRESS_ACTIONS[action] then
+		return
+	end
+	if id ~= nil and (typeof(id) ~= "string" or #id > 32) then
+		return
+	end
+	if allowed(player, "Progress_Request") then
+		Progress.request(player, action, id)
 	end
 end)
 

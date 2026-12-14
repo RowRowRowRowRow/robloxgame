@@ -1,5 +1,5 @@
 --!strict
--- The lobby menu: a rail of buttons on the left edge (PRACTICE, HOW TO PLAY, SETTINGS, STATS) and
+-- The lobby menu: a rail of buttons on the left edge (LOCKER, PRACTICE, HOW TO PLAY, SETTINGS, STATS) and
 -- the panels they open. Shown outside matches (lobby and practice). M toggles it; an open panel
 -- frees the mouse (State.menuOpen, CameraController). Touch players tap the buttons directly.
 
@@ -16,10 +16,12 @@ local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local HowToPlay = require(script.Parent.HowToPlay)
 local Controls = require(script.Parent.Controls)
+local ProgressUi = require(script.Parent.ProgressUi)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
 local PracticeRemote = Net.event("Lobby_Practice")
+local ProgressRemote = Net.event("Progress_Request")
 
 local MenuUi = {}
 
@@ -89,7 +91,7 @@ function MenuUi.start()
 	rail.Name = "Rail"
 	rail.AnchorPoint = Vector2.new(0, 0.5)
 	rail.Position = UDim2.new(0, 14, 0.5, 0)
-	rail.Size = UDim2.fromOffset(RAIL_W, 4 * (BUTTON_H + GAP) + 30)
+	rail.Size = UDim2.fromOffset(RAIL_W, 5 * (BUTTON_H + GAP) + 30)
 	rail.BackgroundTransparency = 1
 	rail.Parent = gui
 	local railScale = Instance.new("UIScale")
@@ -104,7 +106,10 @@ function MenuUi.start()
 	showHint()
 	Controls.onChanged(showHint)
 
+	ProgressUi.badge(rail, UDim2.fromOffset(0, -66)) -- level, XP and coins above the rail
+
 	local entries = {
+		{ key = "locker", label = "LOCKER", color = Palette.Green },
 		{ key = "practice", label = "PRACTICE", color = Palette.Violet },
 		{ key = "help", label = "HOW TO PLAY", color = Palette.CoreGold },
 		{ key = "settings", label = "SETTINGS", color = Palette.Blue },
@@ -267,6 +272,171 @@ function MenuUi.start()
 		note.TextTransparency = 0.3
 	end
 
+	-- The Locker: abilities (the dash slot), hammer skins and today's quests (server/Progress).
+	local ABILITIES = { "dash", "blink", "grapple", "shockwave" }
+	local SKINS = { "classic", "ember", "frost", "thunder" }
+	local lockerTab = "abilities"
+	local lockerConn: RBXScriptConnection? = nil
+	local function openLocker()
+		local b = newBody("LOCKER", Palette.Green)
+		local content = Instance.new("Frame")
+		content.BackgroundTransparency = 1
+		content.Size = UDim2.new(1, 0, 1, -96)
+		content.Position = UDim2.fromOffset(0, 96)
+		content.Parent = b
+		local tabs = {}
+		local function row(y: number, name: string, blurb: string, nameColor: Color3?): Frame
+			local f = Instance.new("Frame")
+			f.BackgroundColor3 = Color3.new(0, 0, 0)
+			f.BackgroundTransparency = 0.7
+			f.Size = UDim2.new(1, -32, 0, 48)
+			f.Position = UDim2.fromOffset(16, y)
+			f.Parent = content
+			corner(f, 8)
+			local n = text(f, name, UDim2.new(1, -150, 0, 24), UDim2.fromOffset(12, 3), Enum.Font.GothamBlack, nameColor, 17)
+			n.TextXAlignment = Enum.TextXAlignment.Left
+			local d = text(f, blurb, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(12, 26), Enum.Font.GothamBold, nil, 12)
+			d.TextXAlignment = Enum.TextXAlignment.Left
+			d.TextTransparency = 0.25
+			d.TextTruncate = Enum.TextTruncate.AtEnd
+			return f
+		end
+		local function action(f: Frame, label: string, color: Color3, run: (() -> ())?)
+			local btn = button(f, label, UDim2.fromOffset(124, 36), UDim2.new(1, -130, 0, 6), color)
+			btn.TextSize = 15
+			if not run then
+				btn.AutoButtonColor = false
+				btn.BackgroundTransparency = 0.6
+				btn.TextTransparency = 0.25
+			else
+				btn.Activated:Connect(run)
+			end
+			return btn
+		end
+		local function itemRows(ids: { string }, kind: string)
+			local st = ProgressUi.state
+			for i, id in ids do
+				local item = Config.Progress.Items[id]
+				local y = (i - 1) * 54
+				local isTrial = st and st.trial == id and not (st.owned and st.owned[id])
+				local f = row(y, item.name .. (if isTrial then "  · FREE TODAY" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), item.blurb, if isTrial then Palette.Green else nil)
+				if not st then
+					action(f, "...", Palette.WarmWhite, nil)
+					continue
+				end
+				local owned = st.owned and st.owned[id]
+				local current = if kind == "ability" then st.active == id else st.equipped.skin == id
+				-- Today's free trial: TRY (equip for today) next to the way to keep it for good.
+				if isTrial and not current then
+					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 36), UDim2.new(1, -192, 0, 6), Palette.Green)
+					tryBtn.TextSize = 15
+					tryBtn.Activated:Connect(function()
+						ProgressRemote:FireServer("equip", id)
+					end)
+				end
+				if current then
+					action(f, if owned then "EQUIPPED" else "ON TRIAL", Palette.Green, nil)
+					if not owned and kind == "ability" and st.canPick then
+						-- still offer the free pick below the row text
+						local pickBtn = button(f, "KEEP FREE", UDim2.fromOffset(90, 36), UDim2.new(1, -226, 0, 6), Palette.Orange)
+						pickBtn.TextSize = 13
+						pickBtn.Activated:Connect(function()
+							ProgressRemote:FireServer("pick", id)
+						end)
+					end
+				elseif owned then
+					action(f, "EQUIP", Palette.Blue, function()
+						ProgressRemote:FireServer("equip", id)
+					end)
+				elseif kind == "ability" and st.canPick then
+					action(f, "FREE PICK", Palette.Orange, function()
+						ProgressRemote:FireServer("pick", id)
+					end)
+				elseif item.price then
+					local short = item.price - st.coins
+					local btn = action(f, ProgressUi.format(item.price) .. " coins", if short > 0 then Palette.WarmWhite else Palette.CoreGold, nil)
+					btn.AutoButtonColor = true
+					btn.BackgroundTransparency = 0.12
+					btn.Activated:Connect(function()
+						if short > 0 then
+							btn.Text = ("NEED %s MORE"):format(ProgressUi.format(short))
+							task.delay(1.2, function()
+								if btn.Parent then
+									btn.Text = ProgressUi.format(item.price) .. " coins"
+								end
+							end)
+						else
+							ProgressRemote:FireServer("buy", id)
+						end
+					end)
+				end
+			end
+			if kind == "ability" and st and st.canPick then
+				local n = text(content, "Level " .. st.pickLevel .. " reward: pick one ability free!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 4 * 54 - 2), Enum.Font.GothamBold, Palette.Orange, 13)
+				n.TextXAlignment = Enum.TextXAlignment.Left
+			end
+		end
+		local function questRows()
+			local st = ProgressUi.state
+			if not st then
+				return
+			end
+			for i, q in st.quests do
+				local f = row((i - 1) * 54, q.label, if q.done then "Done!" else ("%d / %d"):format(q.progress, q.target), if q.done then Palette.Green else nil)
+				action(f, ("+%d coins"):format(q.coins), if q.done then Palette.Green else Palette.CoreGold, nil)
+			end
+			local y = #st.quests * 54
+			local fw = text(content, if st.firstWinUsed then "First win of the day: claimed. Back tomorrow!" else "First win of the day: DOUBLE coins and XP!", UDim2.new(1, -170, 0, 36), UDim2.fromOffset(18, y), Enum.Font.GothamBold, if st.firstWinUsed then nil else Palette.Orange, 13)
+			fw.TextXAlignment = Enum.TextXAlignment.Left
+			fw.TextWrapped = true
+			if not st.rerolled then
+				local rb = button(content, "NEW QUESTS", UDim2.fromOffset(124, 32), UDim2.new(1, -146, 0, y + 2), Palette.Blue)
+				rb.TextSize = 14
+				rb.Activated:Connect(function()
+					ProgressRemote:FireServer("reroll")
+				end)
+			end
+			if st.offline or not st.saving then
+				local note = text(content, if st.offline then "Progress isn't saved here (no data access)." else "Progress isn't saving right now.", UDim2.new(1, -32, 0, 16), UDim2.fromOffset(18, y + 38), Enum.Font.GothamBold, nil, 12)
+				note.TextXAlignment = Enum.TextXAlignment.Left
+				note.TextTransparency = 0.3
+			end
+		end
+		local function fill()
+			for _, c in content:GetChildren() do
+				c:Destroy()
+			end
+			for key, t in tabs do
+				t.BackgroundTransparency = if key == lockerTab then 0 else 0.5
+			end
+			if lockerTab == "abilities" then
+				itemRows(ABILITIES, "ability")
+			elseif lockerTab == "skins" then
+				itemRows(SKINS, "skin")
+			else
+				questRows()
+			end
+		end
+		for i, t in { { "abilities", "ABILITIES" }, { "skins", "SKINS" }, { "quests", "QUESTS" } } do
+			local tb = button(b, t[2], UDim2.fromOffset(122, 32), UDim2.fromOffset(16 + (i - 1) * 130, 56), Palette.Green)
+			tb.TextSize = 15
+			tabs[t[1]] = tb
+			tb.Activated:Connect(function()
+				lockerTab = t[1]
+				fill()
+			end)
+		end
+		fill()
+		if lockerConn then
+			lockerConn:Disconnect()
+		end
+		lockerConn = ProgressUi.changed.Event:Connect(function()
+			if openKey == "locker" and content.Parent then
+				fill()
+			end
+		end)
+	end
+
 	local function setOpen(open: boolean)
 		State.menuOpen = open
 		if open then
@@ -288,6 +458,10 @@ function MenuUi.start()
 		open()
 	end
 
+	buttons.locker.Activated:Connect(function()
+		toggle("locker", openLocker)
+		State.menuOpen = openKey ~= nil or State.menuOpen
+	end)
 	buttons.settings.Activated:Connect(function()
 		toggle("settings", openSettings)
 		State.menuOpen = openKey ~= nil or State.menuOpen

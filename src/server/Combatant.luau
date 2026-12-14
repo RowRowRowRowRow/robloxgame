@@ -73,6 +73,7 @@ export type Combatant = typeof(setmetatable(
 		skidJumpAt: number, -- when the current slide-jump was accepted
 		skidEndedAt: number, -- when the last skid ended (momentum for a swing just after it)
 		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
+		pendingAbility: { kind: string, at: number, dir: Vector3 }?, -- a dash-slot ability waiting out its wind-up (Combat)
 		skidAir: boolean, -- waiting for a slide-jump landing
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		wallKickAt: number, -- when the last wall kick was accepted
@@ -127,6 +128,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		skidJumpAt = 0,
 		skidEndedAt = 0,
 		dashEndPos = nil,
+		pendingAbility = nil,
 		skidAir = false,
 		endedSkidAirUntil = 0,
 		wallKickAt = 0,
@@ -494,6 +496,7 @@ function Combatant.forgetMomentum(self: Combatant)
 	self.skidEndedAt = 0
 	self.dashUntil = 0
 	self.dashEndPos = nil
+	self.pendingAbility = nil
 	self.swingResolveAt = 0
 end
 
@@ -513,6 +516,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
 	self.dashUntil = 0
+	self.pendingAbility = nil
 	self:clearSkid()
 	self.skidEndedAt = 0
 	self.endedSkidAirUntil = 0

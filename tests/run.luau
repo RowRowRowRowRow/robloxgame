@@ -12,6 +12,8 @@ local SoundRules = require("../src/shared/Rules/SoundRules")
 local TelemetryRules = require("../src/shared/Rules/TelemetryRules")
 local StatsRules = require("../src/shared/Rules/StatsRules")
 local LifetimeRules = require("../src/shared/Rules/LifetimeRules")
+local ProgressRules = require("../src/shared/Rules/ProgressRules")
+local RelayRules = require("../src/shared/Rules/RelayRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -1517,6 +1519,332 @@ test("retryDelay doubles and caps", function()
 	eq(LifetimeRules.retryDelay(2, 1, 8), 2)
 	eq(LifetimeRules.retryDelay(3, 1, 8), 4)
 	eq(LifetimeRules.retryDelay(5, 1, 8), 8)
+end)
+
+suite("ProgressRules")
+
+local PCFG = {
+	FirstLevelXp = 100, LevelBase = 150, LevelStep = 35, LevelCap = 1200,
+	LevelCoinsBase = 50, LevelCoinsStep = 10, LevelCoinsCap = 500,
+	Unlocks = { [5] = "abilityPick" },
+	Pay = {
+		finish = { coins = 20, xp = 60 }, win = { coins = 30, xp = 40 },
+		ko = { coins = 5, xp = 10, cap = 6 }, steal = { coins = 5, xp = 10, cap = 3 },
+		block = { coins = 3, xp = 5, cap = 4 }, goal = { coins = 15, xp = 25, cap = 3 },
+		relay = { coins = 8, xp = 15, cap = 3 },
+	},
+	ActionCoinCap = 60, ActionXpCap = 120, BotKoFactor = 0.5,
+	QuestTiers = { "easy", "medium", "hard" },
+	Quests = {
+		play2 = { tier = "easy", stat = "play", target = 2, coins = 60, xp = 100 },
+		kos3 = { tier = "easy", stat = "kos", target = 3, coins = 60, xp = 100 },
+		goal1 = { tier = "medium", stat = "goals", target = 1, coins = 90, xp = 150 },
+		win1 = { tier = "medium", stat = "win", target = 1, coins = 90, xp = 150 },
+		relay1 = { tier = "hard", stat = "relays", target = 1, coins = 120, xp = 200 },
+		kos10 = { tier = "hard", stat = "kos", target = 10, coins = 120, xp = 200 },
+	},
+	Items = {
+		dash = { kind = "ability" },
+		blink = { kind = "ability", price = 1500 },
+		grapple = { kind = "ability", price = 1500 },
+		classic = { kind = "skin" },
+		ember = { kind = "skin", price = 1200 },
+	},
+	StarterItems = { "dash", "classic" },
+	DefaultAbility = "dash",
+	DefaultSkin = "classic",
+	TrialRotation = { "blink", "grapple" },
+}
+
+local function summary(over: { [string]: any }): any
+	local s = ProgressRules.emptySummary()
+	s.finished = true
+	for k, v in over do
+		(s :: any)[k] = v
+	end
+	return s
+end
+
+test("level curve: one match to level 2, then rising steps, capped", function()
+	eq(ProgressRules.xpToNext(PCFG, 1), 100)
+	eq(ProgressRules.xpToNext(PCFG, 2), 150)
+	eq(ProgressRules.xpToNext(PCFG, 3), 185)
+	eq(ProgressRules.xpToNext(PCFG, 100), 1200)
+	local lv, into, need = ProgressRules.level(PCFG, 0)
+	eq(lv, 1); eq(into, 0); eq(need, 100)
+	lv, into = ProgressRules.level(PCFG, 99)
+	eq(lv, 1); eq(into, 99)
+	lv, into, need = ProgressRules.level(PCFG, 100 + 150 + 10)
+	eq(lv, 3); eq(into, 10); eq(need, 185)
+end)
+
+test("level rewards grow and cap; level 5 unlocks the ability pick", function()
+	local c, u = ProgressRules.levelReward(PCFG, 2)
+	eq(c, 70); eq(u, nil)
+	c, u = ProgressRules.levelReward(PCFG, 5)
+	eq(c, 100); eq(u, "abilityPick")
+	eq((ProgressRules.levelReward(PCFG, 80)), 500)
+end)
+
+test("an unfinished match pays nothing", function()
+	local s = summary({ finished = false, kos = 5, won = true })
+	eq(#ProgressRules.payout(PCFG, s), 0)
+end)
+
+test("payout: finish, actions and win", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 2, goals = 1, won = true }))
+	local c, x = 0, 0
+	for _, l in lines do
+		c += l.coins
+		x += l.xp
+	end
+	eq(c, 20 + 10 + 15 + 30)
+	eq(x, 60 + 20 + 25 + 40)
+end)
+
+test("payout: per-row caps and the action pool cap", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 20, goals = 3, steals = 3, relays = 3 }))
+	local action = 0
+	for _, l in lines do
+		if l.label ~= "Match played" and l.label ~= "Win" then
+			action += l.coins
+		end
+	end
+	eq(action, 60, "action coins capped at ActionCoinCap")
+end)
+
+test("payout: bot K.O.s pay half", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 4, botKos = 4 }))
+	local c = 0
+	for _, l in lines do
+		c += l.coins
+	end
+	eq(c, 20 + 10)
+end)
+
+test("first win of the day doubles that match once", function()
+	local p = ProgressRules.new(PCFG)
+	local r = ProgressRules.applyMatch(PCFG, p, summary({ won = true }), 100, 1)
+	eq(r.firstWin, true)
+	local doubled = false
+	for _, l in r.lines do
+		if l.label:find("FIRST WIN") then
+			doubled = l.coins == 50 and l.xp == 100
+		end
+	end
+	eq(doubled, true)
+	local r2 = ProgressRules.applyMatch(PCFG, p, summary({ won = true }), 100, 1)
+	eq(r2.firstWin, false)
+	local r3 = ProgressRules.applyMatch(PCFG, p, summary({ won = true }), 101, 1)
+	eq(r3.firstWin, true, "new day")
+end)
+
+test("level-ups during a match pay their rewards", function()
+	local p = ProgressRules.new(PCFG)
+	local r = ProgressRules.applyMatch(PCFG, p, summary({ won = true, kos = 2 }), 5, 7)
+	eq(r.levelBefore, 1)
+	eq(r.levelAfter >= 2, true)
+	eq(#r.rewards, r.levelAfter - r.levelBefore)
+	local rewardCoins = 0
+	for _, w in r.rewards do
+		rewardCoins += w.coins
+	end
+	eq(p.coins, r.coins + rewardCoins)
+end)
+
+test("daily quests: one per tier, same for a player all day, different days differ", function()
+	local a = ProgressRules.rollQuests(PCFG, 500, 42)
+	local b = ProgressRules.rollQuests(PCFG, 500, 42)
+	eq(#a, 3)
+	for i = 1, 3 do
+		eq(a[i].kind, b[i].kind)
+	end
+	eq(PCFG.Quests[a[1].kind].tier, "easy")
+	eq(PCFG.Quests[a[3].kind].tier, "hard")
+	local differs = false
+	for d = 501, 520 do
+		local c = ProgressRules.rollQuests(PCFG, d, 42)
+		for i = 1, 3 do
+			if c[i].kind ~= a[i].kind then
+				differs = true
+			end
+		end
+	end
+	eq(differs, true)
+end)
+
+test("quests progress across matches and pay once", function()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 9, 3)
+	p.daily.quests = { { kind = "kos3", target = 3, progress = 0, coins = 60, xp = 100, done = false } }
+	local r1 = ProgressRules.applyMatch(PCFG, p, summary({ kos = 2 }), 9, 3)
+	eq(#r1.quests, 0)
+	local r2 = ProgressRules.applyMatch(PCFG, p, summary({ kos = 2 }), 9, 3)
+	eq(#r2.quests, 1)
+	eq(p.daily.quests[1].done, true)
+	local r3 = ProgressRules.applyMatch(PCFG, p, summary({ kos = 5 }), 9, 3)
+	eq(#r3.quests, 0)
+end)
+
+test("reroll replaces unfinished quests once a day", function()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 9, 3)
+	p.daily.quests[1].done = true
+	local kept = p.daily.quests[1].kind
+	eq(ProgressRules.reroll(PCFG, p, 3), true)
+	eq(p.daily.quests[1].kind, kept)
+	eq(ProgressRules.reroll(PCFG, p, 3), false)
+end)
+
+test("shop: buy needs coins, can't buy twice; the level-5 pick is free once", function()
+	local p = ProgressRules.new(PCFG)
+	local ok, why = ProgressRules.buy(PCFG, p, "blink")
+	eq(ok, false); eq(why, "coins")
+	p.coins = 2000
+	ok = ProgressRules.buy(PCFG, p, "blink")
+	eq(ok, true); eq(p.coins, 500)
+	ok, why = ProgressRules.buy(PCFG, p, "blink")
+	eq(ok, false); eq(why, "owned")
+	ok, why = ProgressRules.buy(PCFG, p, "dash")
+	eq(ok, false); eq(why, "unknown")
+	ok, why = ProgressRules.pick(PCFG, p, "grapple")
+	eq(ok, false); eq(why, "level")
+	p.xp = 100000
+	ok = ProgressRules.pick(PCFG, p, "grapple")
+	eq(ok, true); eq(p.coins, 500)
+	ok, why = ProgressRules.pick(PCFG, p, "ember")
+	eq(ok, false); eq(why, "unknown")
+end)
+
+test("equip: owned items or today's trial ability; trials expire", function()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 0, 1)
+	eq(ProgressRules.trialAbility(PCFG, 0), "blink")
+	eq(ProgressRules.equip(PCFG, p, "grapple"), false)
+	eq(ProgressRules.equip(PCFG, p, "blink"), true)
+	eq(ProgressRules.activeAbility(PCFG, p), "blink")
+	ProgressRules.rollDay(PCFG, p, 1, 1) -- grapple's day
+	eq(ProgressRules.activeAbility(PCFG, p), "dash", "yesterday's trial has expired")
+	eq(ProgressRules.equip(PCFG, p, "ember"), false)
+end)
+
+test("normalize cleans a bad record", function()
+	local p = ProgressRules.normalize(PCFG, {
+		xp = -5, coins = 1e15, owned = { ember = true, nope = true }, equipped = { ability = "blink", skin = "ember" },
+		daily = { day = 3, quests = { { kind = "kos3", target = 3, progress = 1 }, { kind = "bogus" } } },
+	})
+	eq(p.xp, 0); eq(p.coins, 0)
+	eq(p.owned.ember, true); eq(p.owned.nope, nil); eq(p.owned.dash, true)
+	eq(p.equipped.ability, "blink", "kept as a preference")
+	eq(ProgressRules.activeAbility(PCFG, p), "dash", "but blink isn't owned or today's trial")
+	eq(p.equipped.skin, "ember")
+	eq(#p.daily.quests, 1)
+	eq(ProgressRules.normalize(PCFG, nil).equipped.skin, "classic")
+end)
+
+test("human and bot K.O.s share one cap", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 12, botKos = 6 }))
+	local kos = 0
+	for _, l in lines do
+		if l.label:find("K.O.s") then
+			kos += l.coins
+		end
+	end
+	eq(kos, 6 * 5, "six human K.O.s use the whole cap")
+end)
+
+test("actionTotals match the payout's action rows", function()
+	local s = summary({ kos = 2, botKos = 1, goals = 1 })
+	local c, x = ProgressRules.actionTotals(PCFG, s)
+	eq(c, 5 + 3 + 15) -- one human K.O., one bot K.O. (2.5 rounds to 3), one goal
+	eq(x, 10 + 5 + 25)
+end)
+
+test("reroll never hands back the same unfinished quest when there's another", function()
+	for user = 1, 40 do
+		local p = ProgressRules.new(PCFG)
+		ProgressRules.rollDay(PCFG, p, 777, user)
+		local before = {}
+		for i, q in p.daily.quests do
+			before[i] = q.kind
+		end
+		ProgressRules.reroll(PCFG, p, user)
+		for i, q in p.daily.quests do
+			if q.kind == before[i] then
+				error("user " .. user .. " got " .. q.kind .. " again")
+			end
+		end
+	end
+end)
+
+suite("RelayRules")
+
+local RCFG = { Radius = 18, Window = 4, StealWindow = 3 }
+
+test("steal -> score credits the stealer", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "o1", "Orange", 0)
+	RelayRules.knockout(RCFG, s, "b1", "Blue", "o1", nil, 5)
+	RelayRules.pickup(RCFG, s, "b2", "Blue", 6)
+	local h = RelayRules.goal(RCFG, s, "b2", 15)
+	eq(#h, 1); eq(h[1].id, "b1"); eq(h[1].kind, "steal")
+end)
+
+test("a steal picked up too late, or by the stealer, or by the enemy, doesn't count", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "o1", "Orange", 0)
+	RelayRules.knockout(RCFG, s, "b1", "Blue", "o1", nil, 5)
+	RelayRules.pickup(RCFG, s, "b2", "Blue", 9)
+	eq(#RelayRules.goal(RCFG, s, "b2", 12), 0)
+	RelayRules.pickup(RCFG, s, "o1", "Orange", 20)
+	RelayRules.knockout(RCFG, s, "b1", "Blue", "o1", nil, 21)
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 22)
+	eq(#RelayRules.goal(RCFG, s, "b1", 25), 0, "the stealer scored it himself")
+	RelayRules.pickup(RCFG, s, "o1", "Orange", 30)
+	RelayRules.knockout(RCFG, s, "b1", "Blue", "o1", nil, 31)
+	RelayRules.pickup(RCFG, s, "o2", "Orange", 32)
+	RelayRules.pickup(RCFG, s, "b2", "Blue", 33)
+	eq(#RelayRules.goal(RCFG, s, "b2", 36), 0, "the enemy got it first")
+end)
+
+test("clear and shield near the carrier just before the goal count; far or early don't", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 0)
+	RelayRules.knockout(RCFG, s, "b2", "Blue", "o1", 10, 5) -- clear, near
+	RelayRules.block(RCFG, s, "b3", "Blue", 30, 6) -- too far
+	RelayRules.knockout(RCFG, s, "o2", "Orange", "b9", 5, 6) -- enemy K.O.: nothing
+	local h = RelayRules.goal(RCFG, s, "b1", 8)
+	eq(#h, 1); eq(h[1].id, "b2"); eq(h[1].kind, "clear")
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 10)
+	RelayRules.block(RCFG, s, "b3", "Blue", 12, 11)
+	eq(#RelayRules.goal(RCFG, s, "b1", 20), 0, "the block was more than 4 s before the goal")
+end)
+
+test("a later play near the carrier replaces an expired one's kind", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 0)
+	RelayRules.block(RCFG, s, "b2", "Blue", 5, 1)
+	RelayRules.knockout(RCFG, s, "b2", "Blue", "o1", 5, 8)
+	local h = RelayRules.goal(RCFG, s, "b1", 10)
+	eq(#h, 1); eq(h[1].kind, "clear")
+end)
+
+test("a drop without a K.O. keeps a pending steal", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "o1", "Orange", 0)
+	RelayRules.knockout(RCFG, s, "b1", "Blue", "o1", nil, 5)
+	RelayRules.drop(s)
+	RelayRules.pickup(RCFG, s, "b2", "Blue", 6)
+	eq(#RelayRules.goal(RCFG, s, "b2", 9), 1)
+end)
+
+test("a drop clears the carry's helpers", function()
+	local s = RelayRules.new()
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 0)
+	RelayRules.block(RCFG, s, "b3", "Blue", 5, 1)
+	RelayRules.reset(s)
+	RelayRules.pickup(RCFG, s, "b1", "Blue", 2)
+	eq(#RelayRules.goal(RCFG, s, "b1", 3), 0)
 end)
 
 -----

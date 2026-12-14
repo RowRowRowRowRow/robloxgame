@@ -1,0 +1,498 @@
+--!strict
+-- Progression (docs/PROGRESSION_COMPARISON.md, the merged MVP): XP and levels, coins, the match
+-- payout, first win of the day, daily quests, the daily free ability trial, buying and equipping.
+-- Pure: no Roblox APIs. The tunables come in as `cfg` (Config.Progress on the server; the tests pass
+-- their own). The server (server/Progress.luau) owns the saved profile and calls these.
+
+local ProgressRules = {}
+
+export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean }
+export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean }
+export type Profile = {
+	v: number,
+	xp: number,
+	coins: number,
+	owned: { [string]: boolean },
+	equipped: { ability: string, skin: string },
+	picked: boolean, -- the free level-up ability pick has been used
+	daily: Daily,
+	relays: number, -- lifetime Relay credits (as helper)
+}
+
+-- What happened to one player in one match (server/Progress tallies it from Match's events).
+export type Summary = {
+	finished: boolean, -- in the roster at the end and active enough (else nothing is paid)
+	won: boolean,
+	kos: number,
+	steals: number,
+	blocks: number,
+	goals: number,
+	relays: number, -- Relay credits as the helper
+	pickups: number,
+	slamKos: number,
+	botKos: number, -- of `kos`, how many were bots (paid at cfg.BotKoFactor)
+}
+
+-- One line of the results screen.
+export type Line = { label: string, coins: number, xp: number }
+
+export type Report = {
+	lines: { Line },
+	coins: number,
+	xp: number,
+	levelBefore: number,
+	levelAfter: number,
+	xpBefore: number, -- total XP before and after (the client animates the bar from these)
+	xpAfter: number,
+	rewards: { { level: number, coins: number, unlock: string? } },
+	quests: { { kind: string, coins: number, xp: number } }, -- quests finished by this match
+	firstWin: boolean,
+}
+
+ProgressRules.VERSION = 1
+
+function ProgressRules.emptySummary(): Summary
+	return { finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, pickups = 0, slamKos = 0, botKos = 0 }
+end
+
+-- Levels ---------------------------------------------------------------------------------------------
+
+-- XP from `level` to the next: cfg.FirstLevelXp for level 1, then cfg.LevelBase + cfg.LevelStep per
+-- level, capped at cfg.LevelCap.
+function ProgressRules.xpToNext(cfg: any, level: number): number
+	if level <= 1 then
+		return cfg.FirstLevelXp
+	end
+	return math.min(cfg.LevelBase + cfg.LevelStep * (level - 2), cfg.LevelCap)
+end
+
+-- The level reached with `xp` in total, the XP into that level and the XP it needs.
+function ProgressRules.level(cfg: any, xp: number): (number, number, number)
+	local level, left = 1, math.max(0, xp)
+	while true do
+		local need = ProgressRules.xpToNext(cfg, level)
+		if left < need then
+			return level, left, need
+		end
+		left -= need
+		level += 1
+	end
+end
+
+-- The reward for reaching `level`: coins, and an unlock name on the special levels (cfg.Unlocks).
+function ProgressRules.levelReward(cfg: any, level: number): (number, string?)
+	local coins = math.min(cfg.LevelCoinsBase + cfg.LevelCoinsStep * level, cfg.LevelCoinsCap)
+	return coins, cfg.Unlocks[level]
+end
+
+-- Profiles -------------------------------------------------------------------------------------------
+
+local function newDaily(day: number): Daily
+	return { day = day, firstWin = false, quests = {}, rerolled = false }
+end
+
+function ProgressRules.new(cfg: any): Profile
+	local owned = {}
+	for _, id in cfg.StarterItems do
+		owned[id] = true
+	end
+	return {
+		v = ProgressRules.VERSION,
+		xp = 0,
+		coins = 0,
+		owned = owned,
+		equipped = { ability = cfg.DefaultAbility, skin = cfg.DefaultSkin },
+		picked = false,
+		daily = newDaily(-1),
+		relays = 0,
+	}
+end
+
+local function num(v: any): number
+	return if type(v) == "number" and v == v and v >= 0 and v < 1e12 then math.floor(v) else 0
+end
+
+-- A stored profile (or nil, or anything malformed) as a clean one. Unknown items are dropped and a
+-- missing or unowned equipped item falls back to the default.
+function ProgressRules.normalize(cfg: any, raw: any): Profile
+	local p = ProgressRules.new(cfg)
+	if type(raw) ~= "table" then
+		return p
+	end
+	p.xp, p.coins, p.relays = num(raw.xp), num(raw.coins), num(raw.relays)
+	p.picked = raw.picked == true
+	if type(raw.owned) == "table" then
+		for id, has in raw.owned do
+			if has == true and cfg.Items[id] then
+				p.owned[id] = true
+			end
+		end
+	end
+	if type(raw.equipped) == "table" then
+		local a, s = raw.equipped.ability, raw.equipped.skin
+		-- An unowned ability can stay equipped: it's a preference, used on days it's the free trial
+		-- (activeAbility falls back to the default otherwise).
+		if type(a) == "string" and cfg.Items[a] and cfg.Items[a].kind == "ability" then
+			p.equipped.ability = a
+		end
+		if type(s) == "string" and p.owned[s] and cfg.Items[s].kind == "skin" then
+			p.equipped.skin = s
+		end
+	end
+	local d = raw.daily
+	if type(d) == "table" and type(d.day) == "number" then
+		p.daily = newDaily(math.floor(d.day))
+		p.daily.firstWin, p.daily.rerolled = d.firstWin == true, d.rerolled == true
+		if type(d.quests) == "table" then
+			for _, q in d.quests do
+				if type(q) == "table" and type(q.kind) == "string" and cfg.Quests[q.kind] then
+					table.insert(p.daily.quests, {
+						kind = q.kind,
+						target = math.max(1, num(q.target)),
+						progress = num(q.progress),
+						coins = num(q.coins),
+						xp = num(q.xp),
+						done = q.done == true,
+					})
+				end
+			end
+		end
+	end
+	return p
+end
+
+-- Days ------------------------------------------------------------------------------------------------
+
+-- The UTC day number of server time `t` (seconds).
+function ProgressRules.day(t: number): number
+	return math.floor(t / 86400)
+end
+
+-- A small deterministic generator (the same quests for a player all day, on any server).
+local function rng(seed: number): () -> number
+	local s = seed % 2147483647
+	if s <= 0 then
+		s += 2147483646
+	end
+	return function(): number
+		s = (s * 48271) % 2147483647
+		return s / 2147483647
+	end
+end
+
+-- Today's quests for a player: one from each difficulty in cfg.QuestTiers order, picked by
+-- (day, userId, salt). Kinds in `exclude` are skipped where the tier has another choice.
+function ProgressRules.rollQuests(cfg: any, day: number, userId: number, salt: number?, exclude: { [string]: boolean }?): { Quest }
+	local r = rng(day * 7919 + userId * 104729 + (salt or 0) * 15485863 + 1)
+	local quests: { Quest } = {}
+	for _, tier in cfg.QuestTiers do
+		local pool, fallback = {}, {}
+		for kind, q in cfg.Quests do
+			if q.tier == tier then
+				table.insert(fallback, kind)
+				if not (exclude and exclude[kind]) then
+					table.insert(pool, kind)
+				end
+			end
+		end
+		if #pool == 0 then
+			pool = fallback
+		end
+		table.sort(pool)
+		if #pool > 0 then
+			local kind = pool[math.floor(r() * #pool) + 1]
+			local q = cfg.Quests[kind]
+			table.insert(quests, { kind = kind, target = q.target, progress = 0, coins = q.coins, xp = q.xp, done = false })
+		end
+	end
+	return quests
+end
+
+-- Bring the daily block up to `day` (new quests, first win available again). True if it changed.
+-- Never goes back: a late payout from yesterday counts toward today's block.
+function ProgressRules.rollDay(cfg: any, p: Profile, day: number, userId: number): boolean
+	if p.daily.day >= day then
+		return false
+	end
+	p.daily = newDaily(day)
+	p.daily.quests = ProgressRules.rollQuests(cfg, day, userId)
+	return true
+end
+
+-- Replace today's unfinished quests once a day (the free reroll). Finished ones stay.
+function ProgressRules.reroll(cfg: any, p: Profile, userId: number): boolean
+	if p.daily.rerolled then
+		return false
+	end
+	local current = {}
+	for _, q in p.daily.quests do
+		current[q.kind] = true
+	end
+	local fresh = ProgressRules.rollQuests(cfg, p.daily.day, userId, 1, current)
+	for i, q in p.daily.quests do
+		if not q.done and fresh[i] then
+			p.daily.quests[i] = fresh[i]
+		end
+	end
+	p.daily.rerolled = true
+	return true
+end
+
+-- The ability anyone may use free today (the daily trial), rotating through cfg.TrialRotation.
+function ProgressRules.trialAbility(cfg: any, day: number): string?
+	local list = cfg.TrialRotation
+	if #list == 0 then
+		return nil
+	end
+	return list[(day % #list) + 1]
+end
+
+-- Can `p` use ability `id` today (owned, or today's trial)?
+function ProgressRules.canUseAbility(cfg: any, p: Profile, id: string): boolean
+	local item = cfg.Items[id]
+	if not item or item.kind ~= "ability" then
+		return false
+	end
+	return p.owned[id] == true or ProgressRules.trialAbility(cfg, p.daily.day) == id
+end
+
+-- The match payout ---------------------------------------------------------------------------------
+
+-- How far a match moves each quest stat (cfg.Quests[kind].stat).
+local QUEST_COUNTS: { [string]: (Summary) -> number } = {
+	play = function(s)
+		return if s.finished then 1 else 0
+	end,
+	win = function(s)
+		return if s.finished and s.won then 1 else 0
+	end,
+	kos = function(s)
+		return s.kos
+	end,
+	blocks = function(s)
+		return s.blocks
+	end,
+	goals = function(s)
+		return s.goals
+	end,
+	steals = function(s)
+		return s.steals
+	end,
+	relays = function(s)
+		return s.relays
+	end,
+	slamKos = function(s)
+		return s.slamKos
+	end,
+}
+ProgressRules.QUEST_COUNTS = QUEST_COUNTS
+
+-- Coins and XP for a match, as result lines. Action rows (K.O.s, steals, blocks, goals, Relays) are
+-- each capped per match (cfg.Pay[row].cap) and together at cfg.ActionCoinCap / ActionXpCap; bot K.O.s
+-- pay cfg.BotKoFactor. Nothing is paid unless the match was finished.
+function ProgressRules.payout(cfg: any, s: Summary): { Line }
+	local lines: { Line } = {}
+	if not s.finished then
+		return lines
+	end
+	local P = cfg.Pay
+	table.insert(lines, { label = "Match played", coins = P.finish.coins, xp = P.finish.xp })
+	local actionCoins, actionXp = 0, 0
+	local function action(label: string, row: any, count: number, factor: number?)
+		local n = math.min(count, row.cap)
+		if n <= 0 then
+			return
+		end
+		local c = math.floor(row.coins * n * (factor or 1) + 0.5)
+		local x = math.floor(row.xp * n * (factor or 1) + 0.5)
+		c = math.max(0, math.min(c, cfg.ActionCoinCap - actionCoins))
+		x = math.max(0, math.min(x, cfg.ActionXpCap - actionXp))
+		if c <= 0 and x <= 0 then
+			return
+		end
+		actionCoins += c
+		actionXp += x
+		table.insert(lines, { label = label, coins = c, xp = x })
+	end
+	-- Human and bot K.O.s share one cap (human ones first: they pay more).
+	local humanKos = math.min(math.max(0, s.kos - s.botKos), P.ko.cap)
+	local botKos = math.min(s.botKos, P.ko.cap - humanKos)
+	action(("K.O.s x%d"):format(humanKos), P.ko, humanKos)
+	action(("Bot K.O.s x%d"):format(botKos), P.ko, botKos, cfg.BotKoFactor)
+	action(("Steals x%d"):format(s.steals), P.steal, s.steals)
+	action(("Blocks x%d"):format(s.blocks), P.block, s.blocks)
+	action(("Goals x%d"):format(s.goals), P.goal, s.goals)
+	action(("Relays x%d"):format(s.relays), P.relay, s.relays)
+	if s.won then
+		table.insert(lines, { label = "Win", coins = P.win.coins, xp = P.win.xp })
+	end
+	return lines
+end
+
+-- The coins and XP from the action rows alone (no finish or win), as the match stands: the reward pops
+-- show the change in these, so they match the final payout.
+function ProgressRules.actionTotals(cfg: any, s: Summary): (number, number)
+	local probe = table.clone(s)
+	probe.finished, probe.won = true, false
+	local c, x = 0, 0
+	for i, l in ProgressRules.payout(cfg, probe) do
+		if i > 1 then -- line 1 is "Match played"
+			c += l.coins
+			x += l.xp
+		end
+	end
+	return c, x
+end
+
+local function total(lines: { Line }): (number, number)
+	local c, x = 0, 0
+	for _, l in lines do
+		c += l.coins
+		x += l.xp
+	end
+	return c, x
+end
+
+-- Add coins and XP to a profile, granting every level crossed. Returns the level rewards.
+local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level: number, coins: number, unlock: string? } }
+	local before = ProgressRules.level(cfg, p.xp)
+	p.coins += coins
+	p.xp += xp
+	local after = ProgressRules.level(cfg, p.xp)
+	local rewards = {}
+	for lv = before + 1, after do
+		local c, unlock = ProgressRules.levelReward(cfg, lv)
+		p.coins += c
+		table.insert(rewards, { level = lv, coins = c, unlock = unlock })
+	end
+	return rewards
+end
+
+-- Apply a finished match to a profile (on `day`): payout, first win of the day, daily quests and level
+-- rewards. Mutates `p`; returns the report the results screen shows.
+function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number, userId: number): Report
+	ProgressRules.rollDay(cfg, p, day, userId)
+	local lines = ProgressRules.payout(cfg, s)
+	local firstWin = false
+	if s.finished and s.won and not p.daily.firstWin then
+		firstWin = true
+		p.daily.firstWin = true
+		local c, x = total(lines)
+		table.insert(lines, { label = "FIRST WIN OF THE DAY x2", coins = c, xp = x })
+	end
+	local quests = {}
+	if s.finished then
+		for _, q in p.daily.quests do
+			local def = cfg.Quests[q.kind]
+			local count = def and QUEST_COUNTS[def.stat]
+			if not q.done and count then
+				q.progress = math.min(q.target, q.progress + count(s))
+				if q.progress >= q.target then
+					q.done = true
+					table.insert(quests, { kind = q.kind, coins = q.coins, xp = q.xp })
+					table.insert(lines, { label = "Quest complete", coins = q.coins, xp = q.xp })
+				end
+			end
+		end
+	end
+	p.relays += s.relays
+	local coins, xp = total(lines)
+	local before = ProgressRules.level(cfg, p.xp)
+	local xpBefore = p.xp
+	local rewards = grant(cfg, p, coins, xp)
+	local after = ProgressRules.level(cfg, p.xp)
+	return {
+		lines = lines,
+		coins = coins,
+		xp = xp,
+		levelBefore = before,
+		levelAfter = after,
+		xpBefore = xpBefore,
+		xpAfter = p.xp,
+		rewards = rewards,
+		quests = quests,
+		firstWin = firstWin,
+	}
+end
+
+-- The shop -----------------------------------------------------------------------------------------
+
+-- Buy `id` for its price. Returns ok and a reason ("owned", "unknown", "coins", "level").
+function ProgressRules.buy(cfg: any, p: Profile, id: string): (boolean, string?)
+	local item = cfg.Items[id]
+	if not item or not item.price then
+		return false, "unknown"
+	end
+	if p.owned[id] then
+		return false, "owned"
+	end
+	if item.level and ProgressRules.level(cfg, p.xp) < item.level then
+		return false, "level"
+	end
+	if p.coins < item.price then
+		return false, "coins"
+	end
+	p.coins -= item.price
+	p.owned[id] = true
+	return true, nil
+end
+
+-- The free ability pick (cfg.Unlocks "abilityPick" level): take one ability for nothing, once.
+function ProgressRules.pick(cfg: any, p: Profile, id: string): (boolean, string?)
+	local item = cfg.Items[id]
+	if not item or item.kind ~= "ability" or not item.price then
+		return false, "unknown"
+	end
+	if p.picked then
+		return false, "picked"
+	end
+	if p.owned[id] then
+		return false, "owned"
+	end
+	local need: number? = nil
+	for lv, unlock in cfg.Unlocks do
+		if unlock == "abilityPick" then
+			need = lv
+		end
+	end
+	if need and ProgressRules.level(cfg, p.xp) < need then
+		return false, "level"
+	end
+	p.owned[id] = true
+	p.picked = true
+	return true, nil
+end
+
+-- Equip an owned skin, or an owned (or today's trial) ability.
+function ProgressRules.equip(cfg: any, p: Profile, id: string): boolean
+	local item = cfg.Items[id]
+	if not item then
+		return false
+	end
+	if item.kind == "ability" then
+		if not ProgressRules.canUseAbility(cfg, p, id) then
+			return false
+		end
+		p.equipped.ability = id
+		return true
+	elseif item.kind == "skin" then
+		if not p.owned[id] then
+			return false
+		end
+		p.equipped.skin = id
+		return true
+	end
+	return false
+end
+
+-- The ability a player actually uses this match: the equipped one if still allowed (a trial expires
+-- with its day), else the default.
+function ProgressRules.activeAbility(cfg: any, p: Profile): string
+	local a = p.equipped.ability
+	if ProgressRules.canUseAbility(cfg, p, a) then
+		return a
+	end
+	return cfg.DefaultAbility
+end
+
+return ProgressRules

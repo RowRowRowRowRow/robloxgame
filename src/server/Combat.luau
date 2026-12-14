@@ -22,7 +22,7 @@ local CueRemote = Net.event("Fx_Cue")
 local KickRefusedRemote = Net.event("Move_WallKickRefused")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true, blinkStart = true, shockwaveStart = true, shockwave = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -67,7 +67,7 @@ end
 -- Free to start an action: not stunned, mid-swing, recovering from a whiff or locked out by a missed parry.
 local function canAct(match: MatchContext, c: Combatant, now: number): boolean
 	return match:isLive() and c:isValid() and not c:isStunned(now) and not c:isWindingUp() and not c:isRecovering(now)
-		and not c:isParryLocked(now)
+		and not c:isParryLocked(now) and c.pendingAbility == nil -- a dash-slot ability's wind-up commits you too
 end
 
 -- Parry allowed at all for `c` right now (Config switches).
@@ -565,8 +565,124 @@ local function checkParryMisses(match: MatchContext, now: number)
 end
 
 -- Per-frame (Heartbeat, via Match.update).
+-- Abilities in the dash slot (Config.Abilities; docs/PROGRESSION_COMPARISON.md). Dash is the default;
+-- the others replace it for players who own or are trialling one (Combat.abilityOf, set by the server
+-- entry from server/Progress). They share the "Dash" cooldown slot, so the HUD, the K.O. refresh and
+-- the goal refresh work the same for all of them. Bots use Dash.
+Combat.abilityOf = function(_c: Combatant): string
+	return "dash"
+end
+
+local AB = Config.Abilities
+
+-- Fire the wind-up abilities whose time has come (Blink, Shockwave).
+local function resolveAbilities(match: MatchContext, now: number)
+	for _, c in match:combatants() do
+		local pending = c.pendingAbility
+		if not pending or now < pending.at then
+			continue
+		end
+		c.pendingAbility = nil
+		local root = c.root
+		if not c:isValid() or not root or not match:isLive() or c:isStunned(now) or match:carrier() == c then
+			continue -- knocked out, stunned, picked up the bomb or play stopped during the wind-up: it fizzles
+		end
+		local from = root.Position
+		if pending.kind == "blink" then
+			local B = AB.blink
+			local wall = workspace:Raycast(from, pending.dir * (B.Distance + 1.5), arenaRayParams(match))
+			local dist = if wall then math.max(0, wall.Distance - 1.5) else B.Distance
+			if dist > 0.5 then
+				local time = dist / B.Speed
+				c:knockback(now, pending.dir * B.Speed, time, true)
+				c.dashUntil = now + time
+				c.dashEndPos = nil -- no momentum lunge from a predicted end point
+			end
+			fx("blink", from, { model = c.model, to = from + pending.dir * dist })
+		elseif pending.kind == "shockwave" then
+			local S = AB.shockwave
+			for _, other in match:combatants() do
+				local oroot = other.root
+				if other == c or not other:isValid() or not oroot or not match:isEnemy(c, other) or other:isInvulnerable(now) then
+					continue
+				end
+				local off = oroot.Position - from
+				local flat = Vector3.new(off.X, 0, off.Z)
+				if flat.Magnitude <= S.Radius and math.abs(off.Y) <= S.Height then
+					local dir = if flat.Magnitude > 0.1 then flat.Unit else (horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1))
+					match:endSkid(other, now, true)
+					other:knockback(now, dir * S.PushSpeed + Vector3.new(0, S.Lift, 0), S.PushTime)
+				end
+			end
+			fx("shockwave", from, { model = c.model, radius = S.Radius })
+		end
+	end
+end
+
+-- Use `c`'s dash-slot ability `kind` (not Dash). The caller has checked it may act and isn't carrying.
+local function useAbility(match: MatchContext, c: Combatant, kind: string, moveDir: Vector3?, now: number): boolean
+	local root = c.root :: BasePart
+	local spec = AB[kind]
+	if kind == "grapple" then
+		-- Hook the first wall or floor along the aim (the client sends the camera's look for Grapple),
+		-- pitched at most MaxPitch from level.
+		if not c.cooldowns:ready("Dash", now) then
+			return false
+		end
+		local aim = if moveDir and moveDir.Magnitude > 0.01 then moveDir.Unit else root.CFrame.LookVector
+		local flatAim = horizontal(aim) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		local maxPitch = math.rad(spec.MaxPitch)
+		local pitch = math.clamp(math.asin(math.clamp(aim.Y, -1, 1)), -maxPitch, maxPitch)
+		aim = flatAim * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
+		local origin = root.Position + Vector3.new(0, 1.5, 0)
+		local hit = workspace:Raycast(origin, aim * spec.Range, arenaRayParams(match))
+		if not hit then
+			c.cooldowns:use("Dash", now, spec.MissCooldown)
+			c:sendCooldown("Dash", now)
+			fx("grappleMiss", origin, { model = c.model, to = origin + aim * spec.Range })
+			return false
+		end
+		if not c.cooldowns:use("Dash", now, spec.Cooldown) then
+			return false
+		end
+		c:sendCooldown("Dash", now)
+		match:endSkid(c, now, true)
+		local target = hit.Position - aim * 2 + hit.Normal * 1.5 -- stop short, off the surface
+		local delta = target - root.Position
+		local dist = delta.Magnitude
+		if dist < 1 then
+			return true
+		end
+		local time = math.min(dist / spec.Speed, spec.MaxTime)
+		c:knockback(now, delta.Unit * spec.Speed + Vector3.new(0, spec.Lift, 0), time, true)
+		c.dashUntil = now + time
+		c.dashEndPos = nil -- the reel can be blocked: no momentum lunge from a predicted end point
+		Telemetry.dash(c)
+		fx("grapple", origin, { model = c.model, to = hit.Position, duration = time })
+		return true
+	end
+	if not c.cooldowns:use("Dash", now, spec.Cooldown) then
+		return false
+	end
+	c:sendCooldown("Dash", now)
+	match:endSkid(c, now, true)
+	Telemetry.dash(c)
+	if kind == "blink" then
+		local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		c.pendingAbility = { kind = "blink", at = now + spec.Windup, dir = dir }
+		fx("blinkStart", root.Position, { model = c.model, windup = spec.Windup })
+		return true
+	elseif kind == "shockwave" then
+		c.pendingAbility = { kind = "shockwave", at = now + spec.Windup, dir = Vector3.zero }
+		fx("shockwaveStart", root.Position, { model = c.model, radius = spec.Radius, windup = spec.Windup })
+		return true
+	end
+	return false
+end
+
 function Combat.step(match: MatchContext, now: number)
 	resolveSwings(match, now)
+	resolveAbilities(match, now)
 	checkParryMisses(match, now)
 end
 
@@ -665,6 +781,10 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	end
 	if match:carrier() == c and not CC.CarrierCanDash then
 		return false
+	end
+	local kind = Combat.abilityOf(c)
+	if kind ~= "dash" and AB[kind] then
+		return useAbility(match, c, kind, moveDir, now)
 	end
 	if not c.cooldowns:use("Dash", now, CC.DashCooldown) then
 		return false

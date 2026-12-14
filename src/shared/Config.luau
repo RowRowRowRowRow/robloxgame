@@ -333,6 +333,7 @@ Config.RateLimit = {
 	Move_WallKick = 6,
 	Lobby_Vote = 4,
 	Lobby_Practice = 2,
+	Progress_Request = 4,
 	Default = 10,
 }
 
@@ -943,6 +944,89 @@ Config.Telemetry = {
 	CounterKillWindow = 1, -- seconds after a block in which killing the parried attacker is a counter-kill
 	SpawnCampWindow = 3, -- seconds after spawn protection ends in which a death counts as a spawn-camp death
 	PingInterval = 1, -- seconds between ping samples
+}
+
+-- Progression (docs/PROGRESSION_COMPARISON.md; Rules/ProgressRules, Rules/RelayRules, server/Progress):
+-- XP and levels, coins, the match payout, first win of the day (x2), daily quests, the daily free ability
+-- trial, the shop. Real players only, saved in their own DataStore record (Store, keyed u_<userId>).
+Config.Progress = {
+	Enabled = true,
+	Store = "BR_Progress_v1",
+	LockSeconds = 300, -- a server's claim on a profile lasts this long unless renewed (by every save)
+	SaveInterval = 60,
+	-- Levels: level 1 -> 2 costs FirstLevelXp (one match), then LevelBase + LevelStep per level, capped.
+	FirstLevelXp = 100,
+	LevelBase = 150,
+	LevelStep = 35,
+	LevelCap = 1200,
+	-- Each level pays min(LevelCoinsBase + LevelCoinsStep x level, LevelCoinsCap) coins; some unlock more.
+	LevelCoinsBase = 50,
+	LevelCoinsStep = 10,
+	LevelCoinsCap = 500,
+	Unlocks = { [5] = "abilityPick" }, -- level 5: one ability free
+	-- The match payout (finished matches only). Action rows are capped per match (cap) and together at
+	-- ActionCoinCap / ActionXpCap, so a lopsided match can't be farmed; bot K.O.s pay BotKoFactor.
+	Pay = {
+		finish = { coins = 20, xp = 60 },
+		win = { coins = 30, xp = 40 },
+		ko = { coins = 5, xp = 10, cap = 6 },
+		steal = { coins = 5, xp = 10, cap = 3 },
+		block = { coins = 3, xp = 5, cap = 4 },
+		goal = { coins = 15, xp = 25, cap = 3 },
+		relay = { coins = 8, xp = 15, cap = 3 },
+	},
+	ActionCoinCap = 60,
+	ActionXpCap = 120,
+	BotKoFactor = 0.5,
+	-- A match pays only if the server accepted at least MinActions things from the player in it (swings,
+	-- parries, dashes, pickups), on top of the AFK system's removal of idle players.
+	MinActions = 3,
+	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
+	QuestTiers = { "easy", "medium", "hard" },
+	Quests = {
+		play2 = { tier = "easy", stat = "play", target = 2, coins = 60, xp = 100, label = "Play 2 matches" },
+		kos3 = { tier = "easy", stat = "kos", target = 3, coins = 60, xp = 100, label = "Get 3 K.O.s" },
+		blocks2 = { tier = "medium", stat = "blocks", target = 2, coins = 90, xp = 150, label = "Block 2 swings" },
+		goal1 = { tier = "medium", stat = "goals", target = 1, coins = 90, xp = 150, label = "Score a goal" },
+		steals2 = { tier = "medium", stat = "steals", target = 2, coins = 90, xp = 150, label = "K.O. the carrier twice" },
+		win1 = { tier = "medium", stat = "win", target = 1, coins = 90, xp = 150, label = "Win a match" },
+		relay1 = { tier = "hard", stat = "relays", target = 1, coins = 120, xp = 200, label = "Set up a teammate's goal (Relay)" },
+		slam1 = { tier = "hard", stat = "slamKos", target = 1, coins = 120, xp = 200, label = "K.O. someone with a slam" },
+		kos10 = { tier = "hard", stat = "kos", target = 10, coins = 120, xp = 200, label = "Get 10 K.O.s" },
+		win3 = { tier = "hard", stat = "win", target = 3, coins = 120, xp = 200, label = "Win 3 matches" },
+	},
+	-- The Relay (Rules/RelayRules): helpers within Radius studs of the carrier, Window seconds before the
+	-- goal; a steal counts if the stealer's team picks the bomb up within StealWindow seconds.
+	Relay = { Radius = 18, Window = 4, StealWindow = 3 },
+	-- The shop. kind "ability" (takes the dash slot) or "skin" (hammer look); no price = not for sale.
+	Items = {
+		dash = { kind = "ability", name = "Dash", blurb = "A quick burst. Brief invulnerability." },
+		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way after a shimmer." },
+		grapple = { kind = "ability", name = "Grapple", price = 1500, blurb = "Hook a wall or floor and reel in." },
+		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
+		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
+		ember = { kind = "skin", name = "Ember", rarity = "Rare", price = 1200, blurb = "Molten seams and a fire trail." },
+		frost = { kind = "skin", name = "Frost", rarity = "Rare", price = 1200, blurb = "Ice-blue head and a frost trail." },
+		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", price = 3000, blurb = "Lightning trail and a thunder K.O." },
+	},
+	StarterItems = { "dash", "classic" },
+	DefaultAbility = "dash",
+	DefaultSkin = "classic",
+	TrialRotation = { "blink", "grapple", "shockwave" }, -- one ability free to everyone each day
+}
+
+-- Abilities that replace Dash (server/Combat useAbility; Config.Progress.Items; client Input, Fx). They
+-- share the dash's cooldown slot and its refresh on a K.O. or goal. Sidegrades: each trades something
+-- for what it adds, and each has a tell enemies can read.
+Config.Abilities = {
+	-- Blink: a shimmer, then a near-instant hop of Distance studs (stops at walls). No invulnerability.
+	blink = { Cooldown = 9, Windup = 0.15, Distance = 12, Speed = 80 }, -- dash-like speed: the anti-cheat allowance stays small
+	-- Grapple: hook the first wall or floor within Range along your aim and reel in at Speed (with a
+	-- little Lift). A miss costs MissCooldown.
+	grapple = { Cooldown = 10, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 60 },
+	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
+	-- no stun, and a carrier keeps the bomb.
+	shockwave = { Cooldown = 12, Windup = 0.25, Radius = 8, Height = 5, PushSpeed = 55, PushTime = 0.2, Lift = 14 },
 }
 
 return Config

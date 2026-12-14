@@ -15,6 +15,7 @@ local Net = require(Shared.Net)
 local Palette = Config.Palette
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
+local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
 
 local player = Players.LocalPlayer
@@ -479,8 +480,9 @@ function Hud.start()
 		for action, l in cdLabels do
 			-- Carriers get a Bash row in the Swing slot (same button).
 			local shown = if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then "Bash" else action
+			local title = string.upper(if action == "Dash" then ProgressUi.abilityName() else shown) -- the dash slot holds your ability
 			if action == "Dash" and carrying and not Config.Combat.CarrierCanDash then
-				l.Text = "DASH  CARRYING"
+				l.Text = title .. "  CARRYING"
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 				continue
 			end
@@ -490,7 +492,7 @@ function Hud.start()
 				continue
 			end
 			if recoverLeft > 0.05 then
-				l.Text = ("%s  RECOVERING %.1f"):format(string.upper(shown), recoverLeft)
+				l.Text = ("%s  RECOVERING %.1f"):format(title, recoverLeft)
 				l.TextColor3 = Palette.DangerRed
 				continue
 			end
@@ -501,10 +503,10 @@ function Hud.start()
 				l.Text = ("PARRY [%s]  MISSED %.1f"):format(key("Parry"), slowLeft)
 				l.TextColor3 = Palette.DangerRed
 			elseif left > 0.05 then
-				l.Text = ("%s [%s]  %.1f"):format(string.upper(shown), key(action), left)
+				l.Text = ("%s [%s]  %.1f"):format(title, key(action), left)
 				l.TextColor3 = Color3.fromRGB(160, 160, 160)
 			else
-				l.Text = ("%s [%s]  READY"):format(string.upper(shown), key(action))
+				l.Text = ("%s [%s]  READY"):format(title, key(action))
 				l.TextColor3 = Palette.Green
 			end
 		end

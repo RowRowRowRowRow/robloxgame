@@ -20,6 +20,7 @@ local WallKick = require(script.Parent.WallKick)
 local SwingRemote = Net.event("Combat_Swing")
 local ParryRemote = Net.event("Combat_Parry")
 local DashRemote = Net.event("Combat_Dash")
+local ProgressUi = require(script.Parent.ProgressUi)
 
 local player = Players.LocalPlayer
 local DASH_FOV_PUSH = 3 -- degrees, for the dash's duration
@@ -267,9 +268,14 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
+	local ability = ProgressUi.active() -- the dash slot may hold another ability (server/Combat useAbility)
+	if ability == "grapple" then
+		DashRemote:FireServer(Workspace.CurrentCamera.CFrame.LookVector) -- hook where you look, up or down
+		return Enum.ContextActionResult.Sink
+	end
 	DashRemote:FireServer(moveDir or aimDirection())
-	-- A short FOV push when the dash will be accepted.
-	do
+	-- A short FOV push when the dash will be accepted (Dash only: the others move on the server's cue).
+	if ability == "dash" then
 		dashUntil = os.clock() + Config.Combat.DashDuration
 		CameraController.setFovPush(DASH_FOV_PUSH)
 		task.delay(Config.Combat.DashDuration + 0.1, function()
@@ -320,7 +326,10 @@ function Input.start()
 
 	ContextActionService:SetTitle("BR_Swing", "SWING")
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
-	ContextActionService:SetTitle("BR_Dash", "DASH")
+	ContextActionService:SetTitle("BR_Dash", string.upper(ProgressUi.abilityName()))
+	ProgressUi.changed.Event:Connect(function()
+		ContextActionService:SetTitle("BR_Dash", string.upper(ProgressUi.abilityName()))
+	end)
 	ContextActionService:SetTitle("BR_Skid", "SKID")
 	-- Carriers can't dash; the same key is Bomb Bash (the server decides which).
 	local carrying = false
