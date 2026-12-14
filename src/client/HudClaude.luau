@@ -659,7 +659,7 @@ local function buildTiles(parent: Instance)
 	tilesRow.Size = UDim2.fromOffset(width, TILE_H)
 	tilesScale = Instance.new("UIScale")
 	tilesScale.Parent = tilesRow
-	for i, id in { "Swing", "Parry", "Dash" } do
+	for i, id in { "Parry", "Swing", "Dash" } do -- Parry left, Swing in the middle (Rowan's pick)
 		tiles[id] = buildTile(tilesRow, id, s / 2 + (i - 1) * (TILE_V + TILE_GAP))
 	end
 end
