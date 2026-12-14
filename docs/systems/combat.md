@@ -95,3 +95,16 @@ Directions are client-chosen but type/NaN-checked; all remotes are rate-limited;
 ## Tests
 
 `tests/run.luau` suites `CombatRules` (cone without point-blank), `CombatRules.resolveSwing` (invulnerable targets, parry precedence, whiff, simultaneous resolution).
+
+## Dash-slot abilities (playtest 2026-12-13)
+
+Blink, Grapple and Shockwave replace Dash for players who own or trial one (`Config.Abilities`, `Combat.lua` useAbility). Measured in Studio, practice room and live 2 Teams vs bots, with a temporary server hook forcing the ability:
+
+| Ability | Measured | Change |
+|---|---|---|
+| Dash (reference) | ~16 studs (nominal 12.6: knockback moves overshoot) | none |
+| Blink 12 / 80 | ~16 studs, same as Dash but with a wind-up and no invulnerability: strictly worse | Distance 16 (~19 studs measured at Speed 120); Speed 90 so the anti-cheat allowance stays near Dash's |
+| Grapple | floor 15-20 deg down: 13-15 studs; level at a wall: 25 studs with a 4-stud rise; straight up hooked the dressing and flew 42 studs high | MaxPitch 40 up (60 down), hooks over MaxRise 10 studs above you are misses (1 s penalty) |
+| Shockwave 55 | push applied, but a bot ended up ~17+ studs away (bots also move fast) | PushSpeed 42 (verified: 42 studs/s push, 14 up) |
+
+Bots still use Dash. Not yet measured with two humans or on touch.

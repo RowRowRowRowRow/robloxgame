@@ -625,17 +625,20 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 	local spec = AB[kind]
 	if kind == "grapple" then
 		-- Hook the first wall or floor along the aim (the client sends the camera's look for Grapple),
-		-- pitched at most MaxPitch from level.
+		-- pitched at most MaxPitch up or MaxPitchDown down.
 		if not c.cooldowns:ready("Dash", now) then
 			return false
 		end
 		local aim = if moveDir and moveDir.Magnitude > 0.01 then moveDir.Unit else root.CFrame.LookVector
 		local flatAim = horizontal(aim) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 		local maxPitch = math.rad(spec.MaxPitch)
-		local pitch = math.clamp(math.asin(math.clamp(aim.Y, -1, 1)), -maxPitch, maxPitch)
+		local pitch = math.clamp(math.asin(math.clamp(aim.Y, -1, 1)), -math.rad(spec.MaxPitchDown), maxPitch)
 		aim = flatAim * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
 		local origin = root.Position + Vector3.new(0, 1.5, 0)
 		local hit = workspace:Raycast(origin, aim * spec.Range, arenaRayParams(match))
+		if hit and hit.Position.Y - root.Position.Y > spec.MaxRise then
+			hit = nil -- too high: no hooking onto the dressing above the pitch
+		end
 		if not hit then
 			c.cooldowns:use("Dash", now, spec.MissCooldown)
 			c:sendCooldown("Dash", now)

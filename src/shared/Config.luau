@@ -1020,13 +1020,18 @@ Config.Progress = {
 -- for what it adds, and each has a tell enemies can read.
 Config.Abilities = {
 	-- Blink: a shimmer, then a near-instant hop of Distance studs (stops at walls). No invulnerability.
-	blink = { Cooldown = 9, Windup = 0.15, Distance = 12, Speed = 80 }, -- dash-like speed: the anti-cheat allowance stays small
-	-- Grapple: hook the first wall or floor within Range along your aim and reel in at Speed (with a
-	-- little Lift). A miss costs MissCooldown.
-	grapple = { Cooldown = 10, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 60 },
+	-- Playtest 2026-12-13: knockback moves land ~1.3x their nominal distance (Dash: 12.6 -> ~16 studs).
+	-- Blink at 12/80 matched Dash with a wind-up and no invulnerability, so it was strictly worse: it now
+	-- reaches further (~19 studs measured at Speed 120), the long-range option. Speed stays near Dash's
+	-- 70 because the anti-cheat allowance follows it (Codex review: 120 left room after a pickup).
+	blink = { Cooldown = 9, Windup = 0.15, Distance = 16, Speed = 90 },
+	-- Grapple: hook the first wall or floor within Range along your aim (at most MaxPitch up or down, and
+	-- at most MaxRise studs above you: playtest 2026-12-13, aimed straight up it hooked the dressing and
+	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown.
+	grapple = { Cooldown = 10, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
 	-- no stun, and a carrier keeps the bomb.
-	shockwave = { Cooldown = 12, Windup = 0.25, Radius = 8, Height = 5, PushSpeed = 55, PushTime = 0.2, Lift = 14 },
+	shockwave = { Cooldown = 12, Windup = 0.25, Radius = 8, Height = 5, PushSpeed = 42, PushTime = 0.2, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aims at ~12
 }
 
 return Config
