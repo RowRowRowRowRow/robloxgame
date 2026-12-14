@@ -15,6 +15,7 @@ globals:
   UDim2: {any: true}
   UDim: {any: true}
   Enum: {any: true}
+  Font: {any: true}
   TweenInfo: {any: true}
   Random: {any: true}
   BrickColor: {any: true}

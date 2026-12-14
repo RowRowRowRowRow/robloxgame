@@ -17,6 +17,15 @@ local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
+local HudView = require(script.Parent.HudView)
+
+-- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
+-- grey-box score chips, fuse bar and cooldown list.
+local VARIANTS: { [string]: any } = {
+	claude = require(script.Parent.HudClaude),
+	codex = require(script.Parent.HudCodex),
+}
+local DEFAULT_VARIANT = "claude"
 
 local player = Players.LocalPlayer
 
@@ -118,6 +127,7 @@ function Hud.start()
 	gui.Name = "BombRushHud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- the Concept C variants layer pieces by sibling ZIndex
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- Top block: a row of score chips, the timer pill under it, then the objective hint.
@@ -347,6 +357,106 @@ function Hud.start()
 	local weapon = label(gui, "Weapon", UDim2.fromOffset(200, 30), UDim2.new(0, 12, 1, -48), 22)
 	weapon.TextXAlignment = Enum.TextXAlignment.Left
 
+	-- Concept C variants: each draws into its own frame under this ScreenGui.
+	for _, v in VARIANTS do
+		v.mount(gui)
+	end
+	if player:GetAttribute("BR_Hud") == nil then
+		player:SetAttribute("BR_Hud", DEFAULT_VARIANT)
+	end
+
+	-- Full length of each running cooldown, for the tiles' recovering fill: the time left when its
+	-- ready time arrived.
+	local cdTotal: { [string]: number } = {}
+	State.changed.Event:Connect(function(kind: string)
+		if kind == "cooldown" then
+			local t = Workspace:GetServerTimeNow()
+			for action, readyAt in State.cooldownReadyAt do
+				local left = readyAt - t
+				if left > 0.05 and cdTotal[action .. "@"] ~= readyAt then
+					cdTotal[action] = left
+					cdTotal[action .. "@"] = readyAt
+				end
+			end
+		end
+	end)
+
+	-- Goal columns ("<Team>Goal" parts) in the world, refreshed when the match changes.
+	local goalParts: { { team: string, part: BasePart } } = {}
+	local function refreshGoals()
+		goalParts = {}
+		for _, d in Workspace:GetDescendants() do
+			if d:IsA("BasePart") then
+				local team = string.match(d.Name, "^(%a+)Goal$")
+				if team and Config.Teams[team] then
+					table.insert(goalParts, { team = team, part = d })
+				end
+			end
+		end
+	end
+	local lastGoalState: string? = nil
+
+	-- The goals the local carrier can score in: in team modes every goal but your own team's, in FFA
+	-- every goal; of each team's goals, the one nearest you (only the arena in use is near).
+	local function scoringGoals(ffa: boolean, side: string?): { Vector3 }
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return {}
+		end
+		local best: { [string]: { pos: Vector3, d: number } } = {}
+		for _, g in goalParts do
+			if g.part.Parent and (ffa or g.team ~= side) then
+				local pos = g.part.Position - Vector3.new(0, g.part.Size.X / 2, 0) -- the floor ring
+				local d = (pos - root.Position).Magnitude
+				local cur = best[g.team]
+				if not cur or d < cur.d then
+					best[g.team] = { pos = pos, d = d }
+				end
+			end
+		end
+		local out = {}
+		for _, b in best do
+			if b.d < 600 then
+				table.insert(out, b.pos)
+			end
+		end
+		return out
+	end
+
+	local function abilityView(action: string, carrying: boolean, nowServer: number): HudView.Ability
+		local cmb = Config.Combat
+		local shown = if action == "Swing" and carrying and not cmb.CarrierCanSwing then "Bash" else action
+		local title = string.upper(if action == "Dash" then ProgressUi.abilityName() else shown)
+		local a: HudView.Ability = { id = action, title = title, key = Controls.label(action), state = "ready", left = 0, total = 0 }
+		if action == "Dash" and carrying and not cmb.CarrierCanDash then
+			a.state = "locked"
+			return a
+		end
+		if action == "Parry" and not cmb.ParryEnabled then
+			a.state = "off"
+			return a
+		end
+		if action == "Parry" and carrying and not cmb.CarrierCanParry then
+			a.state = "locked"
+			return a
+		end
+		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
+		if recoverLeft > 0.05 then
+			a.state, a.left, a.total = "recovering", recoverLeft, math.max(recoverLeft, cdTotal.Recovery or recoverLeft)
+			return a
+		end
+		local slowLeft = if action == "Parry" then (State.cooldownReadyAt.ParrySlow or 0) - nowServer else 0
+		if slowLeft > 0.05 then
+			a.state, a.left, a.total = "missed", slowLeft, math.max(slowLeft, cdTotal.ParrySlow or slowLeft)
+			return a
+		end
+		local left = (State.cooldownReadyAt[shown] or 0) - nowServer
+		if left > 0.05 then
+			a.state, a.left, a.total = "cooldown", left, math.max(left, cdTotal[shown] or left)
+		end
+		return a
+	end
+
 	local scoreChips: { Frame } = {}
 	local lastMessage: string? = nil
 	local messageShownAt = 0
@@ -509,6 +619,81 @@ function Hud.start()
 				l.Text = ("%s [%s]  READY"):format(title, key(action))
 				l.TextColor3 = Palette.Green
 			end
+		end
+
+		-- Concept C variant: hides the legacy score block, fuse bar and cooldown list.
+		local variantName = player:GetAttribute("BR_Hud")
+		local variant = VARIANTS[if typeof(variantName) == "string" then variantName else ""]
+		for _, v in VARIANTS do
+			v.setVisible(v == variant)
+		end
+		if variant then
+			topBlock.Visible = false
+			fuseBack.Visible = false
+			cdFrame.Visible = false
+			weapon.Visible = false
+			local view: HudView.View
+			if player:GetAttribute("BR_HudPreview") == true then
+				view = HudView.fixture(os.clock(), Palette :: any)
+			else
+				local ffa = m ~= nil and m.mode == "FFA"
+				local mySide = State.mySide()
+				local matchState = m and m.state or "Idle"
+				if matchState ~= lastGoalState then
+					lastGoalState = matchState
+					refreshGoals()
+				end
+				local scores: { HudView.Score } = {}
+				if active and m then
+					for _, e in m.scores do
+						table.insert(scores, { side = e.side, label = e.label, score = e.score, color = e.color or Palette.WarmWhite, mine = e.side == mySide })
+					end
+				end
+				local fuse: HudView.Fuse? = nil
+				local possession = "none"
+				local carrierName: string? = nil
+				if b and active then
+					local duration = b.fuseDuration or Config.Bomb.FuseDuration
+					if b.state == "Carried" then
+						local c = matchCarrier()
+						local cSide = c and c:GetAttribute("BR_Side")
+						possession = if carrying then "you" elseif not ffa and cSide ~= nil and cSide == mySide then "team" else "enemy"
+						carrierName = b.carrierName
+						if b.fuseEndsAt then
+							fuse = { left = math.max(0, b.fuseEndsAt - nowServer), duration = duration, paused = false }
+						end
+					elseif b.state == "Loose" then
+						possession = "loose"
+						fuse = { left = math.max(0, b.fuseRemaining or duration), duration = duration, paused = true }
+					elseif b.state == "AtCentre" then
+						possession = "centre"
+					end
+				end
+				local abilities: { HudView.Ability } = {}
+				for _, action in { "Swing", "Parry", "Dash" } do
+					table.insert(abilities, abilityView(action, carrying, nowServer))
+				end
+				view = {
+					now = os.clock(),
+					active = active,
+					ffa = ffa,
+					scores = scores,
+					clock = timer.Text,
+					suddenDeath = m ~= nil and m.suddenDeath == true,
+					carrying = carrying and active,
+					possession = possession,
+					carrierName = carrierName,
+					fuse = fuse,
+					goals = if carrying and active then scoringGoals(ffa, mySide) else {},
+					hint = hint.Text,
+					showAbilities = (State.inMatch() or practicing) and State.settings.hints,
+					abilities = abilities,
+					reducedMotion = false,
+				}
+			end
+			variant.update(view)
+		else
+			topBlock.Visible = true
 		end
 
 		-- AFK warning
