@@ -106,7 +106,7 @@ function MenuUi.start()
 	showHint()
 	Controls.onChanged(showHint)
 
-	ProgressUi.badge(rail, UDim2.fromOffset(0, -66)) -- level, XP and coins above the rail
+	ProgressUi.badge(rail, UDim2.fromOffset(0, -86)) -- level, XP and coins above the rail
 
 	local entries = {
 		{ key = "locker", label = "LOCKER", color = Palette.Green },
