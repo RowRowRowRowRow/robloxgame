@@ -1,7 +1,7 @@
 --!strict
 -- The data a Concept C HUD variant draws (HudClaude, HudCodex). Hud.luau builds one View a frame
 -- from the live game state (State, Config, Controls, ProgressUi) and hands it to the variant picked
--- by the player attribute BR_Hud ("claude", "codex" or "legacy"). Variants only draw: they never
+-- by the player attribute BR_Hud ("claude", "codex", "codexA", "codexB" or "legacy"). Variants only draw: they never
 -- read State or remotes, and never decide game rules. Setting the player attribute BR_HudPreview
 -- to true feeds HudView.fixture() instead (mock data: the Concept C screenshot).
 
@@ -52,6 +52,7 @@ export type View = {
 	goals: { Vector3 }, -- world positions of the goals the local carrier can score in (empty otherwise)
 	hint: string, -- the old objective hint text (variants may show it small, or not at all)
 	showAbilities: boolean, -- false outside a match/practice, or with hints turned off
+	touch: boolean?, -- touch controls already show the actions
 	abilities: { Ability }, -- always three, in slot order Swing, Parry, Dash
 	reducedMotion: boolean, -- skip pulses and shakes
 }
@@ -85,6 +86,14 @@ function HudView.fixture(now: number, palette: { [string]: Color3 }): View
 		},
 		reducedMotion = false,
 	}
+end
+
+-- Frozen for matching screenshots. Live carriers can only cool down Bash.
+function HudView.conceptFixture(now: number, palette: { [string]: Color3 }): View
+	local v = HudView.fixture(now, palette)
+	v.abilities[1] = { id = "Swing", title = "BASH", key = "Click", state = "cooldown", left = 0.7, total = 1.2 }
+	v.abilities[2].state = "locked"
+	return v
 end
 
 return HudView

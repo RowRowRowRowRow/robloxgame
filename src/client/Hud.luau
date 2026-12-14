@@ -18,12 +18,15 @@ local State = require(script.Parent.State)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
 local HudView = require(script.Parent.HudView)
+local Concepts = require(script.Parent.HudConcepts)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
 -- grey-box score chips, fuse bar and cooldown list.
 local VARIANTS: { [string]: any } = {
 	claude = require(script.Parent.HudClaude),
 	codex = require(script.Parent.HudCodex),
+	codexA = Concepts.codexA,
+	codexB = Concepts.codexB,
 }
 local DEFAULT_VARIANT = "claude"
 
@@ -191,6 +194,13 @@ function Hud.start()
 	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 96), UDim2.new(0.5, -260, 0.45, 0))
 	respawn.Font = Enum.Font.FredokaOne
 	respawn.TextColor3 = Palette.DangerRed
+	local calls = { centre, toast, afkLabel, respawn }
+	local callSizes = {}
+	for i, call in calls do
+		callSizes[i] = call.Size
+		call.AnchorPoint = Vector2.new(0.5, 0)
+		call.Position = UDim2.new(0.5, 0, call.Position.Y.Scale, call.Position.Y.Offset)
+	end
 	local deadAt: number? = nil
 	local respawnAt: number? = nil
 	local function watchCharacter(character: Model)
@@ -231,6 +241,8 @@ function Hud.start()
 	feed.Size = UDim2.fromOffset(250, 4 * 24)
 	feed.BackgroundTransparency = 1
 	feed.Parent = gui
+	local feedScale = Instance.new("UIScale")
+	feedScale.Parent = feed
 	local feedList = Instance.new("UIListLayout")
 	feedList.SortOrder = Enum.SortOrder.LayoutOrder
 	feedList.Padding = UDim.new(0, 2)
@@ -623,6 +635,10 @@ function Hud.start()
 
 		-- Concept C variant: hides the legacy score block, fuse bar and cooldown list.
 		local variantName = player:GetAttribute("BR_Hud")
+		local concept = variantName == "codexA" or variantName == "codexB"
+		local narrow = concept and gui.AbsoluteSize.X < 1024
+		feedScale.Scale = if narrow then 0.75 else 1
+		feed.Position = UDim2.new(1, -8, 0, if narrow then (if m and m.scores and #m.scores == 4 then 142 else 98) else 8)
 		local variant = VARIANTS[if typeof(variantName) == "string" then variantName else ""]
 		for _, v in VARIANTS do
 			v.setVisible(v == variant)
@@ -634,7 +650,7 @@ function Hud.start()
 			weapon.Visible = false
 			local view: HudView.View
 			if player:GetAttribute("BR_HudPreview") == true then
-				view = HudView.fixture(os.clock(), Palette :: any)
+				view = if concept then HudView.conceptFixture(os.clock(), Palette :: any) else HudView.fixture(os.clock(), Palette :: any)
 			else
 				local ffa = m ~= nil and m.mode == "FFA"
 				local mySide = State.mySide()
@@ -691,6 +707,14 @@ function Hud.start()
 					reducedMotion = false,
 				}
 			end
+			view.touch = Controls.touch()
+			if concept then
+				local vote = player:GetAttribute("BR_Vote")
+				local sample = player:GetAttribute("BR_VotePreview")
+				if (vote == "codexA" or vote == "codexB") and (sample == true or sample == "multi") then
+					view.active = false
+				end
+			end
 			variant.update(view)
 		else
 			topBlock.Visible = true
@@ -724,6 +748,19 @@ function Hud.start()
 		local n = State.notifications[#State.notifications]
 		if n and os.clock() - n.at > 2.5 then
 			toast.Text = ""
+		end
+		local callScale = if concept then math.min(1, gui.AbsoluteSize.X / 740, gui.AbsoluteSize.Y / 540) else 1
+		for i, call in calls do
+			local size = callSizes[i]
+			call.Size = UDim2.fromOffset(size.X.Offset * callScale, size.Y.Offset * callScale)
+		end
+		if concept then
+			centre.Visible = not covered and respawn.Text == "" and afkLabel.Text == ""
+			respawn.Visible = not covered
+			afkLabel.Visible = not covered and respawn.Text == ""
+			toast.Visible = not covered and respawn.Text == "" and afkLabel.Text == "" and centre.Text == ""
+		else
+			centre.Visible, respawn.Visible, afkLabel.Visible, toast.Visible = true, true, true, true
 		end
 	end)
 end

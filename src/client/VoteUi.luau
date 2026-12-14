@@ -23,6 +23,7 @@ local Net = require(Shared.Net)
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
+local Concepts = require(script.Parent.VoteConcepts)
 local Palette = Config.Palette
 
 local player = Players.LocalPlayer
@@ -171,6 +172,7 @@ function VoteUi.start()
 	gui.Name = "BombRushVote"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
+	local defaultLayers = gui.ZIndexBehavior
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -224,10 +226,13 @@ function VoteUi.start()
 	textStroke(header, 2)
 
 	local buttons: { [string]: SlantButton } = {}
+	local defaultClicks: { [string]: TextButton } = {}
+	local activeClicks = defaultClicks
+	local preview = false
 	local padHints: { TextLabel } = {}
 	local function cast(mode: string): boolean
 		local v = State.vote
-		if v and not State.inMatch()
+		if not preview and v and not State.inMatch()
 			and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
 		then
 			VoteRemote:FireServer(mode)
@@ -244,6 +249,7 @@ function VoteUi.start()
 			cast(mode)
 		end)
 		buttons[mode] = b
+		defaultClicks[mode] = b.click
 		-- Gamepad: which D-pad direction votes for this mode (Config.Controls.VoteGamepad).
 		local pad = Instance.new("TextLabel")
 		pad.BackgroundTransparency = 1
@@ -257,14 +263,32 @@ function VoteUi.start()
 		table.insert(padHints, pad)
 	end
 
+	local variants = {
+		codexA = Concepts.mount(gui, false, modes),
+		codexB = Concepts.mount(gui, true, modes),
+	}
+	local samples = {
+		codexA = Concepts.mount(gui, false, Concepts.previewModes),
+		codexB = Concepts.mount(gui, true, Concepts.previewModes),
+	}
+	for _, skin in variants do
+		for mode, click in skin.clicks do
+			click.Activated:Connect(function()
+				if activeClicks == skin.clicks then
+					cast(mode)
+				end
+			end)
+		end
+	end
+
 	-- Vote buttons take precedence over the practice swing action on mouse clicks.
 	ContextActionService:BindActionAtPriority("BR_VoteClick", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and gui.Enabled and State.inPractice() then
 			local inset = GuiService:GetGuiInset()
 			local pointer = UserInputService:GetMouseLocation() - inset
-			for _, b in buttons do
-				local topLeft = b.click.AbsolutePosition
-				local bottomRight = topLeft + b.click.AbsoluteSize
+			for _, click in activeClicks do
+				local topLeft = click.AbsolutePosition
+				local bottomRight = topLeft + click.AbsoluteSize
 				if pointer.X >= topLeft.X and pointer.X < bottomRight.X
 					and pointer.Y >= topLeft.Y and pointer.Y < bottomRight.Y
 				then
@@ -290,25 +314,51 @@ function VoteUi.start()
 		Config.Controls.VoteGamepad[1], Config.Controls.VoteGamepad[2], Config.Controls.VoteGamepad[3], Config.Controls.VoteGamepad[4])
 
 	RunService.RenderStepped:Connect(function()
-		local v = State.vote
-		local open = v ~= nil and v.active == true and not State.inMatch()
-		gui.Enabled = open
+		local style = player:GetAttribute("BR_Vote")
+		local sample = player:GetAttribute("BR_VotePreview")
+		local skins = if sample == "multi" then samples else variants
+		local skin = if style == "codexA" then skins.codexA elseif style == "codexB" then skins.codexB else nil
+		preview = skin ~= nil and (sample == true or sample == "multi")
+		local live = State.vote
+		local open = live ~= nil and live.active == true and not State.inMatch()
+		local hud = player:GetAttribute("BR_Hud")
+		local hudPreview = (hud == "codexA" or hud == "codexB") and player:GetAttribute("BR_HudPreview") == true
+		gui.Enabled = (open and not hudPreview) or preview
 		State.voteOpen = open
-		if not open or not v then
+		if not gui.Enabled then
+			return
+		end
+		local v: any = if preview then Concepts.fixture else live
+		root.Visible = skin == nil
+		gui.DisplayOrder = if skin then 9 else 5
+		gui.ZIndexBehavior = if skin then Enum.ZIndexBehavior.Sibling else defaultLayers
+		for _, item in variants do
+			item.root.Visible = item == skin
+		end
+		for _, item in samples do
+			item.root.Visible = item == skin
+		end
+		activeClicks = if skin then skin.clicks else defaultClicks
+		local now = Workspace:GetServerTimeNow()
+		local endsAt = v.endsAt or 0
+		local canCast = preview or VoteRules.canCast(open, v.locked == true, now, endsAt)
+		local left = if preview then v.left else math.max(0, math.ceil(endsAt - now))
+		local winner = if v.locked then v.winner else nil
+		local mine = if preview then v.mine else v.votes and v.votes[tostring(player.UserId)]
+		if skin then
+			skin.update({
+				left = left, winner = winner, mine = mine, counts = v.counts or {},
+				pad = Controls.gamepad(), practice = State.inPractice(), touch = Controls.touch(),
+				canCast = canCast, preview = preview,
+			})
 			return
 		end
 		ChatClear.place(gui, root, rootScale, width, TOP)
-		local now = Workspace:GetServerTimeNow()
-		local endsAt = v.endsAt or 0
-		local canCast = VoteRules.canCast(open, v.locked == true, now, endsAt)
-		local left = math.max(0, math.ceil(endsAt - now))
 		title.Text = ("Game Starting in %d %s"):format(left, if left == 1 then "Second" else "Seconds")
-		local winner = if v.locked then v.winner else nil
 		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif canCast and Controls.gamepad() then "D-pad to vote" elseif State.inPractice() and canCast then "Hold Alt to vote" else "Vote for the next gamemode"
 		for _, p in padHints do
 			p.Visible = canCast and Controls.gamepad()
 		end
-		local mine = v.votes and v.votes[tostring(player.UserId)]
 		for _, mode in modes do
 			local b = buttons[mode]
 			b.click.Interactable = canCast
