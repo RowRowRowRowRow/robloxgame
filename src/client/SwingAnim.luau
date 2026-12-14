@@ -1,0 +1,499 @@
+--!strict
+-- Procedural two-handed hammer, played on every client for every hammer holder (players and bots).
+-- No animation assets.
+--
+-- Ready stance: everyone holding a hammer (server tag "Hammer" on the hammer model) holds it in
+-- both hands across the chest. The right arm and waist are posed from Config.Swing.Ready and held
+-- outright, so the walk cycle doesn't swing the arms. The left hand is kept on the handle by an
+-- IKControl aimed at an attachment on the handle, so it stays there through the whole swing.
+--
+-- Swing: ready -> raised overhead (ease out) -> smash down (accelerating) -> a beat on the ground ->
+-- back to ready (ease in-out). Each joint's pitch/yaw/roll is interpolated between keyframes, so
+-- the arc goes over the top instead of cutting through the body. Purely cosmetic: hits are decided
+-- on the server.
+--
+-- Carry pose: the bomb carrier (server tag "BombCarrier") hugs the bomb in both arms instead; the
+-- hammer is hidden then. Bomb Bash adds a shoulder ram on the waist over the carry pose.
+--
+-- Joints may be classic Motor6Ds or the newer AnimationConstraints (avatar joint upgrade); both
+-- expose a writable `Transform`. The Animator writes Transform each frame before physics, so poses
+-- are written in PreSimulation, after it.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local CameraController = require(script.Parent.CameraController)
+
+local S = Config.Swing
+local C = Config.CarryPose
+
+local SwingAnim = {}
+
+-- One joint we pose: remembers the pose under ours so we can tell whether the Animator rewrote it.
+type Joint = {
+	instance: Instance, -- Motor6D or AnimationConstraint
+	base: CFrame?, -- Transform before ours, last frame
+	written: CFrame?, -- what we wrote last frame
+}
+
+local function isJoint(i: Instance?): boolean
+	return i ~= nil and (i:IsA("Motor6D") or i:IsA("AnimationConstraint"))
+end
+
+local function joint(i: Instance): Joint
+	return { instance = i, base = nil, written = nil }
+end
+
+-- `build` turns the pose under ours (the Animator's, this frame) into the pose we write. If nothing
+-- rewrote the joint since last frame (e.g. a bot with no animations playing), reuse the remembered
+-- base so poses don't pile up frame after frame.
+local function poseWith(j: Joint, build: (CFrame) -> CFrame)
+	local inst = j.instance :: any
+	local current: CFrame = inst.Transform
+	local base = if j.written and j.base and current:FuzzyEq(j.written, 1e-4) then j.base else current
+	local written = build(base)
+	inst.Transform = written
+	j.base, j.written = base, written
+end
+
+-- Put the joint back to the pose under ours, if we were the last to write it.
+local function unpose(j: Joint)
+	local inst = j.instance :: any
+	if j.written and j.base and (inst.Transform :: CFrame):FuzzyEq(j.written, 1e-4) then
+		inst.Transform = j.base
+	end
+	j.base, j.written = nil, nil
+end
+
+local function easeOutCubic(x: number): number
+	return 1 - (1 - x) ^ 3
+end
+
+local function easeInQuad(x: number): number
+	return x * x
+end
+
+local function easeInOutCubic(x: number): number
+	return if x < 0.5 then 4 * x * x * x else 1 - (-2 * x + 2) ^ 3 / 2
+end
+
+----------------------------------------------------------------------------
+-- Poses: { [jointKey]: Vector3 of degrees (pitch, yaw, roll) }
+
+type Pose = { [string]: Vector3 }
+local KEYS = { "Shoulder", "Elbow", "Wrist", "Waist" }
+
+local function toPose(def: { [string]: { number } }): Pose
+	local pose: Pose = {}
+	for _, k in KEYS do
+		local a = def[k]
+		pose[k] = Vector3.new(a[1], a[2], a[3])
+	end
+	return pose
+end
+
+local READY, RAISED, SMASH = toPose(S.Ready), toPose(S.Raised), toPose(S.Smash)
+local SLAM_RAISED, SLAM_SMASH = toPose(S.SlamRaised), toPose(S.SlamSmash)
+
+local function mix(a: Pose, b: Pose, k: number): Pose
+	local out: Pose = {}
+	for _, key in KEYS do
+		out[key] = a[key]:Lerp(b[key], k)
+	end
+	return out
+end
+
+local function angles(v: Vector3): CFrame
+	return CFrame.Angles(math.rad(v.X), math.rad(v.Y), math.rad(v.Z))
+end
+
+-- The swing's pose `t` seconds after it started; nil once it's back at ready.
+function SwingAnim.poseAt(t: number): Pose?
+	if t < 0 then
+		return READY
+	elseif t < S.WindupTime then
+		return mix(READY, RAISED, easeOutCubic(t / S.WindupTime))
+	elseif t < S.StrikeTime then
+		return mix(RAISED, SMASH, easeInQuad((t - S.WindupTime) / (S.StrikeTime - S.WindupTime)))
+	elseif t < S.StrikeTime + S.ImpactHold then
+		return SMASH
+	elseif t < S.RecoverTime then
+		local from = S.StrikeTime + S.ImpactHold
+		return mix(SMASH, READY, easeInOutCubic((t - from) / (S.RecoverTime - from)))
+	end
+	return nil
+end
+
+-- The slam's pose `t` seconds after the press: raised high over the head (back arched), held,
+-- driven down deeper than a swing, a long beat on the ground, back to ready. nil once over.
+function SwingAnim.slamPoseAt(t: number): Pose?
+	if t < 0 then
+		return READY
+	elseif t < S.SlamRaiseTime then
+		return mix(READY, SLAM_RAISED, easeOutCubic(t / S.SlamRaiseTime))
+	elseif t < S.SlamHoldUntil then
+		return SLAM_RAISED
+	elseif t < S.SlamStrikeTime then
+		return mix(SLAM_RAISED, SLAM_SMASH, easeInQuad((t - S.SlamHoldUntil) / (S.SlamStrikeTime - S.SlamHoldUntil)))
+	elseif t < S.SlamStrikeTime + S.SlamImpactHold then
+		return SLAM_SMASH
+	elseif t < S.SlamRecoverTime then
+		local from = S.SlamStrikeTime + S.SlamImpactHold
+		return mix(SLAM_SMASH, READY, easeInOutCubic((t - from) / (S.SlamRecoverTime - from)))
+	end
+	return nil
+end
+
+----------------------------------------------------------------------------
+-- Hammer holders
+
+type Holder = {
+	weight: number, -- 0..1 blend of the ready stance (eased in and out)
+	joints: { [string]: Joint },
+	ik: IKControl?,
+	grip: Attachment?,
+	trail: Trail?,
+	swingStartedAt: number?, -- os.clock() of the current swing
+	slam: boolean, -- the current swing is a slam (its own, longer timeline)
+}
+
+local holders: { [Model]: Holder } = {}
+
+-- Trail between two attachments across the hammer head; only emits during the strike.
+local function ensureTrail(model: Model): Trail?
+	local hammer = model:FindFirstChild("Hammer")
+	local head = hammer and hammer:FindFirstChild("Head") :: BasePart?
+	if not head then
+		return nil
+	end
+	local existing = head:FindFirstChild("SwingTrail") :: Trail?
+	if existing then
+		return existing
+	end
+	local a0 = Instance.new("Attachment")
+	a0.Name = "TrailTop"
+	a0.Position = Vector3.new(0, 0, -head.Size.Z * 0.6) -- the striking face (HammerModel)
+	a0.Parent = head
+	local a1 = Instance.new("Attachment")
+	a1.Name = "TrailBottom"
+	a1.Position = Vector3.new(0, 0, head.Size.Z) -- the hooked blade
+	a1.Parent = head
+	local trail = Instance.new("Trail")
+	trail.Name = "SwingTrail"
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.12
+	trail.Color = ColorSequence.new(Config.Palette.WarmWhite)
+	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.LightEmission = 0.5
+	trail.FaceCamera = true
+	trail.Enabled = false
+	trail.Parent = head
+	return trail
+end
+
+local function findHolder(model: Model): Holder?
+	local function find(part: string, name: string): Joint?
+		local p = model:FindFirstChild(part)
+		local j = p and p:FindFirstChild(name)
+		return if j and isJoint(j) then joint(j) else nil
+	end
+	local shoulder = find("RightUpperArm", "RightShoulder")
+	local elbow = find("RightLowerArm", "RightElbow")
+	local wrist = find("RightHand", "RightWrist")
+	local waist = find("UpperTorso", "Waist")
+	if not shoulder or not elbow or not wrist or not waist then
+		return nil -- R15 only
+	end
+	local holder: Holder = {
+		weight = 0,
+		joints = { Shoulder = shoulder, Elbow = elbow, Wrist = wrist, Waist = waist },
+		ik = nil,
+		grip = nil,
+		trail = ensureTrail(model),
+		swingStartedAt = nil,
+		slam = false,
+	}
+	-- Left hand on the handle: a local IKControl (each client poses every character itself).
+	local hammer = model:FindFirstChild("Hammer")
+	local handle = hammer and hammer:FindFirstChild("Handle") :: BasePart?
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local upper, hand = model:FindFirstChild("LeftUpperArm"), model:FindFirstChild("LeftHand")
+	if handle and humanoid and upper and hand then
+		local grip = Instance.new("Attachment")
+		grip.Name = "LeftGrip"
+		grip.Position = Vector3.new(0, S.LeftGrip - Config.hammerHandleShift(), 0) -- measured from the right hand
+		grip.Parent = handle
+		local ik = Instance.new("IKControl")
+		ik.Name = "LeftHandOnHammer"
+		ik.Type = Enum.IKControlType.Position
+		ik.ChainRoot = upper :: BasePart
+		ik.EndEffector = hand :: BasePart
+		ik.Target = grip
+		ik.Weight = 0
+		ik.Parent = humanoid
+		holder.ik, holder.grip = ik, grip
+	end
+	return holder
+end
+
+local function dropHolder(model: Model, holder: Holder)
+	for _, j in holder.joints do
+		unpose(j)
+	end
+	if holder.ik then
+		holder.ik:Destroy()
+	end
+	if holder.grip then
+		holder.grip:Destroy()
+	end
+	if holder.trail then
+		holder.trail.Enabled = false
+	end
+	holders[model] = nil
+end
+
+-- Start (or restart) a swing on `model`; `slam` plays the big overhead slam instead.
+function SwingAnim.play(model: Model?, slam: boolean?)
+	if not model or not model.Parent then
+		return
+	end
+	local holder = holders[model]
+	if not holder then
+		holder = findHolder(model)
+		if not holder then
+			return
+		end
+		holders[model] = holder
+	end
+	holder.swingStartedAt = os.clock()
+	holder.slam = slam == true
+end
+
+-- True if `model` started a swing of the same kind (`slam` or not) within the last `window` seconds
+-- (used to skip the server's echo of a swing the local player already animated on input; a
+-- predicted slam the server turned into a normal swing, or the reverse, still gets replayed).
+function SwingAnim.startedRecently(model: Model, window: number, slam: boolean?): boolean
+	local holder = holders[model]
+	local at = holder and holder.swingStartedAt
+	return at ~= nil and os.clock() - at < window and holder.slam == (slam == true)
+end
+
+local function stepHolders(dt: number)
+	for _, hammer in CollectionService:GetTagged("Hammer") do
+		local model = hammer.Parent
+		if model and model:IsA("Model") and not holders[model] then
+			local holder = findHolder(model)
+			if holder then
+				holders[model] = holder
+			end
+		end
+	end
+	local now = os.clock()
+	for model, holder in holders do
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local hammer = model:FindFirstChild("Hammer")
+		if not model.Parent or not hammer or not humanoid or humanoid.Health <= 0 then
+			dropHolder(model, holder) -- gone, disarmed or knocked out (the ragdoll takes over)
+			continue
+		end
+		-- Your own hammer is faded so the big head doesn't block your view (others see it solid); in
+		-- first person it's hidden (the viewmodel hammer is drawn instead).
+		if model == Players.LocalPlayer.Character then
+			local fade = if CameraController.isFirstPersonActive() then 1 else Config.Hammer.OwnFade -- shown again in menus (shoulder view)
+			for _, part in hammer:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = fade
+				end
+			end
+		end
+		-- The carrier hugs the bomb instead (carry pose below); blend the stance out and back in.
+		local target = if model:HasTag("BombCarrier") then 0 else 1
+		local step = dt / math.max(S.HoldBlend, 1e-3)
+		holder.weight = if target > holder.weight
+			then math.min(target, holder.weight + step)
+			else math.max(target, holder.weight - step)
+
+		local pose: Pose = READY
+		local swingT = if holder.swingStartedAt then now - holder.swingStartedAt else nil
+		if swingT then
+			local p = if holder.slam then SwingAnim.slamPoseAt(swingT) else SwingAnim.poseAt(swingT)
+			if p then
+				pose = p
+			else
+				holder.swingStartedAt = nil
+			end
+		end
+		if holder.trail then
+			local strikeFrom = if holder.slam then S.SlamHoldUntil else S.WindupTime
+			local strikeTo = if holder.slam then S.SlamStrikeTime else S.StrikeTime
+			holder.trail.Enabled = swingT ~= nil and swingT >= strikeFrom and swingT < strikeTo + 0.04
+		end
+
+		local w = holder.weight
+		if w <= 0 then
+			for _, j in holder.joints do
+				unpose(j)
+			end
+		else
+			local k = easeInOutCubic(w)
+			for key, j in holder.joints do
+				local held = angles(pose[key])
+				poseWith(j, function(base)
+					return base:Lerp(held, k)
+				end)
+			end
+		end
+		if holder.ik then
+			holder.ik.Weight = w
+		end
+	end
+end
+
+----------------------------------------------------------------------------
+-- Carry pose: the bomb carrier hugs the heavy bomb in both arms and leans back. `weight` blends the
+-- pose in and out so the arms don't snap. R15 only. pitch: about the joint's X (forward/up for
+-- arms, back for the waist); yaw: about its Y (turns a forward-pointing arm across the body).
+-- `hold`: replace the Animator's pose instead of adding to it, so the arms stay locked on the bomb
+-- while walking, jumping or skidding.
+type Posed = { joint: Joint, pitch: number, yaw: number, hold: boolean, waist: boolean }
+type Carry = { weight: number, joints: { Posed } }
+local carrying: { [Model]: Carry } = {}
+
+-- Bomb Bash rams in progress: os.clock() each started.
+local bashStartedAt: { [Model]: number } = {}
+
+-- The shoulder ram's extra waist (pitch, yaw) in radians `t` seconds after the press; nil once over.
+-- Load (twist away, rock back) -> ram (shoulder in, drive forward, accelerating) -> hold -> recover.
+function SwingAnim.bashOffsetAt(t: number): (number?, number?)
+	local loadT, ramT = C.BashLoadTime, C.BashRamTime
+	local holdEnd = ramT + C.BashHold
+	if t < 0 then
+		return 0, 0
+	elseif t < loadT then
+		local k = easeOutCubic(t / loadT)
+		return C.BashLoadPitch * k, C.BashLoadYaw * k
+	elseif t < ramT then
+		local k = easeInQuad((t - loadT) / (ramT - loadT))
+		return C.BashLoadPitch + (C.BashRamPitch - C.BashLoadPitch) * k, C.BashLoadYaw + (C.BashRamYaw - C.BashLoadYaw) * k
+	elseif t < holdEnd then
+		return C.BashRamPitch, C.BashRamYaw
+	elseif t < C.BashRecoverTime then
+		local k = 1 - easeInOutCubic((t - holdEnd) / (C.BashRecoverTime - holdEnd))
+		return C.BashRamPitch * k, C.BashRamYaw * k
+	end
+	return nil, nil
+end
+
+-- Start a Bomb Bash shoulder ram on `model` (a carrier; ignored otherwise).
+function SwingAnim.playBash(model: Model?)
+	if model and model.Parent then
+		bashStartedAt[model] = os.clock()
+	end
+end
+
+-- Stop a ram (the server cancelled the bash: stunned, dropped the bomb, ...).
+function SwingAnim.stopBash(model: Model)
+	bashStartedAt[model] = nil
+end
+
+-- True if `model` started a ram within the last `window` seconds (skips the echo of our own).
+function SwingAnim.bashStartedRecently(model: Model, window: number): boolean
+	local at = bashStartedAt[model]
+	return at ~= nil and os.clock() - at < window
+end
+
+local function findCarryRig(model: Model): Carry?
+	local joints: { Posed } = {}
+	local function add(partName: string, jointName: string, pitch: number, yaw: number, hold: boolean)
+		local part = model:FindFirstChild(partName)
+		local j = part and part:FindFirstChild(jointName)
+		if j and isJoint(j) then
+			-- Own Joint records: the hammer stance's base/written bookkeeping stays separate.
+			table.insert(joints, { joint = joint(j), pitch = pitch, yaw = yaw, hold = hold, waist = jointName == "Waist" })
+		end
+	end
+	add("RightUpperArm", "RightShoulder", C.ShoulderAngle, C.ArmsIn, true)
+	add("LeftUpperArm", "LeftShoulder", C.ShoulderAngle, -C.ArmsIn, true)
+	add("RightLowerArm", "RightElbow", C.ElbowAngle, 0, true)
+	add("LeftLowerArm", "LeftElbow", C.ElbowAngle, 0, true)
+	add("RightHand", "RightWrist", 0, 0, true)
+	add("LeftHand", "LeftWrist", 0, 0, true)
+	add("UpperTorso", "Waist", C.WaistLean, 0, false)
+	if #joints == 0 then
+		return nil
+	end
+	return { weight = 0, joints = joints }
+end
+
+local function stepCarry(dt: number)
+	for _, inst in CollectionService:GetTagged("BombCarrier") do
+		if inst:IsA("Model") and not carrying[inst] then
+			local entry = findCarryRig(inst)
+			if entry then
+				carrying[inst] = entry
+			end
+		end
+	end
+	for model, entry in carrying do
+		if not model.Parent or not entry.joints[1].joint.instance.Parent then
+			carrying[model] = nil
+			bashStartedAt[model] = nil
+			continue
+		end
+		local target = if model:HasTag("BombCarrier") then 1 else 0
+		local step = dt / math.max(C.BlendTime, 1e-3)
+		entry.weight = if target > entry.weight
+			then math.min(target, entry.weight + step)
+			else math.max(target, entry.weight - step)
+		if entry.weight <= 0 then
+			for _, p in entry.joints do
+				unpose(p.joint)
+			end
+			carrying[model] = nil
+			continue
+		end
+		local k = easeInOutCubic(entry.weight)
+		-- Shoulder ram on top of the waist lean while a bash plays.
+		local bashPitch, bashYaw = 0, 0
+		local started = bashStartedAt[model]
+		if started then
+			local bp, by = SwingAnim.bashOffsetAt(os.clock() - started)
+			if bp and by then
+				bashPitch, bashYaw = bp, by
+			else
+				bashStartedAt[model] = nil
+			end
+		end
+		for _, p in entry.joints do
+			if p.hold then
+				local held = CFrame.Angles(0, p.yaw, 0) * CFrame.Angles(p.pitch, 0, 0)
+				poseWith(p.joint, function(base)
+					return base:Lerp(held, k)
+				end)
+			else
+				local extraPitch = if p.waist then bashPitch else 0
+				local extraYaw = if p.waist then bashYaw else 0
+				local rotation = CFrame.Angles(0, p.yaw * k + extraYaw, 0) * CFrame.Angles(p.pitch * k + extraPitch, 0, 0)
+				poseWith(p.joint, function(base)
+					return rotation * base
+				end)
+			end
+		end
+	end
+end
+
+function SwingAnim.start()
+	-- After the Animator has written this frame's pose, before physics moves the limbs. The
+	-- hammer stance runs first; the carry pose (when carrying, the stance has blended out) on top.
+	RunService.PreSimulation:Connect(function(dt: number)
+		stepHolders(dt)
+		stepCarry(dt)
+	end)
+end
+
+return SwingAnim

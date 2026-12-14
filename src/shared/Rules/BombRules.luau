@@ -21,6 +21,25 @@ export type Event =
 local BombRules = {}
 BombRules.__index = BombRules
 
+-- Is a carrier standing on a goal ring? `centre` is the ring's centre on the floor; `rootPos` the
+-- carrier's root; `standHeight` how high the root sits above the floor when standing. On it: within
+-- `radius` horizontally, and the root no more than `tolerance` above standing height (a jump over
+-- the ring doesn't score) nor far below the floor.
+function BombRules.onGoalPad(
+	centre: { X: number, Y: number, Z: number },
+	radius: number,
+	rootPos: { X: number, Y: number, Z: number },
+	standHeight: number,
+	tolerance: number
+): boolean
+	local dx, dz = rootPos.X - centre.X, rootPos.Z - centre.Z
+	if dx * dx + dz * dz > radius * radius then
+		return false
+	end
+	local above = rootPos.Y - centre.Y
+	return above <= standHeight + tolerance and above >= standHeight - 2.5
+end
+
 export type Bomb = typeof(setmetatable(
 	{} :: {
 		cfg: BombConfig,
@@ -49,7 +68,7 @@ function BombRules.new(cfg: BombConfig): Bomb
 	return self
 end
 
--- Fuse left at time `now`, accounting for time burned during the current carry.
+-- Fuse left at time `now`, counting down while carried.
 function BombRules.fuseAt(self: Bomb, now: number): number
 	if self.state == "Carried" and self.carryStartedAt then
 		return math.max(0, self.fuseRemaining - (now - self.carryStartedAt))
@@ -88,7 +107,7 @@ function BombRules.pickUp(self: Bomb, id: string, now: number): Event?
 	return { kind = "PickedUp", carrier = id }
 end
 
--- Bank burned fuse time and leave the Carried state.
+-- Bank the fuse used during this carry and leave the Carried state.
 function BombRules._endCarry(self: Bomb, now: number)
 	self.fuseRemaining = self:fuseAt(now)
 	self.carryStartedAt = nil

@@ -1,32 +1,63 @@
 --!strict
--- Builds the grey-box lobby and pitch from code, so the prototype needs no binary place file.
+-- Builds the lobby (contestant prep bay) and both arenas from code, so the prototype needs no
+-- binary place file. Look follows docs/art-direction.md: gunmetal stage, team colour and neon trim.
 
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local BombRules = require(ReplicatedStorage:WaitForChild("Shared").Rules.BombRules)
+local ArtAssets = require(script.Parent.ArtAssets)
+local LobbyCollision = require(script.Parent.LobbyCollision) :: { [string]: { { number } } }
 
 local World = {}
 
-export type Box = { center: Vector3, size: Vector3 }
+-- A goal: a ring on the floor. `center` is on the floor's surface; scores within Config.Goal.Radius.
+export type GoalPad = { center: Vector3, radius: number }
 
+-- One arena. Goals and team spawns are keyed by team name ("Orange", "Blue", ...): each team
+-- defends its own goal and scores in any other.
 export type Pitch = {
+	name: string,
 	model: Model,
 	centre: Vector3,
 	floorY: number,
-	halfLength: number,
-	halfWidth: number,
-	goals: { Red: Box, Blue: Box }, -- Red DEFENDS the Red goal; Red scores in the Blue goal
-	teamSpawns: { Red: { Vector3 }, Blue: { Vector3 } },
+	goals: { [string]: GoalPad },
+	teamSpawns: { [string]: { Vector3 } },
 	ffaSpawns: { Vector3 },
 	botFolder: Folder,
+	plusHalfWidth: number?,
+	plusHalfLength: number?,
+	clamp: (Vector3) -> Vector3, -- nearest point on this pitch's floor, inside the walls
 }
 
 export type Lobby = {
 	model: Model,
 	spawn: Vector3,
-	pads: { Team: BasePart, FFA: BasePart },
 }
 
-local GREY = Color3.fromRGB(163, 162, 165)
-local DARK = Color3.fromRGB(90, 90, 95)
+-- The practice room (see World.buildPractice). entry/exit are invisible trigger parts.
+export type PracticeRoom = {
+	model: Model,
+	spawn: Vector3,
+	goal: GoalPad,
+	bombSpot: Vector3,
+	dummySpot: Vector3,
+	sparringPrompt: ProximityPrompt,
+	entry: BasePart,
+	exit: BasePart,
+	clamp: (Vector3) -> Vector3,
+	lobbySpawn: Vector3, -- where leaving sends you
+}
+
+local P = Config.Palette
+local LOBBY_ORIGIN = Vector3.new(0, 0, 250)
+local PRACTICE_ORIGIN = Vector3.new(-250, 0, 250)
+local GUNMETAL = P.Gunmetal
+local WARM = P.WarmWhite
+local ACCENTS = { P.Orange, P.Blue, P.Green, P.Violet }
+local WALL_H = 12
 
 local function part(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, props: { [string]: any }?): Part
 	local p = Instance.new("Part")
@@ -47,114 +78,425 @@ local function part(parent: Instance, name: string, size: Vector3, cframe: CFram
 	return p
 end
 
-local function label(adornee: BasePart, text: string, offsetY: number): TextLabel
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromOffset(260, 70)
-	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.AlwaysOnTop = true
-	gui.Adornee = adornee
-	local t = Instance.new("TextLabel")
-	t.Name = "Text"
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.TextScaled = true
-	t.Font = Enum.Font.GothamBlack
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.3
-	t.Text = text
-	t.Parent = gui
-	gui.Parent = adornee
-	return t
+-- Non-colliding decoration: never part of the play space.
+local function deco(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
+	local props: { [string]: any } = { CanCollide = false, CanQuery = false, CanTouch = false }
+	if material then
+		props.Material = material
+	end
+	return part(parent, name, size, cframe, color, props)
 end
 
-function World.buildPitch(teamColors: { Red: Color3, Blue: Color3 }): Pitch
-	local model = Instance.new("Model")
-	model.Name = "Pitch"
+-- A team colour pulled 70% towards gunmetal: dark enough to keep characters readable.
+local function tint(color: Color3): Color3
+	return color:Lerp(GUNMETAL, 0.7)
+end
 
-	local L, W = 140, 80 -- full length (X) and width (Z)
-	local halfL, halfW = L / 2, W / 2
-	local wallH = 12
+-- A visible wall plus a tall invisible barrier above it, so knockback can't launch anyone out.
+-- `center` is on the floor; `sizeX`/`sizeZ` are its footprint.
+local function wall(model: Model, center: Vector3, sizeX: number, sizeZ: number)
+	part(model, "Wall", Vector3.new(sizeX, WALL_H, sizeZ), CFrame.new(center + Vector3.new(0, WALL_H / 2, 0)), GUNMETAL, { Material = Enum.Material.Metal })
+	part(model, "Barrier", Vector3.new(sizeX, 80, sizeZ), CFrame.new(center + Vector3.new(0, 40 + WALL_H, 0)), GUNMETAL, { Transparency = 1 })
+end
 
-	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(0, -1, 0), GREY, { Material = Enum.Material.Concrete })
-	-- Halfway line and centre spot.
-	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(0, 0.03, 0), Color3.new(1, 1, 1), { CanCollide = false })
-	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.new(1, 1, 1), {
+-- Neon strip just under the top edge of a wall (same footprint as the wall, a hair thicker on its thin axis).
+local function trim(model: Model, center: Vector3, sizeX: number, sizeZ: number, color: Color3)
+	local sx = if sizeX <= 2 then sizeX + 0.2 else sizeX
+	local sz = if sizeZ <= 2 then sizeZ + 0.2 else sizeZ
+	deco(model, "Trim", Vector3.new(sx, 0.5, sz), CFrame.new(center + Vector3.new(0, WALL_H - 0.8, 0)), color, Enum.Material.Neon)
+end
+
+-- A goal: a small ring on the floor (team-coloured neon rim, dark core, like a hole to drop the
+-- bomb into) with a faint white column of light over it, so it reads from across the pitch. It
+-- scores only while the carrier stands on it (World.onGoal). Nothing collides or blocks rays.
+-- With the art-sprint goal (ArtAssets) the pad and a containment hoop against the end wall replace
+-- the ring parts: its rim is the same radius (Config.Goal.Radius). `outward` points at the end wall.
+local GOAL_CORE = Color3.fromRGB(8, 8, 16)
+local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3, outward: Vector3)
+	local r = pad.radius
+	local flat = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: stand them on end
+	local at = pad.center
+	local props = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Shape = Enum.PartType.Cylinder }
+	local art = ArtAssets.clone("Goal")
+	if art then
+		ArtAssets.tint(art, color)
+		art.Name = teamName .. "GoalArt"
+		-- The template's hoop is on -X: turn it so -X points at the end wall.
+		art:PivotTo(CFrame.fromMatrix(at, -outward, Vector3.yAxis))
+		art.Parent = model
+		local h = Config.Goal.ColumnHeight
+		local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+		column.Material = Enum.Material.Neon
+		column.Transparency = 0.94
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 14
+		light.Brightness = 2
+		light.Parent = art.PrimaryPart or column
+		return
+	end
+	-- The rim is the scoring edge: its outside is the radius (standing on the light scores).
+	local rim = part(model, teamName .. "GoalRim", Vector3.new(0.12, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, 0.06, 0)) * flat, color, props)
+	rim.Material = Enum.Material.Neon
+	local core = part(model, teamName .. "GoalCore", Vector3.new(0.14, 2 * r - 1.4, 2 * r - 1.4), CFrame.new(at + Vector3.new(0, 0.08, 0)) * flat, GOAL_CORE, props)
+	core.Material = Enum.Material.SmoothPlastic
+	-- A thin inner ring and a glowing centre dot in the team colour, like a target.
+	local innerRing = part(model, teamName .. "GoalInner", Vector3.new(0.15, r, r), CFrame.new(at + Vector3.new(0, 0.09, 0)) * flat, color, props)
+	innerRing.Material = Enum.Material.Neon
+	innerRing.Transparency = 0.35
+	part(model, teamName .. "GoalInnerCore", Vector3.new(0.16, r - 0.5, r - 0.5), CFrame.new(at + Vector3.new(0, 0.1, 0)) * flat, GOAL_CORE, props)
+	local dot = part(model, teamName .. "GoalDot", Vector3.new(0.17, 1.2, 1.2), CFrame.new(at + Vector3.new(0, 0.11, 0)) * flat, color, props)
+	dot.Material = Enum.Material.Neon
+	local h = Config.Goal.ColumnHeight
+	-- A faint white column of light over the ring (the rim and the light carry the team colour).
+	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+	column.Material = Enum.Material.Neon
+	column.Transparency = 0.92
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 14
+	light.Brightness = 2
+	light.Parent = rim
+end
+
+local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: lay them flat on the floor
+local FLOOR_DECAL = { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
+
+-- The kick-off spot: a warm-white disc inside a neon ring on a dark circle.
+local function centreSpot(model: Model, origin: Vector3)
+	local ring = part(model, "CentreRing", Vector3.new(0.08, 24, 24), CFrame.new(origin + Vector3.new(0, 0.02, 0)) * FLAT, WARM, FLOOR_DECAL)
+	ring.Material = Enum.Material.Neon
+	ring.Transparency = 0.15
+	part(model, "CentreRingCore", Vector3.new(0.09, 22.6, 22.6), CFrame.new(origin + Vector3.new(0, 0.03, 0)) * FLAT, GUNMETAL:Lerp(Color3.new(0, 0, 0), 0.35), FLOOR_DECAL)
+	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(origin + Vector3.new(0, 0.05, 0)) * FLAT, WARM, {
 		Shape = Enum.PartType.Cylinder,
 		CanCollide = false,
 	})
+end
 
-	-- Visible walls plus tall invisible walls so knockback can't launch anyone out.
-	for _, sign in { -1, 1 } do
-		part(model, "SideWall", Vector3.new(L, wallH, 2), CFrame.new(0, wallH / 2, sign * (halfW + 1)), DARK)
-		part(model, "EndWall", Vector3.new(2, wallH, W), CFrame.new(sign * (halfL + 1), wallH / 2, 0), DARK)
-		part(model, "SideBarrier", Vector3.new(L, 80, 2), CFrame.new(0, 40 + wallH, sign * (halfW + 1)), DARK, { Transparency = 1 })
-		part(model, "EndBarrier", Vector3.new(2, 80, W), CFrame.new(sign * (halfL + 1), 40 + wallH, 0), DARK, { Transparency = 1 })
-	end
-	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(0, 92, 0), DARK, { Transparency = 1 })
+-- A neon strip on the floor along the foot of a wall, from `a` to `b` (floor level).
+local function edgeGlow(model: Model, a: Vector3, b: Vector3, color: Color3)
+	local mid = (a + b) / 2
+	local len = (b - a).Magnitude
+	local cf = CFrame.lookAt(mid + Vector3.new(0, 0.04, 0), b + Vector3.new(0, 0.04, 0))
+	local strip = deco(model, "EdgeGlow", Vector3.new(0.7, 0.08, len), cf, color, Enum.Material.Neon)
+	strip.Transparency = 0.1
+end
 
-	-- Goals: translucent volumes at each end. Red goal at -X, Blue goal at +X.
-	local goalSize = Vector3.new(8, 10, 20)
-	local goals = {
-		Red = { center = Vector3.new(-(halfL - 4), 5, 0), size = goalSize },
-		Blue = { center = Vector3.new(halfL - 4, 5, 0), size = goalSize },
-	}
-	for teamName, box in goals do
-		local color = (teamColors :: any)[teamName]
-		part(model, teamName .. "Goal", box.size, CFrame.new(box.center), color, {
-			Transparency = 0.6,
-			CanCollide = false,
-			CanQuery = false,
-			Material = Enum.Material.ForceField,
-		})
-		-- Goal posts for readability.
-		for _, z in { -box.size.Z / 2, box.size.Z / 2 } do
-			part(model, "Post", Vector3.new(1, box.size.Y, 1), CFrame.new(box.center.X, box.size.Y / 2, z), color)
+-- Soft overhead fill lights for an indoor-ish space (lobby, practice) under the dusk sky.
+local function fillLights(model: Model, origin: Vector3, halfX: number, halfZ: number, color: Color3)
+	for _, sx in { -0.5, 0.5 } do
+		for _, sz in { -0.5, 0.5 } do
+			local holder = deco(model, "FillLight", Vector3.new(1, 1, 1), CFrame.new(origin + Vector3.new(sx * halfX, 16, sz * halfZ)), color)
+			holder.Transparency = 1
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 45
+			light.Brightness = 1.6
+			light.Shadows = false
+			light.Parent = holder
 		end
-		part(model, "Crossbar", Vector3.new(1, 1, box.size.Z + 1), CFrame.new(box.center.X, box.size.Y, 0), color)
 	end
+end
 
-	local teamSpawns = { Red = {} :: { Vector3 }, Blue = {} :: { Vector3 } }
-	for _, z in { -15, 0, 15 } do
-		table.insert(teamSpawns.Red, Vector3.new(-45, 3, z))
-		table.insert(teamSpawns.Blue, Vector3.new(45, 3, z))
+-- Stepped bleachers outside a wall. `base` is on the wall's outer face at floor level, `out` points
+-- away from the field, `along` runs parallel to the wall.
+local function bleachers(model: Model, base: Vector3, out: Vector3, along: Vector3, length: number, steps: number, seed: number)
+	local stepDepth, stepH, seats = 4, 3, 8
+	for i = 0, steps - 1 do
+		local h = (i + 1) * stepH
+		local dist = 3 + i * stepDepth + stepDepth / 2
+		local centre = base + out * dist + Vector3.new(0, h / 2 - 1, 0)
+		local frame = CFrame.fromMatrix(centre, along, Vector3.yAxis)
+		deco(model, "Stand", Vector3.new(length, h + 2, stepDepth), frame, GUNMETAL, Enum.Material.Metal)
+		local seatLen = length / seats
+		for k = 0, seats - 1 do
+			local off = -length / 2 + (k + 0.5) * seatLen
+			local seatCf = frame * CFrame.new(off, (h + 2) / 2 + 0.2, 0)
+			deco(model, "Seat", Vector3.new(seatLen - 0.8, 0.4, stepDepth - 1.2), seatCf, ACCENTS[((k + i + seed) % #ACCENTS) + 1])
+		end
 	end
-	local ffaSpawns: { Vector3 } = {}
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2
-		table.insert(ffaSpawns, Vector3.new(math.cos(a) * 32, 3, math.sin(a) * 28))
-	end
+end
 
+local function pylon(model: Model, pos: Vector3, target: Vector3)
+	deco(model, "PylonBase", Vector3.new(4, 2, 4), CFrame.new(pos + Vector3.new(0, 1, 0)), GUNMETAL, Enum.Material.Metal)
+	deco(model, "PylonPole", Vector3.new(1.6, 36, 1.6), CFrame.new(pos + Vector3.new(0, 20, 0)), GUNMETAL, Enum.Material.Metal)
+	local headPos = pos + Vector3.new(0, 38.5, 0)
+	local head = CFrame.lookAt(headPos, Vector3.new(target.X, headPos.Y - 12, target.Z))
+	deco(model, "PylonHead", Vector3.new(9, 5, 2), head, GUNMETAL, Enum.Material.Metal)
+	local lamp = deco(model, "PylonLamp", Vector3.new(8, 4, 0.3), head * CFrame.new(0, 0, -1.1), WARM, Enum.Material.Neon)
+	-- A floodlight onto the pitch (night lighting): characters must read clearly on the floor.
+	local flood = Instance.new("SpotLight")
+	flood.Face = Enum.NormalId.Front
+	flood.Color = WARM
+	flood.Brightness = 2.2
+	flood.Range = 120
+	flood.Angle = 80
+	flood.Shadows = false
+	flood.Parent = lamp
+end
+
+local function pipe(model: Model, centre: Vector3, length: number, alongX: boolean)
+	local rot = if alongX then CFrame.identity else CFrame.Angles(0, math.rad(90), 0)
+	deco(model, "Pipe", Vector3.new(length, 2.4, 2.4), CFrame.new(centre) * rot, GUNMETAL, Enum.Material.Metal).Shape = Enum.PartType.Cylinder
+	for _, f in { -0.35, 0.35 } do
+		deco(model, "PipeBand", Vector3.new(0.6, 2.7, 2.7), CFrame.new(centre) * rot * CFrame.new(f * length, 0, 0), WARM, Enum.Material.Metal).Shape =
+			Enum.PartType.Cylinder
+	end
+end
+
+-- Gunmetal panel with gold hazard stripes, standing at `pos` and facing `toward`.
+local function hazardPanel(model: Model, pos: Vector3, toward: Vector3, w: number, h: number)
+	local cf = CFrame.lookAt(pos + Vector3.new(0, h / 2, 0), Vector3.new(toward.X, pos.Y + h / 2, toward.Z))
+	deco(model, "HazardPanel", Vector3.new(w, h, 0.4), cf, GUNMETAL, Enum.Material.DiamondPlate)
+	local n = 6
+	for k = 0, n - 1 do
+		local x = -w / 2 + (2 * k + 1.5) * (w / (2 * n))
+		deco(model, "HazardStripe", Vector3.new(w / (2 * n), h - 0.6, 0.5), cf * CFrame.new(x, 0, 0), WARM)
+	end
+end
+
+local function newPitch(
+	name: string,
+	model: Model,
+	origin: Vector3,
+	goals: { [string]: GoalPad },
+	teamSpawns: { [string]: { Vector3 } },
+	ffaSpawns: { Vector3 },
+	clamp: (Vector3) -> Vector3
+): Pitch
 	local botFolder = Instance.new("Folder")
 	botFolder.Name = "Bots"
 	botFolder.Parent = model
-
 	model.Parent = Workspace
-
 	return {
+		name = name,
 		model = model,
-		centre = Vector3.new(0, 1.5, 0),
-		floorY = 0,
-		halfLength = halfL,
-		halfWidth = halfW,
+		centre = origin + Vector3.new(0, 1.5, 0),
+		floorY = origin.Y,
 		goals = goals,
 		teamSpawns = teamSpawns,
 		ffaSpawns = ffaSpawns,
 		botFolder = botFolder,
+		clamp = clamp,
 	}
 end
 
+-- Rectangular pitch: Orange goal at -X, Blue goal at +X. Used by Free-for-all (either goal) and 2 Teams.
+function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 }): Pitch
+	local model = Instance.new("Model")
+	model.Name = "Pitch"
+
+	local L, W = 160, 130 -- full length (X) and width (Z); 140 x 80 until 2026-12-06 (widened for room to move)
+	local halfL, halfW = L / 2, W / 2
+	local orange, blue = teamColors.Orange, teamColors.Blue
+
+	-- Each half of the floor is tinted towards the team defending that side.
+	part(model, "FloorOrange", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(-L / 4, -1, 0)), tint(orange), { Material = Enum.Material.DiamondPlate })
+	part(model, "FloorBlue", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(L / 4, -1, 0)), tint(blue), { Material = Enum.Material.DiamondPlate })
+	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+	centreSpot(model, origin)
+	for _, sign in { -1, 1 } do
+		local zc = origin + Vector3.new(0, 0, sign * (halfW + 1))
+		wall(model, zc, L + 4, 2)
+		trim(model, zc + Vector3.new(-(L + 4) / 4, 0, 0), (L + 4) / 2, 2, orange)
+		trim(model, zc + Vector3.new((L + 4) / 4, 0, 0), (L + 4) / 2, 2, blue)
+		local xc = origin + Vector3.new(sign * (halfL + 1), 0, 0)
+		wall(model, xc, 2, W)
+		trim(model, xc, 2, W, if sign < 0 then orange else blue)
+	end
+	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+
+	local G = Config.Goal
+	local goals: { [string]: GoalPad } = {
+		Orange = { center = origin + Vector3.new(-(halfL - G.WallGap), 0, 0), radius = G.Radius },
+		Blue = { center = origin + Vector3.new(halfL - G.WallGap, 0, 0), radius = G.Radius },
+	}
+	goal(model, "Orange", goals.Orange, orange, -Vector3.xAxis)
+	goal(model, "Blue", goals.Blue, blue, Vector3.xAxis)
+
+	-- Neon strips at the foot of the walls, each half in its team's colour.
+	for _, zs in { -1, 1 } do
+		local z = zs * (halfW - 0.5)
+		edgeGlow(model, origin + Vector3.new(-halfL, 0, z), origin + Vector3.new(0, 0, z), orange)
+		edgeGlow(model, origin + Vector3.new(0, 0, z), origin + Vector3.new(halfL, 0, z), blue)
+	end
+	edgeGlow(model, origin + Vector3.new(-(halfL - 0.5), 0, -halfW), origin + Vector3.new(-(halfL - 0.5), 0, halfW), orange)
+	edgeGlow(model, origin + Vector3.new(halfL - 0.5, 0, -halfW), origin + Vector3.new(halfL - 0.5, 0, halfW), blue)
+
+	-- Stadium dressing, outside the walls only: the Foundry decor (art sprint, display only) when it
+	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
+	local foundry = ArtAssets.decor("Foundry", origin)
+	if foundry then
+		foundry.Parent = model
+		local glow = Instance.new("PointLight") -- the Crucible Core's warm light over the pitch
+		glow.Color, glow.Brightness, glow.Range, glow.Shadows = Config.Palette.CoreGold, 1.5, 60, false
+		local holder = deco(model, "CoreLight", Vector3.new(1, 1, 1), CFrame.new(origin + Vector3.new(0, 40, 0)), WARM)
+		holder.Transparency = 1
+		glow.Parent = holder
+	end
+	for _, sign in { -1, 1 } do
+		if not foundry then
+			bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
+			pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
+			for _, z in { -14, 14 } do
+				hazardPanel(model, origin + Vector3.new(sign * (halfL + 9), 0, z), origin + Vector3.new(0, 0, z), 10, 5)
+			end
+		end
+		for _, zs in { -1, 1 } do
+			pylon(model, origin + Vector3.new(sign * (halfL + 8), 0, zs * (halfW + 8)), origin)
+		end
+	end
+
+	local teamSpawns: { [string]: { Vector3 } } = { Orange = {}, Blue = {} }
+	-- Spread across the width of each team's half, well back from the centre.
+	for _, z in { -38, 0, 38 } do
+		table.insert(teamSpawns.Orange, origin + Vector3.new(-(halfL - 26), 3, z))
+		table.insert(teamSpawns.Blue, origin + Vector3.new(halfL - 26, 3, z))
+	end
+	local ffaSpawns: { Vector3 } = {}
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		table.insert(ffaSpawns, origin + Vector3.new(math.cos(a) * (halfL - 30), 3, math.sin(a) * (halfW - 18)))
+	end
+
+	local function clamp(p: Vector3): Vector3
+		local d = p - origin
+		return origin + Vector3.new(math.clamp(d.X, -(halfL - 2), halfL - 2), d.Y, math.clamp(d.Z, -(halfW - 2), halfW - 2))
+	end
+
+	return newPitch("Rect", model, origin, goals, teamSpawns, ffaSpawns, clamp)
+end
+
+-- Plus-shaped arena for 4 Teams: a centre square with an arm on each side and a goal at the end
+-- of each arm. Orange -X, Blue +X, Green -Z, Violet +Z.
+function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 }): Pitch
+	local model = Instance.new("Model")
+	model.Name = "PlusPitch"
+
+	local S = 20 -- half the arm width (and of the centre square)
+	local R = 75 -- centre to the end of each arm
+	local A = R - S -- arm length
+
+	-- Neutral centre square; each arm is tinted towards its team.
+	part(model, "FloorCentre", Vector3.new(2 * S, 2, 2 * S), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.12), { Material = Enum.Material.DiamondPlate })
+	centreSpot(model, origin)
+	part(model, "CeilingX", Vector3.new(2 * R, 2, 2 * S), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+	part(model, "CeilingZ", Vector3.new(2 * S, 2, 2 * R), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+
+	local arms = {
+		{ team = "Orange", dir = Vector3.new(-1, 0, 0) },
+		{ team = "Blue", dir = Vector3.new(1, 0, 0) },
+		{ team = "Green", dir = Vector3.new(0, 0, -1) },
+		{ team = "Violet", dir = Vector3.new(0, 0, 1) },
+	}
+	local goals: { [string]: GoalPad } = {}
+	local teamSpawns: { [string]: { Vector3 } } = {}
+	local ffaSpawns: { Vector3 } = {}
+	for index, arm in arms do
+		local d = arm.dir
+		local color = teamColors[arm.team]
+		local alongX = d.X ~= 0
+		local perp = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
+		-- Floor arm, tinted, with a warm-white line where it meets the centre square.
+		local armSize = if alongX then Vector3.new(A, 2, 2 * S) else Vector3.new(2 * S, 2, A)
+		part(model, "Floor" .. arm.team, armSize, CFrame.new(origin + d * ((S + R) / 2) + Vector3.new(0, -1, 0)), tint(color), { Material = Enum.Material.DiamondPlate })
+		local lineSize = if alongX then Vector3.new(0.4, 0.05, 2 * S) else Vector3.new(2 * S, 0.05, 0.4)
+		part(model, "ArmLine", lineSize, CFrame.new(origin + d * S + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+		-- End wall across the arm, and a side wall along each edge of it.
+		local endCenter = origin + d * (R + 1)
+		if alongX then
+			wall(model, endCenter, 2, 2 * S + 4)
+			trim(model, endCenter, 2, 2 * S + 4, color)
+		else
+			wall(model, endCenter, 2 * S + 4, 2)
+			trim(model, endCenter, 2 * S + 4, 2, color)
+		end
+		for _, side in { -1, 1 } do
+			local c = origin + d * ((S + R) / 2) + perp * side * (S + 1)
+			if alongX then
+				wall(model, c, A + 4, 2)
+				trim(model, c, A + 4, 2, color)
+			else
+				wall(model, c, 2, A + 4)
+				trim(model, c, 2, A + 4, color)
+			end
+			-- Bleachers on the outer side of the arm, clear of the neighbouring arm's stand.
+			bleachers(model, origin + d * 54.5 + perp * side * (S + 2), perp * side, d, 37, 2, index)
+		end
+		-- Goal near the end of the arm: a ring on the floor.
+		local pad: GoalPad = { center = origin + d * (R - Config.Goal.WallGap), radius = Config.Goal.Radius }
+		goals[arm.team] = pad
+		goal(model, arm.team, pad, color, d)
+		pipe(model, origin + d * (R + 5) + Vector3.new(0, 1.2, 0), 2 * S, not alongX)
+		for _, off in { -12, 12 } do
+			hazardPanel(model, origin + d * (R + 9) + perp * off, origin + perp * off, 10, 5)
+		end
+		-- Team spawns partway down their own arm.
+		local spawns: { Vector3 } = {}
+		for _, offset in { -10, 0, 10 } do
+			table.insert(spawns, origin + d * 45 + perp * offset + Vector3.new(0, 3, 0))
+		end
+		teamSpawns[arm.team] = spawns
+		table.insert(ffaSpawns, origin + d * 35 + Vector3.new(0, 3, 0))
+	end
+	-- Floodlights in the four inner corners of the plus.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			pylon(model, origin + Vector3.new(sx * (S + 8), 0, sz * (S + 8)), origin)
+		end
+	end
+
+	local function clamp(p: Vector3): Vector3
+		local d = p - origin
+		local lim, half = R - 2, S - 2
+		local dx, dz = math.clamp(d.X, -lim, lim), math.clamp(d.Z, -lim, lim)
+		-- In a corner outside the plus: step into whichever arm is nearer.
+		if math.abs(dx) > half and math.abs(dz) > half then
+			if math.abs(dx) - half < math.abs(dz) - half then
+				dx = math.sign(dx) * half
+			else
+				dz = math.sign(dz) * half
+			end
+		end
+		return origin + Vector3.new(dx, d.Y, dz)
+	end
+
+	local pitch = newPitch("Plus", model, origin, goals, teamSpawns, ffaSpawns, clamp)
+	pitch.plusHalfWidth = S - 2
+	pitch.plusHalfLength = R - 2
+	return pitch
+end
+
+-- Contestant prep bay: metal floor, warm-white lines, team-colour banners.
 function World.buildLobby(): Lobby
 	local model = Instance.new("Model")
 	model.Name = "Lobby"
-	local origin = Vector3.new(0, 0, 250)
+	local origin = LOBBY_ORIGIN
+	fillLights(model, origin, 40, 30, WARM)
 
-	part(model, "Floor", Vector3.new(80, 2, 60), CFrame.new(origin + Vector3.new(0, -1, 0)), Color3.fromRGB(120, 160, 120), {
-		Material = Enum.Material.Grass,
+	part(model, "Floor", Vector3.new(80, 2, 60), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.1), {
+		Material = Enum.Material.DiamondPlate,
 	})
+	local function line(size: Vector3, at: Vector3)
+		part(model, "Line", size, CFrame.new(origin + at + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+	end
+	line(Vector3.new(76, 0.05, 0.4), Vector3.new(0, 0, -27))
+	line(Vector3.new(76, 0.05, 0.4), Vector3.new(0, 0, 27))
+	line(Vector3.new(0.4, 0.05, 54), Vector3.new(-38, 0, 0))
+	line(Vector3.new(0.4, 0.05, 54), Vector3.new(38, 0, 0))
+	line(Vector3.new(0.4, 0.05, 54), Vector3.new(0, 0, 0))
 	for _, sign in { -1, 1 } do
-		part(model, "Wall", Vector3.new(80, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * 31)), DARK)
-		part(model, "Wall", Vector3.new(2, 6, 60), CFrame.new(origin + Vector3.new(sign * 41, 3, 0)), DARK)
+		part(model, "Wall", Vector3.new(80, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * 31)), GUNMETAL, { Material = Enum.Material.Metal })
+		part(model, "Wall", Vector3.new(2, 6, 60), CFrame.new(origin + Vector3.new(sign * 41, 3, 0)), GUNMETAL, { Material = Enum.Material.Metal })
+		deco(model, "Trim", Vector3.new(80, 0.4, 2.2), CFrame.new(origin + Vector3.new(0, 5.2, sign * 31)), WARM, Enum.Material.Neon)
+	end
+	-- Team banners along the back wall (behind the spawn).
+	for i, color in ACCENTS do
+		local x = (i - 2.5) * 16
+		local at = origin + Vector3.new(x, 3.2, -29.8)
+		deco(model, "Banner", Vector3.new(8, 4.4, 0.3), CFrame.new(at), tint(color):Lerp(color, 0.5))
+		deco(model, "BannerStripe", Vector3.new(8.2, 0.6, 0.4), CFrame.new(at + Vector3.new(0, -1.9, 0)), color, Enum.Material.Neon)
 	end
 
 	local spawn = Instance.new("SpawnLocation")
@@ -163,32 +505,33 @@ function World.buildLobby(): Lobby
 	spawn.Neutral = true
 	spawn.Size = Vector3.new(10, 1, 10)
 	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.5, -18))
-	spawn.Color = Color3.fromRGB(240, 240, 240)
+	spawn.Color = WARM
+	spawn.Material = Enum.Material.Metal
 	spawn.Duration = 0 -- no spawn forcefield
 	spawn.Parent = model
 
-	local teamPad = part(model, "TeamPad", Vector3.new(14, 1, 14), CFrame.new(origin + Vector3.new(-16, 0.5, 8)), Color3.fromRGB(60, 200, 120), {
-		Material = Enum.Material.Neon,
-	})
-	local ffaPad = part(model, "FFAPad", Vector3.new(14, 1, 14), CFrame.new(origin + Vector3.new(16, 0.5, 8)), Color3.fromRGB(170, 90, 230), {
-		Material = Enum.Material.Neon,
-	})
-	label(teamPad, "TEAM 3v3", 6)
-	label(ffaPad, "FREE-FOR-ALL", 6)
-
-	local sign = part(model, "HowTo", Vector3.new(30, 10, 1), CFrame.new(origin + Vector3.new(0, 6, 29)), DARK)
+	local sign = part(model, "HowTo", Vector3.new(30, 10, 1), CFrame.new(origin + Vector3.new(0, 6, 29)), GUNMETAL, { Material = Enum.Material.Metal })
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	sg.PixelsPerStud = 30
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.fromScale(1, 0.3)
+	title.BackgroundTransparency = 1
+	title.TextScaled = true
+	title.TextColor3 = WARM
+	title.Font = Enum.Font.FredokaOne
+	title.Text = "BOMB RUSH"
+	title.Parent = sg
 	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
+	t.Position = UDim2.fromScale(0, 0.3)
+	t.Size = UDim2.fromScale(1, 0.7)
 	t.BackgroundTransparency = 1
 	t.TextScaled = true
-	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextColor3 = WARM
 	t.Font = Enum.Font.GothamBold
-	t.Text = "BOMB RUSH\nGrab the bomb. Carry it into the enemy goal before the fuse runs out.\n"
-		.. "Swing: Click / R2   Parry: F / L2   Dash: Q / X\nStand on a pad to queue."
+	t.Text = "Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
+		.. "Swing: Click / R2   Parry: F / L2   Dash: Q / X\nVote for the next match at the top of the screen."
 	t.Parent = sg
 	sg.Parent = sign -- Front face (-Z) points back toward the spawn
 
@@ -197,15 +540,237 @@ function World.buildLobby(): Lobby
 	return {
 		model = model,
 		spawn = spawn.Position + Vector3.new(0, 3, 0),
-		pads = { Team = teamPad, FFA = ffaPad },
 	}
 end
 
--- Axis-aligned containment test for goal volumes.
-function World.inBox(box: Box, pos: Vector3): boolean
-	local d = pos - box.center
-	local h = box.size / 2
-	return math.abs(d.X) <= h.X and math.abs(d.Y) <= h.Y + 2 and math.abs(d.Z) <= h.Z
+-- A neon arch standing on the floor at `at`, opening toward `facing`, with a PRACTICE sign above it.
+-- Returns the invisible, non-colliding trigger part inside it.
+local function portal(model: Model, name: string, at: Vector3, facing: Vector3, color: Color3): Part
+	local cf = CFrame.lookAt(at, at + facing)
+	local H, halfW = 7.5, 5
+	for _, side in { -1, 1 } do
+		deco(model, "ArchPost", Vector3.new(2, H, 2), cf * CFrame.new(side * (halfW + 1), H / 2, 0), GUNMETAL, Enum.Material.Metal)
+		deco(model, "ArchStripe", Vector3.new(0.6, H - 0.5, 2.2), cf * CFrame.new(side * (halfW + 1), H / 2, 0), color, Enum.Material.Neon)
+	end
+	deco(model, "ArchLintel", Vector3.new(2 * halfW + 4, 2, 2), cf * CFrame.new(0, H + 1, 0), GUNMETAL, Enum.Material.Metal)
+	deco(model, "ArchStripe", Vector3.new(2 * halfW + 4, 0.6, 2.2), cf * CFrame.new(0, H + 1, 0), color, Enum.Material.Neon)
+	-- Faint energy film across the opening.
+	deco(model, "PortalFilm", Vector3.new(2 * halfW, H, 0.2), cf * CFrame.new(0, H / 2, 0), color, Enum.Material.ForceField).Transparency = 0.6
+	local board = deco(model, "PortalSign", Vector3.new(2 * halfW + 4, 3.2, 0.4), cf * CFrame.new(0, H + 3.4, 0), GUNMETAL, Enum.Material.Metal)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.TextColor3 = WARM
+	label.Font = Enum.Font.FredokaOne
+	label.Text = "PRACTICE"
+	label.Parent = sg
+	sg.Parent = board
+	-- Needs CanTouch (unlike deco) so Touched fires; never collides or blocks queries.
+	return part(model, name, Vector3.new(2 * halfW, H, 3), cf * CFrame.new(0, H / 2, 0), color, {
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = true,
+	})
+end
+
+-- The practice room: a small violet pitch beside the lobby with one goal, a bomb spot and a dummy
+-- spot, plus the entry portal in the lobby and the exit portal at the room's spawn end.
+-- Layout (X runs along the pitch; the goal is at -X, the spawn at +X).
+function World.buildPractice(lobby: Lobby): PracticeRoom
+	local model = Instance.new("Model")
+	model.Name = "PracticeRoom"
+	local origin = PRACTICE_ORIGIN
+	local violet = P.Violet
+	local L, W = Config.Practice.RoomLength, Config.Practice.RoomWidth
+	local halfL, halfW = L / 2, W / 2
+	fillLights(model, origin, halfL, halfW, WARM:Lerp(violet, 0.3))
+
+	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet), { Material = Enum.Material.DiamondPlate })
+	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+	centreSpot(model, origin)
+	for _, sign in { -1, 1 } do
+		local zc = origin + Vector3.new(0, 0, sign * (halfW + 1))
+		wall(model, zc, L + 4, 2)
+		trim(model, zc, L + 4, 2, violet)
+		local xc = origin + Vector3.new(sign * (halfL + 1), 0, 0)
+		wall(model, xc, 2, W)
+		trim(model, xc, 2, W, violet)
+	end
+	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+
+	-- Warm-white sign on the inside of the back wall.
+	local signAt = origin + Vector3.new(0, 8, halfW - 0.2)
+	local board = deco(model, "PracticeSign", Vector3.new(30, 4.4, 0.4), CFrame.new(signAt), GUNMETAL, Enum.Material.Metal)
+	deco(model, "PracticeSignStripe", Vector3.new(30.4, 0.5, 0.5), CFrame.new(signAt + Vector3.new(0, -2.4, 0)), violet, Enum.Material.Neon)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front -- identity rotation: the front face (-Z) looks into the room
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 40
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.fromScale(1, 1)
+	title.BackgroundTransparency = 1
+	title.TextScaled = true
+	title.TextColor3 = WARM
+	title.Font = Enum.Font.FredokaOne
+	title.Text = "PRACTICE"
+	title.Parent = sg
+	sg.Parent = board
+
+	-- Off to the side of the dummy (which stands on the centre line near this end).
+	local goalBox: GoalPad = { center = origin + Vector3.new(-(halfL - Config.Goal.WallGap), 0, -16), radius = Config.Goal.Radius }
+	goal(model, "Practice", goalBox, violet, -Vector3.xAxis)
+
+	-- Dressing outside the walls only.
+	for _, sign in { -1, 1 } do
+		pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
+		for _, zs in { -1, 1 } do
+			pylon(model, origin + Vector3.new(sign * (halfL + 8), 0, zs * (halfW + 8)), origin)
+		end
+	end
+
+	local function clamp(p: Vector3): Vector3
+		local d = p - origin
+		return origin + Vector3.new(math.clamp(d.X, -(halfL - 2), halfL - 2), d.Y, math.clamp(d.Z, -(halfW - 2), halfW - 2))
+	end
+
+	-- Entry on the lobby's -X wall (inner face x = -40), facing into the lobby.
+	local entry = portal(lobby.model, "PracticeEntry", Vector3.new(-39, 0, 250), Vector3.new(1, 0, 0), violet)
+	-- Exit on the room's +X end wall (inner face x = origin.X + halfL), facing into the room.
+	local exit = portal(model, "PracticeExit", origin + Vector3.new(halfL - 0.9, 0, 12), Vector3.new(-1, 0, 0), violet)
+
+	local dummySpot = origin + Vector3.new(-halfL + 12, 3, 0)
+	local pc = Config.Practice
+	local pedestal = deco(model, "SparringSwitch", pc.SparringSwitchSize, CFrame.new(dummySpot + pc.SparringSwitchOffset), violet)
+	local sparringPrompt = Instance.new("ProximityPrompt")
+	sparringPrompt.ObjectText = "Sparring"
+	sparringPrompt.ActionText = if pc.DummySwings then "Turn off" else "Turn on"
+	sparringPrompt.HoldDuration = pc.SparringPromptHoldDuration
+	sparringPrompt.MaxActivationDistance = pc.SparringPromptDistance
+	sparringPrompt.GamepadKeyCode = Config.Controls.PromptGamepad -- X is dash
+	sparringPrompt.Parent = pedestal
+
+	model.Parent = Workspace
+	return {
+		model = model,
+		spawn = origin + Vector3.new(halfL - 12, 3, 0),
+		goal = goalBox,
+		bombSpot = origin + Vector3.new(2, 1.5, 0),
+		dummySpot = dummySpot,
+		sparringPrompt = sparringPrompt,
+		entry = entry,
+		exit = exit,
+		clamp = clamp,
+		lobbySpawn = lobby.spawn,
+	}
+end
+
+-- The code-built dressing that the rooftop-oval art replaces (by part name): floor lines, wall trim,
+-- banners, the how-to board (the menu has HOW TO PLAY), the practice signs and centre marks, pipes,
+-- and the portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
+local LOBBY_LEGACY = {
+	Line = true, Trim = true, Banner = true, BannerStripe = true, HowTo = true,
+	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
+}
+local PRACTICE_LEGACY = {
+	Trim = true, Halfway = true, CentreRing = true, CentreRingCore = true, CentreSpot = true, Pipe = true, PipeBand = true,
+	PracticeSign = true, PracticeSignStripe = true,
+	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
+}
+
+-- A collidable one (the how-to board) is only hidden, so the walkable space stays exactly the same.
+local function swapDressing(model: Model, legacy: { [string]: boolean }, art: Model)
+	for _, d in model:GetChildren() do
+		if legacy[d.Name] and d:IsA("BasePart") then
+			if d.CanCollide then
+				d.Transparency, d.CastShadow = 1, false
+				d:ClearAllChildren() -- its SurfaceGui text
+			else
+				d:Destroy()
+			end
+		end
+	end
+	art.Parent = model
+end
+
+-- The art never collides, so its props (benches, planters, podium, kiosks, trophies, gate posts) get
+-- invisible boxes (LobbyCollision, generated from the source scene) to stop players running through.
+local function propCollision(model: Model, origin: Vector3, boxes: { { number } })
+	local folder = Instance.new("Folder")
+	folder.Name = "PropCollision"
+	for _, b in boxes do
+		local p = Instance.new("Part")
+		p.Name = "PropCollider"
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, true, false, true, false
+		p.Transparency = 1
+		p.Size = Vector3.new(b[10], b[11], b[12])
+		p.CFrame = CFrame.fromMatrix(origin + Vector3.new(b[1], b[2], b[3]), Vector3.new(b[4], b[5], b[6]), Vector3.new(b[7], b[8], b[9]))
+		p.Parent = folder
+	end
+	folder.Parent = model
+end
+
+-- Lay the rooftop-oval art (Config.Art.Lobby / Practice, loaded by ArtAssets) over the code-built
+-- lobby and practice room, once the art has loaded. Display only: with a set missing, its room keeps
+-- the code-built look.
+function World.dressVenues(lobby: Lobby, practice: PracticeRoom)
+	local lobbyArt = ArtAssets.decor("Lobby", LOBBY_ORIGIN)
+	if lobbyArt then
+		-- The landmark: the game's own bomb, hung in the Crown.
+		local core = ArtAssets.clone("Bomb")
+		if core then
+			local c = Config.Art.LobbyCore
+			core:ScaleTo(core:GetScale() * c.diameter / 2.6)
+			core:PivotTo(CFrame.new(LOBBY_ORIGIN + c.centre))
+			core.Name = "LobbyCore"
+			core.Parent = lobbyArt
+		end
+		swapDressing(lobby.model, LOBBY_LEGACY, lobbyArt)
+		propCollision(lobby.model, LOBBY_ORIGIN, LobbyCollision.Lobby)
+	end
+	local practiceArt = ArtAssets.decor("Practice", PRACTICE_ORIGIN)
+	if practiceArt then
+		swapDressing(practice.model, PRACTICE_LEGACY, practiceArt)
+		propCollision(practice.model, PRACTICE_ORIGIN, LobbyCollision.Practice)
+	end
+end
+
+-- Indoor lighting (2026-12-12 evening sprint; every venue is inside a hall, Hall.luau): no sky is
+-- seen, so the sun stands high as a neutral overhead key (the hall never casts shadows, and
+-- GlobalShadows is off for low-end devices), with a cool ambient fill, a light neutral haze for depth
+-- under the roof, and gentle bloom on the neon. Values in Config.Lighting. Characters and the bomb
+-- must stay readable: ambient stays high.
+local function effect(className: string): Instance
+	local e = Lighting:FindFirstChildOfClass(className)
+	if not e then
+		e = Instance.new(className)
+		e.Parent = Lighting
+	end
+	return e :: Instance
+end
+
+function World.setupLighting()
+	local c = Config.Lighting
+	for k, v in c.Lighting do
+		(Lighting :: any)[k] = v
+	end
+	for className, props in { Atmosphere = c.Atmosphere, BloomEffect = c.Bloom, ColorCorrectionEffect = c.ColorCorrection } do
+		local e = effect(className)
+		for k, v in props do
+			(e :: any)[k] = v
+		end
+	end
+end
+
+-- Is `c` standing on the goal ring? (BombRules.onGoalPad: on it horizontally, feet on the floor.)
+function World.onGoal(pad: GoalPad, root: BasePart, humanoid: Humanoid?): boolean
+	local standing = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2
+	return BombRules.onGoalPad(pad.center, pad.radius, root.Position, standing, Config.Goal.StandTolerance)
 end
 
 return World

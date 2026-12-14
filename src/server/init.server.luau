@@ -10,23 +10,66 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local CombatRules = require(Shared.Rules.CombatRules)
 
+local ArtAssets = require(script.ArtAssets)
 local World = require(script.World)
+local Hall = require(script.Hall)
+local Gear = require(script.Gear)
+local PlayerStats = require(script.PlayerStats)
+local Progress = require(script.Progress)
 local Match = require(script.Match)
-local Queue = require(script.Queue)
+local Combat = require(script.Combat)
+local Vote = require(script.Vote)
+local Practice = require(script.Practice)
+
+-- Eliminated players (hammer hit, explosion, reset) come back after the same delay as bots.
+Players.RespawnTime = Config.Match.RespawnDelay
 
 -- Create every remote before anything else touches them.
 for _, name in Net.ClientToServer do
 	Net.event(name)
 end
 
-local pitch = World.buildPitch({ Red = Config.Teams.Red.color, Blue = Config.Teams.Blue.color })
-local lobby = World.buildLobby()
-local match = Match.new(pitch, lobby)
+local teamColors: { [string]: Color3 } = {}
+for name, team in Config.Teams do
+	teamColors[name] = team.color
+end
+World.setupLighting()
+workspace.Gravity = Config.Movement.Gravity -- replicates to every client
+local lobby = World.buildLobby() -- first, so early players have the spawn while the art loads
+ArtAssets.load() -- the art-sprint models (yields for the downloads; the pitches below use them)
+Gear.load() -- the contestant armour (yields; Combatant.attach puts it on)
+local pitches = {
+	Rect = World.buildRectPitch(Vector3.zero, teamColors), -- Free-for-all and 2 Teams
+	Plus = World.buildPlusPitch(Vector3.new(400, 0, 0), teamColors), -- 4 Teams
+}
+local match = Match.new(pitches, lobby)
+local practiceRoom = World.buildPractice(lobby)
+World.dressVenues(lobby, practiceRoom)
+for _, venue in { "Rect", "Plus", "Lobby", "Practice" } do
+	Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
+end
+local practice = Practice.new(practiceRoom)
+PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
+PlayerStats.start() -- lifetime K.O.s, wins and goals (DataStores; offline-safe)
+Progress.start() -- levels, coins, quests and items (DataStores; offline-safe)
+Combat.abilityOf = function(c) -- the dash slot: each player's equipped ability (bots: Dash)
+	return Progress.ability(c.player)
+end
 
-Queue.start(lobby, match)
+-- Players in practice must be out of it before a match places them.
+match.beforeStart = function(players)
+	for _, player in players do
+		practice:leave(player, false)
+	end
+end
+
+Vote.start(match, function(player)
+	return practice:has(player)
+end)
 
 RunService.Heartbeat:Connect(function(dt)
 	match:update(dt)
+	practice:update(dt)
 end)
 
 ----------------------------------------------------------------------------
@@ -51,32 +94,141 @@ local function asDirection(v: any): Vector3?
 end
 
 Net.event("Combat_Swing").OnServerEvent:Connect(function(player, lookDir)
-	if allowed(player, "Combat_Swing") then
-		match:playerSwing(player, asDirection(lookDir))
+	local direction = asDirection(lookDir)
+	if (lookDir == nil or direction ~= nil) and allowed(player, "Combat_Swing") then
+		if practice:has(player) then
+			practice:playerSwing(player, direction)
+		else
+			match:playerSwing(player, direction)
+		end
 	end
 end)
 
 Net.event("Combat_Parry").OnServerEvent:Connect(function(player)
 	if allowed(player, "Combat_Parry") then
-		match:playerParry(player)
+		if practice:has(player) then
+			practice:playerParry(player)
+		else
+			match:playerParry(player)
+		end
 	end
 end)
 
 Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
-	if allowed(player, "Combat_Dash") then
-		match:playerDash(player, asDirection(moveDir))
+	local direction = asDirection(moveDir)
+	if (moveDir == nil or direction ~= nil) and allowed(player, "Combat_Dash") then
+		if practice:has(player) then
+			practice:playerDash(player, direction)
+		else
+			match:playerDash(player, direction)
+		end
+	end
+end)
+
+Net.event("Move_Skid").OnServerEvent:Connect(function(player, active, phase)
+	if phase ~= nil and phase ~= "jump" and phase ~= "land" then
+		return
+	end
+	if typeof(active) == "boolean" and allowed(player, "Move_Skid") then
+		if practice:has(player) then
+			practice:playerSkid(player, active, phase)
+		else
+			match:playerSkid(player, active, phase)
+		end
+	end
+end)
+
+Net.event("Move_WallKick").OnServerEvent:Connect(function(player, normal)
+	if typeof(normal) == "Vector3" and normal.Magnitude == normal.Magnitude and normal.Magnitude < 2
+		and allowed(player, "Move_WallKick")
+	then
+		if practice:has(player) then
+			practice:playerWallKick(player, normal)
+		else
+			match:playerWallKick(player, normal)
+		end
+	end
+end)
+
+-- The locker and shop: buy, pick (the free level-up ability), equip, reroll today's quests, or sync
+-- (send me my progress).
+local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, sync = true }
+Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
+	if typeof(action) ~= "string" or not PROGRESS_ACTIONS[action] then
+		return
+	end
+	if id ~= nil and (typeof(id) ~= "string" or #id > 32) then
+		return
+	end
+	if allowed(player, "Progress_Request") then
+		Progress.request(player, action, id)
+	end
+end)
+
+Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
+	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
+		Vote.cast(player, mode)
+	end
+end)
+
+----------------------------------------------------------------------------
+-- Practice portals: the entry in the lobby joins (unless you're in the match), the exit leaves.
+
+local function playerFromHit(hit: BasePart): Player?
+	local model = hit:FindFirstAncestorOfClass("Model")
+	return if model then Players:GetPlayerFromCharacter(model) else nil
+end
+
+practiceRoom.entry.Touched:Connect(function(hit)
+	local player = playerFromHit(hit)
+	if player and not practice:has(player) and match:combatantFor(player) == nil then
+		practice:join(player)
+	end
+end)
+
+-- The menu's PRACTICE button does what the portals do.
+Net.event("Lobby_Practice").OnServerEvent:Connect(function(player, join)
+	if typeof(join) ~= "boolean" or not allowed(player, "Lobby_Practice") then
+		return
+	end
+	if join and not practice:has(player) and match:combatantFor(player) == nil then
+		practice:join(player)
+	elseif not join and practice:has(player) then
+		practice:leave(player, true)
+	end
+end)
+
+practiceRoom.exit.Touched:Connect(function(hit)
+	local player = playerFromHit(hit)
+	if player and practice:has(player) then
+		practice:leave(player, true)
 	end
 end)
 
 ----------------------------------------------------------------------------
 -- Player lifecycle
 
+-- The Roblox player list: session totals (Match bumps them).
+local function addLeaderstats(player: Player)
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	for _, name in { "Wins", "Goals", "K.O.s" } do
+		local v = Instance.new("IntValue")
+		v.Name = name
+		v.Parent = folder
+	end
+	folder.Parent = player
+end
+
 local function onPlayerAdded(player: Player)
+	addLeaderstats(player)
 	player.CharacterAdded:Connect(function(character)
+		practice:leave(player, false) -- a respawn always starts in the lobby
 		match:onCharacterAdded(player, character)
 	end)
 	task.defer(function()
 		match:syncPlayer(player)
+		Vote.sync(player)
 	end)
 end
 
@@ -87,6 +239,8 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	match:removePlayer(player)
+	practice:removePlayer(player)
+	Vote.removePlayer(player)
 	for key in limiter.buckets do
 		if key:sub(1, #tostring(player.UserId) + 1) == tostring(player.UserId) .. ":" then
 			limiter.buckets[key] = nil

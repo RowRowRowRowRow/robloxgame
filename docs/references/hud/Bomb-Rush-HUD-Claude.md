@@ -1,0 +1,45 @@
+# Bomb Rush | Implement the Concept C gameplay HUD
+
+Work in the existing Bomb Rush Roblox project. Implement a playable first pass of the core match HUD using the selected Hybrid Sports Arcade direction. Start by opening the attached C-Hybrid-Sports-Arcade.png or its sibling file beside this brief. If the screenshot is unavailable, say so and use the specification below. The PNG is a generated desktop design reference. Rebuild the interface as live Roblox UI. Never bake the screenshot into the game. Preserve the existing arena, camera, avatars, equipment, controls and gameplay rules.
+
+## Inspect first, then implement
+
+Read the project's CLAUDE.md and relevant docs. Check the working tree, Studio/Rojo workflow, existing UI ownership, shared components, input bindings, match state, scoring eligibility, possession, fuse timing, cooldowns, spectator state and respawn lifecycle. Identify the real data source and owner for each element before touching it. Preserve unrelated changes and avoid duplicate HUDs or parallel state systems. Briefly state what exists, what differs from this brief and which files you will change. Continue into implementation where supported. If using specialist agents, assign one writer per subsystem and independent QA.
+
+The user selected C's visual direction. Sizes, timing thresholds, progress pips and emphasis adjustments below are prototype choices. The screenshot shows Blue 2, Orange 1, 01:42 left, local Blue carrier, 5.4 seconds left on the fuse, Swing and Dash locked, Parry ready. Reproduce this as a preview fixture only. Live values, controls, abilities and rules come from the game. Do not add mechanics or change balance to match the picture.
+
+## Reproduce the visual hierarchy
+
+Use the 1672 x 941 reference as a proportional desktop guide. Positions below are normalized to the visible play area. Account for safe insets and the actual camera before finalizing.
+
+1. Score strip. Center at x 50%, top about 2.5%, width 43%, height 6%. Use a continuous slim ribbon with parallel diagonal cuts, two short racing stripes at each end, blue left wing, deep navy clock, orange right wing. Set bold condensed italic uppercase team names, larger white scores beside the clock and stable-width MM:SS digits. Keep the center clear below the ribbon. For a verified first-to-three mode, try three small progress marks per side behind a preview toggle. Default to the screenshot's uncluttered score. Adapt to four teams with four compact symbol/score groups. In FFA show personal score and leader or nearest challenger, accounting for ties. Avoid implying two sides in FFA.
+2. Goal marker. Attach a small clipped navy SCORE label and a cyan downward chevron to each valid visible scoring target while carrying. Use existing eligibility and visibility rules. Check behind-camera targets, overlapping markers and possession loss. Never guess which four-team goals count.
+3. Signature fuse. Center near x 50%, y 67.5% in the reference. Diameter about 16% of screen height. Use a dark navy disc, outer segmented arc, crisp dark gaps and bold white decimal seconds with a smaller s. Start at twelve o'clock and drain consistently, with a partial segment for fractional time. For the documented 12-second baseline, use 12 segments and show 5.4/12 = 45% filled in the fixture. Derive duration from actual game configuration. Below it place a small skewed navy ribbon reading YOU HAVE THE BOMB. Move the cluster if it obscures a centered avatar, aiming point or approaching opponent. Keep the fuse more prominent than the ability tiles.
+4. Ability row. Bottom center, about 6% bottom clearance. Three slanted parallelogram tiles with consistent gaps. Left to right, Swing with a hammer silhouette, Parry with a shield, Dash with paired chevrons. Put the uppercase verb below each icon and show real input hints when appropriate. Keep positions stable. Use charcoal and small padlocks for carrier restrictions, bright cyan with dark ink for ready Parry, distinct active feedback, and a recovering fill with time for cooldown. Match C first. Then compare a version with tiles about 20% smaller and a softer cyan so the shield doesn't overpower the fuse. Preserve touch target size.
+5. Style. Use Energy Orange #FF7138, Electric Blue #38C8FF, Deep Navy #151B25, Gunmetal #252C38, Steel Grey #414B5B, Warm White #F2EBDD, Warning Yellow #FFD447 and Critical Red #FF414D. Additional team accents are #B7FF43 and #A77BFF. Keep team symbols or text alongside color. Aim for Barlow Condensed ExtraBold Italic headlines and clean supporting text using available licensed Roblox fonts. Prioritize crisp legibility at phone size. Keep the slant in the panel edges, with level text baselines. Avoid bulky mechanical housings, glowing borders, permanent sidebars and decorative noise.
+
+## Make possession readable across states
+
+- Local carrier gets the full ring. Others get compact possession and remaining time with a recognizable energy-core symbol near the carrier when allowed by existing visibility rules. Keep the local view free of duplicate markers.
+- For the documented persistent fuse, show remaining time and a pause symbol on the loose objective before automatic pickup. On a steal, preserve the real time remaining. Drive the display from authoritative replicated state and existing time synchronization. Never restart a local 12-second timer on pickup or let UI determine expiration.
+- Suggested test thresholds for a 12-second fuse are warm white above 7 seconds, yellow at 7 or below, orange at 4 or below, red with an extra warning symbol at 2 or below. Use restrained pulses and respect reduced motion. Don't rely on color alone. Stop urgency effects when paused.
+- Confirm what happens on scoring, reset, death, spectating, respawn, match point and sudden death. Clear stale markers, timers and input listeners. Keep frequent notifications small. Reserve large announcements for breaks in play.
+- Desktop and controller should use actual bindings. On touch, integrate with existing action buttons, keep Parry reachable and preserve movement, jump and camera space. Avoid duplicate controls. Test Roblox top bar, safe areas and narrow landscape phones.
+
+## Technical delivery and QA
+
+Follow the project's existing UI architecture. Share tokens for colors, type, spacing, slant, icon sizes, motion and state styling. Reuse approved assets and existing rendering utilities. If a graphic is missing, create an original local asset or a working UI fallback and identify any import needed. Do not invent asset IDs, upload assets, publish, purchase or introduce dependencies without authorization. Avoid per-frame UI allocation and unnecessary remounts.
+
+Use a development-only preview or the existing test harness to check the selected frame, a non-carrier, a dropped bomb paused at 0.6s, a steal, critical time, Parry cooldown, goal reset and respawn. Verify supported modes and input types. Test at 1920 x 1080, 1366 x 768 and a small landscape phone such as 844 x 390 where available. Check the center sightline and avatar overlap during movement. Compare real screenshots with C, identify the biggest visible discrepancy and make one focused revision if possible.
+
+Return files changed, state sources, tests actually run, screenshots if captured, known gaps and the shortest Studio steps for checks you couldn't run. Clearly label mock data and unverified behavior. A successful build alone does not establish visual quality. Limit this pass to the gameplay HUD.
+
+## Visual references and what to study
+
+Concept C is the primary visual target. These are design influences from the earlier reference review. The generated mockup used a text brief and the original generated arena scene, not artwork extracted from these games. Use the links to study hierarchy, spacing and feedback. Do not copy assets, logos or layouts wholesale.
+
+- Rocket League: top-center score/clock hierarchy and open court. [Gameplay still](https://gamefabrique.com/storage/screenshots/switch/rocket-league-09.png) | [Source](https://gamefabrique.com/games/rocket-league/)
+- THE FINALS: strong condensed typography, diagonal composition and event branding. [Team presentation](https://www.superjumpmagazine.com/content/images/2023/11/wnews247.png) | [Source](https://www.superjumpmagazine.com/the-finals-open-beta-impressions/)
+- Omega Strikers: grouped ability icons, cooldowns and separation of match information from personal actions. [Gameplay still](https://cdn.wccftech.com/wp-content/uploads/2023/04/20230430014557_1.jpg) | [Source](https://wccftech.com/review/omega-strikers-scoring-big-time/)
+- Knockout City: compact world-space player markers and readable third-person action. [Gameplay still](https://cdn.mos.cms.futurecdn.net/sqUTan9QqHvB7EXyqipk4a.jpg) | [Source](https://www.tomsguide.com/reviews/knockout-city)
+- Splatoon 3 Rainmaker: carrier identification and the relationship between objective danger and the match clock. [Gameplay still](https://i.gzn.jp/img/2023/02/21/why-splatoon-3-map-fail/s10.jpg) | [Carrier timer explanation](https://splatoonwiki.org/wiki/Rainmaker)

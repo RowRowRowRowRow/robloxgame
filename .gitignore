@@ -1,3 +1,9 @@
 build/*.rbxl.lock
 *.rbxlx.lock
 sourcemap.json
+.agent-logs/
+__pycache__/
+art/leaderboard/refs/
+
+# Other games' screenshots used as HUD references (not ours to redistribute)
+docs/references/hud/games/
