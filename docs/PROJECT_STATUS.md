@@ -21,7 +21,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Match:** 2 Teams is 4v4, first to 5, 18 s fuse. Bots get roles at every kick-off (guard, support, attackers). The bomb carrier has a shield (`docs/systems/match-and-bomb.md`).
 - **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, A, P, D, PTS; A = a Bomb Bash that set up a teammate's K.O.), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
-- **Proposals, nothing built** (`docs/proposals/`): second map and rotation, PS5 and mobile, gamepasses, tutorial, abilities, sound list.
+- **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
 ## Rowan's feedback, 2026-12-15
 
@@ -30,6 +30,14 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Arena floor:** a matte deck-panel material from Blender replaces DiamondPlate (`docs/art-direction.md`).
 - **Decided, not built:** the 2x coins pass fills the one normal wallet, so its coins buy abilities too (`docs/proposals/gamepasses.md`).
 - **Scrapped for now:** the AFK world.
+
+## Four Presses, 2026-12-15 (built by Codex, xhigh; `docs/reports/four-presses-codex.md`)
+
+- Second 2 Teams map: four raised press decks with ramps, Blender art, its own bot navigation. Rotates with Foundry (`Config.Modes.Team2.maps`; pin one with `Config.ForceMap`).
+- Claude's Studio tests: 10 full bot matches. No bot stuck for long, no bomb buried, no false drops, no errors. By hand (scripted keys): slides over ramps, and a carry over a deck, off its side and into the goal; a K.O. on a ramp leaves the bomb on the surface.
+- Found and fixed: flank detours walked down the centre and almost never triggered (now 26% of carries leave the centre); the third-person camera looked straight down with your back to a press.
+- With even numbers (3 bots a side plus an idle player) goals went to the side without the idle player, whichever it was: no sign that the map favours a colour.
+- **Not tested:** several real players, latency, phones, frame rate on weak devices, 4v4 with people.
 
 ## Evening sprint 2026-12-12 (brief: docs/briefs/evening-sprint-2026-12-12.md)
 All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art/reports/PROGRESS.md`.

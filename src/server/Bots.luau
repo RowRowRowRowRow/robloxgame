@@ -45,7 +45,7 @@ type Brain = {
 	moveTarget: Vector3?,
 	opening: Vector3?,
 	openingRound: number?,
-	diversion: Vector3?,
+	diversion: { Vector3 }?, -- points still to pass on the way to the goal
 	carryingSince: number?,
 	progressPos: Vector3?,
 	progressAt: number?,
@@ -368,17 +368,27 @@ local function carrierRoute(match: any, brain: Brain, pos: Vector3, goal: Vector
 		brain.carryingSince = match.bomb.carryStartedAt
 		brain.diversion = nil
 		local threat = if enemy then enemy:position() else nil
-		if threat and flat(threat - pos).Magnitude <= Config.Bots.ChaseDash[2] then
+		if threat and flat(threat - pos).Magnitude <= p.DetourThreat then
 			local n = PressRules.diversion(p, pos - origin, threat - origin, goal - origin,
 				rng:NextNumber(), rng:NextNumber(), match.bomb:fuseAt(t),
 				Config.Movement.WalkSpeed * Config.Movement.CarrierSpeedMultiplier)
-			brain.diversion = if n then origin + Vector3.new(n.X, n.Y, n.Z) else nil
+			if n then
+				local via = {}
+				for i, v in n do
+					via[i] = origin + Vector3.new(v.X, v.Y, v.Z)
+				end
+				brain.diversion = via
+			end
 		end
 	end
-	if brain.diversion and (flat(brain.diversion - pos).Magnitude < p.LookAhead or match.bomb:fuseAt(t) <= p.FuseReserve) then
-		brain.diversion = nil
+	local via = brain.diversion
+	if via and flat(via[1] - pos).Magnitude < p.LookAhead then
+		table.remove(via, 1)
 	end
-	return brain.diversion or goal
+	if via and (#via == 0 or match.bomb:fuseAt(t) <= p.FuseReserve) then
+		brain.diversion, via = nil, nil
+	end
+	return if via then via[1] else goal
 end
 
 -- weave: an enemy to weave sideways against while walking (nil: just a wandering path).

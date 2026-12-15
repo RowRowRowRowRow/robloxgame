@@ -1476,6 +1476,7 @@ function Match.playerSkid(self: Match, player: Player, active: boolean, phase: s
 		and not c:isRecovering(t)
 		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
+		and not c:isShieldSlowed(t) -- a slide would skip the broken-shield slow
 		and c.cooldowns:ready("Skid", t)
 		and (S.CarrierCanSkid or not isCarrier)
 	local pos = c:position()

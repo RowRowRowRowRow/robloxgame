@@ -304,8 +304,28 @@ do
 		local start, enemy, goal = v(0, 3, 0), v(12, 3, 4), v(71, 0, 0)
 		local speed = cfg.Movement.WalkSpeed * cfg.Movement.CarrierSpeedMultiplier
 		near(speed, 20.7)
-		eq(Press.diversion(p, start, enemy, goal, 0, 0, 18, speed).Z, -40)
-		eq(Press.diversion(p, start, enemy, goal, 0, 1, 18, speed).Y, 8)
+		local flank = Press.diversion(p, start, enemy, goal, 0, 0, 18, speed)
+		eq(#flank, 2)
+		-- Walking it point by point stays in the outside lane past both beds.
+		local at = start
+		for _, via in flank do
+			for _ = 1, 20 do
+				local n = Press.waypoint(graph, at, via)
+				assert(Press.cost(p, at, n, 0) < math.huge)
+				at = n
+				if math.abs(at.X - via.X) + math.abs(at.Z - via.Z) < 1e-3 then
+					break
+				end
+				assert(math.abs(at.Z) > p.Z or math.abs(at.X) < p.X - p.Length / 2 - p.Run, "left the lane")
+			end
+			near(at.Z, -40)
+		end
+		eq(Press.diversion(p, start, enemy, goal, 0, 1, 18, speed)[1].Y, 8)
+		-- Bots take the bomb from the near side, at the edge of the pickup reach.
+		for _, x in { -5.5, 5.5 } do
+			eq(#Press.diversion(p, v(x, 3, 0), enemy, goal, 0, 0, 18, speed), 2)
+			eq(#Press.diversion(p, v(x, 3, 0), enemy, goal, 0, 1, 18, speed), 1)
+		end
 		eq(Press.diversion(p, start, enemy, goal, 0, 1, 4, speed), nil)
 		eq(Press.diversion(p, start, enemy, goal, 1, 1, 18, speed), nil)
 		eq(Press.diversion(p, start, v(-4, 3, 0), goal, 0, 0, 18, speed), nil)

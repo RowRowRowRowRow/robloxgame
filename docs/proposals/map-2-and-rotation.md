@@ -1,5 +1,7 @@
 # Map 2 and rotation
 
+> **Four Presses is built** (15 December 2026, Rowan's pick): `docs/reports/four-presses-codex.md`. Split Gate and Switchback stay as ideas.
+
 **Build Four Presses first.** It preserves the fast run through midfield and gives a second pair of players a reason to split off. Compare it against flat Foundry with identical match settings before adding art.
 
 Design study against 8849ea8. This branch still has three per team, first to three, a 12 s carry fuse and three spawn slots (Config 7–63, World 354–357). Design for the brief's four per side and first to five. Retest with the lead's actual shield and fuse values. All geometry, thresholds and route estimates below are proposals.

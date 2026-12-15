@@ -200,7 +200,7 @@ end
 
 local baseCFrame: CFrame? = nil -- this frame's camera before the freeze and shake
 
--- Do not feed the temporary near-wall pitch back into Roblox's camera input.
+-- Do not feed the temporary near-wall position back into Roblox's camera input.
 local restoreCamera: CFrame? = nil
 local function beforeCamera()
 	local camera = Workspace.CurrentCamera
@@ -244,14 +244,9 @@ local function postEffects()
 					-- the boom alone would put the camera inside their head.
 					local up = Vector3.yAxis * (p.CameraLift * (1 - distance / p.CameraClose))
 					local raised = offset + up
-					if not obstruction(raised) and raised.Magnitude > 0 then
-						local right = original.RightVector
-						local sight = -raised.Unit
-						local across = sight:Cross(Vector3.yAxis)
-						if across.Magnitude > 1e-3 then
-							right = across.Unit
-						end
-						camera.CFrame = CFrame.fromMatrix(focus + raised, right, right:Cross(sight), -sight)
+					if not obstruction(raised) then
+						-- Over the head, still looking where you aim.
+						camera.CFrame = original.Rotation + focus + raised
 					end
 				end
 			end

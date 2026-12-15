@@ -32,7 +32,9 @@ Config.Presses = {
 	DropInset = 1.6, BallY = 1.5, EdgeWidth = 0.24,
 	Clearance = 1.8, Corner = 3.5, LookAhead = 3, WaypointRadius = 0.5, Flank = 40,
 	StallTime = 0.8, StallTravel = 1, RecoveryTime = 0.45,
-	DetourChance = 0.35, FlankChance = 0.35, FuseReserve = 2,
+	-- A carrier with a visible enemy ahead, within DetourThreat studs, may leave the centre: picked up within DetourReach of halfway (the
+	-- bomb is taken from up to ~6 studs away), by chance, down the outside lane or over a deck.
+	DetourThreat = 35, DetourReach = 8, DetourChance = 0.5, FlankChance = 0.5, FuseReserve = 2,
 	CameraRadius = 0.72, ShoulderEase = 7, SurfacePadding = 0.12,
 	CameraClose = 3, CameraLift = 4.5,
 	BodyRadius = 1, RootClearance = 0.65, RiseSpeed = 65, FallSpeed = 105,
@@ -638,10 +640,10 @@ Config.Art = {
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
 	-- by Size instead of ImportScale. Display only; if any piece fails, the code-built dressing stays.
 	Presses = { -- bounds from art/scripts/presses.py. Populate all four IDs together.
-		{ name = "Beds", id = 0, size = Vector3.new(96, 8.042, 68.186), centre = Vector3.new(0, 4.021, 0) },
-		{ name = "Gantry", id = 0, size = Vector3.new(72, 62.56, 157), centre = Vector3.new(0, 31.28, 0) },
-		{ name = "Floor", id = 0, size = Vector3.new(141.468, 0.077, 119.4), centre = Vector3.new(0, 0.0015, 0) },
-		{ name = "Surround", id = 0, size = Vector3.new(186, 42.5, 162), centre = Vector3.new(0, 21.25, 0) },
+		{ name = "Beds", id = 101932585756868, size = Vector3.new(96, 8.042, 68.186), centre = Vector3.new(0, 4.021, 0) },
+		{ name = "Gantry", id = 110379754884167, size = Vector3.new(72, 62.56, 157), centre = Vector3.new(0, 31.28, 0) },
+		{ name = "Floor", id = 135460506695851, size = Vector3.new(141.468, 0.077, 119.4), centre = Vector3.new(0, 0.0015, 0) },
+		{ name = "Surround", id = 101802202854559, size = Vector3.new(186, 42.5, 162), centre = Vector3.new(0, 21.25, 0) },
 	},
 	Foundry = {
 		-- `drop`: parts left out once placed (the deck material has its own panel joints).

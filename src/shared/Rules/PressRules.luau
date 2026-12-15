@@ -7,7 +7,7 @@ export type Layout = {
 	X: number, Z: number, Length: number, Width: number, Height: number, Run: number,
 	DropInset: number, BallY: number, Clearance: number, Corner: number, Flank: number,
 	RootClearance: number, RiseSpeed: number, FallSpeed: number,
-	DetourChance: number, FlankChance: number, FuseReserve: number,
+	DetourReach: number, DetourChance: number, FlankChance: number, FuseReserve: number,
 }
 export type Graph = { nodes: { Vec }, distances: { { number } }, edges: { { number } }, layout: Layout }
 
@@ -249,9 +249,10 @@ function PressRules.opening(p: Layout, pos: Vec, role: string?, round: number): 
 end
 
 -- On a contested pickup near halfway, occasionally take the lane away
--- from the visible defender. Budget the actual trip with a fuse reserve.
-function PressRules.diversion(p: Layout, pos: Vec, enemy: Vec, goal: Vec, roll: number, flankRoll: number, fuse: number, speed: number): Vec?
-	if roll >= p.DetourChance or math.abs(pos.X) > p.X - p.Length / 2 - p.Run
+-- from the visible defender. Budget the actual trip with a fuse reserve. Returns the points to pass
+-- in order: the far corner alone would not do, as the shortest way there is down the centre.
+function PressRules.diversion(p: Layout, pos: Vec, enemy: Vec, goal: Vec, roll: number, flankRoll: number, fuse: number, speed: number): { Vec }?
+	if roll >= p.DetourChance or math.abs(pos.X) > p.DetourReach
 		or (enemy.X - pos.X) * goal.X <= 0 then
 		return nil
 	end
@@ -265,7 +266,7 @@ function PressRules.diversion(p: Layout, pos: Vec, enemy: Vec, goal: Vec, roll: 
 	if distance > (fuse - p.FuseReserve) * speed then
 		return nil
 	end
-	return if high then point(math.sign(goal.X) * p.X, p.Height, lane.Z) else exit
+	return if high then { point(math.sign(goal.X) * p.X, p.Height, lane.Z) } else { lane, exit }
 end
 
 function PressRules.escape(graph: Graph, here: Vec, away: number): Vec?
