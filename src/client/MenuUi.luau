@@ -2,6 +2,7 @@
 -- One menu controller owns the lobby rail, top bar and panels. Cursor mode
 -- also works in matches. Closing a panel always returns control to gameplay.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local ProgressRules = require(Shared.Rules.ProgressRules)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local ChatClear = require(script.Parent.ChatClear)
@@ -30,9 +32,10 @@ local ProgressRemote = Net.event("Progress_Request")
 
 local MenuUi = {}
 
-local RAIL_W, BUTTON_H, GAP = 190, 46, 12
+local RAIL_W = 292
 local PANEL_W, PANEL_H = 504, 296
 local TITLE_ICONS = {
+	["COIN SHOP"] = "coin",
 	SETTINGS = "settings", STATS = "stats", LOCKER = "locker", QUESTS = "quest",
 	CODES = "codes", ["DAILY REWARDS"] = "calendar", ["PLAYTIME REWARDS"] = "playtime",
 }
@@ -75,10 +78,10 @@ local function twoTone(f: GuiObject)
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
 	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.44, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.441, Color3.new(0.82, 0.82, 0.82)),
-		ColorSequenceKeypoint.new(1, Color3.new(0.82, 0.82, 0.82)),
+		ColorSequenceKeypoint.new(0, Palette.PlateLight),
+		ColorSequenceKeypoint.new(0.44, Palette.PlateLight),
+		ColorSequenceKeypoint.new(0.441, Palette.PlateShade),
+		ColorSequenceKeypoint.new(1, Palette.PlateShade),
 	})
 	g.Parent = f
 end
@@ -96,19 +99,17 @@ local function lip(f: GuiObject, r: number)
 	corner(l, 3)
 end
 
--- A Core Plate button. `filled`: the plate is `color` with dark or light ink to suit it (panel actions);
--- otherwise a gunmetal plate with warm-white text (the rail).
-local function button(parent: Instance, label: string, size: UDim2, pos: UDim2, color: Color3, filled: boolean?): TextButton
-	local solid = filled ~= false
+-- A Core Plate button with ink chosen for the face colour.
+local function button(parent: Instance, label: string, size: UDim2, pos: UDim2, color: Color3): TextButton
 	local b = Instance.new("TextButton")
 	b.Size = size
 	b.Position = pos
-	b.BackgroundColor3 = if solid then color else CoreKit.GUN_HI
+	b.BackgroundColor3 = color
 	b.BackgroundTransparency = 0
 	b.AutoButtonColor = true
 	b.FontFace = CoreKit.HEAVY
 	local lum = 0.3 * color.R + 0.59 * color.G + 0.11 * color.B
-	b.TextColor3 = if solid and lum > 0.45 then CoreKit.NAVY else Palette.WarmWhite
+	b.TextColor3 = if lum > 0.45 then CoreKit.NAVY else Palette.WarmWhite
 	b.TextSize = 18
 	b.Text = label
 	b.Parent = parent
@@ -149,53 +150,122 @@ function MenuUi.start()
 	end)
 
 	---------------------------------------------------------------------------
-	-- Rail
-	local rail = Instance.new("Frame")
+	-- Rail. Keep full-size hit areas. A very shallow chat-safe strip can scroll.
+	local rail = Instance.new("ScrollingFrame")
 	rail.Name = "Rail"
-	rail.Size = UDim2.fromOffset(RAIL_W, 3 * BUTTON_H + 2 * GAP)
 	rail.BackgroundTransparency = 1
+	rail.BorderSizePixel = 0
+	rail.ClipsDescendants = true
+	rail.ScrollBarThickness = 3
+	rail.ScrollBarImageColor3 = CoreKit.DIM
+	rail.ScrollingDirection = Enum.ScrollingDirection.Y
+	rail.Selectable = false
 	rail.Parent = gui
-
+	local pads = CoreKit.box(rail, "Pads")
+	pads.Position = UDim2.fromOffset(5, 5)
 	local railHidden = false
-	local badge = ProgressUi.badge(rail, UDim2.fromOffset(0, -86))
-	local badgeScale = Instance.new("UIScale")
-	badgeScale.Parent = badge
+	local badge = ProgressUi.badge(pads)
+	local buttons: { [string]: TextButton } = { coins = badge.plus }
+	local icons: { [string]: ImageLabel } = {}
+	local captions: { [string]: TextLabel } = {}
+	for key, icon in { abilities = "dash", locker = "locker", quests = "quest", practice = "practice", afk = "afk" } do
+		local b = button(pads, "", UDim2.new(), UDim2.new(), CoreKit.GUN_HI)
+		b.Name = key
+		buttons[key] = b
+		icons[key] = Icons.image(b, icon, 1)
+		local label = CoreKit.text(b, "Label", CoreKit.HEAVY, 16, CoreKit.WHITE, 1.5)
+		label.Text = string.upper(key)
+		label.TextScaled = true
+		label.TextWrapped = false
+		captions[key] = label
+	end
+	local function abilityIcon()
+		icons.abilities.Image = Icons.ids[ProgressUi.active()] or Icons.ids.dash
+	end
+	ProgressUi.changed.Event:Connect(abilityIcon)
+	abilityIcon()
 
-	local entries = {
-		{ key = "locker", label = "LOCKER", color = Palette.Green, icon = "locker" },
-		{ key = "practice", label = "PRACTICE", color = Palette.Violet, icon = "practice" },
-		{ key = "afk", label = "AFK: OFF", color = CoreKit.GUN_HI, icon = "afk" },
-	}
-	local buttons: { [string]: TextButton } = {}
-	for i, e in entries do
-		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, (i - 1) * (BUTTON_H + GAP)), e.color, false)
-		-- UIPadding moves children too, so the icon sits at -padding + 4 to land 4 px from the edge.
-		Icons.image(b, e.icon, BUTTON_H - 6, UDim2.new(0, 4 - (BUTTON_H + 2), 0.5, 0), Vector2.new(0, 0.5))
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, BUTTON_H + 2)
-		pad.Parent = b
-		-- The padding moves and narrows the lip too: undo it.
-		local l = b:FindFirstChild("Lip") :: Frame?
-		if l then
-			l.Position = UDim2.new(0.5, -(BUTTON_H + 2) / 2, 1, CoreKit.INK - 2)
-			l.Size = UDim2.new(1, BUTTON_H + 2 - 6, 0, CoreKit.LIP + 1)
+	local function pad(key: string, x: number, y: number, w: number, h: number, icon: number, font: number, stack: boolean)
+		CoreKit.at(buttons[key], x, y, w, h)
+		if stack then
+			CoreKit.at(icons[key], (w - icon) / 2, (h - icon - font) / 2, icon, icon)
+			CoreKit.at(captions[key], 3, (h + icon - font) / 2, w - 6, font)
+		else
+			CoreKit.at(icons[key], 5, (h - icon) / 2, icon, icon)
+			CoreKit.at(captions[key], 7 + icon, (h - font) / 2, w - icon - 14, font)
 		end
-		b.TextXAlignment = Enum.TextXAlignment.Left
-		b.TextSize = 16
-		buttons[e.key] = b
+	end
+	local function links(b: TextButton, up: GuiObject, down: GuiObject, left: GuiObject, right: GuiObject)
+		b.NextSelectionUp, b.NextSelectionDown = up, down
+		b.NextSelectionLeft, b.NextSelectionRight = left, right
+	end
+	local function arrange(w: number, fold: boolean, short: boolean)
+		local top, plus = bar.buttons[1], buttons.coins
+		local ability, locker, quests, practice, afk = buttons.abilities, buttons.locker, buttons.quests, buttons.practice, buttons.afk
+		badge.layout(fold, if short then RAIL_W else w)
+		links(plus, top, ability, locker, if short then ability else top)
+		if short then
+			-- Two rows on a landscape phone with very little space under chat.
+			pad("abilities", 302, 0, w - 302, 100, 70, 17, true)
+			pad("locker", 0, 56, 65, 44, 31, 12, true)
+			pad("quests", 75, 56, 65, 44, 26, 13, true)
+			pad("practice", 150, 56, 67, 44, 22, 14, true)
+			pad("afk", 227, 56, 65, 44, 22, 14, true)
+			links(ability, top, afk, plus, top)
+			links(locker, plus, top, top, quests)
+			links(quests, plus, top, locker, practice)
+			links(practice, plus, top, quests, afk)
+			links(afk, plus, top, practice, ability)
+		elseif fold then
+			local col = math.floor((w - 30) / 3)
+			pad("abilities", 2 * col + 20, 56, w - 2 * col - 20, 100, 70, 17, true)
+			pad("locker", 0, 56, col, 44, 31, 12, true)
+			pad("quests", col + 10, 56, col, 44, 26, 13, true)
+			pad("practice", 0, 112, col, 44, 22, 14, true)
+			pad("afk", col + 10, 112, col, 44, 22, 14, true)
+			links(ability, plus, afk, quests, top)
+			links(locker, plus, practice, top, quests)
+			links(quests, plus, afk, locker, ability)
+			links(practice, locker, top, top, afk)
+			links(afk, quests, top, practice, ability)
+		else
+			pad("abilities", 142, 120, 150, 132, 98, 23, true)
+			pad("locker", 0, 120, 132, 76, 54, 17, true)
+			pad("quests", 0, 208, 132, 44, 37, 18, false)
+			pad("practice", 0, 264, 141, 44, 32, 17, false)
+			pad("afk", 151, 264, 141, 44, 32, 17, false)
+			links(ability, plus, afk, locker, top)
+			links(locker, plus, quests, top, ability)
+			links(quests, locker, practice, top, ability)
+			links(practice, quests, top, top, afk)
+			links(afk, ability, top, practice, top)
+		end
 	end
 
 	---------------------------------------------------------------------------
 	-- Panel (one at a time, rebuilt per open)
+	local window = Instance.new("ScrollingFrame")
+	window.Name = "Window"
+	window.BackgroundTransparency = 1
+	window.BorderSizePixel = 0
+	window.ClipsDescendants = true
+	window.ScrollBarThickness = 4
+	window.ScrollBarImageColor3 = CoreKit.DIM
+	window.Visible = false
+	window.Selectable = false
+	window.Parent = gui
+	bar.drop.Parent = window
+	bar.drop.AnchorPoint = Vector2.zero
+	bar.drop.Position = UDim2.fromOffset(6, 6)
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(1, 0)
+	panel.Position = UDim2.fromOffset(6, 6)
 	panel.Active = true
 	panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 	panel.BackgroundColor3 = Palette.Gunmetal
 	panel.BackgroundTransparency = 0
 	panel.Visible = false
-	panel.Parent = gui
+	panel.Parent = window
 	corner(panel, 14)
 	stroke(panel, CoreKit.NAVY, CoreKit.INK)
 	lip(panel, 14)
@@ -218,55 +288,101 @@ function MenuUi.start()
 	panelScale.Parent = panel
 	local body: Frame? = nil
 	local openKey: string? = nil
-	local panelW = PANEL_W -- the open panel's width
-
-	-- When chat leaves too little height for the vertical rail, fold it into
-	-- two rows below chat.
-	local compact: boolean? = nil
-	local function fitRail(s: Vector2, chatBottom: number): number
-		local fold = chatBottom > 0 and s.Y - chatBottom < 266
-		if compact ~= fold then
-			compact = fold
-			for i, entry in entries do
-				local b = buttons[entry.key]
-				local col = if fold then (i - 1) % 2 else 0
-				local row = if fold then (i - 1) // 2 else i - 1
-				b.Size = UDim2.fromOffset(if fold then (if i == 3 then 276 else 132) else RAIL_W, BUTTON_H)
-				b.Position = UDim2.fromOffset(col * 144, row * (BUTTON_H + GAP))
-				b.TextSize = if fold then 13 else 16
-				b.NextSelectionRight = if fold and i == 1 then buttons.practice else bar.buttons[1]
+	local panelW, panelH = PANEL_W, PANEL_H
+	local panelClose: TextButton? = nil
+	local flexible, narrow = false, false
+	local reflow: (() -> ())? = nil
+	local lastWidth, lastHeight, lastPractice = 0, 0, false
+	local function fitRail(s: Vector2, bottom: number)
+		local available = math.max(0, s.Y - bottom - 14)
+		local fold = available < 324 or s.X < 700 or s.Y < 460 or (UserInputService.TouchEnabled and s.Y < 600)
+		local short = available < 172 and s.X >= 430
+		local w = if short then 404 else math.min(RAIL_W, s.X - 28)
+		local h = if short then 100 elseif fold then 156 else 308
+		local leaving = State.inPractice()
+		if w ~= lastWidth or h ~= lastHeight or leaving ~= lastPractice then
+			arrange(w, fold, short)
+			lastPractice = leaving
+			captions.practice.Text = if leaving then "LEAVE PRACTICE" else "PRACTICE"
+			icons.practice.Visible = not leaving or not fold
+			captions.practice.TextWrapped = leaving
+			if leaving then
+				local x = if fold then 3 else 38
+				CoreKit.at(captions.practice, x, 5, buttons.practice.Size.X.Offset - x - 4, 34)
 			end
+			pads.Size = UDim2.fromOffset(w, h)
+			rail.CanvasSize = UDim2.fromOffset(0, h + 16)
+			rail.CanvasPosition = Vector2.zero
+			lastWidth, lastHeight = w, h
 		end
-		local y = if fold then s.Y - 117 else math.min(s.Y - 174, math.max(chatBottom + 94, (s.Y - 78) / 2))
-		rail.Position = UDim2.fromOffset(14, math.floor(y))
-		badgeScale.Scale = if fold then 0.74 else math.clamp((y - 8) / 82, 0.5, 1)
-		badge.Position = UDim2.fromOffset(0, -math.floor(badgeScale.Scale * 82))
-		buttons.practice.Text = if not State.inPractice() then "PRACTICE" elseif fold then "LEAVE" else "LEAVE PRACTICE"
-		return if fold then 276 else RAIL_W
+		local visible = math.min(available, h + 16)
+		local y = math.clamp(math.floor((s.Y - visible) / 2), bottom + 6, math.max(bottom + 6, s.Y - visible - 8))
+		CoreKit.at(rail, 9, y, w + 10, visible)
 	end
 
-	-- Right-align the window inside the remaining chat-safe area.
+	-- Pick the roomier rectangle beside or below chat, preferring the right edge.
+	local function room(s: Vector2, chat: Vector2?, w: number, h: number): (number, number, number)
+		local wide, tall = s.X - 28, s.Y - 26
+		if not chat then
+			return wide, tall, 0
+		end
+		local right, below = math.max(0, wide - chat.X), math.max(0, tall - chat.Y)
+		if math.min(w, right) * math.min(h, tall) >= math.min(w, wide) * math.min(h, below) then
+			return right, tall, 0
+		end
+		return wide, below, chat.Y
+	end
+
 	local function fit()
 		local s = gui.AbsoluteSize
-		if s.X <= 0 or s.Y <= 0 then
+		if s.X < 44 or s.Y < 44 then
 			return
 		end
 		local showRail = not railHidden and not State.inMatch()
-		local chat = if panel.Visible or showRail then ChatClear.corner(playerGui) else nil
-		local width = if showRail then fitRail(s, if chat then chat.Y else 0) else 0
-		if panel.Visible then
-			local left = math.max(width + 26, if chat then chat.X + 10 else 0)
-			-- If a narrow safe area cannot fit both, give the open panel the rail's space.
-			if s.X - left - 14 < panelW * (44 / 48) then
-				showRail = false
-				left = if chat then chat.X + 10 else 10
+		local chat = ChatClear.corner(playerGui)
+		if showRail then
+			local bottom = if chat then chat.Y else 0
+			if State.voteOpen and s.X < 850 then
+				bottom = math.max(bottom, math.clamp(s.Y * 0.3 + 14, 140, 224))
 			end
-			local h = panel.Size.Y.Offset
-			local k = math.min(1.15, (s.Y - 16) / h, math.max(0.1, (s.X - left - 14) / panelW))
-			panelScale.Scale = k
-			panel.Position = UDim2.new(1, -14, 0, math.min(12, math.floor((s.Y - h * k - 5) / 2)))
+			fitRail(s, bottom)
+			if ProgressUi.rewardsVisible() and (s.X < 600 or lastWidth > RAIL_W) then
+				showRail = false
+			end
 		end
-		rail.Visible = showRail
+		local left = s.X
+		window.Visible = panel.Visible or bar.drop.Visible
+		if window.Visible then
+			local drop = bar.drop.Visible
+			local pw = if drop then bar.drop.Size.X.Offset else panelW
+			local ph = if drop then bar.drop.Size.Y.Offset else panelH
+			local w, h, top = room(s, chat, pw, ph)
+			-- Rail panels reflow and scroll at full size. Fixed layouts shrink to fit
+			-- (a cut-off close button is worse than a smaller one), then pan.
+			local k = 1
+			if not drop then
+				if flexible then
+					pw = math.clamp(w, 280, pw)
+					ph = math.clamp(h, 156, ph)
+				end
+				k = math.max(if not UserInputService.TouchEnabled then 0.1 elseif flexible then 1 else 0.75, math.min(1.15, w / pw, h / ph))
+				panelScale.Scale = k
+				panel.Size = UDim2.fromOffset(pw, ph)
+				if narrow ~= (pw < 444) then
+					narrow = pw < 444
+					if reflow then
+						reflow()
+					end
+				end
+			end
+			local cw, ch = math.ceil(pw * k), math.ceil(ph * k)
+			local vw, vh = math.min(w, cw), math.min(h, ch)
+			left = s.X - 14 - vw
+			CoreKit.at(window, left - 6, top + 4, vw + 12, vh + 16)
+			window.CanvasSize = UDim2.fromOffset(cw + 12, ch + 16)
+			window.ScrollingEnabled = cw > vw or ch > vh
+		end
+		rail.Visible = showRail and (left == s.X or rail.Position.X.Offset + rail.Size.X.Offset + 12 <= left)
 	end
 
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
@@ -301,7 +417,10 @@ function MenuUi.start()
 		end
 		rewards(nil, nil)
 		openKey = nil
+		panelClose, reflow = nil, nil
 		panel.Visible = false
+		window.Visible = false
+		window.CanvasPosition = Vector2.zero
 		if body then
 			body:Destroy()
 			body = nil
@@ -313,13 +432,14 @@ function MenuUi.start()
 		State.menuOpen = false
 		visibility(false)
 		bar.show(nil, railHidden)
+		fit()
 	end
 
 	-- A panel narrower than the usual one also gets a smaller title row.
-	local function newBody(title: string, height: number?, width: number?): Frame
-		panelW = width or PANEL_W
+	local function newBody(title: string, height: number?, width: number?, adapt: boolean?): Frame
+		flexible = adapt == true
+		panelW, panelH = width or PANEL_W, height or PANEL_H
 		local small = panelW < PANEL_W
-		panel.Size = UDim2.fromOffset(panelW, height or PANEL_H)
 		local b = Instance.new("Frame")
 		b.BackgroundTransparency = 1
 		b.Size = UDim2.fromScale(1, 1)
@@ -328,7 +448,7 @@ function MenuUi.start()
 		local t = text(b, title, UDim2.new(1, -140, 0, 30), UDim2.fromOffset(20, 18), Enum.Font.GothamBlack, Palette.WarmWhite, 26)
 		t.FontFace = CoreKit.HEAVY
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		local icon = TITLE_ICONS[title]
+		local icon = if title == "ABILITIES" then ProgressUi.active() else TITLE_ICONS[title]
 		if icon then
 			Icons.image(b, icon, if small then 28 else 38, if small then UDim2.fromOffset(14, 12) else UDim2.fromOffset(18, 14))
 			t.Position = if small then UDim2.fromOffset(48, 11) else UDim2.fromOffset(64, 18)
@@ -336,9 +456,16 @@ function MenuUi.start()
 		if small then
 			t.TextSize = 19
 		end
-		local closeSize = if not small then 48 elseif UserInputService.TouchEnabled then 40 else 30
+		if flexible then
+			t.Size = UDim2.new(1, -136, 0, 28)
+			t.TextScaled = true
+			t.TextWrapped = false
+		end
+		local closeSize = if not small then 48 elseif UserInputService.TouchEnabled then 44 else 30
 		local close = button(b, "X", UDim2.fromOffset(closeSize, closeSize), UDim2.new(1, -closeSize - 13, 0, if small then 8 else 9), Palette.WarmWhite)
 		close.TextSize = if small then 15 else 18
+		close.NextSelectionUp = bar.buttons[1]
+		panelClose = close
 		close.Activated:Connect(closePanel)
 		panel.Visible = true
 		fit()
@@ -363,54 +490,52 @@ function MenuUi.start()
 		note.TextTransparency = 0.3
 	end
 
-	-- The Locker: abilities (the dash slot), hammer skins and today's quests (server/Progress).
-	local ABILITIES = Config.Progress.AbilityOrder
-	local SKINS = { "classic", "ember", "frost", "thunder" }
-	local lockerTab = "abilities"
-	local function openLocker(questsOnly: boolean)
-		local b = newBody(if questsOnly then "QUESTS" else "LOCKER")
-		local top = if questsOnly then 68 else 122
+	local function scrolling(b: Frame, top: number): ScrollingFrame
 		local content = Instance.new("ScrollingFrame")
 		content.BackgroundTransparency = 1
 		content.BorderSizePixel = 0
+		content.ClipsDescendants = true
 		content.ScrollBarThickness = 5
 		content.ScrollBarImageColor3 = CoreKit.DIM
 		content.ScrollingDirection = Enum.ScrollingDirection.Y
 		content.Size = UDim2.new(1, 0, 1, -top - 6)
 		content.Position = UDim2.fromOffset(0, top)
 		content.Parent = b
-		local tabs = {}
-		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string?): Frame
-			local f = Instance.new("Frame")
-			f.BackgroundColor3 = CoreKit.NAVY
-			f.BackgroundTransparency = 0
-			f.Size = UDim2.new(1, -32, 0, 48)
-			f.Position = UDim2.fromOffset(16, y)
-			f.Parent = content
+		content.Selectable = false
+		content.Active = true
+		return content
+	end
+
+	local function openProgress(key: string)
+		local b = newBody(string.upper(key), 332, nil, true)
+		local content = scrolling(b, 66)
+		local pitch = 60
+		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string, trial: boolean?): Frame
+			local f = CoreKit.box(content, "Row", CoreKit.NAVY)
+			f.Size = UDim2.new(1, -32, 0, pitch - 10)
+			f.Position = UDim2.fromOffset(16, y + 3)
 			corner(f, 8)
-			local x = 12
-			if icon then
-				Icons.image(f, icon, 42, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
-				x = 54
-			end
-			local n = text(f, name, UDim2.new(1, -150 - x + 12, 0, 24), UDim2.fromOffset(x, 3), Enum.Font.GothamBlack, nameColor, if icon == "quest" then 15 else 17)
-			n.TextTruncate = Enum.TextTruncate.AtEnd
+			Icons.image(f, icon, 42, UDim2.fromOffset(6, 4))
+			local reserve = if narrow then 10 elseif trial then 204 else 138
+			local n = text(f, name, UDim2.new(1, -54 - reserve, 0, 21), UDim2.fromOffset(54, 4), Enum.Font.GothamBlack, nameColor, 17)
+			n.TextWrapped = false
 			n.TextXAlignment = Enum.TextXAlignment.Left
-			local d = text(f, blurb, UDim2.new(1, -150 - x + 12, 0, 18), UDim2.fromOffset(x, 26), Enum.Font.GothamBold, nil, 12)
+			local d = text(f, blurb, UDim2.new(1, -54 - reserve, 0, 16), UDim2.fromOffset(54, 28), Enum.Font.GothamBold, nil, 12)
 			d.TextXAlignment = Enum.TextXAlignment.Left
 			d.TextTransparency = 0.25
 			d.TextTruncate = Enum.TextTruncate.AtEnd
 			return f
 		end
 		local function action(f: Frame, label: string, color: Color3, run: (() -> ())?)
-			local btn = button(f, label, UDim2.fromOffset(124, 48), UDim2.new(1, -130, 0, 0), color)
+			local btn = button(f, label, UDim2.fromOffset(124, 48), UDim2.new(1, -130, 0, if narrow then 52 else 1), color)
 			btn.TextSize = 15
 			btn.Selectable = run ~= nil
-			if not run then
-				btn.AutoButtonColor = false
-				btn.BackgroundTransparency = 0.25
-			else
+			btn.Interactable = run ~= nil
+			btn.AutoButtonColor = run ~= nil
+			if run then
 				btn.Activated:Connect(run)
+			else
+				btn.BackgroundTransparency = 0.25
 			end
 			return btn
 		end
@@ -418,53 +543,45 @@ function MenuUi.start()
 			local st = ProgressUi.state
 			for i, id in ids do
 				local item = Config.Progress.Items[id]
-				local y = (i - 1) * 59
-				local isTrial = st and st.trial == id and not (st.owned and st.owned[id])
-				local f = row(y, item.name .. (if isTrial then "" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), if isTrial then "Free to try today" else item.blurb, if isTrial then Palette.Green else nil, if kind == "ability" then id else "skins")
-				if not st then
+				local owned = st and st.owned and st.owned[id]
+				local trial = st and st.loaded and st.trial == id and not owned
+				local current = st and st.loaded and (if kind == "ability" then st.active == id else st.equipped.skin == id)
+				local blurb = if trial then (if current then "On trial today" else "Free to try today") else item.blurb
+				local title = item.name .. (if item.rarity then "  · " .. string.upper(item.rarity) else "")
+				local f = row((i - 1) * pitch, title, blurb, if trial then Palette.Green else nil,
+					if kind == "ability" then id else "skins", trial and not current)
+				if not st or not st.loaded then
 					action(f, "...", Palette.WarmWhite, nil)
 					continue
 				end
-				local owned = st.owned and st.owned[id]
-				local current = if kind == "ability" then st.active == id else st.equipped.skin == id
-				-- Today's free trial: TRY (equip for today) next to the way to keep it for good.
-				if isTrial and not current then
-					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 48), UDim2.new(1, -195, 0, 0), Palette.Green)
+				-- A trial can be kept with a free pick or bought even after pressing TRY.
+				if trial and not current then
+					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 48), UDim2.new(1, -195, 0, if narrow then 52 else 1), Palette.Green)
 					tryBtn.TextSize = 15
 					tryBtn.Activated:Connect(function()
 						ProgressRemote:FireServer("equip", id)
 					end)
 				end
-				if current then
-					action(f, if owned then "EQUIPPED" else "ON TRIAL", Palette.Green, nil)
-					if not owned and kind == "ability" and st.canPick then
-						-- still offer the free pick below the row text
-						local pickBtn = button(f, "KEEP FREE", UDim2.fromOffset(90, 48), UDim2.new(1, -229, 0, 0), Palette.Orange)
-						pickBtn.TextSize = 13
-						pickBtn.Activated:Connect(function()
-							ProgressRemote:FireServer("pick", id)
-						end)
-					end
+				if current and owned then
+					action(f, "EQUIPPED", Palette.Green, nil)
 				elseif owned then
 					action(f, "EQUIP", Palette.Blue, function()
 						ProgressRemote:FireServer("equip", id)
 					end)
 				elseif kind == "ability" and st.canPick then
-					action(f, "FREE PICK", Palette.Orange, function()
+					action(f, if current then "KEEP FREE" else "FREE PICK", Palette.Orange, function()
 						ProgressRemote:FireServer("pick", id)
 					end)
 				elseif item.price then
 					local short = item.price - st.coins
-					local btn = action(f, ProgressUi.format(item.price) .. " coins", if short > 0 then Palette.WarmWhite else Palette.CoreGold, nil)
-					btn.Selectable = true
-					btn.AutoButtonColor = true
-					btn.BackgroundTransparency = 0.12
-					btn.Activated:Connect(function()
+					local price = ProgressUi.format(item.price) .. " coins"
+					local btn: TextButton
+					btn = action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
 						if short > 0 then
-							btn.Text = ("NEED %s MORE"):format(ProgressUi.format(short))
+							btn.Text = ("NEED %s"):format(ProgressUi.format(short))
 							task.delay(1.2, function()
 								if btn.Parent then
-									btn.Text = ProgressUi.format(item.price) .. " coins"
+									btn.Text = price
 								end
 							end)
 						else
@@ -473,10 +590,13 @@ function MenuUi.start()
 					end)
 				end
 			end
+			local h = #ids * pitch
 			if kind == "ability" and st and st.canPick then
-				local n = text(content, "Level " .. st.pickLevel .. " reward: pick one ability free!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 4 * 59), Enum.Font.GothamBold, Palette.Orange, 13)
+				local n = text(content, "Pick one free ability at level " .. st.pickLevel .. "!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, h), Enum.Font.GothamBold, Palette.Orange, 13)
 				n.TextXAlignment = Enum.TextXAlignment.Left
+				h += 20
 			end
+			content.CanvasSize = UDim2.fromOffset(0, h)
 		end
 		local function questRows()
 			bar.readQuests()
@@ -486,13 +606,17 @@ function MenuUi.start()
 				return
 			end
 			for i, q in st.quests do
-				local f = row((i - 1) * 54, q.label, (if q.done then "Paid" else ("%d / %d"):format(q.progress, q.target)) .. ("    +%d XP"):format(q.xp), if q.done then Palette.Green else nil, "quest")
+				local f = row((i - 1) * pitch, q.label, (if q.done then "Paid" else ("%d / %d"):format(q.progress, q.target)) .. ("    +%d XP"):format(q.xp), if q.done then Palette.Green else nil, "quest")
 				action(f, ("+%d coins"):format(q.coins), if q.done then Palette.Green else Palette.CoreGold, nil)
 			end
-			local y = #st.quests * 54
-			local fw = text(content, if st.firstWinUsed then "First win of the day: claimed. Back tomorrow!" else "First win of the day: DOUBLE coins and XP!", UDim2.new(1, -170, 0, 36), UDim2.fromOffset(18, y), Enum.Font.GothamBold, if st.firstWinUsed then nil else Palette.Orange, 13)
+			local y = #st.quests * pitch
+			local fw = text(content, if st.firstWinUsed then "First win claimed. Back tomorrow!" else "First win today doubles coins and XP!",
+				UDim2.new(1, if narrow then -36 else -170, 0, 36), UDim2.fromOffset(18, y), Enum.Font.GothamBold, if st.firstWinUsed then nil else Palette.Orange, 13)
 			fw.TextXAlignment = Enum.TextXAlignment.Left
 			fw.TextWrapped = true
+			if narrow then
+				y += 38
+			end
 			if not st.rerolled then
 				local rb = button(content, "NEW QUESTS", UDim2.fromOffset(124, 48), UDim2.new(1, -146, 0, y + 2), Palette.Blue)
 				rb.TextSize = 14
@@ -500,54 +624,237 @@ function MenuUi.start()
 					ProgressRemote:FireServer("reroll")
 				end)
 			end
+			y += 60
 			if st.offline or not st.saving then
-				local note = text(content, if st.offline then "Progress isn't saved here (no data access)." else "Progress isn't saving right now.", UDim2.new(1, -32, 0, 16), UDim2.fromOffset(18, y + 38), Enum.Font.GothamBold, nil, 12)
+				local note = text(content, "Progress isn't saving right now.", UDim2.new(1, -32, 0, 16), UDim2.fromOffset(18, y), Enum.Font.GothamBold, nil, 12)
 				note.TextXAlignment = Enum.TextXAlignment.Left
 				note.TextTransparency = 0.3
+				y += 18
 			end
+			content.CanvasSize = UDim2.fromOffset(0, y)
 		end
 		local function fill()
-			for _, c in content:GetChildren() do
-				c:Destroy()
+			if not b.Parent then
+				return
 			end
-			for key, t in tabs do
-				local on = key == lockerTab
-				t.BackgroundColor3 = if on then Palette.WarmWhite else CoreKit.NAVY
-				t.TextColor3 = if on then CoreKit.NAVY else CoreKit.DIM
-			end
-			local quests = questsOnly or lockerTab == "quests"
-			content.CanvasSize = UDim2.fromOffset(0, if quests then 221 else 258)
-			if quests then
+			local selected = selectionIn(content)
+			content:ClearAllChildren()
+			pitch = if narrow then 114 else 60
+			if key == "quests" then
 				questRows()
-			elseif lockerTab == "abilities" then
-				itemRows(ABILITIES, "ability")
-			elseif lockerTab == "skins" then
-				itemRows(SKINS, "skin")
+			elseif key == "abilities" then
+				itemRows(Config.Progress.AbilityOrder, "ability")
+			else
+				itemRows(Config.Progress.SkinOrder, "skin")
+			end
+			if selected then
+				selectIn(b)
 			end
 		end
-		local options = if questsOnly then {} else { { "abilities", "ABILITIES" }, { "skins", "SKINS" }, { "quests", "QUESTS" } }
-		for i, t in options do
-			local tb = button(b, t[2], UDim2.fromOffset(150, 48), UDim2.fromOffset(16 + (i - 1) * 161, 64), Palette.Green)
-			tb.TextSize = 15
-			tabs[t[1]] = tb
-			tb.Activated:Connect(function()
-				lockerTab = t[1]
-				content.CanvasPosition = Vector2.zero
-				fill()
-			end)
-		end
+		reflow = fill
 		fill()
-		local lockerConn = ProgressUi.changed.Event:Connect(function()
-			if b.Parent then
-				local selected = selectionIn(content)
-				fill()
-				if selected then
-					selectIn(b)
+		local conn = ProgressUi.changed.Event:Connect(fill)
+		b.Destroying:Once(function()
+			conn:Disconnect()
+		end)
+	end
+
+	-- Each open gets fresh, player-specific prices. Prompts never grant a
+	-- purchase or ownership. Both come back in the server's progress state.
+	local function openCoins()
+		local cfg = Config.Progress
+		local b = newBody("COIN SHOP", 480, nil, true)
+		local status = text(b, "", UDim2.new(1, -32, 0, 20), UDim2.fromOffset(16, 62), Enum.Font.GothamBold, nil, 14)
+		status.TextWrapped = false
+		local content = scrolling(b, 86)
+		local function shopOpen(): boolean
+			local s = ProgressUi.state
+			return body == b and s ~= nil and s.loaded and s.saving and not s.offline
+		end
+		local refreshers: { () -> () } = {}
+
+		local function priceButton(card: Frame, id: number, isPass: boolean): TextButton
+			local listed = if isPass then id > 0 else ProgressRules.coinPack(cfg, id) ~= nil
+			local infoType = if isPass then Enum.InfoType.GamePass else Enum.InfoType.Product
+			local buy = button(card, "", UDim2.new(1, -20, 0, 46), UDim2.fromOffset(10, 60), CoreKit.STEEL)
+			buy.Name = if isPass then "BuyPass" else "BuyPack"
+			local label = CoreKit.text(buy, "Price", CoreKit.HEAVY, 16, CoreKit.WHITE)
+			label.Size = UDim2.new(1, -8, 0, 20)
+			label.TextScaled = true
+			label.TextWrapped = false
+			local offPrice = CoreKit.text(buy, "OffSalePrice", CoreKit.BOLD, 12, CoreKit.WHITE)
+			offPrice.Position = UDim2.fromOffset(4, 25)
+			offPrice.Size = UDim2.new(1, -8, 0, 14)
+			offPrice.TextScaled = true
+			offPrice.TextWrapped = false
+
+			local requested, forSale = false, false
+			local price: string? = nil
+			local message = "LOADING..."
+			local function canBuy(): boolean
+				return listed and forSale and price ~= nil and shopOpen()
+					and (not isPass or ProgressUi.state.coinPass == false)
+			end
+			local function paint()
+				local s = ProgressUi.state
+				local owned = isPass and s and s.coinPass == true
+				local enabled = canBuy()
+				buy.Selectable, buy.Interactable = enabled, enabled
+				buy.Active, buy.AutoButtonColor = enabled, enabled
+				buy.BackgroundColor3 = if not enabled then CoreKit.STEEL elseif isPass then CoreKit.GOLD else CoreKit.GREEN
+				label.TextColor3 = if owned then CoreKit.GREEN elseif enabled then CoreKit.NAVY else CoreKit.WHITE
+				label.Text = if owned then "OWNED" elseif not listed then "COMING SOON"
+					elseif not shopOpen() then "CLOSED" elseif not forSale then message
+					elseif isPass and s.coinPass == nil then "CHECKING..." else price or message
+				offPrice.Visible = label.Text == "OFF SALE" and price ~= nil
+				offPrice.Text = price or ""
+				label.Position = UDim2.fromOffset(4, if offPrice.Visible then 4 else 13)
+				if not enabled and GuiService.SelectedObject == buy then
+					GuiService.SelectedObject = panelClose
 				end
 			end
-		end)
+			local function fetch()
+				for attempt = 1, cfg.ShopPriceTries do
+					if not shopOpen() or (isPass and ProgressUi.state.coinPass == true) then
+						requested = false
+						return
+					end
+					local ok, info = pcall(function()
+						return MarketplaceService:GetProductInfoAsync(id, infoType)
+					end)
+					if body ~= b then
+						return
+					end
+					price = nil
+					if ok and type(info) == "table" then
+						local cost = info.PriceInRobux
+						if type(cost) == "number" and cost > 0 and cost % 1 == 0 then
+							price = ProgressUi.format(cost) .. " Robux"
+						end
+						if info.IsForSale == false then
+							message = "OFF SALE"
+							paint()
+							return
+						elseif info.IsForSale == true and price then
+							forSale = true
+							paint()
+							return
+						end
+					end
+					message = "PRICE UNAVAILABLE"
+					paint()
+					if attempt < cfg.ShopPriceTries then
+						task.wait(cfg.ShopPriceRetry * attempt)
+					end
+				end
+			end
+			table.insert(refreshers, function()
+				paint()
+				if not requested and listed and shopOpen() and not (isPass and ProgressUi.state.coinPass == true) then
+					requested = true
+					task.spawn(fetch)
+				end
+			end)
+			buy.Activated:Connect(function()
+				if not canBuy() then
+					return
+				end
+				local ok = pcall(function()
+					if isPass then
+						MarketplaceService:PromptGamePassPurchase(player, id)
+					else
+						MarketplaceService:PromptProductPurchase(player, id)
+					end
+				end)
+				if not ok and body == b then
+					forSale, message = false, "PROMPT FAILED"
+					paint()
+				end
+			end)
+			return buy
+		end
+
+		-- Full-width permanent pass above the repeatable, two-column packs.
+		local pass = CoreKit.box(content, "CoinPass", CoreKit.GUN_HI)
+		pass.Position = UDim2.fromOffset(16, 4)
+		corner(pass, 10)
+		stroke(pass, CoreKit.GOLD, 2)
+		CoreKit.icon(pass, "coin", 52, UDim2.fromOffset(10, 7))
+		local title = CoreKit.text(pass, "Title", CoreKit.HEAVY, 26, CoreKit.GOLD, 2)
+		title.Text, title.TextScaled, title.TextWrapped = "2x COINS", true, false
+		title.Position = UDim2.fromOffset(68, 6)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		local term = CoreKit.text(pass, "Term", CoreKit.BOLD, 13, CoreKit.WHITE)
+		term.Text, term.TextScaled, term.TextWrapped = "PERMANENT  ·  BUY ONCE", true, false
+		term.Position = UDim2.fromOffset(68, 38)
+		term.TextXAlignment = Enum.TextXAlignment.Left
+		local description = CoreKit.text(pass, "Benefit", CoreKit.BOLD, 16, CoreKit.WHITE)
+		description.Text = "Doubles the coins you earn in matches."
+		description.TextWrapped = true
+		description.Position = UDim2.fromOffset(10, 62)
+		local limits = CoreKit.text(pass, "Scope", CoreKit.BOLD, 13, CoreKit.WHITE)
+		limits.Text = "Bonuses, quests and XP stay the same."
+		limits.TextTransparency = 0.18
+		limits.TextWrapped = true
+		local passBuy = priceButton(pass, cfg.CoinPass.passId, true)
+
+		local cards: { Frame } = {}
+		for i, pack in cfg.CoinPacks do
+			local card = CoreKit.box(content, pack.id, CoreKit.NAVY)
+			cards[i] = card
+			card.Size = UDim2.new(0.5, -22, 0, 118)
+			corner(card, 10)
+			CoreKit.icon(card, "coin", 36, UDim2.fromOffset(6, 12))
+			local name = CoreKit.text(card, "Name", CoreKit.HEAVY, 14, CoreKit.WHITE)
+			name.Position = UDim2.fromOffset(46, 7)
+			name.Size = UDim2.new(1, -52, 0, 16)
+			name.TextScaled = true
+			name.TextWrapped = false
+			name.Text = string.upper(pack.label)
+			local amount = CoreKit.text(card, "Coins", CoreKit.ROUND, 24, CoreKit.GOLD)
+			amount.Position = UDim2.fromOffset(46, 25)
+			amount.Size = UDim2.new(1, -52, 0, 30)
+			amount.TextScaled = true
+			amount.Text = ProgressUi.format(pack.coins)
+			priceButton(card, pack.productId, false)
+		end
+		local function arrangeCards()
+			local passHeight = if narrow then 204 else 114
+			local inset = if narrow then 80 else 242
+			pass.Size = UDim2.new(1, -32, 0, passHeight)
+			title.Size = UDim2.new(1, -inset, 0, 30)
+			term.Size = UDim2.new(1, -inset, 0, 16)
+			description.Size = UDim2.new(1, -20, 0, if narrow then 40 else 22)
+			limits.Position = UDim2.fromOffset(10, if narrow then 104 else 86)
+			limits.Size = UDim2.new(1, -20, 0, if narrow then 34 else 20)
+			passBuy.Position = if narrow then UDim2.fromOffset(12, 144) else UDim2.new(1, -158, 0, 9)
+			passBuy.Size = if narrow then UDim2.new(1, -24, 0, 46) else UDim2.fromOffset(146, 46)
+			local top = passHeight + 16
+			for i, card in cards do
+				local left = i % 2 == 1
+				card.Position = UDim2.new(if left then 0 else 0.5, if left then 16 else 6, 0, top + (i - 1) // 2 * 128)
+			end
+			content.CanvasSize = UDim2.fromOffset(0, top + math.ceil(#cards / 2) * 128)
+		end
+		reflow = arrangeCards
+		arrangeCards()
+		local function refresh()
+			if not b.Parent then
+				return
+			end
+			local s = ProgressUi.state
+			status.Text = if not s or not s.loaded then "Shop closed while progress loads."
+				elseif not shopOpen() then "Shop closed. Progress isn't saving."
+				else "Balance  " .. ProgressUi.format(s.coins) .. " coins"
+			status.TextColor3 = if shopOpen() then CoreKit.GOLD else CoreKit.ORANGE
+			for _, update in refreshers do
+				update()
+			end
+		end
+		refresh()
+		local conn = ProgressUi.changed.Event:Connect(refresh)
 		b.Destroying:Once(function()
-			lockerConn:Disconnect()
+			conn:Disconnect()
 		end)
 	end
 
@@ -568,6 +875,7 @@ function MenuUi.start()
 		visibility(true)
 		bar.show(key, railHidden)
 		if key == "gift" then
+			fit()
 			if Controls.gamepad() then
 				GuiService.SelectedObject = bar.firstRow
 			end
@@ -575,8 +883,10 @@ function MenuUi.start()
 			SettingsUi.mount(newBody("SETTINGS", SettingsUi.HEIGHT, SettingsUi.WIDTH))
 		elseif key == "stats" then
 			openStats()
-		elseif key == "locker" or key == "quests" then
-			openLocker(key == "quests")
+		elseif key == "locker" or key == "abilities" or key == "quests" then
+			openProgress(key)
+		elseif key == "coins" then
+			openCoins()
 		elseif key == "codes" then
 			rewards("code", newBody("CODES", 240))
 		elseif key == "calendar" then
@@ -587,9 +897,11 @@ function MenuUi.start()
 		end
 	end
 
-	buttons.locker.Activated:Connect(function()
-		activate("locker")
-	end)
+	for _, key in { "abilities", "locker", "quests", "coins" } do
+		buttons[key].Activated:Connect(function()
+			activate(key)
+		end)
+	end
 	buttons.afk.Activated:Connect(function()
 		Net.event("Lobby_Afk"):FireServer(player:GetAttribute("BR_Afk") ~= true)
 	end)
@@ -660,16 +972,22 @@ function MenuUi.start()
 			end
 		end
 	end)
-	buttons.locker.NextSelectionUp = bar.buttons[1]
 	local function layout()
 		local away = player:GetAttribute("BR_Afk") == true
-		buttons.afk.Text = if away then "AFK: ON" else "AFK: OFF"
-		buttons.afk.TextColor3 = if away then Color3.fromRGB(114, 255, 158) else Color3.fromRGB(255, 133, 137)
-		for _, b in buttons do
-			b.BackgroundTransparency = if State.menuOpen then 0.02 else 0.18
+		captions.afk.Text = if away then "AFK: ON" else "AFK: OFF"
+		captions.afk.TextColor3 = if away then Palette.AfkOn else Palette.AfkOff
+		for key, b in buttons do
+			if key ~= "coins" then
+				b.BackgroundTransparency = if State.menuOpen then 0.02 else 0.18
+			end
 		end
 		fit()
-		local down = if bar.drop.Visible then bar.firstRow elseif rail.Visible and not panel.Visible then buttons.locker else nil
+		if not rail.Visible and selectionIn(rail) then
+			focusMenu()
+		end
+		local down = if bar.drop.Visible then bar.firstRow elseif panel.Visible then panelClose elseif rail.Visible then buttons.coins else nil
+		bar.noticeButton.NextSelectionUp = bar.buttons[2]
+		bar.noticeButton.NextSelectionDown = down
 		for i, b in bar.buttons do
 			b.NextSelectionDown = if i == 2 and bar.popup.Visible and State.menuOpen then bar.noticeButton else down
 		end

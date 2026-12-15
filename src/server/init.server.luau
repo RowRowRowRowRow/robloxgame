@@ -1,6 +1,7 @@
 --!strict
 -- Bomb Rush grey-box server entry point.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,6 +21,9 @@ local Match = require(script.Match)
 local Combat = require(script.Combat)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
+
+-- Install the one developer product callback before the yielding asset loads.
+MarketplaceService.ProcessReceipt = Progress.processReceipt
 
 -- Eliminated players (hammer hit, explosion, reset) come back after the same delay as bots.
 Players.RespawnTime = Config.Match.RespawnDelay
@@ -151,14 +155,13 @@ Net.event("Move_WallKick").OnServerEvent:Connect(function(player, normal)
 	end
 end)
 
--- The locker and shop: buy, pick (the free level-up ability), equip, reroll today's quests, or sync
--- (send me my progress).
 Net.event("Progress_Settings").OnServerEvent:Connect(function(player, values)
 	if typeof(values) == "table" and allowed(player, "Progress_Settings") then
 		Progress.settings(player, values)
 	end
 end)
 
+-- Abilities, hammer skins, quests and sync. No Robux product requests here.
 local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, sync = true }
 Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
 	if typeof(action) ~= "string" or not PROGRESS_ACTIONS[action] then

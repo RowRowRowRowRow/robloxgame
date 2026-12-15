@@ -1,9 +1,9 @@
 --!strict
 -- Progression on screen (server/Progress; Config.Progress):
---  * the badge (level, XP bar, coins) above the lobby menu rail;
+--  * separate level and coin plates on the lobby rail;
 --  * reward pops during a match ("+5 K.O.") the moment the server counts them;
 --  * the payout panel after a match: each line counts up, the XP bar fills, level-ups burst;
---  * ProgressUi.state, the latest snapshot, for the Locker (MenuUi) and anyone else, with
+--  * ProgressUi.state, the latest snapshot, for the menu panels (MenuUi) and anyone else, with
 --    ProgressUi.changed fired whenever it updates.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -102,54 +102,90 @@ local function bar(parent: Instance, size: UDim2, pos: UDim2): (Frame, Frame)
 	return track, fill
 end
 
--- The badge -----------------------------------------------------------------------------------------
+-- The two plates share one snapshot subscription. Folding moves them side by side
+-- without shrinking the coin shop hit area or abbreviating the balance.
+function ProgressUi.badge(parent: Instance)
+	local K = CoreKit
+	local level = K.panel(parent, "Level", 0, 0, 292, 36, K.GUN, 9, 6)
+	local wallet = K.panel(parent, "Coins", 0, 48, 292, 60, K.GUN, 10, 7)
+	local emblem = K.icon(level.face, "level", 34)
+	local lv = K.text(level.face, "Level", K.HEAVY, 16, K.WHITE)
+	lv.TextScaled = true
+	local status = K.text(level.face, "Progress", K.BOLD, 12, K.DIM)
+	status.TextXAlignment = Enum.TextXAlignment.Right
+	local track, fill = bar(level.face, UDim2.new(), UDim2.new())
+	local coin = K.icon(wallet.face, "coin", 50)
+	local balance = K.text(wallet.face, "Balance", K.ROUND, 36, K.GOLD, 2)
+	balance.TextScaled = true
+	balance.TextWrapped = false
+	local plus = K.hit(wallet.face, "BuyCoins")
+	local inset = K.box(plus, "Inset", K.NAVY)
+	K.corner(inset, 9)
+	local horizontal = K.box(inset, "Horizontal", K.GREEN)
+	local vertical = K.box(inset, "Vertical", K.GREEN)
+	K.corner(horizontal, 2)
+	K.corner(vertical, 2)
+	local function highlight()
+		inset.BackgroundColor3 = K.STEEL
+	end
+	local function dim()
+		inset.BackgroundColor3 = K.NAVY
+	end
+	plus.MouseEnter:Connect(highlight)
+	plus.MouseLeave:Connect(dim)
+	plus.SelectionGained:Connect(highlight)
+	plus.SelectionLost:Connect(dim)
 
--- Build the badge into `parent` at `pos` (MenuUi puts it above the rail; 190 x 58).
-function ProgressUi.badge(parent: Instance, pos: UDim2): Frame
-	local f = Instance.new("Frame")
-	f.Name = "ProgressBadge"
-	f.Size = UDim2.fromOffset(190, 58)
-	f.Position = pos
-	f.BackgroundColor3 = Palette.Gunmetal
-	f.BackgroundTransparency = 0
-	f.Parent = parent
-	corner(f, 10)
-	stroke(f, CoreKit.NAVY, CoreKit.INK)
-	-- Core Plate: the level icon with your level in a gold badge, coins in gold, a green XP bar.
-	Icons.image(f, "level", 48, UDim2.fromOffset(2, 2))
-	local badge = Instance.new("Frame")
-	badge.BackgroundColor3 = Palette.CoreGold
-	badge.Position = UDim2.fromOffset(28, 30)
-	badge.Size = UDim2.fromOffset(26, 24)
-	badge.AutomaticSize = Enum.AutomaticSize.X
-	badge.ZIndex = 3
-	badge.Parent = f
-	corner(badge, 12)
-	stroke(badge, CoreKit.NAVY, 2.5)
-	local lv = text(badge, "1", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Enum.Font.FredokaOne, CoreKit.NAVY, 16)
-	lv.ZIndex = 3
-	local coins = text(f, "0", UDim2.fromOffset(100, 26), UDim2.fromOffset(56, 4), Enum.Font.FredokaOne, Palette.CoreGold, 20)
-	coins.TextXAlignment = Enum.TextXAlignment.Right
-	Icons.image(f, "coin", 24, UDim2.fromOffset(184, 5), Vector2.new(1, 0)) -- a gold coin after the number
-	local _, fill = bar(f, UDim2.fromOffset(122, 10), UDim2.fromOffset(60, 38))
-	local warn = text(f, "", UDim2.fromOffset(190, 16), UDim2.fromOffset(0, 60), Enum.Font.GothamBold, Palette.DangerRed, 12)
-	warn.TextXAlignment = Enum.TextXAlignment.Left
+	local folded = false
 	local function refresh()
 		local s = ProgressUi.state
-		if not s then
-			return
+		local ready = s and s.loaded
+		local warning = if not ready then "Loading..." elseif s.offline or not s.saving then "Not saving" else nil
+		lv.Text = if ready then (if folded then "LV " else "LEVEL ") .. s.level else "LV –"
+		balance.Text = if ready then fmt(s.coins) else "–"
+		status.Text = warning or (if folded then "XP" else ("%d / %d XP"):format(s.xpInto, s.xpNeed))
+		status.TextColor3 = if warning then K.ORANGE else K.WHITE
+		local ratio = if ready then s.xpInto / math.max(1, s.xpNeed) else 0
+		fill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+	end
+	local function place(p: CoreKit.Panel, x: number, y: number, w: number, h: number)
+		K.at(p.root, x, y, w, h + K.LIP)
+		p.face.Size = UDim2.fromOffset(w, h)
+		p.lip.Size = p.face.Size
+	end
+	local function layout(compact: boolean, w: number)
+		folded = compact
+		local side = if compact then math.floor(w * 0.34) else w
+		local cw = if compact then w - side - 10 else w
+		place(level, 0, 0, side, if compact then 44 else 36)
+		place(wallet, if compact then side + 10 else 0, if compact then 0 else 48, cw, if compact then 44 else 60)
+		if compact then
+			K.at(emblem, 4, 1, 22, 22)
+			K.at(lv, 28, 3, side - 33, 17)
+			K.at(track, 8, 34, side - 16, 6)
+			K.at(status, 0, 20, side - 8, 14)
+			K.at(coin, 3, 8, 28, 28)
+			K.at(balance, 33, 10, cw - 79, 24)
+			K.at(plus, cw - 44, 0, 44, 44)
+			K.at(inset, 4, 4, 36, 36)
+			K.at(horizontal, 5, 14, 26, 8)
+			K.at(vertical, 14, 5, 8, 26)
+		else
+			K.at(emblem, 4, 1, 34, 34)
+			K.at(lv, 40, 7, 82, 22)
+			K.at(track, 132, 21, side - 144, 9)
+			K.at(status, 132, 3, side - 144, 16)
+			K.at(coin, 6, 5, 50, 50)
+			K.at(balance, 58, 9, cw - 122, 42)
+			K.at(plus, cw - 56, 5, 50, 50)
+			K.at(inset, 1, 1, 48, 48)
+			K.at(horizontal, 6, 19, 36, 10)
+			K.at(vertical, 19, 6, 10, 36)
 		end
-		warn.Text = if s.offline then "Progress not saved (no data access)"
-			elseif not s.loaded then "Loading your progress..."
-			elseif not s.saving then "Progress isn't saving right now"
-			else ""
-		lv.Text = tostring(s.level)
-		coins.Text = fmt(s.coins)
-		fill.Size = UDim2.fromScale(math.clamp(s.xpInto / math.max(1, s.xpNeed), 0, 1), 1)
+		refresh()
 	end
 	ProgressUi.changed.Event:Connect(refresh)
-	refresh()
-	return f
+	return { plus = plus, layout = layout }
 end
 
 -- Pops ------------------------------------------------------------------------------------------------
@@ -254,7 +290,7 @@ local function showReport(report: any)
 		end
 		lastSize = s
 		-- Leave the top clear for the vote and the left edge for the folded menu rail.
-		local left = if s.X >= 600 then 302 else 10
+		local left = if s.X >= 600 then 320 else 10
 		local room = math.max(1, s.Y - 40 - math.max(127, s.Y * 0.30))
 		scale.Scale = math.max(0.01, math.min(1, (s.X - left - 10) / W, room / h))
 		panel.Position = UDim2.fromOffset(math.max(s.X / 2, left + W * scale.Scale / 2), s.Y - 12)
@@ -299,7 +335,7 @@ local function showReport(report: any)
 			coins += r.coins
 			unlock = unlock or r.unlock == "abilityPick"
 		end
-		levelUp = text(panel, ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if unlock then "  /  Ability unlocked in Locker" else ""), UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
+		levelUp = text(panel, ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if unlock then "  /  Free pick in ABILITIES" else ""), UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
 		levelUp.Visible = false
 	end
 

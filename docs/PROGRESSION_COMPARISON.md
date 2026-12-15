@@ -39,6 +39,16 @@ Edit only `src/server/PromoCodes.luau`. Give each entry a unique uppercase ASCII
 - The existing locked `BR_Progress_v1` profile gains `calendarDay`, `calendarStep`, `daily.played`, `daily.paid` and a permanent `redeemed` map. Missing fields default to an empty track and history. Existing balances, equipment, quests, first win and reroll survive loading. Milestone keys use the threshold in seconds. Day rollover leaves code history and calendar progress intact.
 - `ProgressRules.reward` resolves a claim without mutation. `Progress` reserves one claim at a time and stages the receipt, grant and ordinary level rewards together in the same locked save. Only a successful write deposits into the live profile, preserving matches paid during the write. A failed or ambiguous write keeps the reservation for retry, autosave or finalization. The retry stages from the unpaid balance, even if the first attempt reached storage. A lost lock, missing DataStore access or an unloaded profile prevents new claims. Studio without API access can preview panels but cannot grant these rewards.
 
+### Coin packs
+
+`Config.Progress.CoinPacks` maps the four [developer products](https://create.roblox.com/docs/production/monetization/developer-products) in universe `10783721585` to 1,000, 2,750, 7,000 and 16,000 coins. The shop reads sale status and price from Roblox. The listings start off sale until publication. An ID of zero disables a listing.
+
+Only `Progress.processReceipt` grants purchased coins. It stages the balance and purchase ID together in the existing locked profile save, alongside any pending reward claim. A failed write leaves the reservation for retry, autosave or finalization. The server acknowledges only confirmed purchases. The profile keeps the newest 512 distinct purchase IDs across sessions. The coins grant no XP, quest progress or match bonuses.
+
+### 2x Coins pass
+
+The [permanent pass](proposals/gamepasses.md) adds one copy of finish, win and capped action coins to the same wallet. First win, friend boost, quests, levels, gifts, codes, purchased packs and XP are unchanged. The server checks ownership each session. Only earned coins persist. If verification is still pending at match end, regular rewards proceed immediately and the server has up to three seconds to confirm the extra line.
+
 ### Saved settings
 
 The optional `profile.settings` field in the existing locked profile stores music and effect gain (0–1), camera shake, control hints, first-person preference and keyboard/mouse bindings. Older profiles use `Config.Settings` defaults. AFK and rail visibility remain session choices.

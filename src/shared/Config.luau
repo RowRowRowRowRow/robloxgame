@@ -1007,6 +1007,11 @@ Config.Palette = {
 	WarmWhite = Color3.fromRGB(242, 235, 221), -- #F2EBDD
 	DangerRed = Color3.fromRGB(255, 59, 48), -- #FF3B30, threat only
 	CoreGold = Color3.fromRGB(255, 210, 63), -- #FFD23F, the energy core
+	-- Menu plate brightness and AFK lettering on gunmetal.
+	PlateLight = Color3.new(1, 1, 1),
+	PlateShade = Color3.new(0.82, 0.82, 0.82),
+	AfkOn = Color3.fromRGB(114, 255, 158),
+	AfkOff = Color3.fromRGB(255, 133, 137),
 }
 
 -- The carrier's shield on screen (client/ShieldFx; the rule is Config.Bomb.ShieldHits). Sizes in studs.
@@ -1158,7 +1163,25 @@ Config.Progress = {
 	GiftFadeSeconds = 0.4,
 	CodeMaxBytes = 32,
 	ClaimTimeout = 12, -- UI may retry after this long. The server still serializes requests.
+	-- Universe 10783721585. Keep product ids tied to their grants. Zero disables a listing.
+	-- Roblox supplies the current price and sale status separately for each player.
+	CoinPacks = {
+		{ id = "pouch", coins = 1000, productId = 3746449822, label = "Coin Pouch" },
+		{ id = "case", coins = 2750, productId = 3746449834, label = "Coin Case" },
+		{ id = "crate", coins = 7000, productId = 3746449840, label = "Coin Crate" },
+		{ id = "vault", coins = 16000, productId = 3746449845, label = "Coin Vault" },
+	},
+	CoinPass = {
+		passId = 2126142438,
+		retrySeconds = 1, -- ownership lookup backoff starts here
+		maxRetrySeconds = 60,
+		resultWait = 3, -- shorter than round stats. Only the pass decision waits.
+	},
+	ShopPriceTries = 3,
+	ShopPriceRetry = 2, -- seconds before the first retry
+	ReceiptLimit = 512, -- most recent developer product purchases per profile
 	AbilityOrder = { "dash", "blink", "grapple", "shockwave" },
+	SkinOrder = { "classic", "ember", "frost", "thunder" },
 	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
 	QuestTiers = { "easy", "medium", "hard" },
 	Quests = {

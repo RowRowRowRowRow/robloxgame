@@ -17,6 +17,7 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -40,6 +41,9 @@ local ClaimResult = Net.event("Progress_ClaimResult")
 local ReportRemote = Net.event("Progress_Report")
 local NotifyRemote = Net.event("Notify")
 
+type Purchase = { productId: number, purchaseId: string }
+type Payout = { summary: Summary, day: number, report: ProgressRules.Report? }
+
 type Session = {
 	profile: Profile,
 	loaded: boolean, -- the saved profile has been read (or there is nothing to read)
@@ -48,12 +52,16 @@ type Session = {
 	dirty: boolean,
 	cursor: number, -- last server timestamp counted, never saved
 	claim: ProgressRules.Reward?, -- reserved until a locked save confirms the balance AND receipt
+	purchases: { Purchase }, -- unconfirmed, retained across ambiguous writes
+	saveFailed: boolean, -- close the shop until a locked write succeeds again
 	busy: boolean, -- a save is in flight
 	gone: boolean, -- the player left
 	finalized: boolean,
 	finalizing: boolean,
 	friends: { [Player]: boolean }, -- confirmed pairs only, scoped to these sessions
-	pending: { { summary: Summary, day: number } }, -- payouts waiting for the profile to load
+	coinPass: boolean?, -- session only. nil while ownership is unknown
+	passChecks: { [Payout]: number }, -- deadlines for matches still checking ownership
+	pending: { Payout }, -- payouts waiting for the profile to load
 }
 local sessions: { [Player]: Session } = {}
 local store: DataStore? = nil
@@ -113,6 +121,7 @@ local function snapshot(s: Session): any
 		xpInto = into,
 		xpNeed = need,
 		coins = p.coins,
+		coinPass = s.coinPass,
 		owned = p.owned,
 		equipped = p.equipped,
 		active = ProgressRules.activeAbility(C, p),
@@ -130,7 +139,7 @@ local function snapshot(s: Session): any
 		pickLevel = pickLevel,
 		loaded = s.loaded,
 		settings = s.profile.settings,
-		saving = s.saving, -- false: not being saved right now (see offline)
+		saving = s.saving and not s.saveFailed,
 		offline = noAccess,
 	}
 end
@@ -216,10 +225,18 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			-- UpdateAsync may actually have committed. Retries write the same receipt.
 			ProgressRules.deposit(C, data, claim)
 		end
+		-- Freeze the current prefix. Receipts arriving during UpdateAsync belong to
+		-- the next write. Re-stage this prefix from the unpaid balance on timeout.
+		local count = #s.purchases
+		local before = data.coins
+		for i = 1, count do
+			local purchase = s.purchases[i]
+			ProgressRules.depositPurchase(C, data, purchase.productId, purchase.purchaseId)
+		end
 		local token = s.token
 		local lost = false
-		local ok, err = pcall(function()
-			st:UpdateAsync(key(player.UserId), function(old)
+		local ok, result = pcall(function()
+			return st:UpdateAsync(key(player.UserId), function(old)
 				if not ownsLock(old, token) then
 					lost = true
 					return nil
@@ -227,32 +244,91 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 				return { profile = data, lock = if release and not s.dirty then nil else { token = token, expires = os.time() + C.LockSeconds } }
 			end)
 		end)
-		if not ok then
+		if not ok or (not lost and not result) then
 			okAll = false
 			s.dirty = true
-			warn(("[BombRush] progress save %d failed: %s"):format(player.UserId, tostring(err)))
+			if not s.saveFailed then
+				s.saveFailed = true
+				send(player)
+			end
+			warn(("[BombRush] progress save %d failed: %s"):format(player.UserId, tostring(result)))
 			break
 		elseif lost then
 			okAll = false
 			s.saving = false -- another server owns this profile now: never write again here
 			warn(("[BombRush] progress %d: lost the save lock; not saving here"):format(player.UserId))
 			send(player)
-			if player.Parent then
+			if player.Parent and not s.gone then
 				NotifyRemote:FireClient(player, "Your progress is open on another server and isn't being saved here.")
 			end
 			break
 		end
+		local recovered = s.saveFailed
+		s.saveFailed = false
 		if claim then
 			s.claim = nil
 			ProgressRules.deposit(C, s.profile, claim)
+		end
+		if count > 0 then
+			-- Only purchases write receipts. Preserve any match pay or spending
+			-- that changed the live balance while the write yielded.
+			s.profile.coins += data.coins - before
+			s.profile.receipts = table.clone(data.receipts)
+			for _ = 1, count do
+				table.remove(s.purchases, 1)
+			end
+		end
+		if recovered or claim or count > 0 then
 			send(player)
-			if player.Parent and not s.gone then
+			if claim and player.Parent and not s.gone then
 				ClaimResult:FireClient(player, claim.kind, "paid", claim.coins, claim.xp)
 			end
 		end
 	until not s.dirty
 	s.busy = false
 	return okAll
+end
+
+-- Only MarketplaceService calls this. Never acknowledge a queued write on the
+-- strength of save()'s return value: a busy writer may have only set dirty.
+function Progress.processReceipt(info: any): Enum.ProductPurchaseDecision
+	local retry = Enum.ProductPurchaseDecision.NotProcessedYet
+	if type(info) ~= "table" or type(info.PlayerId) ~= "number" or info.PlayerId % 1 ~= 0
+		or not ProgressRules.validPurchaseId(info.PurchaseId) or not ProgressRules.coinPack(C, info.ProductId)
+	then
+		return retry
+	end
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	local s = player and sessions[player]
+	if not player or not player.Parent or not s or s.gone or not s.loaded or not s.saving or not store or noAccess or not s.token then
+		return retry
+	end
+	local id = info.PurchaseId
+	if not table.find(s.profile.receipts, id) then
+		local queued = false
+		for _, purchase in s.purchases do
+			if purchase.purchaseId == id then
+				queued = true
+				break
+			end
+		end
+		if not queued then
+			if #s.purchases >= C.ReceiptLimit then
+				return retry
+			end
+			table.insert(s.purchases, { productId = info.ProductId, purchaseId = id })
+		end
+		if not queued or not s.busy then
+			save(player, s)
+		end
+		while s.busy and not s.gone and not table.find(s.profile.receipts, id) do
+			task.wait()
+		end
+	end
+	if s.gone or not player.Parent or sessions[player] ~= s or not s.saving or not table.find(s.profile.receipts, id) then
+		return retry
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
 -- The last save when a player leaves or the server shuts down: once per session, waits for a save in
@@ -287,12 +363,81 @@ local function finalize(player: Player, s: Session)
 	s.finalized = true
 end
 
-local function applyPending(player: Player, s: Session)
-	for _, item in s.pending do -- oldest first, using the original day and friend count
-		local report = ProgressRules.applyMatch(C, s.profile, item.summary, item.day, player.UserId)
-		if not s.gone and player.Parent then
-			ReportRemote:FireClient(player, report)
+-- Coin pass ----------------------------------------------------------------------------------------
+
+-- The profile and pass can load in either order. Always pay the ordinary match as
+-- soon as the profile is ready. Only hold its display while round stats are up.
+local function applyPayout(player: Player, s: Session, item: Payout)
+	local report = ProgressRules.applyMatch(C, s.profile, item.summary, item.day, player.UserId)
+	if s.passChecks[item] then
+		item.report = report
+	elseif not s.gone and player.Parent then
+		ReportRemote:FireClient(player, report)
+	end
+end
+
+local function finishPassCheck(player: Player, s: Session, item: Payout, owned: boolean)
+	local deadline = s.passChecks[item]
+	if not deadline or s.gone or sessions[player] ~= s then
+		return -- already decided, or the player left
+	end
+	s.passChecks[item] = nil
+	local eligible = owned and os.clock() <= deadline
+	item.summary.coinPass = eligible
+	local report = item.report
+	if not report then
+		return -- still queued for profile load. applyPayout will use this decision.
+	end
+	if ProgressRules.resolveCoinPass(s.profile, report, eligible) then
+		s.dirty = true
+		task.spawn(save, player, s)
+	end
+	if player.Parent then
+		ReportRemote:FireClient(player, report)
+	end
+end
+
+local function setCoinPass(player: Player, s: Session, owned: boolean, purchased: boolean)
+	if sessions[player] ~= s or s.gone or s.coinPass == true then
+		return -- in particular, a stale false cannot undo a purchase
+	end
+	s.coinPass = owned
+	for item in s.passChecks do
+		-- A purchase now counts for a running match, never one that already ended.
+		finishPassCheck(player, s, item, owned and not purchased)
+	end
+	send(player)
+end
+
+-- Retry with backoff until Roblox gives a definite answer. At match end a
+-- separate short retry can run even if the join lookup is still yielding.
+local function checkCoinPass(player: Player, s: Session, deadline: number?)
+	local pass = C.CoinPass
+	local delaySeconds = pass.retrySeconds
+	while not s.gone and sessions[player] == s and s.coinPass == nil do
+		if deadline and os.clock() >= deadline then
+			return
 		end
+		local ok, owned = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.passId)
+		end)
+		if ok and type(owned) == "boolean" then
+			if s.coinPass == nil then
+				setCoinPass(player, s, owned, false)
+			end
+			return
+		end
+		if deadline and os.clock() + delaySeconds >= deadline then
+			return
+		end
+		task.wait(delaySeconds)
+		delaySeconds = math.min(delaySeconds * 2, pass.maxRetrySeconds)
+	end
+end
+
+local function applyPending(player: Player, s: Session)
+	for _, item in s.pending do -- original day, friend count and pass decision
+		applyPayout(player, s, item)
 	end
 	table.clear(s.pending)
 end
@@ -379,8 +524,7 @@ local function count(c: any, label: string, change: (Summary) -> ())
 	end
 end
 
--- A participant's match record; the ability is fixed when they enter the match (changing it in the
--- Locker takes effect next match).
+-- The ability is fixed on entry. Changes in Abilities take effect next match.
 local function newTally(s: Session): Tally
 	return { summary = ProgressRules.emptySummary(), actions = 0, ability = ProgressRules.activeAbility(C, s.profile) }
 end
@@ -533,15 +677,24 @@ function Progress.matchEnd(roster: { any }, winnerSide: string?, completed: bool
 			sum.friends = friendCount(s)
 			sum.finished = completed and tally.actions >= C.MinActions
 			sum.won = winnerSide ~= nil and c.side == winnerSide
+			sum.coinPass = if sum.finished then s.coinPass else false
+			local item: Payout = { summary = sum, day = day }
+			if sum.coinPass == nil then
+				local seconds = C.CoinPass.resultWait
+				local deadline = os.clock() + seconds
+				s.passChecks[item] = deadline
+				-- A hung ownership call must not hold the results screen indefinitely.
+				task.delay(seconds, finishPassCheck, player, s, item, false)
+				task.defer(checkCoinPass, player, s, deadline)
+			end
 			if s.loaded then
 				advance(player, s)
-				local report = ProgressRules.applyMatch(C, s.profile, sum, day, player.UserId)
-				ReportRemote:FireClient(player, report)
+				applyPayout(player, s, item)
 				s.dirty = true
 				task.spawn(save, player, s)
 			else
 				-- A blank profile can falsely award first win. Report once the actual balance is known.
-				table.insert(s.pending, { summary = sum, day = day })
+				table.insert(s.pending, item)
 			end
 			send(player)
 		end
@@ -665,6 +818,12 @@ end
 -- Lifecycle ----------------------------------------------------------------------------------------
 
 function Progress.start()
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local s = sessions[player]
+		if s and purchased and passId > 0 and passId == C.CoinPass.passId then
+			setCoinPass(player, s, true, true)
+		end
+	end)
 	if C.Enabled then
 		local ok, res = pcall(function()
 			return DataStoreService:GetDataStore(C.Store)
@@ -681,6 +840,8 @@ function Progress.start()
 		end
 		local s: Session = {
 			friends = {},
+			coinPass = if C.CoinPass.passId > 0 then nil else false,
+			passChecks = {},
 			profile = ProgressRules.new(C),
 			loaded = false,
 			saving = false,
@@ -688,6 +849,8 @@ function Progress.start()
 			dirty = false,
 			cursor = workspace:GetServerTimeNow(),
 			claim = nil,
+			purchases = {},
+			saveFailed = false,
 			busy = false,
 			gone = false,
 			finalized = false,
@@ -697,6 +860,9 @@ function Progress.start()
 		ProgressRules.grantAll(C, s.profile, player.UserId)
 		ProgressRules.rollDay(C, s.profile, today(), player.UserId)
 		sessions[player] = s
+		if s.coinPass == nil then
+			task.defer(checkCoinPass, player, s)
+		end
 		for other, peer in sessions do
 			if other ~= player and not peer.gone then
 				task.defer(checkPair, player, s, other, peer)

@@ -10,6 +10,7 @@ export type Quest = { kind: string, target: number, progress: number, coins: num
 export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
 	played: number, paid: { [string]: boolean } }
 export type Reward = { kind: string, key: string, day: number, coins: number, xp: number }
+export type CoinPack = { id: string, coins: number, productId: number, label: string }
 export type Profile = {
 	settings: { [string]: any }?, -- validated separately by SettingsRules
 	v: number,
@@ -22,12 +23,14 @@ export type Profile = {
 	calendarDay: number, -- UTC day last paid, independent of the rotating daily block
 	calendarStep: number, -- last paid step, zero for a new profile
 	redeemed: { [string]: boolean },
+	receipts: { string }, -- confirmed PurchaseIds, oldest first
 	relays: number, -- lifetime Relay credits (as helper)
 }
 
 -- What happened to one player in one match (server/Progress tallies it from Match's events).
 export type Summary = {
 	friends: number, -- confirmed at match end, including for deferred payouts
+	coinPass: boolean?, -- ownership at match end, nil during the short server retry
 	finished: boolean, -- in the roster at the end and active enough (else nothing is paid)
 	won: boolean,
 	kos: number,
@@ -46,6 +49,8 @@ export type Line = { label: string, coins: number, xp: number }
 
 export type Report = {
 	lines: { Line },
+	baseCoins: number, -- finish, win and capped actions
+	coinPass: boolean?, -- once decided, even a repeated confirmation cannot pay twice
 	coins: number,
 	xp: number,
 	levelBefore: number,
@@ -60,7 +65,7 @@ export type Report = {
 ProgressRules.VERSION = 1
 
 function ProgressRules.emptySummary(): Summary
-	return { friends = 0, finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, assists = 0, pickups = 0, slamKos = 0, botKos = 0 }
+	return { friends = 0, coinPass = false, finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, assists = 0, pickups = 0, slamKos = 0, botKos = 0 }
 end
 
 -- One display clock for all reward rows and XP segments. Skipping seeks to the
@@ -135,12 +140,54 @@ function ProgressRules.new(cfg: any): Profile
 		calendarDay = -1,
 		calendarStep = 0,
 		redeemed = {},
+		receipts = {},
 		relays = 0,
 	}
 end
 
 local function num(v: any): number
 	return if type(v) == "number" and v == v and v >= 0 and v < 1e12 then math.floor(v) else 0
+end
+
+-- Only developer product ids from the configured catalog can fund a deposit.
+-- Fail closed on duplicate ids as well as disabled or malformed packs.
+function ProgressRules.coinPack(cfg: any, productId: any): CoinPack?
+	if type(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0 or type(cfg.CoinPacks) ~= "table" then
+		return nil
+	end
+	local match: CoinPack? = nil
+	for _, pack in cfg.CoinPacks do
+		if type(pack) == "table" and pack.productId == productId then
+			if match or num(pack.coins) == 0 or num(pack.coins) ~= pack.coins then
+				return nil
+			end
+			match = pack
+		end
+	end
+	return match
+end
+
+function ProgressRules.validPurchaseId(id: any): boolean
+	return type(id) == "string" and #id > 0 and #id <= 128 and not id:find("[^!-~]")
+end
+
+-- No XP, quest credit or match multipliers. The same operation runs on the private
+-- save image and, only once confirmed, on the live balance.
+function ProgressRules.depositPurchase(cfg: any, p: Profile, productId: any, purchaseId: any): boolean
+	local pack = ProgressRules.coinPack(cfg, productId)
+	if not pack or not ProgressRules.validPurchaseId(purchaseId) or table.find(p.receipts, purchaseId) then
+		return false
+	end
+	local balance = p.coins + pack.coins
+	if num(balance) ~= balance then
+		return false -- a balance that would not survive normalization
+	end
+	p.coins = balance
+	table.insert(p.receipts, purchaseId)
+	if #p.receipts > cfg.ReceiptLimit then
+		table.remove(p.receipts, 1)
+	end
+	return true
 end
 
 -- String keys keep a partially claimed track a dictionary on both Roblox transports.
@@ -184,6 +231,20 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 		for key, paid in raw.redeemed do
 			if type(key) == "string" and paid == true then
 				p.redeemed[key] = true
+			end
+		end
+	end
+	-- Scan back from the newest. Bad entries and duplicates consume no slots.
+	if type(raw.receipts) == "table" then
+		local seen: { [string]: boolean } = {}
+		for i = #raw.receipts, 1, -1 do
+			local id = raw.receipts[i]
+			if ProgressRules.validPurchaseId(id) and not seen[id] then
+				table.insert(p.receipts, 1, id)
+				seen[id] = true
+				if #p.receipts >= cfg.ReceiptLimit then
+					break
+				end
 			end
 		end
 	end
@@ -522,17 +583,34 @@ function ProgressRules.friendPercent(cfg: any, friends: number): number
 	return math.clamp(friends * cfg.FriendPercent, 0, cfg.FriendPercentCap)
 end
 
+-- Both a known owner and a late confirmation get one extra copy of the same
+-- base. Never replay the match, advance a quest or award XP on confirmation.
+function ProgressRules.resolveCoinPass(p: Profile, report: Report, owned: boolean): boolean
+	if report.coinPass ~= nil then
+		return false
+	end
+	report.coinPass = owned
+	if not owned or report.baseCoins <= 0 then
+		return false
+	end
+	local bonus = report.baseCoins
+	table.insert(report.lines, { label = "2x coins", coins = bonus, xp = 0 })
+	report.coins += bonus
+	p.coins += bonus
+	return true
+end
+
 -- Apply a finished match to a profile (on `day`): payout, first win of the day, daily quests and level
 -- rewards. Mutates `p`; returns the report the results screen shows.
 function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number, userId: number): Report
 	ProgressRules.rollDay(cfg, p, day, userId)
 	local lines = ProgressRules.payout(cfg, s)
+	local baseCoins, baseXp = total(lines)
 	local firstWin = false
 	if s.finished and s.won and not p.daily.firstWin then
 		firstWin = true
 		p.daily.firstWin = true
-		local c, x = total(lines)
-		table.insert(lines, { label = "FIRST WIN OF THE DAY x2", coins = c, xp = x })
+		table.insert(lines, { label = "FIRST WIN OF THE DAY x2", coins = baseCoins, xp = baseXp })
 	end
 	-- Round once after capped actions and first win, before quests and level grants.
 	local percent = ProgressRules.friendPercent(cfg, s.friends)
@@ -565,8 +643,10 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 	local xpBefore = p.xp
 	local rewards = grant(cfg, p, coins, xp)
 	local after = ProgressRules.level(cfg, p.xp)
-	return {
+	local report: Report = {
 		lines = lines,
+		baseCoins = baseCoins,
+		coinPass = nil,
 		coins = coins,
 		xp = xp,
 		levelBefore = before,
@@ -577,6 +657,10 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 		quests = quests,
 		firstWin = firstWin,
 	}
+	if s.coinPass ~= nil then
+		ProgressRules.resolveCoinPass(p, report, s.coinPass)
+	end
+	return report
 end
 
 -- The shop -----------------------------------------------------------------------------------------

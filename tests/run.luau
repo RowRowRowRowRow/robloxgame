@@ -2017,6 +2017,102 @@ local function summary(over: { [string]: any }): any
 	return s
 end
 
+do
+	-- A small synthetic catalog exercises disabled and conflicting ids.
+	local cfg = table.clone(PCFG)
+	cfg.CoinPacks = {
+		{ id = "off", coins = 600, productId = 0, label = "Off" },
+		{ id = "one", coins = 1500, productId = 1, label = "One" },
+		{ id = "two", coins = 3300, productId = 2, label = "Two" },
+	}
+	cfg.ReceiptLimit = 3
+
+	test("pack lookup rejects disabled, unknown, ambiguous and malformed products", function()
+		eq(ProgressRules.coinPack(cfg, 1).coins, 1500)
+		eq(ProgressRules.coinPack(cfg, 2).id, "two")
+		for _, bad in { 0, -1, 0.5, 3, "1", {}, true, math.huge, 0/0 } do
+			eq(ProgressRules.coinPack(cfg, bad), nil)
+		end
+		local other = table.clone(cfg)
+		other.CoinPacks = { cfg.CoinPacks[2], cfg.CoinPacks[2] }
+		eq(ProgressRules.coinPack(other, 1), nil)
+		for _, bad in { 0, -1, 0.5, "100", 0/0, math.huge } do
+			other.CoinPacks = { { productId = 1, coins = bad } }
+			eq(ProgressRules.coinPack(other, 1), nil)
+		end
+	end)
+
+	test("invalid purchases never change coins or reserve ids", function()
+		local p = ProgressRules.new(cfg)
+		for _, bad in { "", " ", "a\0b", string.rep("x", 129), 12, false, {} } do
+			eq(ProgressRules.depositPurchase(cfg, p, 1, bad), false)
+		end
+		eq(ProgressRules.depositPurchase(cfg, p, 1, nil), false)
+		eq(ProgressRules.depositPurchase(cfg, p, 0, "ok"), false)
+		eq(ProgressRules.depositPurchase(cfg, p, 99, "ok"), false)
+		eq(#p.receipts, 0)
+		eq(p.coins, 0)
+		p.coins = 1e12 - 1
+		eq(ProgressRules.depositPurchase(cfg, p, 1, "ok"), false)
+		eq(#p.receipts, 0)
+		eq(p.coins, 1e12 - 1)
+	end)
+
+	test("purchases pay once per id across saves without match, quest or boost credit", function()
+		local p = ProgressRules.new(cfg)
+		ProgressRules.rollDay(cfg, p, 10, 1)
+		p.coins = 32
+		eq(ProgressRules.depositPurchase(cfg, p, 1, "a"), true)
+		eq(ProgressRules.depositPurchase(cfg, p, 1, "a"), false)
+		eq(p.coins, 1532)
+		eq(p.xp, 0)
+		eq(p.daily.firstWin, false)
+		for _, quest in p.daily.quests do
+			eq(quest.progress, 0)
+		end
+		local saved = ProgressRules.normalize(cfg, p)
+		eq(ProgressRules.depositPurchase(cfg, saved, 2, "a"), false)
+		eq(ProgressRules.depositPurchase(cfg, saved, 1, "b"), true)
+		eq(saved.coins, 3032)
+		eq(#p.receipts, 1)
+		local report = ProgressRules.applyMatch(cfg, saved, summary({ won = true, friends = 3 }), 10, 1)
+		eq(saved.coins, 3032 + report.coins + report.rewards[1].coins)
+		eq(report.lines[4].coins, 30)
+	end)
+
+	test("normalize keeps only newest unique purchase ids even after retirement", function()
+		local p = ProgressRules.normalize(cfg, { receipts = { "old", "a", 7, "b", "c", "a", {}, "", false } })
+		eq(table.concat(p.receipts, ","), "b,c,a")
+		ProgressRules.depositPurchase(cfg, p, 2, "d")
+		eq(table.concat(p.receipts, ","), "c,a,d")
+		local retired = table.clone(cfg)
+		retired.CoinPacks = {}
+		eq(table.concat(ProgressRules.normalize(retired, p).receipts, ","), "c,a,d")
+		eq(#ProgressRules.normalize(cfg, {}).receipts, 0)
+		eq(#ProgressRules.normalize(cfg, { receipts = "bad" }).receipts, 0)
+	end)
+
+	test("retry from an unpaid balance preserves a pending claim and concurrent income", function()
+		local live = ProgressRules.new(cfg)
+		ProgressRules.rollDay(cfg, live, 10, 1)
+		local claim = ProgressRules.reward(cfg, live, {}, 10 * 86400, "calendar", 1, 10)
+		local function stage()
+			local copy = ProgressRules.normalize(cfg, live)
+			ProgressRules.deposit(cfg, copy, claim)
+			ProgressRules.depositPurchase(cfg, copy, 1, "paid")
+			return copy
+		end
+		local timeout = stage()
+		eq(live.coins, 0)
+		eq(#live.receipts, 0)
+		ProgressRules.applyMatch(cfg, live, summary({}), 10, 1)
+		local retry = stage()
+		eq(retry.coins, timeout.coins + live.coins)
+		eq(retry.calendarStep, 1)
+		eq(ProgressRules.depositPurchase(cfg, ProgressRules.normalize(cfg, retry), 1, "paid"), false)
+	end)
+end
+
 test("level curve: one match to level 2, then rising steps, capped", function()
 	eq(ProgressRules.xpToNext(PCFG, 1), 100)
 	eq(ProgressRules.xpToNext(PCFG, 2), 150)
@@ -2135,6 +2231,111 @@ test("queued summaries keep their friend counts and only double the first win", 
 		eq(p.coins - base.coins, if i == 1 then 20 else 25)
 	end
 end)
+
+do
+	local function profile()
+		local p = ProgressRules.new(PCFG)
+		p.daily.day = 12 -- keep random quests out of the amounts under test
+		return p
+	end
+
+	test("2x coins doubles only eligible base coins and leaves action pops at base", function()
+		for _, owned in { false, true } do
+			local p = profile()
+			local s = summary({ coinPass = owned, kos = 1, botKos = 1 })
+			local popCoins, popXp = ProgressRules.actionTotals(PCFG, s)
+			eq(popCoins, 3) -- 5 * 0.5, rounded once
+			eq(popXp, 5)
+			local r = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+			eq(r.baseCoins, 23)
+			eq(r.coins, if owned then 46 else 23)
+			eq(p.coins, r.coins)
+			eq(p.xp, 65)
+			eq(#r.lines, if owned then 3 else 2)
+			if owned then
+				eq(r.lines[3].label, "2x coins")
+				eq(r.lines[3].coins, 23)
+				eq(r.lines[3].xp, 0)
+			end
+		end
+	end)
+
+	test("2x coins keeps first win and friend boost on their original bases", function()
+		local p = profile()
+		local s = summary({ coinPass = true, won = true, friends = 2 })
+		local first = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+		eq(first.lines[3].coins, 50) -- first win
+		eq(first.lines[4].coins, 20) -- friends, 20% of 100
+		eq(first.lines[5].coins, 50) -- pass, one base win
+		eq(first.coins, 170)
+		eq(first.xp, 200)
+		eq(p.coins, 170 + 70) -- level 2
+		local again = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+		eq(again.coins, 50 + 10 + 50)
+		eq(again.xp, 100)
+	end)
+
+	test("2x coins uses capped actions, excluding quests, levels, gifts and codes", function()
+		local p = profile()
+		p.daily.quests = { { kind = "kos10", target = 10, progress = 0, coins = 120, xp = 200, done = false } }
+		local s = summary({ won = true, friends = 4, coinPass = true, kos = 15, goals = 5, steals = 6 })
+		local r = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+		eq(r.baseCoins, 20 + 60 + 30)
+		eq(r.lines[#r.lines].coins, 110)
+		eq(r.coins, 110 + 110 + 66 + 120 + 110)
+		eq(r.xp, 220 * 2 + 200)
+		eq(p.coins, r.coins + 70 + 80 + 90)
+		local before = p.coins
+		ProgressRules.deposit(PCFG, p, { kind = "calendar", key = "1", day = 12, coins = 10, xp = 0 })
+		ProgressRules.deposit(PCFG, p, { kind = "code", key = "A", day = 12, coins = 25, xp = 0 })
+		eq(p.coins - before, 35)
+	end)
+
+	test("an unfinished match never gives a pass bonus", function()
+		local p = profile()
+		local s = summary({ finished = false, coinPass = true, won = true, kos = 10, friends = 3 })
+		local r = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+		eq(r.baseCoins, 0)
+		eq(#r.lines, 0)
+		eq(p.coins, 0)
+		eq(p.xp, 0)
+		eq(p.daily.firstWin, false)
+	end)
+
+	test("queued matches retain the pass decisions made before profile load", function()
+		local pending = {
+			summary({ won = true, coinPass = false, friends = 2 }),
+			summary({ won = true, coinPass = true, friends = 1 }),
+		}
+		local p = ProgressRules.normalize(PCFG, profile())
+		local first = ProgressRules.applyMatch(PCFG, p, pending[1], 12, 1)
+		local second = ProgressRules.applyMatch(PCFG, p, pending[2], 12, 1)
+		eq(first.coins, 120)
+		eq(second.coins, 105)
+		eq(second.lines[#second.lines].label, "2x coins")
+		eq(ProgressRules.resolveCoinPass(p, first, true), false)
+		eq(ProgressRules.resolveCoinPass(p, second, true), false)
+	end)
+
+	test("unknown pass pays ordinary rewards immediately and can be resolved only once", function()
+		for _, confirmed in { false, true } do
+			local p = profile()
+			local s = summary({ won = true, friends = 2 })
+			s.coinPass = nil
+			local r = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
+			eq(r.coins, 120)
+			eq(p.coins, 190)
+			eq(r.coinPass, nil)
+			p.coins -= 15 -- concurrent wallet change
+			eq(ProgressRules.resolveCoinPass(p, r, confirmed), confirmed)
+			eq(ProgressRules.resolveCoinPass(p, r, true), false)
+			eq(r.coins, if confirmed then 170 else 120)
+			eq(#r.lines, if confirmed then 5 else 4)
+			eq(p.coins, r.coins + 70 - 15)
+			eq(p.xp, 200)
+		end
+	end)
+end
 
 test("reward display skips rows and level segments to the natural endpoint without paying again", function()
 	local p = ProgressRules.new(PCFG)
