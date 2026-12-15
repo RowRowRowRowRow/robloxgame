@@ -375,8 +375,10 @@ function VoteUi.start()
 		local left = if preview then v.left else math.max(0, math.ceil(endsAt - now))
 		local winner = if v.locked then v.winner else nil
 		local mine = if preview then v.mine else v.votes and v.votes[tostring(player.UserId)]
+		local mapName = v.nextMap and (Config.MapNames :: any)[v.nextMap]
 		if skin then
 			skin.update({
+				mapName = mapName,
 				left = left, winner = winner, mine = mine, counts = v.counts or {},
 				cursor = Controls.key("VoteCursor"), pad = Controls.gamepad(), practice = State.inPractice(), touch = Controls.touch(),
 				canCast = canCast, preview = preview,
@@ -391,6 +393,9 @@ function VoteUi.start()
 		end
 		for _, mode in modes do
 			local b = buttons[mode]
+			if mode == "Team2" and mapName then
+				b.label.Text = Config.Modes.Team2.label .. "\n" .. mapName
+			end
 			b.click.Interactable = canCast
 			b.count.Text = tostring((v.counts and v.counts[mode]) or 0)
 			styleButton(b, mine == mode, winner ~= nil and winner ~= mode)

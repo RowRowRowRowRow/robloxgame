@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local PressSurface = require(Shared.PressSurface)
 
 local P = Config.SkidPose
 
@@ -80,7 +81,7 @@ local function legWeight(model: Model, entry: Entry, dt: number): number?
 		return nil
 	end
 	rayParams.FilterDescendantsInstances = { model }
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(entry.standHeight + 1), 0), rayParams)
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(entry.standHeight + 1), 0), PressSurface.params(root.Position) or rayParams)
 	if not hit then
 		return nil
 	end

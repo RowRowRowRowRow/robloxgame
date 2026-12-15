@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local PressSurface = require(Shared.PressSurface)
 local MovementRules = require(Shared.Rules.MovementRules)
 local CameraController = require(script.Parent.CameraController)
 local CombatCues = require(script.Parent.CombatCues)
@@ -110,7 +111,20 @@ end
 
 -- Mid slide-jump (the server refuses swings and parries until we land).
 function SkidClient.isAirborne(): boolean
-	return active and airborne
+	if not active or airborne then
+		return active and airborne
+	end
+	-- Leaving a side without pressing jump is also airborne, but it must
+	-- not fabricate a chain boost or a client "jump" remote on a crest.
+	local root, h = rootPart, humanoidRef
+	if root and h then
+		local params = PressSurface.params(root.Position)
+		if params then
+			local reach = h.HipHeight + root.Size.Y / 2 + cfg.AirborneHeight
+			return Workspace:Raycast(root.Position, -Vector3.yAxis * reach, params) == nil
+		end
+	end
+	return false
 end
 
 -- Landed without the slide key, and a press now would still continue the chain.
@@ -320,11 +334,15 @@ function SkidClient.start()
 				if at and not MovementRules.inLandWindow(os.clock() - at, cfg) then
 					SkidClient.stop(true) -- landed without the slide key: the chain is broken
 				else
-					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, airborne)
-					if not at and MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, airborne) then
+					local inAir = SkidClient.isAirborne()
+					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, inAir)
+					if not at and MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, inAir) then
 						SkidClient.stop(true)
 					else
 						c.PlaneVelocity = Vector2.new(dir.X * speed, dir.Z * speed)
+						if not inAir then
+							PressSurface.skid(root, humanoid, c.PlaneVelocity, dt)
+						end
 					end
 				end
 			end

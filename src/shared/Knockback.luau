@@ -4,6 +4,7 @@
 
 local RunService = game:GetService("RunService")
 
+local PressSurface = require(script.Parent.PressSurface)
 local Knockback = {}
 
 local groundParams = RaycastParams.new()
@@ -13,6 +14,15 @@ groundParams.RespectCanCollide = true
 -- stop: at the end, drop the horizontal velocity instead of carrying it on (a lunge lands where it
 -- was aimed instead of drifting past it).
 function Knockback.apply(root: BasePart, velocity: Vector3, duration: number, stop: boolean?)
+	local params = PressSurface.params(root.Position)
+	if params and duration > 0 and (velocity.X ~= 0 or velocity.Z ~= 0) then
+		local delta = velocity * duration
+		local travel = PressSurface.travel(root.Position, delta, params)
+		if travel < delta.Magnitude then
+			duration = travel / velocity.Magnitude
+			stop = true
+		end
+	end
 	local attachment = root:FindFirstChild("KnockbackAttachment") :: Attachment?
 	if not attachment then
 		local a = Instance.new("Attachment")
@@ -27,6 +37,10 @@ function Knockback.apply(root: BasePart, velocity: Vector3, duration: number, st
 		existing:Destroy()
 	end
 
+	if params and duration <= 0 then
+		root.AssemblyLinearVelocity = Vector3.zero
+		return
+	end
 	local lv = Instance.new("LinearVelocity")
 	lv.Name = "KnockbackVelocity"
 	lv.Attachment0 = attachment
@@ -52,7 +66,7 @@ function Knockback.apply(root: BasePart, velocity: Vector3, duration: number, st
 			groundParams.FilterDescendantsInstances = { model or root }
 			groundParams.CollisionGroup = root.CollisionGroup -- what the body actually stands on
 			local reach = standing + 0.5 - velocity.Y * dt
-			local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), groundParams)
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), params or groundParams)
 			if hit then
 				-- About to reach the floor this frame: put the body on it, at rest.
 				(conn :: RBXScriptConnection):Disconnect()

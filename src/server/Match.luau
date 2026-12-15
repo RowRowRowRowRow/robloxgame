@@ -9,6 +9,8 @@ local Teams = game:GetService("Teams")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local MapRules = require(Shared.Rules.MapRules)
+local PressRules = require(Shared.Rules.PressRules)
 local MatchRules = require(Shared.Rules.MatchRules)
 local BombRules = require(Shared.Rules.BombRules)
 local CombatRules = require(Shared.Rules.CombatRules)
@@ -54,6 +56,7 @@ Match.__index = Match
 export type Match = typeof(setmetatable(
 	{} :: {
 		pitch: World.Pitch, -- the arena of the current (or last) match
+		mapCursor: number,
 		pitches: { [string]: World.Pitch },
 		lobby: World.Lobby,
 		mode: Mode,
@@ -215,10 +218,11 @@ Match.makeBombPart = makeBombPart
 Match.setBombVisible = setBombVisible
 Match.weldBombToCarrier = weldBombToCarrier
 
--- pitches: arenas by name ("Rect", "Plus"); each mode says which one it uses (Config.Modes).
+-- pitches: arenas by name ("Rect", "Presses", "Plus"); each mode says which one it uses (Config.Modes).
 function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Match
 	local self = setmetatable({
-		pitch = pitches.Rect,
+		mapCursor = 1,
+		pitch = pitches.Rect or pitches.Presses,
 		pitches = pitches,
 		lobby = lobby,
 		mode = "Team2" :: Mode,
@@ -338,8 +342,17 @@ function Match.dropBomb(self: Match, t: number)
 	Telemetry.holdEnd("drop", t)
 	Progress.onDrop() -- after a K.O. (handled first) this keeps the pending steal
 	local pos = if carrier then carrier:position() else nil
-	local drop = self.pitch.clamp(pos or self.pitch.centre)
-	drop = Vector3.new(drop.X, self.pitch.floorY + 1.5, drop.Z)
+	local pitch = self.pitch
+	local drop = pitch.clamp(pos or pitch.centre)
+	if pitch.graph then
+		local origin = Vector3.new(pitch.centre.X, pitch.floorY, pitch.centre.Z)
+		-- A rejected move or disconnect drops at the last validated sample.
+		local last = if carrier then carrier.acFramePos else nil
+		local spot = PressRules.drop(pitch.graph.layout, pitch.clamp(last or drop) - origin)
+		drop = origin + Vector3.new(spot.X, spot.Y, spot.Z)
+	else
+		drop = Vector3.new(drop.X, pitch.floorY + 1.5, drop.Z)
+	end
 	self:_placeBombAt(drop)
 	FxRemote:FireAllClients("drop", drop)
 	self:_broadcastBomb(t)
@@ -465,15 +478,30 @@ function Match._respawnBot(self: Match, c: Combatant, seq: number, idx: number?)
 	c:protect(now(), Config.Combat.SpawnProtection)
 end
 
--- players: the humans who'll play (everyone in the lobby when the vote closed, up to the cap).
+-- Vote previews the same choice that start resolves before building bodies.
+function Match.nextMap(self: Match, mode: Mode): (string?, number)
+	local cfg = (Config.Modes :: any)[mode]
+	if cfg.maps then
+		local id, cursor = MapRules.peek(cfg.maps, self.mapCursor, self.pitches, Config.ForceMap)
+		if id then
+			return id, cursor
+		end
+	end
+	return if self.pitches[cfg.pitch] then cfg.pitch else nil, self.mapCursor
+end
+
 function Match.start(self: Match, mode: Mode, players: { Player })
+	local map, nextCursor = self:nextMap(mode)
+	if not map then
+		return
+	end
 	local modeCfg = (Config.Modes :: any)[mode]
 	if self.beforeStart then
 		self.beforeStart(players)
 	end
 	self.generation += 1
 	self.mode = mode
-	self.pitch = self.pitches[modeCfg.pitch]
+	self.pitch = self.pitches[map]
 	self.roster = {}
 	self.byPlayer = {}
 	self.acLast = {}
@@ -555,6 +583,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	self.bomb:reset()
 	self:_placeBombAtCentre()
 	self.rules:start(sides, t)
+	self.mapCursor = nextCursor
 	self:_respawnAll(t)
 	Telemetry.begin(mode, t, self.roster)
 	self.stats = StatsRules.new()
@@ -1004,7 +1033,8 @@ end
 -- that sets its position straight into a goal between samples. Server teleports reset the stored
 -- position (Combatant.teleport), so they never trip it.
 function Match._carrierFrameCheck(self: Match, c: Combatant, t: number)
-	if not c.player then
+	local graph = self.pitch.graph
+	if not c.player and not graph then
 		return
 	end
 	local pos = c:position()
@@ -1021,15 +1051,21 @@ function Match._carrierFrameCheck(self: Match, c: Combatant, t: number)
 	end
 	local AC = Config.AntiCheat
 	local jumped = false
-	if self:carrier() == c then
+	if self:carrier() == c and c.player then
 		local from = math.max(c.acFrameT, t - AC.CarrierFrameMaxGap)
 		local extra = AntiCheatRules.impulseAllowance(c.acImpulses, from, t, AC.CarrierMaxSpeed)
 		jumped = AntiCheatRules.tooFar(prev, pos, t - from, AC.CarrierMaxSpeed, AC.CarrierFrameMaxGap, AC.CarrierFrameTolerance + extra)
 	end
-	c.acFramePos, c.acFrameT = pos, t
+	if graph and self:carrier() == c then
+		local o = Config.Halls.Presses.origin
+		local dt = math.clamp(t - c.acFrameT, 0, AC.CarrierFrameMaxGap)
+		jumped = jumped or not PressRules.validTravel(graph.layout, prev - o, pos - o, dt, AC.CarrierFrameTolerance, Config.Movement.Gravity)
+			or math.abs(pos.X - o.X) > Config.Rectangle.Length / 2 or math.abs(pos.Z - o.Z) > Config.Rectangle.Width / 2
+	end
 	if jumped then
 		self:_strike(c, t, ("carrier jumped %.0f studs in one frame"):format((pos - prev).Magnitude))
 	end
+	c.acFramePos, c.acFrameT = pos, t
 end
 
 -- Reset a player's AFK clock (they moved or did something) and clear any warning.
@@ -1210,7 +1246,9 @@ function Match.update(self: Match, dt: number)
 				local committed = c:isWindingUp() or c:isRecovering(t)
 				if pos and c:isValid() and not c:isStunned(t) and not committed and self.bomb:canPickUp(c.id, t) then
 					local d = (pos - bombPos).Magnitude
-					if d <= reach and d < bestDist then
+					local graph = self.pitch.graph
+					local o = Config.Halls.Presses.origin
+					if d <= reach and d < bestDist and (not graph or PressRules.clear(graph.layout, pos - o, bombPos - o, graph.layout.RootClearance)) then
 						best, bestDist = c, d
 					end
 				end
@@ -1254,6 +1292,7 @@ function Match.snapshot(self: Match, t: number): { [string]: any }
 	return {
 		state = self.rules.state,
 		mode = self.mode,
+		pitch = self.pitch.name,
 		scores = scores,
 		timeLeft = timeLeft,
 		liveEndsAt = if self.rules.state == "Live" and not self.rules.suddenDeath then t + timeLeft else nil,

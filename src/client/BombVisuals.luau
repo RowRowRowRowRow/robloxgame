@@ -301,7 +301,7 @@ end
 local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function floorY(at: Vector3): number
+local function support(at: Vector3): (number, Vector3)
 	local list: { Instance } = { folder }
 	for b in recs do
 		table.insert(list, b)
@@ -315,7 +315,10 @@ local function floorY(at: Vector3): number
 	end
 	floorParams.FilterDescendantsInstances = list
 	local hit = Workspace:Raycast(at + Vector3.new(0, 1, 0), Vector3.new(0, -12, 0), floorParams)
-	return if hit then hit.Position.Y else at.Y - 1.4
+	if hit then
+		return hit.Position.Y, hit.Normal
+	end
+	return at.Y - 1.4, Vector3.yAxis
 end
 
 -- The bomb welded to your own body (you're carrying it), if any.
@@ -423,8 +426,14 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 		stand:Destroy()
 	end
 	-- Ground marker: the ring spins and pulses, the beam rises, PICK UP floats above.
-	local fy = if ground then floorY(b.Position) else b.Position.Y - b.Size.X / 2
-	r.ring.CFrame = CFrame.new(b.Position.X, fy + 0.06, b.Position.Z) * CFrame.Angles(0, now * C.RingSpin, 0)
+	local fy, normal = b.Position.Y - b.Size.X / 2, Vector3.yAxis
+	local presses = State.match ~= nil and State.match.pitch == "Presses" and State.inMatch()
+	if ground or (presses and r.flashAt and now - r.flashAt < 0.35) then
+		floorParams.RespectCanCollide = presses
+		fy, normal = support(b.Position)
+	end
+	local right = normal:Cross(Vector3.zAxis).Unit
+	r.ring.CFrame = CFrame.fromMatrix(Vector3.new(b.Position.X, fy + 0.06, b.Position.Z), right, normal) * CFrame.Angles(0, now * C.RingSpin, 0)
 	local flash = if r.flashAt then math.clamp(1 - (now - r.flashAt) / 0.35, 0, 1) else 0
 	local pulse = 0.5 + 0.5 * math.sin(now * C.RingPulseRate)
 	r.ringGui.Enabled = ground or flash > 0
@@ -435,6 +444,7 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	r.beam.Width0 = C.BeamWidth * (0.9 + 0.2 * pulse)
 	-- PICK UP: only for someone who could (in that bomb's match or practice room, not carrying it).
 	local canGrab = if b.Name == "PracticeBomb" then State.inPractice() else State.inMatch()
+	r.label.AlwaysOnTop = presses
 	r.label.Enabled = ground and not popping and canGrab and BombVisuals.myCarriedBomb() == nil
 	if flash <= 0 then
 		r.flashAt = nil

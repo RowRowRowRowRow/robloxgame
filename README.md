@@ -17,7 +17,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - After a match everyone returns to the lobby and the next vote opens.
 - **Modes and arenas**
   - **Free-for-all** (up to 6): rectangular pitch; either goal counts.
-  - **2 Teams** (Orange vs Blue, 4 each): rectangular pitch (160 x 130 studs); score in the other team's goal.
+  - **2 Teams** (Orange vs Blue, 4 each) alternates between **The Foundry** and **Four Presses** on each server. The vote card shows the next arena. Both courts are 160 × 130 studs. Score on the other team's ring. On Four Presses, take the straight middle lane, run up the ramps for height, or use the outside lanes for cover. You can kick off a bed's vertical side.
   - **4 Teams** (Orange, Blue, Green, Violet, 2 each): plus-shaped arena with a goal at the end of each arm; score in any goal but your own.
   - The bomb sits at the centre.
 - **AFK**
@@ -33,7 +33,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - **A hammer hit eliminates.** You respawn 3 s later with 1.5 s of spawn protection; a carrier who is hit drops the bomb.
   - **Swing:** a visible 0.35 s wind-up (enemies see you outlined in solid red, filling in; a red arrow at the screen edge warns them if you're behind them) while you move at half speed, then the hammer lands in a 50-degree, 16-stud cone in the direction you aimed when you pressed. Up and down count too: aim at the enemy (look down at someone below you, up at someone above); on level ground, anywhere near their body is fine. Being close doesn't guarantee a hit: anyone who steps out of the cone, parries or dashes in time is safe. 1.2 s cooldown.
   - **Momentum lunge:** swing while skidding, or within 0.3 s of a skid or dash ending, and you lunge about 5 studs forward during the wind-up (the swing's reach goes with you). Dash-then-swing and slide-then-swing are how you close distance.
-  - **Slam:** swing while in the air from a slide-jump or after a wall kick. You're lifted, hang with the hammer high overhead, and drive down onto a spot fixed when you pressed (a little ahead), 0.6 s after the press. Everyone within the slam's radius of that spot, in any direction, is knocked out: about 7 studs from walking speed, growing with your speed up to 12 out of a full slide or a fast wall kick. A red circle on the floor shows where it lands for the whole wind-up, so it's easy to parry or run from: a parried slam stuns you for 0.9 s, and a miss leaves you recovering for 1 s. 2.5 s cooldown.
+  - **Slam:** swing while in the air from a slide-jump or after a wall kick. You're lifted, hang with the hammer high overhead, and drive down onto a spot fixed when you pressed (a little ahead), 0.6 s after the press. Enemies within the slam's radius and in clear sight of that spot can be knocked out: about 7 studs from walking speed, growing with your speed up to 12 out of a full slide or a fast wall kick. A red circle on the floor shows where it lands for the whole wind-up, so it's easy to parry or run from: a parried slam stuns you for 0.9 s, and a miss leaves you recovering for 1 s. 2.5 s cooldown.
   - **Missed swing:** if nobody is in the cone, you recover for 0.8 s: slowed, and no swing, parry or dash.
   - **Parry:** a 0.25 s window with a 3 s cooldown. A swing into your parry is cancelled entirely, the attacker is stunned for 0.5 s and bounced a little, and your parry cooldown refunds. The window keeps blocking until it ends, so a second attacker can't catch you right after a block. After a block you can counter-swing at once (a fast counter can catch the stunned attacker); starting the swing ends your parry.
   - **Missed parry:** if your window ends without blocking anything, you're locked out for 0.4 s (no swing, parry, dash, skid or Bomb Bash) and slowed to 60% until 1 s after the window. Opponents see you outlined in white with an "OPEN" tag; your screen edges darken during the lockout. The 3 s cooldown runs. Spamming parry leaves you open.
@@ -81,7 +81,7 @@ These are the defaults. Open the top-right cog to change keyboard and mouse cont
 ### Not in M0 (by design)
 
 These come later (proposals for several are in `docs/proposals/`):
-- multiple pitches and more maps;
+- more maps beyond the current rotation,
 - the tutorial;
 - gamepasses;
 - analytics.
@@ -168,7 +168,7 @@ src/shared/            -> ReplicatedStorage.Shared
     TelemetryRules.luau victim classes, tallies and rates for match telemetry
 src/server/            -> ServerScriptService.Server
   init.server.luau     boot, remote validation + rate limiting, player lifecycle
-  World.luau           builds the lobby and both arenas (rectangle, plus) in code
+  World.luau           builds the lobby and three arenas (Rect, Presses, Plus) in code
   Vote.luau            lobby vote -> match start
   Match.luau           one match at a time: roster, bomb, goals, AFK, broadcasts
   Combat.luau          server-authoritative swing / parry / dash

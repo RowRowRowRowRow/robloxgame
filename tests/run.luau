@@ -49,6 +49,317 @@ local function v(x: number, y: number, z: number)
 end
 
 ----------------------------------------------------------------------------
+do
+	local Maps = require("../src/shared/Rules/MapRules")
+	local Press = require("../src/shared/Rules/PressRules")
+	local r = require("@lune/roblox")
+	local fs = require("@lune/fs")
+	local luau = require("@lune/luau")
+	local env = table.clone(r)
+	local function load(path)
+		return luau.load(fs.readFile("src/" .. path .. ".luau"), { environment = env, debugName = path })()
+	end
+	local cfg = load("shared/Config")
+	local p = cfg.Presses
+	local maps, both = cfg.Modes.Team2.maps, { Rect = true, Presses = true }
+	suite("World.buildPressesPitch")
+	test("halls clear all other venues, including apron walls", function()
+		local a, t = cfg.Halls.Presses, cfg.Halls.WallThickness
+		eq(a.art, "Rect")
+		for _, key in { "Rect", "Plus", "Practice", "Lobby" } do
+			local b = cfg.Halls[key]
+			local d = b.origin - a.origin
+			assert(math.abs(d.X) > a.halfX + b.halfX + 2*t or math.abs(d.Z) > a.halfZ + b.halfZ + 2*t)
+		end
+	end)
+	test("rectangular shell, slots, goals and twelve solid colliders survive both art paths", function()
+		local shared = { Config = cfg, Rules = { PressRules = Press, BombRules = BombRules } }
+		local services = { Workspace = r.Instance.new("Folder"), ReplicatedStorage = { WaitForChild = function() return shared end } }
+		local loaded = false
+		local art = { clone = function() return nil end, decor = function(name)
+			return if loaded and name == "Presses" then r.Instance.new("Model") else nil
+		end }
+		env.game = { GetService = function(_, k) return services[k] end }
+		env.script = { Parent = { ArtAssets = art, LobbyCollision = {} } }
+		env.require = function(module) return module end
+		local World = load("server/World")
+		local colours = { Orange = cfg.Palette.Orange, Blue = cfg.Palette.Blue }
+		local rect = World.buildRectPitch(r.Vector3.zero, colours)
+		eq(rect.graph, nil)
+		local o = cfg.Halls.Presses.origin
+		for _, enabled in { false, true } do
+			loaded = enabled
+			local pitch = World.buildPressesPitch(o, colours)
+			eq(pitch.name, "Presses")
+			assert(pitch.graph)
+			for team, slots in pitch.teamSpawns do
+				eq(#slots, 4)
+				for i, slot in slots do
+					eq(slot - o, rect.teamSpawns[team][i])
+				end
+				eq(pitch.goals[team].center - o, rect.goals[team].center)
+			end
+			local decks, ramps, walls = 0, 0, 0
+			for _, part in pitch.model:GetChildren() do
+				if part.Name == "PressBed" or part.Name == "PressRamp" or part.Name == "Wall" then
+					assert(part.Anchored and part.CanCollide and part.CanQuery)
+					eq(part.Transparency, if enabled then 1 else 0)
+					if part.Name == "Wall" then
+						walls += 1
+					elseif part.Name == "PressBed" then
+						decks += 1
+						eq(part.Size, r.Vector3.new(12, 8, 16))
+					else
+						ramps += 1
+						eq(part.Shape, r.Enum.PartType.Wedge)
+						local toe = part.CFrame * r.Vector3.new(0, -part.Size.Y / 2, -part.Size.Z / 2) - o
+						local crest = part.CFrame * r.Vector3.new(0, part.Size.Y / 2, part.Size.Z / 2) - o
+						near(toe.Y, 0)
+						near(crest.Y, 8)
+						near(Press.height(p, toe.X, toe.Z), 0)
+						near(Press.height(p, crest.X, crest.Z), 8)
+						eq(part.MaterialVariant, cfg.Art.FloorMaterial)
+					end
+				end
+			end
+			eq(walls, 4)
+			eq(decks, 4)
+			eq(ramps, 8)
+		end
+	end)
+	suite("MapRules")
+	test("peeks, cancellations and server restarts do not consume the next pitch", function()
+		local first, cursor = Maps.peek(maps, 1, both)
+		eq(first, "Rect")
+		eq(Maps.peek(maps, 1, both), first)
+		local second, nextCursor = Maps.peek(maps, cursor, both)
+		eq(second, "Presses")
+		eq(Maps.peek(maps, cursor, both), second)
+		eq(Maps.peek(maps, nextCursor, both), first)
+	end)
+	test("missing and unlisted maps, including pins, are skipped", function()
+		eq(Maps.peek(maps, 2, { Rect = true }, "Presses"), "Rect")
+		eq(Maps.peek(maps, 1, { Presses = true }), "Presses")
+		eq(Maps.peek(maps, 1, { Rect = true, Plus = true }, "Plus"), "Rect")
+		eq(Maps.peek({}, 1, both), nil)
+		eq(Maps.peek(maps, 1, {}), nil)
+		local pin, cursor = Maps.peek(maps, 1, both, "Presses")
+		eq(pin, "Presses")
+		eq(cursor, 1)
+		local _, afterRect = Maps.peek(maps, 1, both, "Rect")
+		eq(afterRect, 2)
+	end)
+
+	test("Match commits only after a successful start and snapshots the actual arena", function()
+		local function noop() end
+		local shared = {
+			Config = cfg, Net = { event = noop, unreliable = noop },
+			Rules = { MapRules = Maps, PressRules = Press, StatsRules = StatsRules },
+		}
+		local services = {
+			ReplicatedStorage = { WaitForChild = function() return shared end },
+			Teams = { FindFirstChild = function(_, name) return name end },
+		}
+		env.game = { GetService = function(_, k) return services[k] end }
+		env.workspace = { GetServerTimeNow = function() return 100 end }
+		env.script = { Parent = {
+			Combat = {}, Telemetry = { begin = noop }, Progress = { matchStart = noop },
+			Combatant = { new = function(id, name, player, side)
+				return { id = id, name = name, player = player, side = side }
+			end },
+		} }
+		env.require = function(module) return module end
+		local Match = load("server/Match")
+		local function add(self, c)
+			table.insert(self.roster, c)
+			self.byPlayer[c.player] = c
+		end
+		local m = setmetatable({
+			mapCursor = 1, generation = 0,
+			pitches = { Rect = { name = "Rect" }, Presses = { name = "Presses" }, Plus = { name = "Plus" } },
+			_humanCount = function(self) return #self.roster end, _addCombatant = add,
+			_respawnAll = noop, _placeBombAtCentre = noop, _broadcast = noop, _broadcastBomb = noop,
+			_cleanup = noop, _statsPayload = noop, bomb = { reset = noop },
+			rules = { start = noop, timeLeft = noop, sides = {}, state = "Countdown" },
+		}, Match)
+		local players = {}
+		for i = 1, 8 do
+			players[i] = { UserId = i, DisplayName = "Player" .. i }
+		end
+		eq(m:nextMap("Team2"), "Rect")
+		m:start("Team2", players)
+		eq(m:snapshot(100).pitch, "Rect")
+		eq(m:nextMap("Team2"), "Presses")
+		m:start("Team2", {}) -- the roster disappeared before Countdown
+		m:start("Team4", players)
+		eq(m:snapshot(100).pitch, "Plus")
+		eq(m:nextMap("Team2"), "Presses")
+		m:start("Team2", players)
+		eq(m:snapshot(100).pitch, "Presses")
+		eq(m:nextMap("Team2"), "Rect")
+		m.pitches.Rect = nil
+		eq(m:nextMap("Team2"), "Presses")
+	end)
+
+	suite("PressRules")
+	test("four mirrored profiles, flush toes and flat goals and spawns", function()
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				for x, y in { [4] = 0, [12] = 4, [20] = 8, [32] = 8, [40] = 4, [48] = 0 } do
+					near(Press.height(p, x * sx, 26 * sz), y)
+				end
+				for _, z in { 15, 45 } do
+					near(Press.height(p, 54 * sx, z * sz), 0)
+				end
+				near(Press.height(p, 71 * sx, 0), 0)
+			end
+		end
+	end)
+	test("drops stay on their side of the lip and above their support", function()
+		for _, x in { -40, -26, 0, 12, 26, 48 } do
+			for _, z in { -34.1, -34, -18, -17.8, 17.9, 18.2, 26, 34.3 } do
+				local q = Press.drop(p, v(x, 25, z))
+				near(q.Y, Press.height(p, q.X, q.Z) + 1.5)
+				near(q.Y, Press.height(p, x, z) + 1.5)
+				assert(math.abs(q.Z - z) <= 1.601)
+			end
+		end
+		eq(Press.drop(p, v(26, 4, 24)).X, 0)
+	end)
+	test("LOS blocks shallow side entries, corner cuts and crossed crests", function()
+		eq(Press.clear(p, v(26, 3, 17), v(26, 8.5, 19), 0), false)
+		eq(Press.clear(p, v(26, 3, 19), v(26, 3, 15), 0), false)
+		eq(Press.clear(p, v(10, 6, 28), v(42, 6, 28), 0), false)
+		eq(Press.clear(p, v(10, 10, 28), v(42, 10, 28), 0), true)
+		eq(Press.clear(p, v(-12, 3, -17), v(-12, 3, -20), 0), false)
+	end)
+	test("swept carrier travel accepts a ramp or a jump off, rejects tunnelling and instant rises", function()
+		eq(Press.validTravel(p, v(4, 2, 26), v(20, 10, 26), 0.5, 2, cfg.Movement.Gravity), true)
+		eq(Press.validTravel(p, v(26, 11, 20), v(26, 15, 12), 0.4, 2, cfg.Movement.Gravity), true)
+		eq(Press.validTravel(p, v(26, 12, 17), v(26, 3, 10), 0.25, 2, cfg.Movement.Gravity), true)
+		eq(Press.validTravel(p, v(26, 3, 17), v(26, 3, 35), 0.5, 2, cfg.Movement.Gravity), false)
+		eq(Press.validTravel(p, v(26, 3, 17.9), v(26, 3, 18.1), 0.05, 2, cfg.Movement.Gravity), false)
+		eq(Press.validTravel(p, v(26, 3, 17), v(26, 11, 17), 0.01, 2, cfg.Movement.Gravity), false)
+	end)
+	test("warning strips conform to ramps, crests and side drops", function()
+		local area = 0
+		for _, b in Press.bands(p, v(19, 10, 18), 12, 1) do
+			near(Press.height(p, b.x, b.z), b.y)
+			for _, sign in { -1, 1 } do
+				local x = b.x + sign * math.cos(b.angle) * b.length * 0.49
+				near(Press.height(p, x, b.z), b.y + sign * math.sin(b.angle) * b.length * 0.49)
+			end
+			area += b.length * math.cos(b.angle) * b.width
+		end
+		near(area, math.pi * 144, 3)
+	end)
+	test("slide tangent follows crests in both directions and releases at drops", function()
+		near(Press.slideY(p, v(19, 0, 26), v(21, 0, 26), 0.1), 5)
+		near(Press.slideY(p, v(-12, 0, 26), v(-10, 0, 26), 0.1), -10)
+		eq(Press.slideY(p, v(26, 0, 19), v(26, 0, 17), 0.1), nil)
+	end)
+	local graph = Press.build(p, 71)
+	test("every pair is connected and every edge follows a walkable surface", function()
+		for i, a in graph.nodes do
+			for j in graph.nodes do
+				assert(graph.distances[i][j] < math.huge)
+				near(graph.distances[i][j], graph.distances[j][i])
+			end
+			for _, j in graph.edges[i] do
+				local b = graph.nodes[j]
+				local lastY = a.Y
+				for k = 1, 100 do
+					local y = Press.height(p, a.X + (b.X - a.X) * k / 100, a.Z + (b.Z - a.Z) * k / 100)
+					assert(math.abs(y - lastY) <= math.abs(b.X - a.X) / 200 + 1e-6)
+					lastY = y
+				end
+			end
+		end
+		near(Press.cost(p, v(4, 0, 26), v(48, 0, 26), 1), 12 + 2 * math.sqrt(320))
+	end)
+	test("mirrored routes to a blocked pickup go round the same corner", function()
+		local first = Press.waypoint(graph, v(31, 3, 14), v(28, 3, 41))
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local n = Press.waypoint(graph, v(31 * sx, 3, 14 * sz), v(28 * sx, 3, 41 * sz))
+				near(n.X, first.X * sx)
+				near(n.Z, first.Z * sz)
+			end
+		end
+	end)
+	test("openings, unsafe steering and pressure against a wall", function()
+		eq(Press.opening(p, v(-54, 3, 45), "support", 2).Y, 8)
+		eq(Press.opening(p, v(-54, 3, -45), "attack", 1).Z, -40)
+		eq(Press.opening(p, v(-54, 3, 15), "attack", 1), nil)
+		eq(Press.safe(p, v(24, 3, 17), v(25, 3, 20)), false)
+		eq(Press.safe(p, v(24, 3, 17), v(25, 3, 16)), true)
+	end)
+	test("a jump or skid leaving a deck survives a replication gap", function()
+		local a, b = v(26, 11, 21), v(26, 3, 13)
+		eq(Press.clear(p, a, b, p.RootClearance), false)
+		eq(Press.validTravel(p, a, b, 0.4, 2, cfg.Movement.Gravity), true)
+		eq(Press.validTravel(p, a, v(26, 6, 19), 0.4, 2, cfg.Movement.Gravity), false)
+	end)
+	test("a contested carry can split wide or go high with enough fuse", function()
+		local start, enemy, goal = v(0, 3, 0), v(12, 3, 4), v(71, 0, 0)
+		local speed = cfg.Movement.WalkSpeed * cfg.Movement.CarrierSpeedMultiplier
+		near(speed, 20.7)
+		eq(Press.diversion(p, start, enemy, goal, 0, 0, 18, speed).Z, -40)
+		eq(Press.diversion(p, start, enemy, goal, 0, 1, 18, speed).Y, 8)
+		eq(Press.diversion(p, start, enemy, goal, 0, 1, 4, speed), nil)
+		eq(Press.diversion(p, start, enemy, goal, 1, 1, 18, speed), nil)
+		eq(Press.diversion(p, start, v(-4, 3, 0), goal, 0, 0, 18, speed), nil)
+	end)
+	test("a blocked bot can retreat to a different reachable node", function()
+		for _, z in { -35, -17, 17, 35, 19, 33 } do
+			local a = v(26, 3, z)
+			local b = Press.escape(graph, a, p.LookAhead)
+			assert(b and Press.cost(p, a, b, 0) < math.huge)
+			local nextStep = Press.waypoint(graph, a, v(-53, 3, -z))
+			assert(Press.safe(p, a, nextStep), tostring(z))
+		end
+	end)
+	test("walk at think intervals from all eight spawns without a blocked step", function()
+		for _, sx in { -1, 1 } do
+			for _, z in cfg.Rectangle.SpawnZ do
+				for _, goal in { v(0,0,0), v(-71*sx,0,0), v(26*sx,8,26), v(42,3,-26), v(-51,0,40) } do
+					local a = v(sx*54, 0, z)
+					for _ = 1, 100 do
+						local n = Press.waypoint(graph, a, goal)
+						local dx, dz = n.X - a.X, n.Z - a.Z
+						local step = math.min(1, 2.4 / math.sqrt(dx*dx + dz*dz))
+						local b = v(a.X + step*dx, 0, a.Z + step*dz)
+						assert(Press.safe(p, a, b), ("blocked near %.2f, %.2f"):format(a.X, a.Z))
+						a = b
+						if math.abs(goal.X-a.X) + math.abs(goal.Z-a.Z) < .5 then
+							break
+						end
+					end
+					near(a.X, goal.X, .5)
+					near(a.Z, goal.Z, .5)
+				end
+			end
+		end
+	end)
+	test("replanning reaches deck, pickup and goal from both sides", function()
+		for _, start in graph.nodes do
+			for _, goal in { v(-71, 0, 0), v(0, 0, 0), v(14, 5, -25), v(34, 0, 39) } do
+				local a = start
+				for _ = 1, 10 do
+					local b = Press.waypoint(graph, a, goal)
+					assert(Press.cost(p, a, b, 0) < math.huge)
+					a = b
+					if a.X == goal.X and a.Z == goal.Z then
+						break
+					end
+				end
+				near(a.X, goal.X)
+				near(a.Z, goal.Z)
+			end
+		end
+	end)
+end
+
 suite("BotRules")
 
 local botSkidCfg = { SkidMinDistance = 18, SkidMaxTurn = math.rad(30), SkidChance = 0.35 }

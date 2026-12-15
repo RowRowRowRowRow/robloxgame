@@ -1,5 +1,5 @@
 --!strict
--- The indoor halls (2026-12-12 evening sprint): every venue (the two pitches, the lobby and the
+-- The indoor halls (2026-12-12 evening sprint): every venue (the pitches, the lobby and the
 -- practice room) stands inside a closed hall. The look is Blender art (art/scripts/halls.py,
 -- Config.Art.Halls: clad walls, an arched roof on lattice trusses, a lamp rig); this module adds the
 -- apron floor and the collision (walls and a flat roof at the eaves, invisible under the art), and
@@ -60,7 +60,7 @@ function Hall.build(name: string): HallInfo
 
 	local model = Instance.new("Model")
 	model.Name = name .. "Hall"
-	local art = ArtAssets.decor("Hall" .. name, o)
+	local art = ArtAssets.decor("Hall" .. (cfg.art or name), o)
 	if art then
 		local lamp = Config.Lighting.Lamp
 		for _, d in art:GetDescendants() do

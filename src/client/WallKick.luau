@@ -92,7 +92,7 @@ local function findWalls(root: BasePart, character: Model): { RaycastResult }
 	for _, d in dirs do
 		for _, dy in { 0, -1.2 } do
 			local hit = workspace:Raycast(root.Position + Vector3.new(0, dy, 0), d * WK.Reach, rayParams)
-			if hit and math.abs(hit.Normal.Y) < 0.45 then
+			if hit and hit.Instance.Name ~= "PressRamp" and math.abs(hit.Normal.Y) < 0.45 then
 				local model = hit.Instance:FindFirstAncestorWhichIsA("Model")
 				local isBody = model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil -- e.g. the dummy
 				if not isBody then

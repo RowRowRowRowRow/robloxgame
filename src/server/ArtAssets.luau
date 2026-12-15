@@ -270,22 +270,36 @@ local function bounds(model: Instance): (Vector3, Vector3)
 	return lo, hi
 end
 
--- Decor sets (Config.Art.Foundry, Lobby, Practice): each set's pieces, all or nothing.
+-- Decor sets (Config.Art.Foundry, Presses, Lobby, Practice): each set's pieces, all or nothing.
 local decorSets: { [string]: { Model } } = {}
+
+-- One mesh per look in presses.py. Reject partial imports before hiding any solids.
+local PRESS_MESHES: { [string]: number } = { Beds = 10, Gantry = 10, Floor = 4, Surround = 10 }
 
 -- One decor piece: coloured, non-colliding, turned the right way (the importer brings it in turned
 -- half round) and scaled and moved so its bounds match `spec.size` about `spec.centre` (the set's
 -- origin at the world origin).
-local function loadDecor(spec: { name: string, id: number, size: Vector3, centre: Vector3, drop: string? }): Model?
+local function loadDecor(spec: { name: string, id: number, size: Vector3, centre: Vector3, drop: string? }, set: string): Model?
 	local container = InsertService:LoadAsset(spec.id)
 	local model = (container:FindFirstChildWhichIsA("Model") or container) :: Model
 	model.Parent = nil
+	local seen: { [string]: boolean } = {}
+	local count = 0
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
+			if set == "Presses" then
+				local look = d.Name:match("^FP_" .. spec.name .. "__([%w_]+)$")
+				assert(look and FOUNDRY_LOOK[look] and not seen[look], "unexpected mesh " .. d.Name)
+				seen[look] = true
+				count += 1
+			end
 			local l, glow = decorLook(d.Name)
 			d.Color, d.Material = l[1], l[2]
 			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, not glow
 		end
+	end
+	if set == "Presses" then
+		assert(count == PRESS_MESHES[spec.name], "incomplete mesh set")
 	end
 	transform(model, CFrame.Angles(0, math.pi, 0))
 	local lo, hi = bounds(model)
@@ -401,6 +415,15 @@ function ArtAssets.load()
 		end)
 	end
 	local sets: { [string]: { any }? } = { Foundry = A.Foundry, Lobby = A.Lobby, Practice = A.Practice }
+	-- Never hide a bed for a partial upload. A failed download is handled by
+	-- the same all-or-nothing collection step below as Foundry.
+	sets.Presses = A.Presses
+	for _, spec in A.Presses do
+		if spec.id == 0 then
+			sets.Presses = nil
+			break
+		end
+	end
 	for name, spec in A.Halls do -- each hall is its own one-piece set, "Hall<Name>"
 		if spec.id ~= 0 then
 			sets["Hall" .. name] = { spec }
@@ -412,7 +435,7 @@ function ArtAssets.load()
 		for i, spec in specs or {} do
 			pending += 1
 			task.spawn(function()
-				local ok, res = pcall(loadDecor, spec)
+				local ok, res = pcall(loadDecor, spec, set)
 				if ok then
 					pieces[set][i] = res
 				else
@@ -447,7 +470,7 @@ function ArtAssets.load()
 	folder.Parent = ReplicatedStorage
 end
 
--- A decor set ("Foundry", "Lobby", "Practice" or "Hall<Name>") placed with its origin at `origin` (a new Model),
+-- A decor set ("Foundry", "Presses", "Lobby", "Practice" or "Hall<Name>") placed with its origin at `origin` (a new Model),
 -- or nil if any piece of it didn't load.
 function ArtAssets.decor(set: string, origin: Vector3): Model?
 	local list = decorSets[set]

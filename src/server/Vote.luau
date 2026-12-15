@@ -63,6 +63,7 @@ local function snapshot(): { [string]: any }
 	end
 	return {
 		active = active,
+		nextMap = if match then match:nextMap("Team2") else nil,
 		endsAt = endsAt,
 		locked = locked,
 		winner = winner,

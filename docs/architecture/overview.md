@@ -7,20 +7,20 @@ How the code fits together. Rules of the game are in `README.md`; conventions an
 | Layer | Where | Runs | Tested by |
 |---|---|---|---|
 | Pure rules | `src/shared/Rules/*` | server (and Lune) | `tests/run.luau` (Lune) |
-| Shared config/net | `src/shared/{Config,Net,Knockback}.luau` | both | - |
-| Server wiring | `src/server/*` | server | Studio playtests only |
+| Shared config/net | `src/shared/{Config,Net,Knockback,PressSurface}.luau` | both | - |
+| Server wiring | `src/server/*` | server | Lune fixtures and Studio playtests |
 | Client | `src/client/*` | client | Studio playtests only |
 
-Only the pure rules have automated tests. Everything else is verified by playtesting in Studio, so keep logic pure where you can.
+Lune covers the pure rules and selected wiring with Roblox datatypes and stubbed services, including pitch construction and rotation. Real physics, replication and rendering require Studio.
 
 ## Module dependencies
 
 ```
 server/init.server ─► World, Match, Vote, Net, Config, CombatRules (RateLimiter)
 Vote    ─► Match, VoteRules, Net, Config
-Match   ─► World, Combatant, Combat, Bots, MatchRules, BombRules, CombatRules, Net, Config
+Match   ─► World, Combatant, Combat, Bots, MatchRules, MapRules, PressRules, BombRules, CombatRules, Net, Config
 Combat  ─► Combatant, CombatRules, Net, Config
-Bots    ─► Combatant, Combat, Config
+Bots    ─► Combatant, Combat, BotRules, PressRules, PressSurface, Config
 Combatant ─► Knockback, CombatRules (Cooldowns), Net, Config
 
 client/init.client ─► ChatClear, KnockbackClient, Fx, Hud, SwingAnim, CameraController, VoteUi, Input
@@ -32,15 +32,15 @@ CameraController ─► State, Config        SwingAnim ─► Config
 KnockbackClient  ─► Knockback, Net
 ```
 
-`Match.luau` (~880 lines) is the hub: per-frame update, bomb pickup/scoring, AFK, anti-cheat and broadcasts all live there. Changes to it carry the most regression risk.
+`Match.luau` is the hub: per-frame update, bomb pickup/scoring, AFK, anti-cheat and broadcasts all live there. Changes to it carry the most regression risk.
 
 ## Server frame (`Match:update`, on Heartbeat)
 
-1. For each combatant: AFK tracking, walk speed (wind-up/recovery/parry-miss slows), anti-cheat speed check, fall-out rescue. `Combat.step` resolves swings whose wind-up has ended.
+1. For each combatant: AFK tracking, walk speed (wind-up/recovery/parry-miss slows), speed and carrier travel checks, fall-out rescue.
 2. AFK players go back to the lobby (`Match.onAfk` tells `Vote`).
 3. `MatchRules:update` → state events (goal pause end, sudden death, match end).
 4. In `Live`: `BombRules:update` (fuse/respawn), goal check for the carrier, server-side proximity pickup.
-5. `Bots.think`, then a `Match_State` broadcast at least once a second (and on every change).
+5. `Combat.step` resolves swings and abilities, then `Bots.think` runs. The server sends a `Match_State` broadcast at least once a second (and on every change).
 
 `Vote.start` runs its own loop: when the match is idle and someone is in the lobby, it opens a vote and calls `Match:start(mode, players)`.
 
@@ -57,7 +57,7 @@ KnockbackClient  ─► Knockback, Net
 | `Lobby_Vote` | C→S | `mode: string` | type check, rate limit 4/s, unknown modes ignored |
 | `Match_State` | S→C | snapshot (below) | - |
 | `Bomb_State` | S→C | `{ state, carrierName, fuseEndsAt, fuseRemaining }` | - |
-| `Vote_State` | S→C | `{ active, endsAt, locked, winner, counts, votes }` | - |
+| `Vote_State` | S→C | `{ active, endsAt, locked, winner, counts, votes, nextMap? }` | - |
 | `Knockback` | S→one | `(velocity, duration)` | - |
 | `Cooldown` | S→one | `(action, readyAt)` | - |
 | `Notify` | S→C | `text` | - |
@@ -65,15 +65,16 @@ KnockbackClient  ─► Knockback, Net
 | `Fx_Cue` | S→C | `(kind, position, extra?)` | gameplay cues: swing (telegraph; `kind = "bash"` for Bomb Bash), swingCancel, parryStart, parry, parryMiss, whiff, bash, eliminate |
 | `Fx_Play` | S→C, unreliable | `(kind, position, extra?)` | cosmetic only (pickup, drop, goal, explode, respawn, dash...) |
 
-`Match_State` snapshot: `{ state, mode, scores = {{side, label, score, color}}, timeLeft, liveEndsAt?, phaseEndsAt, suddenDeath, message, sidesByPlayer = {[userId]=side}, serverTime }`. Times are server time (`Workspace:GetServerTimeNow()`).
+`Match_State` snapshot: `{ state, mode, pitch, scores = {{side, label, score, color}}, timeLeft, liveEndsAt?, phaseEndsAt, suddenDeath, message, sidesByPlayer = {[userId]=side}, serverTime }`. Times are server time (`Workspace:GetServerTimeNow()`).
 
 ## Authority
 
 | Decision | Who | Notes |
 |---|---|---|
 | Hits, parries, dashes, eliminations | server | swings resolve after a 0.3 s wind-up against current positions; parries get a latency allowance |
-| Bomb pickup, drop, goal, explosion | server | proximity check, never `Touched` |
-| Movement | client (Roblox physics) | server samples speed (`AntiCheat.MaxSpeed`, carriers `CarrierMaxSpeed`) and checks a carrier's every frame before the goal check (`AntiCheatRules.tooFar`), so a teleport into a goal drops the bomb instead of scoring; strikes are logged (no kick) |
+| Bomb pickup, drop, goal, explosion | server | proximity and goal checks, plus Presses support height and pickup line of sight |
+| Arena rotation | server | Vote previews the next Team2 map. Match commits the cursor after a successful start. Clients cannot select the pitch. |
+| Movement | client (Roblox physics) | server samples speed (`AntiCheat.MaxSpeed`, carriers `CarrierMaxSpeed`) and checks a carrier's every frame before the goal check (`AntiCheatRules.tooFar`), so a teleport into a goal drops the bomb instead of scoring; Presses also checks the swept root against the beds and ramps. Strikes are logged (no kick) |
 | Vote, AFK | server | |
 | Swing animation, sounds, effects, UI | client | own swing animates on input; server echo skipped |
 

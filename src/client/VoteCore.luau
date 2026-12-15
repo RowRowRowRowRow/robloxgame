@@ -9,6 +9,7 @@ local ChatClear = require(script.Parent.ChatClear)
 local K = require(script.Parent.CoreKit)
 
 export type VoteView = {
+	mapName: string?,
 	left: number,
 	counts: { [string]: number },
 	mine: string?,
@@ -46,6 +47,7 @@ type Card = {
 	panel: K.Panel,
 	icon: ImageLabel,
 	name: TextLabel,
+	size: TextLabel,
 	dots: { Frame },
 	pick: K.Plate,
 	pickText: TextLabel,
@@ -104,7 +106,7 @@ function VoteCore.mount(gui: ScreenGui, modes: { string })
 		K.at(pad, x, 48 + CARD_H + 10, CARD_W, 16)
 		local hit = K.hit(card.root, mode)
 		clicks[mode] = hit
-		cards[i] = { panel = card, icon = icon, name = name, dots = dots, pick = pick, pickText = pickText, pad = pad, color = colors[1] }
+		cards[i] = { panel = card, icon = icon, name = name, size = size, dots = dots, pick = pick, pickText = pickText, pad = pad, color = colors[1] }
 	end
 	local footer = K.text(panel.face, "Footer", K.BOLD, 13, K.DIM)
 	K.at(footer, 10, height - 21, width - 20, 18)
@@ -126,6 +128,10 @@ function VoteCore.mount(gui: ScreenGui, modes: { string })
 		timer.Text = ("0:%02d"):format(math.clamp(v.left, 0, 59))
 		for i, mode in modes do
 			local c = cards[i]
+			if mode == "Team2" then
+				c.name.Text = if v.mapName then modeLabel(mode) .. "  " .. modeSize(mode) else modeLabel(mode)
+				c.size.Text = v.mapName or modeSize(mode)
+			end
 			local picked = v.mine == mode
 			local won = v.winner == mode
 			local lost = v.winner ~= nil and not won

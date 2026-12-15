@@ -11,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CombatRules = require(Shared.Rules.CombatRules)
+local PressRules = require(Shared.Rules.PressRules)
+local PressSurface = require(Shared.PressSurface)
 local BotRules = require(Shared.Rules.BotRules)
 local MovementRules = require(Shared.Rules.MovementRules)
 local Net = require(Shared.Net)
@@ -41,6 +43,14 @@ type Brain = {
 	reachGuess: number, -- the reach this bot believes it has against its current target
 	reachAt: number, -- when to judge it again
 	moveTarget: Vector3?,
+	opening: Vector3?,
+	openingRound: number?,
+	diversion: Vector3?,
+	carryingSince: number?,
+	progressPos: Vector3?,
+	progressAt: number?,
+	recoverUntil: number?,
+	escape: Vector3?,
 	-- Steering (2026-12-12): the bot walks along `heading`, turned toward moveTarget every frame by
 	-- at most turnRate rad/s (curves and overshoot instead of instant turns), and stands still until
 	-- hesitateUntil (a beat to take in a new goal, or a moment's doubt).
@@ -163,6 +173,7 @@ function Bots.respawn(c: Combatant, folder: Folder)
 	giveBody(c, folder)
 	local brain = brains[c]
 	if brain then
+		brain.progressPos, brain.escape, brain.opening = nil, nil, nil
 		brain.moveTarget = nil
 		brain.heading = Vector3.zero -- a new body starts fresh
 		brain.lastWant = nil
@@ -234,6 +245,7 @@ function Bots.newRound()
 	freeSince = nil
 	for _, brain in brains do
 		brain.role = nil
+		brain.opening, brain.progressPos, brain.escape = nil, nil, nil
 	end
 end
 
@@ -306,9 +318,76 @@ local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, ca
 	return nil
 end
 
+local origin = Config.Halls.Presses.origin
+local function visible(match: any, from: Vector3, to: Vector3): boolean
+	return not match.pitch or not match.pitch.graph or PressRules.clear(Config.Presses, from - origin, to - origin, 0)
+end
+
+local function safe(pos: Vector3, offset: Vector3): boolean
+	return PressRules.safe(Config.Presses, pos - origin, pos + offset - origin)
+end
+
+local function route(match: any, brain: Brain, pos: Vector3, target: Vector3, t: number): Vector3
+	local graph, p = match.pitch.graph, Config.Presses
+	if brain.openingRound ~= round then
+		brain.openingRound = round
+		local via = PressRules.opening(p, pos - origin, brain.role, round)
+		brain.opening = if via then origin + Vector3.new(via.X, via.Y, via.Z) else nil
+	end
+	if brain.opening then
+		if match.bomb.state ~= "AtCentre" or flat(brain.opening - pos).Magnitude <= p.LookAhead then
+			brain.opening = nil
+		else
+			target = brain.opening
+		end
+	end
+	if brain.escape and t < (brain.recoverUntil or 0) then
+		target = brain.escape
+	elseif not brain.progressPos or flat(pos - brain.progressPos).Magnitude >= p.StallTravel
+		or flat(target - pos).Magnitude < Config.Bots.ArriveDistance then
+		brain.progressPos, brain.progressAt = pos, t
+	elseif t - (brain.progressAt or t) >= p.StallTime then
+		-- A shove into a corner or a crowd: back out toward a clear node,
+		-- release the opening assignment and replan after the sidestep.
+		local n = PressRules.escape(graph, pos - origin, p.LookAhead)
+		if n then
+			target = origin + Vector3.new(n.X, n.Y, n.Z)
+		end
+		brain.diversion = nil
+		brain.escape, brain.recoverUntil = target, t + p.RecoveryTime
+		brain.progressPos, brain.opening, brain.hesitateUntil = nil, nil, 0
+		brain.heading = Vector3.zero
+	end
+	local n = PressRules.waypoint(graph, pos - origin, target - origin)
+	return origin + Vector3.new(n.X, n.Y, n.Z)
+end
+
+local function carrierRoute(match: any, brain: Brain, pos: Vector3, goal: Vector3, enemy: Combatant?, t: number): Vector3
+	local p = Config.Presses
+	if brain.carryingSince ~= match.bomb.carryStartedAt then
+		brain.carryingSince = match.bomb.carryStartedAt
+		brain.diversion = nil
+		local threat = if enemy then enemy:position() else nil
+		if threat and flat(threat - pos).Magnitude <= Config.Bots.ChaseDash[2] then
+			local n = PressRules.diversion(p, pos - origin, threat - origin, goal - origin,
+				rng:NextNumber(), rng:NextNumber(), match.bomb:fuseAt(t),
+				Config.Movement.WalkSpeed * Config.Movement.CarrierSpeedMultiplier)
+			brain.diversion = if n then origin + Vector3.new(n.X, n.Y, n.Z) else nil
+		end
+	end
+	if brain.diversion and (flat(brain.diversion - pos).Magnitude < p.LookAhead or match.bomb:fuseAt(t) <= p.FuseReserve) then
+		brain.diversion = nil
+	end
+	return brain.diversion or goal
+end
+
 -- weave: an enemy to weave sideways against while walking (nil: just a wandering path).
 local function moveTo(match: any, brain: Brain, _humanoid: Humanoid, pos: Vector3, target: Vector3, t: number?, weave: Vector3?)
 	local pitch = match.pitch
+	if pitch.graph then
+		target = route(match, brain, pos, pitch.clamp(target), t or brain.steerAt)
+	end
+	local planned = target
 	if t then
 		local B = Config.Bots
 		local side = 0
@@ -334,6 +413,9 @@ local function moveTo(match: any, brain: Brain, _humanoid: Humanoid, pos: Vector
 				target = pitch.clamp(target)
 			end
 		end
+	end
+	if pitch.graph and (not safe(pos, target - pos) or flat(planned - pos).Magnitude < Config.Bots.SwayMinDistance) then
+		target = planned
 	end
 	if pitch.plusHalfWidth and pitch.plusHalfLength then
 		local waypoint = BotRules.plusWaypoint(pitch.centre, pitch.plusHalfWidth, pitch.plusHalfLength, pos, pitch.clamp(target))
@@ -362,7 +444,7 @@ end
 
 -- Walk along the bot's heading, turned toward its move target by at most its turn rate. Every
 -- frame (Bots.think), except while it skids (the skid driver steers) or stands still.
-local function steer(c: Combatant, brain: Brain, humanoid: Humanoid, t: number)
+local function steer(match: any, c: Combatant, brain: Brain, humanoid: Humanoid, t: number)
 	local dt = math.clamp(t - brain.steerAt, 0, 0.25)
 	brain.steerAt = t
 	local pos = c:position()
@@ -372,7 +454,7 @@ local function steer(c: Combatant, brain: Brain, humanoid: Humanoid, t: number)
 		return
 	end
 	local want = flat(target - pos)
-	if want.Magnitude < Config.Bots.ArriveDistance then
+	if want.Magnitude < (if match.pitch.graph then Config.Presses.WaypointRadius else Config.Bots.ArriveDistance) then
 		humanoid:Move(Vector3.zero)
 		return
 	end
@@ -385,6 +467,10 @@ local function steer(c: Combatant, brain: Brain, humanoid: Humanoid, t: number)
 	local maxTurn = if want.Magnitude < Config.Bots.SnapDistance then math.pi else brain.turnRate * dt
 	local h = BotRules.steer(brain.heading, want, maxTurn)
 	brain.heading = Vector3.new(h.X, 0, h.Z)
+	if match.pitch.graph and not safe(pos, brain.heading * Config.Presses.LookAhead) then
+		local direct = flat(target - pos).Unit
+		brain.heading = if safe(pos, direct * math.min(Config.Presses.LookAhead, want.Magnitude)) then direct else Vector3.zero
+	end
 	humanoid:Move(brain.heading)
 end
 
@@ -407,13 +493,19 @@ local function stepSkid(match: any, c: Combatant, brain: Brain, t: number)
 	local offset = if target then flat(target - root.Position) else Vector3.zero
 	local wantDir = if offset.Magnitude > 0 then offset.Unit else nil
 	local cfg = Config.Skid
+	local dt = t - skid.lastStepAt
 	skid.speed, skid.dir = MovementRules.skidStep(skid.speed, skid.dir, wantDir, t - skid.lastStepAt, false, cfg)
 	skid.lastStepAt = t
-	if MovementRules.skidOver(skid.speed, t - c.skidStartedAt, cfg) then
+	if MovementRules.skidOver(skid.speed, t - c.skidStartedAt, cfg)
+		or (match.pitch.graph and (offset.Magnitude < Config.Bots.SnapDistance
+			or not safe(root.Position, Vector3.new(skid.dir.X, 0, skid.dir.Z) * Config.Presses.LookAhead))) then
 		clearSkidDriver(brain)
 		match:endSkid(c, t, true)
 	else
 		skid.constraint.PlaneVelocity = Vector2.new(skid.dir.X * skid.speed, skid.dir.Z * skid.speed)
+		if match.pitch.graph and c.humanoid then
+			PressSurface.skid(root, c.humanoid, skid.constraint.PlaneVelocity, dt)
+		end
 	end
 end
 
@@ -472,7 +564,7 @@ local function tryStartSkid(c: Combatant, brain: Brain, pos: Vector3, isCarrier:
 	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
 end
 
-local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant?, number)
+local function nearestEnemy(match: any, c: Combatant, from: Vector3, observer: Vector3?): (Combatant?, number)
 	local best: Combatant? = nil
 	local bestDist = math.huge
 	for _, other in match:combatants() do
@@ -480,7 +572,7 @@ local function nearestEnemy(match: any, c: Combatant, from: Vector3): (Combatant
 			local p = other:position()
 			if p then
 				local d = flat(p - from).Magnitude
-				if d < bestDist then
+				if d < bestDist and visible(match, observer or from, p) then
 					best, bestDist = other, d
 				end
 			end
@@ -551,7 +643,7 @@ local function punishTarget(match: any, c: Combatant, from: Vector3, t: number):
 		end
 		local p = other:position()
 		local d = if p then flat(p - from).Magnitude else math.huge
-		if d <= bestDist then
+		if p and d <= bestDist and visible(match, from, p) then
 			best, bestDist = other, d
 		end
 	end
@@ -585,7 +677,7 @@ Combat.onWindup = function(match: any, attacker: Combatant, aim: Vector3, t: num
 			elseif from and to
 				then CombatRules.lungeConeOrigin(from, to, aim, pos :: Vector3, reach, halfAngle, vPitch, vHalf, Config.Combat.SwingBodyHalfHeight) ~= nil
 				else CombatRules.inSwingCone(apos, aim, pos :: Vector3, reach, halfAngle, vPitch, vHalf, Config.Combat.SwingBodyHalfHeight))
-		if threatened then
+		if threatened and pos and visible(match, pos, apos) then
 			if rng:NextNumber() < BotRules.bySkill(Config.Bots.LapseChance, brain.skill) then
 				continue -- didn't see it coming
 			end
@@ -641,7 +733,17 @@ local function react(match: any, c: Combatant, brain: Brain, attacker: Combatant
 	if rng:NextNumber() < BotRules.bySkill(Config.Bots.WrongDodgeChance, brain.skill) then
 		sign = -sign -- panicked the wrong way
 	end
-	Combat.dash(match, c, side * sign, t)
+	local dir = side * sign
+	if match.pitch and match.pitch.graph then
+		local delta = dir * (Config.Combat.DashSpeed * Config.Combat.DashDuration)
+		if not safe(pos, delta) then
+			if not safe(pos, -delta) then
+				return
+			end
+			dir = -dir
+		end
+	end
+	Combat.dash(match, c, dir, t)
 end
 
 -- Answer every pending wind-up whose reaction time has come, each against its own attacker.
@@ -664,7 +766,10 @@ local function defend(match: any, c: Combatant, brain: Brain, t: number)
 			i += 1
 		else
 			table.remove(list, i)
-			react(match, c, brain, r.attacker, t)
+			local pos, apos = c:position(), r.attacker:position()
+			if pos and apos and visible(match, pos, apos) then
+				react(match, c, brain, r.attacker, t)
+			end
 		end
 	end
 end
@@ -688,7 +793,7 @@ local function counterAttack(match: any, c: Combatant, brain: Brain, t: number)
 	end
 	brain.counterAt, brain.counterTarget = nil, nil
 	local pos, tpos = c:position(), target and target:position()
-	if target and target:isValid() and pos and tpos and flat(tpos - pos).Magnitude > 1e-3 then
+	if target and target:isValid() and pos and tpos and visible(match, pos, tpos) and flat(tpos - pos).Magnitude > 1e-3 then
 		Combat.swing(match, c, misaim(brain, flat(tpos - pos).Unit), t)
 	end
 end
@@ -717,7 +822,7 @@ local function bashTarget(match: any, c: Combatant, pos: Vector3): Vector3?
 		local p = if other ~= c and other:isValid() and match:isEnemy(c, other) then other:position() else nil
 		local to = if p then flat(p - pos) else Vector3.zero
 		local d = to.Magnitude
-		if p and d > 0 and d <= bestDist and look.Unit:Dot(to.Unit) >= math.cos(Config.Bots.BashAngle) then
+		if p and d > 0 and d <= bestDist and look.Unit:Dot(to.Unit) >= math.cos(Config.Bots.BashAngle) and visible(match, pos, p) then
 			best, bestDist = p, d
 		end
 	end
@@ -788,7 +893,10 @@ local function maybeChaseDash(match: any, c: Combatant, brain: Brain, carrier: C
 		return
 	end
 	if rng:NextNumber() < chance(brain, Config.Bots.ChaseDashChance) then
-		Combat.dash(match, c, misaim(brain, to.Unit), t)
+		local dir = misaim(brain, to.Unit)
+		if cpos and visible(match, pos, cpos) and (not match.pitch.graph or safe(pos, dir * (Config.Combat.DashSpeed * Config.Combat.DashDuration))) then
+			Combat.dash(match, c, dir, t)
+		end
 	end
 end
 
@@ -812,7 +920,7 @@ function Bots.think(match: any, t: number)
 		stepSkid(match, c, brain, t)
 		local h = c.humanoid
 		if h and not brain.skid and match:isLive() and c:isValid() and not c:isStunned(t) then
-			steer(c, brain, h, t)
+			steer(match, c, brain, h, t)
 		end
 		if t < brain.nextThink then
 			continue
@@ -845,6 +953,7 @@ function Bots.think(match: any, t: number)
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.
 			local ppos = prey:position() or pos
+			brain.opening = nil
 			moveTo(match, brain, humanoid, pos, ppos)
 		elseif post then
 			moveTo(match, brain, humanoid, pos, post, t, weave)
@@ -853,7 +962,8 @@ function Bots.think(match: any, t: number)
 			-- Final approach: straight at the ring's centre (a weave or drift could stop it just
 			-- outside the small ring).
 			local final = flat(goal - pos).Magnitude <= Config.Goal.Radius * 3
-			moveTo(match, brain, humanoid, pos, goal, if final then nil else t, if final then nil else weave)
+			local dest = if match.pitch.graph then carrierRoute(match, brain, pos, goal, enemy, t) else goal
+			moveTo(match, brain, humanoid, pos, dest, if final then nil else t, if final then nil else weave)
 			maybeBash(match, c, brain, pos, t)
 		elseif carrier == nil then
 			local bombPos: Vector3 = if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position
@@ -871,7 +981,7 @@ function Bots.think(match: any, t: number)
 		else
 			-- Escort: body-block the enemy closest to our carrier.
 			local cpos = carrier:position() or pos
-			local threat = nearestEnemy(match, carrier, cpos)
+			local threat = nearestEnemy(match, carrier, cpos, pos)
 			local tpos = if threat then threat:position() else nil
 			local goTo = tpos or cpos
 			moveTo(match, brain, humanoid, pos, goTo, t)
@@ -882,7 +992,7 @@ function Bots.think(match: any, t: number)
 		else
 			local enemyCarrier = if carrier and carrier:isValid() and match:isEnemy(c, carrier) then carrier else nil
 			local carrierPos = if enemyCarrier then enemyCarrier:position() else nil
-			local carrierDist = if carrierPos then flat(carrierPos - pos).Magnitude else math.huge
+			local carrierDist = if carrierPos and visible(match, pos, carrierPos) then flat(carrierPos - pos).Magnitude else math.huge
 			-- Candidates a little beyond the true reach (a misjudged reach can whiff), plus a momentum
 			-- lunge's reach only when this bot has momentum (else a far carrier would be picked over a
 			-- near enemy it could actually hit).
@@ -897,7 +1007,9 @@ function Bots.think(match: any, t: number)
 		if c.skidUntil == 0 then
 			clearSkidDriver(brain)
 		end
-		tryStartSkid(c, brain, pos, carrier == c, t)
+		if not match.pitch.graph or not c.root or safe(pos, flat(c.root.AssemblyLinearVelocity) * dt) then
+			tryStartSkid(c, brain, pos, carrier == c, t)
+		end
 		maybeHop(c, humanoid, t) -- after the skid check, so a hop never starts with a ground skid
 	end
 end
