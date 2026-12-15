@@ -1,5 +1,7 @@
 # Passes for Bomb Rush
 
+> **Decided by Rowan, 15 December 2026.** 2x coins is one ordinary wallet: the bonus coins buy abilities as well as skins. A little pay-to-win is accepted, in exchange for a simpler pass and a stronger reason to buy it. This overrides everything below about skin-only coins, separate balances and `skinCoins`. Keep the rest: B (base match coins) is doubled once, first-win and friend bonuses are added separately, and quests, levels, codes and gifts aren't doubled. Pay it as a normal payout line, "2x coins +50". The pass isn't built yet.
+
 **Recommendation, 14 December 2026.** Start with the lobby cosmetics. Hold 2x until the server can prevent bonus coins buying abilities. Show the full benefit and a preview in the shop only. No loss prompts, countdown deals, random contents or prompts on join.
 
 ## What exists

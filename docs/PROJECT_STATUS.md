@@ -21,7 +21,15 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Match:** 2 Teams is 4v4, first to 5, 18 s fuse. Bots get roles at every kick-off (guard, support, attackers). The bomb carrier has a shield (`docs/systems/match-and-bomb.md`).
 - **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, P, D, PTS), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
-- **Proposals, nothing built** (`docs/proposals/`): second map and rotation, arena floor, lobby declutter, PS5 and mobile, gamepasses, AFK world, tutorial, abilities, sound list.
+- **Proposals, nothing built** (`docs/proposals/`): second map and rotation, PS5 and mobile, gamepasses, tutorial, abilities, sound list.
+
+## Rowan's feedback, 2026-12-15
+
+- **Carrier:** shield kept, speed 1.15x (was 1.3x). Slide and wall-kick caps are unchanged.
+- **Lobby:** the three vote stands and the sample scoreboard are gone; the ARENA gate stays.
+- **Arena floor:** a matte deck-panel material from Blender replaces DiamondPlate (`docs/art-direction.md`).
+- **Decided, not built:** the 2x coins pass fills the one normal wallet, so its coins buy abilities too (`docs/proposals/gamepasses.md`).
+- **Scrapped for now:** the AFK world.
 
 ## Evening sprint 2026-12-12 (brief: docs/briefs/evening-sprint-2026-12-12.md)
 All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art/reports/PROGRESS.md`.

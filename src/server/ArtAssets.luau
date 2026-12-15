@@ -276,7 +276,7 @@ local decorSets: { [string]: { Model } } = {}
 -- One decor piece: coloured, non-colliding, turned the right way (the importer brings it in turned
 -- half round) and scaled and moved so its bounds match `spec.size` about `spec.centre` (the set's
 -- origin at the world origin).
-local function loadDecor(spec: { name: string, id: number, size: Vector3, centre: Vector3 }): Model?
+local function loadDecor(spec: { name: string, id: number, size: Vector3, centre: Vector3, drop: string? }): Model?
 	local container = InsertService:LoadAsset(spec.id)
 	local model = (container:FindFirstChildWhichIsA("Model") or container) :: Model
 	model.Parent = nil
@@ -303,6 +303,13 @@ local function loadDecor(spec: { name: string, id: number, size: Vector3, centre
 	model.WorldPivot = CFrame.identity
 	model:ScaleTo(model:GetScale() * k)
 	transform(model, CFrame.new(spec.centre))
+	if spec.drop then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:find(spec.drop, 1, true) then
+				d:Destroy()
+			end
+		end
+	end
 	model.Name = spec.name
 	return model
 end

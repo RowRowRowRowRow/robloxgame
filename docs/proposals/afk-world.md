@@ -1,5 +1,7 @@
 # A break room that works even if you log off
 
+> **Scrapped for now by Rowan, 15 December 2026.** Kept for reference only.
+
 ## Roblox rules checked 14 December 2026
 
 - **Allowed platform features** include AFK detection, user-directed travel between places and subscriber perks. [Player.Idled](https://create.roblox.com/docs/reference/engine/classes/Player#Idled) is client-only, fires around two minutes into idle and repeats about every 30 seconds. Roblox automatically disconnects idle players after at least 20 minutes. Never promise an overnight connection.

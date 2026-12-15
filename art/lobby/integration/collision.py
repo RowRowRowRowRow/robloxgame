@@ -10,7 +10,7 @@ from mathutils import Vector
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(REPO, "src", "server", "LobbyCollision.luau")
 ROOMS = {  # room: (collections, Blender origin, walkable half-extents x, y)
-    "Lobby": (["Plaza", "Arena", "Vote", "Portal", "Legends", "Club", "Stadium", "Gallery"], Vector((0, 0, 0)), 40.5, 30.5),
+    "Lobby": (["Plaza", "Arena", "Portal", "Legends", "Club", "Stadium", "Gallery"], Vector((0, 0, 0)), 40.5, 30.5),
     "Practice": (["Training"], Vector((-250, 0, 0)), 60.5, 35.5),
 }
 SKIP_MATERIALS = {"RT_leaf", "RT_lime"}

@@ -100,7 +100,7 @@ Config.Bash = {
 
 Config.Movement = {
 	WalkSpeed = 18,
-	CarrierSpeedMultiplier = 1.3, -- the carrier runs: 23.4 studs/s (0.9 until 2026-12-11, then briefly 1.5)
+	CarrierSpeedMultiplier = 1.15, -- 20.7 studs/s: still faster than walking, but catchable now it has a shield (1.3 until 2026-12-15)
 	-- Workspace.Gravity, set at server start (Roblox default 196.2). 0.7x for floatier, longer air
 	-- time (feel tests 2026-12-05/06: 0.85, 0.75, 0.7): jumps go ~9.1 studs instead of ~6.4.
 	Gravity = 196.2 * 0.7,
@@ -226,7 +226,7 @@ Config.Skid = {
 	CarrierBoost = 4, -- entry speed added while carrying, if SkidBoost is ready
 	BoostCooldown = 2.0, -- so spamming skid can't beat walking speed
 	MaxSpeed = 40,
-	CarrierMaxSpeed = 29, -- above the carrier's 23.4 walk, well under AntiCheat.CarrierMaxSpeed (26 until 2026-12-11)
+	CarrierMaxSpeed = 29, -- above the carrier's 20.7 walk, well under AntiCheat.CarrierMaxSpeed (26 until 2026-12-11)
 	Friction = 7, -- studs/s per second
 	EndSpeed = 13,
 	MaxDuration = 2.2,
@@ -266,7 +266,7 @@ Config.WallKick = {
 	MaxSpeed = 40, -- studs/s horizontal out: a full slide comes back out at full speed (anti-cheat cap 110)
 	CarrierBaseSpeed = 12,
 	CarrierSpeedScale = 0.35,
-	CarrierMaxSpeed = 29, -- above the carrier's 23.4 walk, under AntiCheat.CarrierMaxSpeed 40 (22 until 2026-12-11)
+	CarrierMaxSpeed = 29, -- above the carrier's 20.7 walk, under AntiCheat.CarrierMaxSpeed 40 (22 until 2026-12-11)
 	UpSpeed = 30, -- studs/s upward pop (+ UpScale x incoming speed)
 	UpScale = 0.15,
 	MaxUp = 36,
@@ -604,6 +604,7 @@ Config.Carry = {
 -- the bomb's look, and the goals. Purely visual; false (or a failed load) keeps the code-built looks.
 Config.Art = {
 	Enabled = true,
+	FloorMaterial = "ArenaDeck", -- the floors' MaterialVariant in MaterialService (default.project.json; art/scripts/arena_floor.py)
 	ImportScale = 0.01, -- the FBX files import 100x too big (1 Blender unit read as 1 cm)
 	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
@@ -613,7 +614,8 @@ Config.Art = {
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
 	-- by Size instead of ImportScale. Display only; if any piece fails, the code-built dressing stays.
 	Foundry = {
-		{ name = "Floor", id = 111287446483429, size = Vector3.new(170, 0.06, 128), centre = Vector3.new(0, 0.03, 0) },
+		-- `drop`: parts left out once placed (the deck material has its own panel joints).
+		{ name = "Floor", id = 111287446483429, size = Vector3.new(170, 0.06, 128), centre = Vector3.new(0, 0.03, 0), drop = "DF_PanelSeams" },
 		{ name = "Walls", id = 111843399877176, size = Vector3.new(166, 17, 184), centre = Vector3.new(0, 8.5, 0) },
 		{ name = "Machinery", id = 79449470506005, size = Vector3.new(206.967, 57.5, 184.967), centre = Vector3.new(0, 28.75, 0) },
 		{ name = "CrucibleCore", id = 73215401562750, size = Vector3.new(193.27, 37.093, 171.439), centre = Vector3.new(0, 40, 0) },
@@ -625,8 +627,8 @@ Config.Art = {
 	Lobby = {
 		{ name = "Plaza", id = 72962027931146, size = Vector3.new(80, 1.016, 60), centre = Vector3.new(0, 0.508, 0) },
 		{ name = "Crown", id = 133953290230779, size = Vector3.new(70.59, 8.777, 52.826), centre = Vector3.new(0, 24.331, 0.01) },
-		{ name = "Arena", id = 137034819637149, size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
-		{ name = "Vote", id = 107109109070675, size = Vector3.new(34.929, 6.27, 10.497), centre = Vector3.new(0, 3.085, 15.751) },
+		{ name = "Arena", id = 119609679560643, -- v2 (2026-12-15): without the sample scoreboard; the vote stands are gone too
+			size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
 		{ name = "Portal", id = 113431217077089, size = Vector3.new(7.97, 11.9, 16), centre = Vector3.new(-36.765, 5.95, 0) },
 		-- The leaderboard: Codex's "Split Wing" kit (art/leaderboard, docs/LEADERBOARD_CODEX.md; picked 2026-12-13)
 		-- at 0.85 scale, in place of the old RUSH LEGENDS piece (103603410891737). Its screen is the live board.

@@ -1,5 +1,7 @@
 # Keep the Rush Terminal, clear the approach
 
+> **Done 15 December 2026:** the vote stands and the whole sample scoreboard (with its BOMB RUSH cap) are out of the lobby. The ARENA gate stays.
+
 **Remove the static voting fan and replace the sample score with a permanent ARENA sign.** Keep the rooftop oval, suspended match ball, lightning crest, side destinations and seating. From spawn the first decision should be simple. Vote on screen or walk to Practice.
 
 ![Before and after the terminal removal, looking toward the shutter](../../art/proposals/lobby-plan.png)

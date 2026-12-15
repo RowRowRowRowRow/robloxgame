@@ -1,5 +1,7 @@
 # Foundry floor studies
 
+> **Not used.** Rowan only wanted the metal material changed (15 December 2026): see "Arena floor" in `docs/art-direction.md`. No new floor markings.
+
 **Try Goal Aprons first.** Give players a large team-coloured landmark near each end while keeping the little ring the only closed scoring outline. The flat centre leaves room for the carrier, parry and slam cues.
 
 ## What changes

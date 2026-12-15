@@ -3,14 +3,14 @@ Same convention as Codex's publish.py (material batches named <Piece>_<Material>
 with the agreed trims: the Stadium loses its four inner planters, Training its DASH/SPAR/SCORE words; Core (replaced in game by the bomb v2 template) and
 Skyline (the game builds its own) are not exported. Writes art/exports/lobby/BR_Lobby_<Piece>.fbx and prints each
 piece's bounds in Roblox axes (size and centre, relative to its origin) for Config.Art.
-Usage: blender -b art/lobby/codex/RushTerminal.blend -P art/lobby/integration/export_lobby.py"""
-import bpy, os
+Usage: blender -b art/lobby/codex/RushTerminal.blend -P art/lobby/integration/export_lobby.py [-- Piece ...]"""
+import bpy, os, sys
 from collections import defaultdict
 from mathutils import Vector, Matrix
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(REPO, "art", "exports", "lobby")
-PIECES = ["Crown", "Plaza", "Arena", "Vote", "Portal", "Legends", "Club", "Stadium", "Gallery", "Training"]
+PIECES = ["Crown", "Plaza", "Arena", "Portal", "Legends", "Club", "Stadium", "Gallery", "Training"]
 os.makedirs(OUT, exist_ok=True)
 
 def centre(o):
@@ -31,7 +31,15 @@ for word in ("DASH", "SPAR", "SCORE"):
         bpy.data.objects.remove(o, do_unlink=True)
         print("TRIM removed practice word", word)
 
-for name in PIECES:
+# trim (2026-12-15, Rowan): the sample scoreboard over the arena gate (frame, screen, score, timer and the
+# BOMB RUSH cap). The vote stands (collection "Vote") are no longer exported at all.
+for o in list(bpy.data.collections["Arena"].all_objects):
+    if o.name in {"Panel.577", "Panel.578", "Panel.579", "Inlay.152", "Inlay.153", "03:00", "FIRST TO 3", "00", "00.001", "BOMB RUSH"}:
+        print("TRIM removed scoreboard piece", o.name)
+        bpy.data.objects.remove(o, do_unlink=True)
+
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else PIECES
+for name in only:
     origin = Vector((-250, 0, 0)) if name == "Training" else Vector((0, 0, 0))
     batch = defaultdict(list)
     for o in bpy.data.collections[name].all_objects:

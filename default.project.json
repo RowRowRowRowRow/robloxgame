@@ -36,6 +36,18 @@
       "$properties": {
         "CharacterAutoLoads": true
       }
+    },
+    "MaterialService": {
+      "ArenaDeck": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "DiamondPlate",
+          "StudsPerTile": 20,
+          "ColorMap": "rbxassetid://103895996187977",
+          "NormalMap": "rbxassetid://83166769460831",
+          "RoughnessMap": "rbxassetid://87614173272765"
+        }
+      }
     }
   }
 }

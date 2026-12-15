@@ -78,6 +78,12 @@ local function part(parent: Instance, name: string, size: Vector3, cframe: CFram
 	return p
 end
 
+-- A floor players fight on: the deck-panel material made in Blender (art/scripts/arena_floor.py), tinted
+-- by `color`. Its base stays DiamondPlate, so grip is unchanged, and that's what shows if it is missing.
+local function deck(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3): Part
+	return part(parent, name, size, cframe, color, { Material = Enum.Material.DiamondPlate, MaterialVariant = Config.Art.FloorMaterial })
+end
+
 -- Non-colliding decoration: never part of the play space.
 local function deco(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
 	local props: { [string]: any } = { CanCollide = false, CanQuery = false, CanTouch = false }
@@ -292,8 +298,8 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	local orange, blue = teamColors.Orange, teamColors.Blue
 
 	-- Each half of the floor is tinted towards the team defending that side.
-	part(model, "FloorOrange", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(-L / 4, -1, 0)), tint(orange), { Material = Enum.Material.DiamondPlate })
-	part(model, "FloorBlue", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(L / 4, -1, 0)), tint(blue), { Material = Enum.Material.DiamondPlate })
+	deck(model, "FloorOrange", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(-L / 4, -1, 0)), tint(orange))
+	deck(model, "FloorBlue", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(L / 4, -1, 0)), tint(blue))
 	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
 	centreSpot(model, origin)
 	for _, sign in { -1, 1 } do
@@ -379,7 +385,7 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 	local A = R - S -- arm length
 
 	-- Neutral centre square; each arm is tinted towards its team.
-	part(model, "FloorCentre", Vector3.new(2 * S, 2, 2 * S), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.12), { Material = Enum.Material.DiamondPlate })
+	deck(model, "FloorCentre", Vector3.new(2 * S, 2, 2 * S), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.12))
 	centreSpot(model, origin)
 	part(model, "CeilingX", Vector3.new(2 * R, 2, 2 * S), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
 	part(model, "CeilingZ", Vector3.new(2 * S, 2, 2 * R), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
@@ -400,7 +406,7 @@ function World.buildPlusPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		local perp = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
 		-- Floor arm, tinted, with a warm-white line where it meets the centre square.
 		local armSize = if alongX then Vector3.new(A, 2, 2 * S) else Vector3.new(2 * S, 2, A)
-		part(model, "Floor" .. arm.team, armSize, CFrame.new(origin + d * ((S + R) / 2) + Vector3.new(0, -1, 0)), tint(color), { Material = Enum.Material.DiamondPlate })
+		deck(model, "Floor" .. arm.team, armSize, CFrame.new(origin + d * ((S + R) / 2) + Vector3.new(0, -1, 0)), tint(color))
 		local lineSize = if alongX then Vector3.new(0.4, 0.05, 2 * S) else Vector3.new(2 * S, 0.05, 0.4)
 		part(model, "ArmLine", lineSize, CFrame.new(origin + d * S + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
 		-- End wall across the arm, and a side wall along each edge of it.
@@ -592,7 +598,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	local halfL, halfW = L / 2, W / 2
 	fillLights(model, origin, halfL, halfW, WARM:Lerp(violet, 0.3))
 
-	part(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet), { Material = Enum.Material.DiamondPlate })
+	deck(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet))
 	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
 	centreSpot(model, origin)
 	for _, sign in { -1, 1 } do
