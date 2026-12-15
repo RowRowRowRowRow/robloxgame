@@ -156,6 +156,10 @@ Config.Combat = {
 	ParryWindow = 0.25,
 	ParryLatencyAllowanceMax = 0.1, -- extra window granted from half the player's ping, capped
 	ParryCooldown = 3.0, -- counted from the press, so parry can't be held as a stance
+	-- A parry pressed a moment too early (in the air, recovering, the end of the cooldown) is kept this
+	-- long and raised as soon as it's allowed. The server's covers its lagging view of a landing.
+	ParryBuffer = 0.25,
+	ParryServerBuffer = 0.15,
 	ParryRefundOnSuccess = true, -- successful parry resets the parry cooldown (Blade Ball feel)
 	-- Stun on the parried attacker. Kept under reaction (~0.2 s) + SwingWindup so a counter-swing
 	-- only lands if it's fast: an advantage, not a guaranteed kill (0.65 let any alert counter land).

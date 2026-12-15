@@ -765,22 +765,39 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 	return false
 end
 
+-- A buffered parry was raised (Match counts it as an action, like a direct one).
+Combat.onBufferedParry = nil :: ((c: Combatant) -> ())?
+
 function Combat.step(match: MatchContext, now: number)
+	for _, c in match:combatants() do
+		if c.parryBufferedUntil > 0 then
+			if now > c.parryBufferedUntil or not match:isLive() or not parryAllowed(match, c) then
+				c.parryBufferedUntil = 0
+			elseif Combat.parry(match, c, now, true) and Combat.onBufferedParry then
+				Combat.onBufferedParry(c)
+			end
+		end
+	end
 	resolveSwings(match, now)
 	resolveAbilities(match, now)
 	checkParryMisses(match, now)
 end
 
-function Combat.parry(match: MatchContext, c: Combatant, now: number): boolean
+-- buffered: a retry of an early press (Combat.step), which must not extend its own buffer.
+function Combat.parry(match: MatchContext, c: Combatant, now: number, buffered: boolean?): boolean
 	-- Pressing parry while your own window is open is refused, so a refund can't extend a window.
 	if not parryAllowed(match, c) or not canAct(match, c, now) or c:isParrying(now) or c:isSlideAirborne(now)
 		or c:isKickAirborne(now) -- no parry in the air after a wall kick: land first
+		or not c.cooldowns:use("Parry", now, CC.ParryCooldown)
 	then
+		if c.player and not buffered and match:isLive() and parryAllowed(match, c)
+			and not c:isParrying(now) and not c:isWindingUp()
+		then
+			c.parryBufferedUntil = now + CC.ParryServerBuffer
+		end
 		return false
 	end
-	if not c.cooldowns:use("Parry", now, CC.ParryCooldown) then
-		return false
-	end
+	c.parryBufferedUntil = 0
 	local window = CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
 	match:endSkid(c, now, true) -- a parry plants your feet: it ends the skid
 	c.parryUntil = now + window

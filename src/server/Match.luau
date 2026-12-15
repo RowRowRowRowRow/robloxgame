@@ -112,6 +112,10 @@ Combat.onBlock = function(parrier: Combatant, _attacker: Combatant, t: number)
 	end
 end
 
+Combat.onBufferedParry = function(c: Combatant)
+	Progress.onAction(c)
+end
+
 local function now(): number
 	return workspace:GetServerTimeNow()
 end

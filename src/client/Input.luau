@@ -4,6 +4,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
 
@@ -35,6 +36,7 @@ local awaitingSwingCue = false
 local dashUntil = 0
 local parryUntil = 0
 local parryBlocked = false
+local parryBufferedUntil = 0 -- a parry pressed just too early is retried until this
 
 -- True while the server says we're recovering (whiffed, or stunned by a parry).
 local function recovering(): boolean
@@ -199,31 +201,34 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	return Enum.ContextActionResult.Sink
 end
 
-local function onParry(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
-		return Enum.ContextActionResult.Pass
-	end
-	if locked() or SkidClient.isAirborne() or WallKick.isAirborne() then
-		return Enum.ContextActionResult.Sink -- no parrying mid slide-jump or after a wall kick: land first
-	end
+-- Raise the parry if it looks usable. False: not yet, so the press is worth keeping for a moment.
+local function tryParry(): boolean
 	if not Config.Combat.ParryEnabled or (State.amCarrier() and not Config.Combat.CarrierCanParry) then
-		return Enum.ContextActionResult.Sink -- switched off (the carrier bashes instead)
+		return true -- switched off (the carrier bashes instead): drop the press
 	end
-	local ready = cooldownReady("Parry", Workspace:GetServerTimeNow())
+	if locked() or SkidClient.isAirborne() or WallKick.isAirborne() -- mid slide-jump or wall kick: land first
+		or not cooldownReady("Parry", Workspace:GetServerTimeNow())
+	then
+		return false
+	end
 	if SkidClient.isSkidding() then
-		-- A parry now breaks the skid, but only if it looks usable; otherwise keep sliding.
-		if not ready then
-			return Enum.ContextActionResult.Sink
-		end
-		SkidClient.stop(true)
+		SkidClient.stop(true) -- a parry breaks the skid
 	end
 	local now = os.clock()
-	if ready and inLivePlay() and now >= parryUntil then
+	if inLivePlay() and now >= parryUntil then
 		parryUntil = now + Config.Combat.ParryWindow
 		Fx.ownParry()
 		parryBlocked = false
 	end
 	ParryRemote:FireServer()
+	return true
+end
+
+local function onParry(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
+	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
+		return Enum.ContextActionResult.Pass
+	end
+	parryBufferedUntil = if tryParry() or not inLivePlay() then 0 else os.clock() + Config.Combat.ParryBuffer
 	return Enum.ContextActionResult.Sink
 end
 
@@ -294,8 +299,13 @@ function Input.start()
 	WallKick.setGate(function()
 		return inLivePlay() and inPlay() and not locked() and os.clock() >= dashUntil
 	end)
+	RunService.Heartbeat:Connect(function()
+		if parryBufferedUntil > 0 and (os.clock() > parryBufferedUntil or not inPlay() or not inLivePlay() or tryParry()) then
+			parryBufferedUntil = 0
+		end
+	end)
 	player.CharacterAdded:Connect(function()
-		committedUntil, dashUntil, parryUntil = 0, 0, 0
+		committedUntil, dashUntil, parryUntil, parryBufferedUntil = 0, 0, 0, 0
 		parryBlocked = false
 		awaitingSwingCue = false
 	end)
