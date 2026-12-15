@@ -19,7 +19,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Overnight 2026-12-15 (Claude leading, Codex building; morning report: docs/reports/morning-2026-12-15.md)
 
 - **Match:** 2 Teams is 4v4, first to 5, 18 s fuse. Bots get roles at every kick-off (guard, support, attackers). The bomb carrier has a shield (`docs/systems/match-and-bomb.md`).
-- **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, P, D, PTS), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
+- **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, A, P, D, PTS; A = a Bomb Bash that set up a teammate's K.O.), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): second map and rotation, PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 

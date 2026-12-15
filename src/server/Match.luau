@@ -925,6 +925,14 @@ function Match.eliminate(
 		Progress.onKO(by, c, by.swingKind == "slam", t)
 		bumpLeaderstat(by.player, "K.O.s")
 		Combat.onKO(by, t)
+		-- A teammate's Bomb Bash set this up: they get an assist.
+		local bash = c.bashedBy
+		if bash and CombatRules.bashAssist(bash.by.id, bash.by.side, by.id, by.side, bash.at, t, Config.Bash.AssistWindow) then
+			if self.stats then
+				StatsRules.add(self.stats, bash.by.id, "assists", 1)
+			end
+			Progress.onAssist(bash.by)
+		end
 	end
 	CueRemote:FireAllClients("eliminate", pos, {
 		model = c.model,
@@ -1326,6 +1334,7 @@ function Match._statsPayload(self: Match): { [string]: any }?
 			goals = r.goals,
 			kos = r.kos,
 			steals = r.steals,
+			assists = r.assists,
 			blocks = r.blocks,
 			deaths = r.deaths,
 			score = StatsRules.score(r),

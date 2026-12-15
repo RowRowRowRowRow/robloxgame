@@ -1492,6 +1492,21 @@ test("sorted puts the highest score first", function()
 	eq(list[2].id, "b") -- 3 K.O.s, 2 steals: 120
 end)
 
+test("an assist is worth 10 points", function()
+	local s = sampleStats()
+	local before = StatsRules.score(s.rows.c)
+	StatsRules.add(s, "c", "assists", 2)
+	eq(StatsRules.score(s.rows.c), before + 20)
+end)
+
+test("a bash assists a teammate's K.O. only, inside the window", function()
+	eq(CombatRules.bashAssist("a", "Blue", "b", "Blue", 10, 12, 2), true)
+	eq(CombatRules.bashAssist("a", "Blue", "b", "Blue", 10, 12.1, 2), false)
+	eq(CombatRules.bashAssist("a", "Blue", "a", "Blue", 10, 11, 2), false) -- your own K.O.
+	eq(CombatRules.bashAssist("a", "Orange", "b", "Blue", 10, 11, 2), false) -- another team's
+	eq(CombatRules.bashAssist("a", "a", "b", "b", 10, 11, 2), false) -- FFA
+end)
+
 test("awards: MVP, finisher, then standout stats, each once and capped", function()
 	local awards = StatsRules.awards(sampleStats(), "a")
 	eq(#awards, 4)
@@ -1948,7 +1963,7 @@ local PCFG = {
 		finish = { coins = 20, xp = 60 }, win = { coins = 30, xp = 40 },
 		ko = { coins = 5, xp = 10, cap = 6 }, steal = { coins = 5, xp = 10, cap = 3 },
 		block = { coins = 3, xp = 5, cap = 4 }, goal = { coins = 15, xp = 25, cap = 3 },
-		relay = { coins = 8, xp = 15, cap = 3 },
+		relay = { coins = 8, xp = 15, cap = 3 }, assist = { coins = 3, xp = 5, cap = 4 },
 	},
 	ActionCoinCap = 60, ActionXpCap = 120, BotKoFactor = 0.5,
 	QuestTiers = { "easy", "medium", "hard" },
@@ -2028,6 +2043,11 @@ test("payout: per-row caps and the action pool cap", function()
 		end
 	end
 	eq(action, 60, "action coins capped at ActionCoinCap")
+end)
+
+test("payout: assists pay, up to their cap", function()
+	eq((ProgressRules.actionTotals(PCFG, summary({ assists = 2 }))), 6)
+	eq((ProgressRules.actionTotals(PCFG, summary({ assists = 9 }))), 12)
 end)
 
 test("payout: bot K.O.s pay half", function()

@@ -119,6 +119,7 @@ Config.Bash = {
 	KnockbackDuration = 0.25,
 	Stun = 0.6, -- seconds the target can't act or move: time to run, or for a teammate to punish
 	WhiffRecovery = 0.4, -- a bash that reaches nobody leaves the carrier open this long
+	AssistWindow = 2, -- seconds after a bash in which a teammate's K.O. of the bashed enemy credits the basher
 }
 
 Config.Movement = {
@@ -1118,6 +1119,7 @@ Config.Progress = {
 		block = { coins = 3, xp = 5, cap = 4 },
 		goal = { coins = 15, xp = 25, cap = 3 },
 		relay = { coins = 8, xp = 15, cap = 3 },
+		assist = { coins = 3, xp = 5, cap = 4 }, -- your bash set up a teammate's K.O. (Config.Bash.AssistWindow)
 	},
 	FriendPercent = 10, -- per confirmed friend in this server at match end
 	FriendPercentCap = 30,

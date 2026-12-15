@@ -35,6 +35,7 @@ export type Summary = {
 	blocks: number,
 	goals: number,
 	relays: number, -- Relay credits as the helper
+	assists: number, -- teammates' K.O.s set up by a bash
 	pickups: number,
 	slamKos: number,
 	botKos: number, -- of `kos`, how many were bots (paid at cfg.BotKoFactor)
@@ -59,7 +60,7 @@ export type Report = {
 ProgressRules.VERSION = 1
 
 function ProgressRules.emptySummary(): Summary
-	return { friends = 0, finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, pickups = 0, slamKos = 0, botKos = 0 }
+	return { friends = 0, finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, assists = 0, pickups = 0, slamKos = 0, botKos = 0 }
 end
 
 -- One display clock for all reward rows and XP segments. Skipping seeks to the
@@ -363,7 +364,7 @@ local QUEST_COUNTS: { [string]: (Summary) -> number } = {
 }
 ProgressRules.QUEST_COUNTS = QUEST_COUNTS
 
--- Coins and XP for a match, as result lines. Action rows (K.O.s, steals, blocks, goals, Relays) are
+-- Coins and XP for a match, as result lines. Action rows (K.O.s, steals, blocks, goals, Relays, assists) are
 -- each capped per match (cfg.Pay[row].cap) and together at cfg.ActionCoinCap / ActionXpCap; bot K.O.s
 -- pay cfg.BotKoFactor. Nothing is paid unless the match was finished.
 function ProgressRules.payout(cfg: any, s: Summary): { Line }
@@ -399,6 +400,7 @@ function ProgressRules.payout(cfg: any, s: Summary): { Line }
 	action(("Blocks x%d"):format(s.blocks), P.block, s.blocks)
 	action(("Goals x%d"):format(s.goals), P.goal, s.goals)
 	action(("Relays x%d"):format(s.relays), P.relay, s.relays)
+	action(("Assists x%d"):format(s.assists), P.assist, s.assists)
 	if s.won then
 		table.insert(lines, { label = "Win", coins = P.win.coins, xp = P.win.xp })
 	end

@@ -1,7 +1,7 @@
 --!strict
 -- Broadcast-style match screens, from the server's snapshot (Match._statsPayload):
 --  * VS intro during the countdown: the sides facing off, with their players.
---  * ROUND STATS at Results: every player's line (eliminations, goals, steals, parries, deaths, points), grouped
+--  * ROUND STATS at Results: every player's line (eliminations, goals, steals, assists, parries, deaths, points), grouped
 --    by side in team colours, and an awards strip (MVP, FINISHER, ...).
 
 local Players = game:GetService("Players")
@@ -224,6 +224,7 @@ function RoundStats.start()
 		{ key = "kos", label = "E" },
 		{ key = "goals", label = "G" },
 		{ key = "steals", label = "S" },
+		{ key = "assists", label = "A" },
 		{ key = "blocks", label = "P" },
 		{ key = "deaths", label = "D" },
 		{ key = "score", label = "PTS" },
@@ -321,7 +322,7 @@ function RoundStats.start()
 				y += 8
 			end
 		end
-		local key = text(body, "E Eliminations   G Goals   S Steals   P Parries   D Deaths   PTS Points",
+		local key = text(body, "E Eliminations   G Goals   S Steals   A Assists   P Parries   D Deaths   PTS Points",
 			UDim2.fromOffset(PANEL_W - 40, 19), UDim2.fromOffset(20, y), Enum.Font.GothamBold)
 		key.TextScaled = false
 		key.TextSize = 16

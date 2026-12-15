@@ -458,6 +458,16 @@ function Progress.onKO(by: any, victim: any, slam: boolean, t: number)
 	end)
 end
 
+-- `basher`'s Bomb Bash set up a teammate's K.O.
+function Progress.onAssist(basher: any)
+	if not live then
+		return
+	end
+	count(basher, "ASSIST", function(s)
+		s.assists += 1
+	end)
+end
+
 -- `parrier` blocked a swing.
 function Progress.onBlock(parrier: any, t: number)
 	if not live then

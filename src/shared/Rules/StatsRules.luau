@@ -10,6 +10,7 @@ export type Row = {
 	goals: number,
 	kos: number, -- enemies knocked out with the hammer
 	steals: number, -- of those, enemies knocked out while carrying the bomb
+	assists: number, -- enemies you bashed that a teammate then knocked out
 	blocks: number, -- swings and bashes parried
 	deaths: number,
 	booms: number, -- blown up holding the bomb
@@ -43,6 +44,7 @@ function StatsRules.ensure(stats: Stats, id: string, name: string, side: string,
 		goals = 0,
 		kos = 0,
 		steals = 0,
+		assists = 0,
 		blocks = 0,
 		deaths = 0,
 		booms = 0,
@@ -94,9 +96,9 @@ function StatsRules.streakCall(n: number): string?
 end
 
 -- One number for ordering and MVP: scoring matters most, then taking the bomb off people, K.O.s,
--- parries and carrying. Blowing yourself up costs a little.
+-- parries, assists and carrying. Blowing yourself up costs a little.
 function StatsRules.score(row: Row): number
-	return row.goals * 100 + row.steals * 30 + row.kos * 20 + row.blocks * 15 + math.floor(row.carry * 2) - row.booms * 10
+	return row.goals * 100 + row.steals * 30 + row.kos * 20 + row.blocks * 15 + row.assists * 10 + math.floor(row.carry * 2) - row.booms * 10
 end
 
 -- Rows, best first (score, then goals, then fewer deaths, then name).

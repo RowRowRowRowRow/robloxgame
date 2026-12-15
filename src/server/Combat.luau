@@ -553,6 +553,7 @@ local function resolveSwings(match: MatchContext, now: number)
 		local at = (target.root :: BasePart).Position
 		match:endSkid(target, now, true)
 		target:stun(now, CB.Stun)
+		target.bashedBy = { by = b.attacker, at = now }
 		target:sendReadyAt("Recovery", target.stunnedUntil)
 		local x, y, z = CombatRules.knockbackVector(from, at, CB.Knockback, CB.Lift)
 		target:knockback(now, Vector3.new(x, y, z), CB.KnockbackDuration)

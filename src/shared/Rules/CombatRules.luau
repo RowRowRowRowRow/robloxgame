@@ -237,6 +237,12 @@ function CombatRules.carrierSpeed(boost: number, penalty: number, staggered: boo
 	return if staggered then math.min(m, brokenCap) else m
 end
 
+-- Does a bash at `bashedAt` earn its basher an assist on this K.O.? Only for a different player on the
+-- killer's side (never in FFA, where everyone is their own side), within `window` seconds.
+function CombatRules.bashAssist(basherId: string, basherSide: string, killerId: string, killerSide: string, bashedAt: number, now: number, window: number): boolean
+	return basherId ~= killerId and basherSide == killerSide and now - bashedAt <= window
+end
+
 -- Extra parry window granted to compensate the defender's latency.
 function CombatRules.parryAllowance(ping: number, maxAllowance: number): number
 	return math.clamp(ping / 2, 0, maxAllowance)
