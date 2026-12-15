@@ -25,7 +25,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 ## Rowan's feedback, 2026-12-15
 
-- **Carrier:** shield kept, speed 1.15x (was 1.3x). Slide and wall-kick caps are unchanged.
+- **Carrier:** shield kept, speed 1.15x (was 1.3x). A broken shield gives 0.2 s of safety (was 0.6 s) and slows the carrier to 0.7x walking speed for 1.2 s; Bomb Bash still works. Not yet playtested. Slide and wall-kick caps are unchanged.
 - **Lobby:** the three vote stands and the sample scoreboard are gone; the ARENA gate stays.
 - **Arena floor:** a matte deck-panel material from Blender replaces DiamondPlate (`docs/art-direction.md`).
 - **Decided, not built:** the 2x coins pass fills the one normal wallet, so its coins buy abilities too (`docs/proposals/gamepasses.md`).

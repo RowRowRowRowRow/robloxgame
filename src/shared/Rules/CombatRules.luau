@@ -230,6 +230,13 @@ function CombatRules.speedPenalty(windingUp: boolean, recovering: boolean, parry
 	return m
 end
 
+-- The carrier's walk multiplier: its `boost` times the committed-action `penalty`, capped at
+-- `brokenCap` while it is staggered by its shield breaking (the slows don't stack: the lowest wins).
+function CombatRules.carrierSpeed(boost: number, penalty: number, staggered: boolean, brokenCap: number): number
+	local m = boost * penalty
+	return if staggered then math.min(m, brokenCap) else m
+end
+
 -- Extra parry window granted to compensate the defender's latency.
 function CombatRules.parryAllowance(ping: number, maxAllowance: number): number
 	return math.clamp(ping / 2, 0, maxAllowance)

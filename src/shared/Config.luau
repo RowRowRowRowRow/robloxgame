@@ -73,7 +73,12 @@ Config.Bomb = {
 	-- Breaking it makes the carrier safe for ShieldGrace seconds, so two hunters swinging together
 	-- can't beat it at once. The fuse ignores it.
 	ShieldHits = 1,
-	ShieldGrace = 0.6,
+	ShieldGrace = 0.2, -- 0.6 until 2026-12-15
+	-- A broken shield staggers the carrier: any slide ends, and for ShieldBreakSlow seconds it moves at
+	-- no more than ShieldBreakSpeedMultiplier x Movement.WalkSpeed (12.6 studs/s), so the hunter who
+	-- landed the hit can catch up for a second. Bomb Bash still works.
+	ShieldBreakSlow = 1.2,
+	ShieldBreakSpeedMultiplier = 0.7,
 }
 
 -- Bomb Bash: the carrier's Q. A short, telegraphed shove with the bomb that knocks enemies in front

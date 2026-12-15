@@ -541,6 +541,9 @@ local function resolveSwings(match: MatchContext, now: number)
 	-- Hits on the carrier's shield: it takes one hit however many landed this frame, the bomb stays.
 	for target, attacker in shielded do
 		target:hitShield(now)
+		if target:isShieldSlowed(now) then
+			match:endSkid(target, now, true) -- a slide ignores walk speed, so it would skip the slow
+		end
 		fx("shieldHit", (target.root :: BasePart).Position, {
 			model = target.model,
 			attacker = attacker.model,

@@ -85,6 +85,7 @@ export type Combatant = typeof(setmetatable(
 		knockedOut: boolean, -- since kill(); cleared when a new body is attached
 		shieldHits: number, -- hammer hits the carrier's shield still takes (Config.Bomb.ShieldHits)
 		shieldGraceUntil: number, -- safe for a moment after the shield breaks
+		shieldSlowUntil: number, -- staggered (slower) after the shield breaks
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -141,6 +142,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		knockedOut = false,
 		shieldHits = 0,
 		shieldGraceUntil = 0,
+		shieldSlowUntil = 0,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -293,7 +295,8 @@ function Combatant.setCarrying(self: Combatant, carrying: boolean)
 	if self.carrying ~= carrying then
 		self.carrying = carrying
 		self:_setShield(if carrying then Config.Bomb.ShieldHits else 0)
-		self.shieldGraceUntil = 0 -- the grace belongs to the carry: losing the bomb ends it
+		self.shieldGraceUntil = 0 -- the grace and the slow belong to the carry: losing the bomb ends them
+		self.shieldSlowUntil = 0
 		self:_styleHighlight()
 		self:_styleHammer()
 	end
@@ -521,10 +524,18 @@ function Combatant._setShield(self: Combatant, hits: number)
 	end
 end
 
--- A hammer hit on the shield: it loses a hit and the carrier is safe for a moment.
+-- A hammer hit on the shield: it loses a hit and the carrier is safe for a moment. Breaking it (the
+-- last hit) also slows the carrier.
 function Combatant.hitShield(self: Combatant, now: number)
 	self:_setShield(math.max(0, self.shieldHits - 1))
 	self.shieldGraceUntil = now + Config.Bomb.ShieldGrace
+	if self.shieldHits <= 0 then
+		self.shieldSlowUntil = now + Config.Bomb.ShieldBreakSlow
+	end
+end
+
+function Combatant.isShieldSlowed(self: Combatant, now: number): boolean
+	return now < self.shieldSlowUntil
 end
 
 -- A teleport (fall rescue): no momentum carries over, and a swing in progress is dropped.
@@ -552,6 +563,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
 	self.shieldGraceUntil = 0
+	self.shieldSlowUntil = 0
 	self.dashUntil = 0
 	self.pendingAbility = nil
 	self:clearSkid()

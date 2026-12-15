@@ -602,11 +602,13 @@ function Practice._desiredSpeed(self: Practice, c: Combatant, t: number): number
 	if c:isStunned(t) then
 		return 0
 	end
-	local base = Config.Movement.WalkSpeed
+	local walk = Config.Movement.WalkSpeed
+	local penalty = CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
 	if self.carrierC == c then
-		base *= Config.Movement.CarrierSpeedMultiplier
+		return walk * CombatRules.carrierSpeed(Config.Movement.CarrierSpeedMultiplier, penalty,
+			c:isShieldSlowed(t), Config.Bomb.ShieldBreakSpeedMultiplier)
 	end
-	return base * CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
+	return walk * penalty
 end
 
 -- The dummy turns to the nearest valid player in reach and swings at it now and then.

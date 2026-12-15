@@ -1085,12 +1085,14 @@ function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	if state ~= "Live" or c:isStunned(t) then
 		return 0
 	end
-	local base = Config.Movement.WalkSpeed
-	if self:carrier() == c then
-		base *= Config.Movement.CarrierSpeedMultiplier
-	end
+	local walk = Config.Movement.WalkSpeed
 	-- Committed-action slows (wind-up, whiff recovery, missed parry): the lowest one applies, no stacking.
-	return base * CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
+	local penalty = CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
+	if self:carrier() == c then
+		return walk * CombatRules.carrierSpeed(Config.Movement.CarrierSpeedMultiplier, penalty,
+			c:isShieldSlowed(t), Config.Bomb.ShieldBreakSpeedMultiplier)
+	end
+	return walk * penalty
 end
 
 function Match.update(self: Match, dt: number)

@@ -766,6 +766,12 @@ test("penalties don't stack: the lowest single multiplier wins", function()
 	near(CombatRules.speedPenalty(true, true, true, penaltyCfg), 0.4)
 end)
 
+test("a broken shield caps the carrier's speed, without stacking on other slows", function()
+	near(CombatRules.carrierSpeed(1.15, 1, false, 0.7), 1.15)
+	near(CombatRules.carrierSpeed(1.15, 1, true, 0.7), 0.7)
+	near(CombatRules.carrierSpeed(1.15, 0.5, true, 0.7), 0.575)
+end)
+
 ----------------------------------------------------------------------------
 suite("AntiCheatRules.impulseAllowance")
 
