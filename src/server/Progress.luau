@@ -52,6 +52,7 @@ type Session = {
 	gone: boolean, -- the player left
 	finalized: boolean,
 	finalizing: boolean,
+	friends: { [Player]: boolean }, -- confirmed pairs only, scoped to these sessions
 	pending: { { summary: Summary, day: number } }, -- payouts waiting for the profile to load
 }
 local sessions: { [Player]: Session } = {}
@@ -140,6 +141,32 @@ local function send(player: Player)
 		advance(player, s)
 		StateRemote:FireClient(player, snapshot(s))
 	end
+end
+
+local function friendCount(s: Session): number
+	local n = 0
+	for _ in s.friends do
+		n += 1
+	end
+	return n
+end
+
+local function refreshBadge(player: Player, s: Session)
+	player:SetAttribute("BR_FriendPercent", ProgressRules.friendPercent(C, friendCount(s)))
+end
+
+-- Check each pair once, off the match thread. A late answer cannot revive a departed pair.
+local function checkPair(player: Player, s: Session, other: Player, peer: Session)
+	local ok, friends = pcall(function()
+		return player:IsFriendsWithAsync(other.UserId)
+	end)
+	if not ok or not friends or s.gone or peer.gone or sessions[player] ~= s or sessions[other] ~= peer then
+		return
+	end
+	s.friends[other] = true
+	peer.friends[player] = true
+	refreshBadge(player, s)
+	refreshBadge(other, peer)
 end
 
 local function lockIsLive(old: any, now: number): boolean
@@ -248,6 +275,16 @@ local function finalize(player: Player, s: Session)
 	s.finalized = true
 end
 
+local function applyPending(player: Player, s: Session)
+	for _, item in s.pending do -- oldest first, using the original day and friend count
+		local report = ProgressRules.applyMatch(C, s.profile, item.summary, item.day, player.UserId)
+		if not s.gone and player.Parent then
+			ReportRemote:FireClient(player, report)
+		end
+	end
+	table.clear(s.pending)
+end
+
 -- Load (and lock) a player's profile, retrying while another server still holds it. Yields.
 local function load(player: Player, s: Session)
 	local st = store
@@ -277,10 +314,7 @@ local function load(player: Player, s: Session)
 			s.saving = true
 			s.profile = ProgressRules.normalize(C, loaded)
 			s.profile.settings = SettingsRules.load(Config.Settings, if type(loaded) == "table" then loaded.settings else nil)
-			for _, item in s.pending do -- matches finished while it loaded, oldest first
-				ProgressRules.applyMatch(C, s.profile, item.summary, item.day, player.UserId)
-			end
-			table.clear(s.pending)
+			applyPending(player, s)
 			ProgressRules.rollDay(C, s.profile, today(), player.UserId)
 			s.cursor = workspace:GetServerTimeNow() -- connection time starts with the loaded profile
 			s.loaded = true
@@ -295,6 +329,7 @@ local function load(player: Player, s: Session)
 			warn(("[BombRush] progress load %d failed: %s"):format(player.UserId, tostring(err)))
 			if isNoAccess(err) then
 				noAccess = true
+				applyPending(player, s)
 				s.loaded = true -- in memory only
 				return
 			end
@@ -472,20 +507,19 @@ function Progress.matchEnd(roster: { any }, winnerSide: string?, completed: bool
 		local s = player and sessions[player]
 		if player and tally and s then
 			local sum = tally.summary
+			sum.friends = friendCount(s)
 			sum.finished = completed and tally.actions >= C.MinActions
 			sum.won = winnerSide ~= nil and c.side == winnerSide
-			local report
 			if s.loaded then
 				advance(player, s)
-				report = ProgressRules.applyMatch(C, s.profile, sum, day, player.UserId)
+				local report = ProgressRules.applyMatch(C, s.profile, sum, day, player.UserId)
+				ReportRemote:FireClient(player, report)
 				s.dirty = true
 				task.spawn(save, player, s)
 			else
-				-- Still loading: show the payout now (on a copy), apply it once the profile loads.
+				-- A blank profile can falsely award first win. Report once the actual balance is known.
 				table.insert(s.pending, { summary = sum, day = day })
-				report = ProgressRules.applyMatch(C, deepCopy(s.profile), sum, day, player.UserId)
 			end
-			ReportRemote:FireClient(player, report)
 			send(player)
 		end
 	end
@@ -619,7 +653,11 @@ function Progress.start()
 		end
 	end
 	local function joined(player: Player)
+		if sessions[player] then
+			return
+		end
 		local s: Session = {
+			friends = {},
 			profile = ProgressRules.new(C),
 			loaded = false,
 			saving = false,
@@ -635,6 +673,11 @@ function Progress.start()
 		}
 		ProgressRules.rollDay(C, s.profile, today(), player.UserId)
 		sessions[player] = s
+		for other, peer in sessions do
+			if other ~= player and not peer.gone then
+				task.defer(checkPair, player, s, other, peer)
+			end
+		end
 		task.spawn(function()
 			load(player, s)
 			send(player)
@@ -651,6 +694,14 @@ function Progress.start()
 		end
 		advance(player, s)
 		s.gone = true
+		for other in s.friends do
+			local peer = sessions[other]
+			if peer and not peer.gone then
+				peer.friends[player] = nil
+				refreshBadge(other, peer)
+			end
+		end
+		table.clear(s.friends)
 		tallies[player] = nil
 		finalize(player, s)
 		sessions[player] = nil

@@ -27,6 +27,7 @@ export type Profile = {
 
 -- What happened to one player in one match (server/Progress tallies it from Match's events).
 export type Summary = {
+	friends: number, -- confirmed at match end, including for deferred payouts
 	finished: boolean, -- in the roster at the end and active enough (else nothing is paid)
 	won: boolean,
 	kos: number,
@@ -58,7 +59,27 @@ export type Report = {
 ProgressRules.VERSION = 1
 
 function ProgressRules.emptySummary(): Summary
-	return { finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, pickups = 0, slamKos = 0, botKos = 0 }
+	return { friends = 0, finished = false, won = false, kos = 0, steals = 0, blocks = 0, goals = 0, relays = 0, pickups = 0, slamKos = 0, botKos = 0 }
+end
+
+-- One display clock for all reward rows and XP segments. Skipping seeks to the
+-- same endpoint as natural completion, without running any payout code.
+function ProgressRules.rewardFrame(cfg: any, report: Report, elapsed: number, skip: boolean): (number, number, number, boolean)
+	local rows = #report.lines
+	local gained = report.levelAfter - report.levelBefore
+	local barTime = elapsed - rows * cfg.RewardRowTime
+	local lastTime = barTime - gained * cfg.RewardLevelTime
+	if skip or lastTime >= cfg.RewardFillTime then
+		return rows, report.levelAfter, 1, true
+	end
+	if barTime < 0 then
+		return math.floor(elapsed / cfg.RewardRowTime), report.levelBefore, 0, false
+	end
+	if lastTime < 0 then
+		local segment = barTime / cfg.RewardLevelTime
+		return rows, report.levelBefore + math.floor(segment), segment % 1, false
+	end
+	return rows, report.levelAfter, lastTime / cfg.RewardFillTime, false
 end
 
 -- Levels ---------------------------------------------------------------------------------------------
@@ -495,6 +516,10 @@ function ProgressRules.deposit(cfg: any, p: Profile, r: Reward)
 	grant(cfg, p, r.coins, r.xp)
 end
 
+function ProgressRules.friendPercent(cfg: any, friends: number): number
+	return math.clamp(friends * cfg.FriendPercent, 0, cfg.FriendPercentCap)
+end
+
 -- Apply a finished match to a profile (on `day`): payout, first win of the day, daily quests and level
 -- rewards. Mutates `p`; returns the report the results screen shows.
 function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number, userId: number): Report
@@ -506,6 +531,16 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 		p.daily.firstWin = true
 		local c, x = total(lines)
 		table.insert(lines, { label = "FIRST WIN OF THE DAY x2", coins = c, xp = x })
+	end
+	-- Round once after capped actions and first win, before quests and level grants.
+	local percent = ProgressRules.friendPercent(cfg, s.friends)
+	if s.finished and percent > 0 then
+		local base = total(lines)
+		table.insert(lines, {
+			label = ("Friend boost +%d%%"):format(percent),
+			coins = math.floor(base * percent / 100 + 0.5),
+			xp = 0,
+		})
 	end
 	local quests = {}
 	if s.finished then

@@ -6,6 +6,10 @@
 --  * ProgressUi.state, the latest snapshot, for the Locker (MenuUi) and anyone else, with
 --    ProgressUi.changed fired whenever it updates.
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+local Controls = require(script.Parent.Controls)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -139,10 +143,18 @@ function ProgressUi.badge(parent: Instance, pos: UDim2): Frame
 			elseif not s.loaded then "Loading your progress..."
 			elseif not s.saving then "Progress isn't saving right now"
 			else ""
+		local percent = player:GetAttribute("BR_FriendPercent") or 0
+		if warn.Text == "" and percent > 0 then
+			warn.Text = ("Friend boost +%d%%"):format(percent)
+			warn.TextColor3 = Palette.Green
+		else
+			warn.TextColor3 = Palette.DangerRed
+		end
 		lv.Text = tostring(s.level)
 		coins.Text = fmt(s.coins)
 		fill.Size = UDim2.fromScale(math.clamp(s.xpInto / math.max(1, s.xpNeed), 0, 1), 1)
 	end
+	player:GetAttributeChangedSignal("BR_FriendPercent"):Connect(refresh)
 	ProgressUi.changed.Event:Connect(refresh)
 	refresh()
 	return f
@@ -202,7 +214,20 @@ end
 -- The payout panel -----------------------------------------------------------------------------------
 
 local payGui: ScreenGui? = nil
-local payPanel: Frame? = nil
+type Display = { panel: Frame, step: (number, boolean) -> () }
+local display: Display? = nil
+
+function ProgressUi.rewardsVisible(): boolean
+	return display ~= nil and payGui ~= nil and payGui.Enabled and not State.overlayOpen
+		and not State.inMatch() and not State.inPractice()
+end
+
+local function closeReport()
+	if display then
+		display.panel:Destroy()
+		display = nil
+	end
+end
 
 -- Where the XP bar sits for `xp` in total (0-1 within the level).
 local function xpFraction(xp: number): number
@@ -215,34 +240,38 @@ local function showReport(report: any)
 	if not gui then
 		return
 	end
-	if payPanel then
-		payPanel:Destroy()
-	end
+	closeReport()
 	local lines = report.lines or {}
 	local W, ROW = 440, 26
-	local h = 64 + #lines * ROW + 56 + (if #report.rewards > 0 then 34 else 0)
+	local h = 64 + #lines * ROW + 78 + (if #report.rewards > 0 then 34 else 0)
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Position = UDim2.new(0.5, 0, 1, -24)
 	panel.Size = UDim2.fromOffset(W, h)
 	panel.BackgroundColor3 = Palette.Gunmetal
 	panel.BackgroundTransparency = 0
 	panel.Parent = gui
 	corner(panel, 14)
 	stroke(panel, CoreKit.NAVY, CoreKit.INK)
-	payPanel = panel
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
+	local lastSize: Vector2? = nil
 	local function fit()
 		local s = gui.AbsoluteSize
-		scale.Scale = math.min(1, (s.X - 20) / W, (s.Y * 0.42) / h)
+		if lastSize == s then
+			return
+		end
+		lastSize = s
+		-- Leave the top clear for the vote and the left edge for the folded menu rail.
+		local left = if s.X >= 600 then 302 else 10
+		local room = math.max(1, s.Y - 40 - math.max(127, s.Y * 0.30))
+		scale.Scale = math.max(0.01, math.min(1, (s.X - left - 10) / W, room / h))
+		panel.Position = UDim2.fromOffset(math.max(s.X / 2, left + W * scale.Scale / 2), s.Y - 12)
 	end
-	fit()
 	Icons.image(panel, if report.firstWin then "win" else "reward", 38, UDim2.fromOffset(14, 6))
-	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -230, 0, 30), UDim2.fromOffset(58, 10), Enum.Font.FredokaOne, if report.firstWin then Palette.Orange else Palette.CoreGold, 26)
+	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -180, 0, 26), UDim2.fromOffset(58, 10), Enum.Font.FredokaOne, if report.firstWin then Palette.Orange else Palette.CoreGold)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	Icons.image(panel, "coin", 28, UDim2.new(1, -16, 0, 11), Vector2.new(1, 0))
-	local totalCoins = text(panel, "+0", UDim2.fromOffset(150, 30), UDim2.new(1, -200, 0, 10), Enum.Font.FredokaOne, Palette.CoreGold, 26)
+	local totalCoins = text(panel, "+0", UDim2.fromOffset(74, 30), UDim2.new(1, -124, 0, 10), Enum.Font.FredokaOne, Palette.CoreGold, 26)
 	totalCoins.TextXAlignment = Enum.TextXAlignment.Right
 
 	-- Lines appear one by one; the total counts up with them.
@@ -253,11 +282,10 @@ local function showReport(report: any)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local c = text(panel, ("+%d"):format(l.coins), UDim2.fromOffset(70, ROW), UDim2.new(1, -170, 0, y), Enum.Font.GothamBlack, Palette.CoreGold, 17)
 		c.TextXAlignment = Enum.TextXAlignment.Right
-		local x = text(panel, ("+%d XP"):format(l.xp), UDim2.fromOffset(80, ROW), UDim2.new(1, -96, 0, y), Enum.Font.GothamBold, Palette.Green, 15)
+		local x = text(panel, if l.xp == 0 then "" else ("+%d XP"):format(l.xp), UDim2.fromOffset(80, ROW), UDim2.new(1, -96, 0, y), Enum.Font.GothamBold, Palette.Green, 15)
 		x.TextXAlignment = Enum.TextXAlignment.Right
 		for _, t in { name, c, x } do
-			t.TextTransparency = 1
-			t.TextStrokeTransparency = 1
+			t.Visible = false
 		end
 		table.insert(rows, { name, c, x })
 		y += ROW
@@ -268,7 +296,8 @@ local function showReport(report: any)
 	local _, fill = bar(panel, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(90, y + 5))
 	-- The bar runs from where this match began to where it ends (the report carries both totals).
 	local endFrac = xpFraction(report.xpAfter or 0)
-	fill.Size = UDim2.fromScale(xpFraction(report.xpBefore or 0), 1)
+	local startFrac = xpFraction(report.xpBefore or 0)
+	fill.Size = UDim2.fromScale(startFrac, 1)
 	y += 34
 	local levelUp: TextLabel? = nil
 	if #report.rewards > 0 then
@@ -278,60 +307,64 @@ local function showReport(report: any)
 			coins += r.coins
 			unlock = unlock or r.unlock == "abilityPick"
 		end
-		levelUp = text(panel, ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if unlock then "  · ABILITY UNLOCKED: open LOCKER" else ""), UDim2.new(1, -40, 0, 28), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange, 20)
-		levelUp.TextTransparency = 1
-		levelUp.TextStrokeTransparency = 1
+		levelUp = text(panel, ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if unlock then "  /  Ability unlocked in Locker" else ""), UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
+		levelUp.Visible = false
 	end
 
-	task.spawn(function()
-		local shown = 0
-		for i, r in rows do
-			task.wait(0.22)
-			if not panel.Parent then
+	local totalXp = text(panel, "+0 XP", UDim2.fromOffset(150, 20), UDim2.fromOffset(20, h - 28), Enum.Font.GothamBold, Palette.Green, 16)
+	totalXp.TextXAlignment = Enum.TextXAlignment.Left
+	local hint = text(panel, "", UDim2.fromOffset(240, 20), UDim2.new(1, -260, 0, h - 28), Enum.Font.GothamBold, Palette.WarmWhite, 16)
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	local hit = CoreKit.hit(panel, "Advance")
+	hit.Selectable = false
+	local elapsed, held, shown, coins, xp = 0, 0, 0, 0, 0
+	local level = report.levelBefore
+	local finished = false
+	local function step(dt: number, pressed: boolean)
+		fit()
+		if finished then
+			held += dt
+			if pressed or held >= C.RewardsHold then
+				closeReport()
 				return
 			end
-			for _, t in r do
-				TweenService:Create(t, TweenInfo.new(0.15), { TextTransparency = 0, TextStrokeTransparency = 0.6 }):Play()
-			end
-			shown += lines[i].coins
-			totalCoins.Text = "+" .. fmt(shown)
-			Fx.ui("UIClick", 1.2 + i * 0.05)
-		end
-		task.wait(0.2)
-		if not panel.Parent then
-			return
-		end
-		-- XP bar: fill to the top for each level gained, then to where it ends.
-		for lv = report.levelBefore, report.levelAfter - 1 do
-			TweenService:Create(fill, TweenInfo.new(0.35), { Size = UDim2.fromScale(1, 1) }):Play()
-			task.wait(0.4)
-			fill.Size = UDim2.fromScale(0, 1)
-			lvLabel.Text = "LV " .. (lv + 1)
-			Fx.ui("Streak", 1.1)
-		end
-		TweenService:Create(fill, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(endFrac, 1) }):Play()
-		if levelUp then
-			task.wait(0.3)
-			TweenService:Create(levelUp, TweenInfo.new(0.2), { TextTransparency = 0, TextStrokeTransparency = 0.4 }):Play()
-		end
-		task.wait(7)
-		if panel.Parent then
-			local tw = TweenService:Create(panel, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
-			tw:Play()
-			for _, d in panel:GetDescendants() do
-				if d:IsA("TextLabel") then
-					TweenService:Create(d, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-				elseif d:IsA("Frame") then
-					TweenService:Create(d, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-				elseif d:IsA("UIStroke") then
-					TweenService:Create(d, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+		else
+			elapsed += dt
+			local count, lv, fraction, done = ProgressRules.rewardFrame(C, report, elapsed, pressed)
+			while shown < count do
+				shown += 1
+				for _, label in rows[shown] do
+					label.Visible = true
+				end
+				coins += lines[shown].coins
+				xp += lines[shown].xp
+				totalXp.Text = "+" .. fmt(xp) .. " XP"
+				totalCoins.Text = "+" .. fmt(coins)
+				if not pressed and shown == count then
+					Fx.ui("UIClick", 1.2 + shown * 0.05)
 				end
 			end
-			tw.Completed:Wait()
-			panel:Destroy()
-			if payPanel == panel then
-				payPanel = nil
+			if level ~= lv then
+				level = lv
+				lvLabel.Text = "LV " .. lv
+				Fx.ui("Streak", 1.1)
 			end
+			local from = if lv == report.levelBefore then startFrac else 0
+			local to = if lv == report.levelAfter then endFrac else 1
+			fill.Size = UDim2.fromScale(from + (to - from) * fraction, 1)
+			finished = done
+			if done and levelUp then
+				levelUp.Visible = true
+			end
+		end
+		local action = if Controls.gamepad() then C.RewardsButtonLabel elseif Controls.touch() then "Tap" else "Click"
+		hint.Text = action .. (if finished then " to close" else " to skip")
+	end
+	display = { panel = panel, step = step }
+	step(0, false)
+	hit.Activated:Connect(function()
+		if display and display.panel == panel and ProgressUi.rewardsVisible() then
+			step(0, true)
 		end
 	end)
 	if report.firstWin then
@@ -368,21 +401,29 @@ function ProgressUi.start()
 	end)
 	-- The report arrives as the match ends; it shows once the ROUND STATS screen is over (back in the
 	-- lobby), and goes when the next match starts.
-	local queued: any = nil
+	local queued: { any } = {} -- a delayed profile load can release several payouts together
 	Net.event("Progress_Report").OnClientEvent:Connect(function(report)
 		if type(report) == "table" and type(report.lines) == "table" and #report.lines > 0 then
-			queued = report
+			table.insert(queued, report)
 		end
 	end)
-	RunService.RenderStepped:Connect(function()
-		local inMatch = State.inMatch() -- through Results too
-		if queued and not inMatch then
-			local r = queued
-			queued = nil
-			showReport(r)
-		elseif payPanel and inMatch then
-			payPanel:Destroy() -- the next match has started
-			payPanel = nil
+	ContextActionService:BindAction("BR_Rewards", function(_, state)
+		local current = display
+		if current and state == Enum.UserInputState.Begin and ProgressUi.rewardsVisible()
+			and not State.menuOpen and not GuiService.MenuIsOpen and not UserInputService:GetFocusedTextBox()
+		then
+			current.step(0, true)
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, C.RewardsButton)
+	RunService.RenderStepped:Connect(function(dt)
+		if State.inMatch() or State.inPractice() then
+			closeReport()
+		elseif not display and #queued > 0 and not State.overlayOpen then
+			showReport(table.remove(queued, 1))
+		elseif display and ProgressUi.rewardsVisible() then
+			display.step(dt, false)
 		end
 	end)
 	Net.event("Progress_Request"):FireServer("sync") -- in case the first snapshot came before we listened
