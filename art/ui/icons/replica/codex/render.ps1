@@ -8,6 +8,7 @@ $white='FFFCF5 F2EBDD E7CEB3'
 $blue='88FAFF 38C8FF 0075F9'
 $steel='78849E 414B5B 252C38'
 function Paint($s) {
+    if ($s -is [System.Windows.Media.Brush]) {return $s}
     if (!$s) {return $null}
     $c=$s.Split(' ')
     if ($c.Length -eq 1) {return [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]"#$s")}
@@ -39,15 +40,19 @@ function DrawDash {
     $face='M84 46 L130 46 139 52 171 119 169 129 95 206 86 210 39 210 36 201 109 123 78 54Z'
     foreach($dx in @(0,70)){
         $dc.PushTransform([System.Windows.Media.TranslateTransform]::new($dx,0))
-        Shape '8D766B' $face 13
-        Shape 'B19886 776560' $face
-        Shape 'D7BFA9' 'M109 123 L119 124 45 206 36 201Z'
-        Shape $white 'M84 46 L130 46 163 119 86 200 36 201 109 123 78 54Z'
-        Shape 'FFFEF9' 'M84 46H130L124 54H90L118 124 109 123 78 54Z'
-        Shape 'FFFFFF' 'M109 123 L118 124 48 198 36 201Z'
-        Shape 'D4BAA4' 'M124 54 L130 46 163 119 153 117Z'
-        Shape 'FFF9ED' 'M153 117 L163 119 86 200 80 193Z'
-        Shape '6E605D' 'M163 119 L171 119 169 129 95 206 86 210 86 200Z'
+        Shape '897472' $face 13
+        Shape 'C6AB9B 746062 504654' $face
+        Shape 'D7BFA9' 'M109 123L119 124 45 206 36 201Z'
+        Shape 'FFFFFF F2EBDD FFFCF4 E4CEBA' 'M84 46L130 46 163 119 86 200 36 201 109 123 78 54Z'
+        Shape 'FFFFFF' 'M84 46H130L122 56H92L122 124 109 123 78 54Z'
+        Shape 'FFFFFF FFF9EB F4DFBE' 'M109 123L122 124 57 191 36 201Z'
+        Shape 'E5D0B5 B59886 886D68' 'M122 56L130 46 163 119 147 119Z'
+        Shape 'FFFEF5' 'M147 119H163L86 200 79 189Z'
+        Shape 'FFF3DD D6BBA7 A88977' 'M36 201L57 191 79 189 86 200Z'
+        Shape 'AF9283 79605C 544754' 'M163 119L171 119 169 129 95 206 86 210 86 200Z'
+        Shape 'C2AA9A 6C5651' 'M130 46L139 52 171 119H163Z'
+        Shape 'FFFFFF' 'M111 100L135 90 140 102 116 112Z M65 179L98 143 112 142 85 169Z'
+        Shape 'F8E6CE' 'M147 119H163L155 128 141 126Z'
         $dc.Pop()
     }
 }
@@ -55,7 +60,9 @@ function DrawLock {
     $dc.PushTransform([System.Windows.Media.TranslateTransform]::new(0,8))
     $loop='M68 131 V91 C68 10 188 10 188 91 V131'
     Shape '' $loop 48
-    Shape '' $loop 35 'B1BAD1 606B81 343D51'
+    Shape '' $loop 35 '8996AD E3EFFF 6D7C98 343D58 A1AEC6 45526D 1C243E'
+    Shape '' 'M57 89V79Q59 40 99 27' 5 'B2BEDD E0E8F8'
+    Shape 'B1BED0 43536E' 'M51 72L69 72V97H51Z'
     Shape '' 'M54 98V91C54 1 190 -5 201 79' 3 'ECF3FF'
     Shape '' 'M79 102V91 C79 25 199 17 199 91V110' 8 '3B445A'
     Shape 'E7EDFF' 'M58 68 Q65 43 89 30 L96 38 Q78 50 72 70Z'
@@ -66,17 +73,22 @@ function DrawLock {
     Shape 'BEA997 746765' $body
     Shape 'E1CBBA' 'M39 121L54 106H202L217 121 206 129H49V205L39 210Z'
     Shape 'FFFEF8' 'M39 121L54 106H202L192 117H60L49 129 49 204 39 210Z'
-    Shape $white 'M49 129L60 117H194L206 129V201L195 212H60L49 201Z'
+    Shape 'FFFEF7 E9D9C5 FFFCF1 F2EBDD D1B9A8' 'M49 129L60 117H194L206 129V201L195 212H60L49 201Z'
+    Shape '70FFFFFF' 'M49 172L106 117H146L56 206 49 201Z M150 117H165L70 212H60Z'
+    Shape 'FFFDF9 EBD4BB AE9181' 'M49 201L60 212H195L206 201V191L190 200H64L49 187Z'
+    Shape 'A48C83 715D61' 'M217 121V210L202 200V130Z'
+    Shape 'DABEA4' 'M194 117L202 106 217 121 202 130Z'
     Shape 'FFF9EA' 'M49 129L60 117H194L198 121H62L53 130V199L49 201Z'
-    Shape 'D9C3AF' 'M60 212H195L206 201 217 210 201 226H55Z'
-    Shape 'AB9484' 'M55 226H201L195 212H60Z'
+    Shape 'E3CCB7 A9897B' 'M60 212H195L206 201 217 210 201 226H55Z'
+    Shape 'B69983 8B736F 6D585E' 'M55 226H201L195 212H60Z'
+    Shape 'D0B299' 'M39 210L49 201 60 212 55 226Z'
+    Shape 'FFF7DF' 'M59 211H196L192 214H63Z'
     foreach($x in @(65,190)){
-        Oval 'BFA995' $x 136 6 6
-        Oval 'FFFAEF' $x 135 4 4
+        Rivet $x 138 1.03
     }
     $hole='M116 166 A23 23 0 1 1 140 166 L146 190 142 194H114L110 190Z'
-    Shape '151B25' $hole 8 'FFFAEA'
-    Shape '151B25' $hole 4 'AA9082'
+    Shape '151B25' $hole 14 'FFFFFB FFECCF FFFFFF'
+    Shape '151B25' $hole 8 '93746A C5A897 624F54'
     Shape '060D1C 31384B' $hole
     Shape '495064' 'M117 183L122 167 119 188H140L142 191H114Z'
     $dc.Pop()
@@ -94,7 +106,7 @@ function DrawCoin {
     $dc.PushTransform([System.Windows.Media.TranslateTransform]::new(-9,-2))
     Oval $bronze 147 128 89 104 13
     Oval $gold 126 128 89 104 13
-    Oval 'FFDE39 FF9F00 B44506' 147 128 89 104
+    Oval 'FFDE39 FFFF6D FF9F00 FFDE39 D96507 963807' 147 128 89 104
     foreach($a in @(-72,-54,-36,-18,0,18,36,54,72)){
         $dc.PushTransform([System.Windows.Media.RotateTransform]::new($a,147,128))
         Shape 'AD4B08' 'M201 127L236 127V131H201Z'
@@ -102,9 +114,14 @@ function DrawCoin {
         $dc.Pop()
     }
     Oval $gold 126 128 89 104 4 '9D4309'
-    Oval 'FFFECE FFD32B FFA900' 124 126 86 101
-    Oval 'D86900 FF9C00 FFF89A' 126 128 74 88
-    Oval 'FFB000 FFDB33 FFB50E' 128 132 69 82
+    Oval 'FFFEE6 FFDB32 FFAB04 FFF586 FFB504 F27900' 124 126 86 101
+    Oval 'B84600 F28D05 FFC627 FFF8B0' 126 128 74 88
+    Oval 'FF9700 FFD12E FFF07C FFBB03 F59904' 128 132 69 82
+    $dc.PushClip([System.Windows.Media.EllipseGeometry]::new([System.Windows.Point]::new(128,132),69,82))
+    Shape '79FFFFD6 20FFFBC3' 'M31 131L142 3H195L49 196Z M58 201L203 26V50Z'
+    $dc.Pop()
+    Shape 'FFFB9A FFFFFF FFB20C' 'M40 145Q39 189 94 218Q56 207 43 170Z M180 50Q212 75 210 122L205 132Q208 84 180 50Z'
+    Shape 'FFFFFF' 'M182 189Q173 211 139 218L147 211Q168 205 182 189Z'
     Shape 'FFFFFF' 'M47 99 Q56 54 96 38 Q103 37 101 44 Q70 59 54 100 Q49 107 47 99Z'
     Shape 'FFF9BD' 'M199 141 Q194 190 151 212 L158 215 Q200 188 205 140Z'
     $dc.PushTransform([System.Windows.Media.TranslateTransform]::new(14,0))
@@ -193,23 +210,54 @@ function SaveBitmap($bmp,$name){
     $stream=[IO.File]::Create((Join-Path $PSScriptRoot "$name.png"))
     try {$encoder.Save($stream)} finally {$stream.Dispose()}
 }
+
+. "$PSScriptRoot/parts.ps1"
+. "$PSScriptRoot/icons.ps1"
+
+# Group by meaning. Each row is centred so both members of a pair of
+# related groups (match/progression and modes/awards) fit on one line.
+$rows=@(
+    ('core','swing','parry','blink'),
+    ('bash','grapple','shockwave','blink'),
+    ('ko','steal','relay','level','quest','reward'),
+    ('locker','practice','settings','stats','skins'),
+    ('mode_ffa','mode_2teams','mode_4teams','mvp','finisher','kaboom'),
+    ('dash','lock','coin','goal','win')
+)
+function ResizeIcon($icon,$size){
+    $ratio=$size/$icon.PixelWidth
+    return [System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new($ratio,$ratio))
+}
 $sheet=[System.Windows.Media.DrawingVisual]::new()
 [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($sheet,'HighQuality')
 $canvas=$sheet.RenderOpen()
-$canvas.DrawRectangle((Paint '252C38'),$null,[System.Windows.Rect]::new(0,0,1400,440))
-$x=140
-foreach($name in 'dash','lock','coin','goal','win'){
-    $icon=RenderIcon $name
-    SaveBitmap ([System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new(.5,.5))) $name
-    foreach($row in @(@(256,12),@(64,290),@(40,375))){
-        $size=$row[0]
-        $scaled=[System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new(($size/1024),($size/1024)))
-    $canvas.DrawImage($scaled,[System.Windows.Rect]::new(($x-$size/2),$row[1],$size,$size))
+$w=1008
+$h=1296
+$canvas.DrawRectangle((Paint '252C38'),$null,[System.Windows.Rect]::new(0,0,$w,$h))
+$face=[System.Windows.Media.Typeface]::new('Segoe UI Semibold')
+for($r=0;$r -lt $rows.Count;$r++){
+    $x=($w-162*($rows[$r].Count-1))/2
+    $y=216*$r+6
+    foreach($name in $rows[$r]){
+        $caption=$name
+        if($r -eq 0){
+            $ref=[IO.Path]::GetFullPath("$PSScriptRoot/../../256/$name.png")
+            $icon=[System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]$ref)
+            $caption="ForgeGUI / $name"
+        }else{
+            $icon=ResizeIcon (RenderIcon $name) 512
+            SaveBitmap $icon $name
+        }
+        foreach($size in 128,40){
+            $top=if($size -eq 128){$y}else{$y+134}
+            $canvas.DrawImage((ResizeIcon $icon $size),[System.Windows.Rect]::new(($x-$size/2),$top,$size,$size))
+        }
+        $label=[System.Windows.Media.FormattedText]::new($caption,[Globalization.CultureInfo]::InvariantCulture,'LeftToRight',$face,13,(Paint 'BFCBDF'),1.0)
+        $canvas.DrawText($label,[System.Windows.Point]::new(($x-$label.Width/2),($y+179)))
+        $x+=162
     }
-    $x+=280
 }
 $canvas.Close()
-$preview=[System.Windows.Media.Imaging.RenderTargetBitmap]::new(1400,440,96,96,[System.Windows.Media.PixelFormats]::Pbgra32)
+$preview=[System.Windows.Media.Imaging.RenderTargetBitmap]::new($w,$h,96,96,[System.Windows.Media.PixelFormats]::Pbgra32)
 $preview.Render($sheet)
-SaveBitmap $preview preview
-
+SaveBitmap $preview sheet

@@ -52,3 +52,11 @@ Not generated: the other 25 in the table, because the ForgeGUI account ran out o
 How each was made: `generation_gui`, type `gui_icon`, count 1, reference image = the Concept C board (ForgeGUI asset `d0c336b9-89ee-49df-b159-c406232bf290`). Prompt pattern:
 `Game HUD icon "<Name>" for a Roblox arena sport: <subject, with palette hexes>. Bold chunky silhouette, thick deep navy (#151B25) outline, flat two-tone cel shading, one soft highlight, readable at 40 px, centred with even padding, transparent background, no text.`
 A `generation_image` type `mixed` test gave a worse result (wide canvas, off-model cage), so don't use it.
+
+## Full set by Codex (2026-12-14)
+
+ForgeGUI ran out of credits, so Codex drew the rest of the set locally (WPF vector paths: `art/ui/icons/replica/codex/render.ps1`, `parts.ps1`, `icons.ps1`). Brief: `docs/briefs/icon-set-codex.md`. Rowan picked Codex's style over Claude's PIL replica (`replica/compare.png`).
+- 26 icons, 512 px RGBA, in `art/ui/icons/replica/codex/`: everything in the table above, plus a simpler Blink to replace the busy ForgeGUI one. Overview: `replica/codex/sheet.png`.
+- The ForgeGUI originals (core, swing, parry) stay in `src/` and `256/`. Together the two folders make up the complete set.
+- Weakest at 40 px: finisher (the flag loses definition) and shockwave (busy). Both are usable.
+- Not in the game yet: they need uploading as Roblox Image assets, then wiring into the HUD and menus.
