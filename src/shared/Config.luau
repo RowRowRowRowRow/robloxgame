@@ -1091,6 +1091,8 @@ Config.Progress = {
 	},
 	FriendPercent = 10, -- per confirmed friend in this server at match end
 	FriendPercentCap = 30,
+	FriendCheckTries = 4, -- a failed friend lookup is asked again...
+	FriendCheckRetry = 5, -- ...after this many seconds
 	RewardsButton = Enum.KeyCode.ButtonR1,
 	RewardsButtonLabel = "R1 / RB",
 	RewardsHold = 7,

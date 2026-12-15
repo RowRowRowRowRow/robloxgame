@@ -9,6 +9,8 @@ local GiftRules = require(Shared.Rules.GiftRules)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
 
+local player = game:GetService("Players").LocalPlayer
+
 local TopBar = {}
 local STRIP = { "calendar", "gift", "stats", "hide_ui", "settings" }
 local ROWS = {
@@ -80,6 +82,21 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 			writeHint()
 		end
 	end)
+	-- Under the icons: the friend boost, grey at 0%, green with a friend in the server (server/Progress).
+	local boost = K.text(strip, "FriendBoost", K.BOLD, 11, K.DIM, 1.5)
+	boost.AnchorPoint = Vector2.new(1, 0)
+	boost.Position = UDim2.new(1, 0, 1, 5)
+	boost.Size = UDim2.fromOffset(150, 12)
+	boost.TextXAlignment = Enum.TextXAlignment.Right
+	local boostStroke = boost:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local function writeBoost()
+		local percent = player:GetAttribute("BR_FriendPercent")
+		percent = if typeof(percent) == "number" then percent else 0
+		boost.Text = ("Friend boost +%d%%"):format(percent)
+		boost.TextColor3 = if percent > 0 then K.GREEN else K.DIM
+	end
+	writeBoost()
+	player:GetAttributeChangedSignal("BR_FriendPercent"):Connect(writeBoost)
 	local buttons: { TextButton } = {}
 	local paints: { (boolean) -> () } = {}
 	local dim = false
@@ -172,6 +189,7 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		dim = hidden
 		hint.TextTransparency = if hidden then DIMMED else 0
 		hintStroke.Transparency = hint.TextTransparency
+		boost.TextTransparency, boostStroke.Transparency = hint.TextTransparency, hint.TextTransparency
 		drop.root.Visible = key == "gift"
 		current = if key == "calendar" or key == "stats" or key == "settings" or key == "gift" then key else nil
 		for _, row in ROWS do

@@ -86,7 +86,7 @@ The carrier's SCORE markers count only the goals of the arena the carrier is in 
 
 After ROUND STATS, click or tap inside REWARDS or press R1 / RB. The first press finishes the count, XP bar and level-up. Once totals are visible, another press closes the panel. It also closes after seven visible seconds or on entry to practice or a match. Menu overlays pause the display. The client only advances the display clock.
 
-The server checks each new pair with `IsFriendsWithAsync` off the match thread. Confirmed friendships count for both players until either leaves. Failed or unfinished checks count as zero. The lobby badge shows the live percentage when there is no loading or save warning.
+The server checks each new pair with `IsFriendsWithAsync` off the match thread. Confirmed friendships count for both players until either leaves. A failed check is asked again (`FriendCheckTries`, `FriendCheckRetry`) and counts as zero meanwhile. `TopBar` shows the live percentage in small text under the top-right icons, in the lobby and in matches: grey at +0%, green with a friend in the server.
 
 At match end the server records the friend count with the summary. Eligible players receive finish, capped action and win pay, then the first-win multiplier. Friend boost adds 10% per friend up to 30% of those coins, rounded once to the nearest coin with halves up. For example, a 50-coin first win with two friends pays 100 plus 20. XP, quest and level grants receive no boost. If the profile is loading, payouts and reports wait for the saved first-win status and use each match's original day and friend count.
 

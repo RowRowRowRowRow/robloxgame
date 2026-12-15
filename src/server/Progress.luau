@@ -155,11 +155,23 @@ local function refreshBadge(player: Player, s: Session)
 	player:SetAttribute("BR_FriendPercent", ProgressRules.friendPercent(C, friendCount(s)))
 end
 
--- Check each pair once, off the match thread. A late answer cannot revive a departed pair.
+-- Check each pair off the match thread, asking again if Roblox's lookup fails. A late answer cannot
+-- revive a departed pair.
 local function checkPair(player: Player, s: Session, other: Player, peer: Session)
-	local ok, friends = pcall(function()
-		return player:IsFriendsWithAsync(other.UserId)
-	end)
+	local ok, friends = false, false
+	for try = 1, C.FriendCheckTries do
+		ok, friends = pcall(function()
+			return player:IsFriendsWithAsync(other.UserId)
+		end)
+		if s.gone or peer.gone or sessions[player] ~= s or sessions[other] ~= peer then
+			return
+		end
+		if ok then
+			break
+		elseif try < C.FriendCheckTries then
+			task.wait(C.FriendCheckRetry)
+		end
+	end
 	if not ok or not friends or s.gone or peer.gone or sessions[player] ~= s or sessions[other] ~= peer then
 		return
 	end

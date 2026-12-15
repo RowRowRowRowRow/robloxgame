@@ -143,18 +143,10 @@ function ProgressUi.badge(parent: Instance, pos: UDim2): Frame
 			elseif not s.loaded then "Loading your progress..."
 			elseif not s.saving then "Progress isn't saving right now"
 			else ""
-		local percent = player:GetAttribute("BR_FriendPercent") or 0
-		if warn.Text == "" and percent > 0 then
-			warn.Text = ("Friend boost +%d%%"):format(percent)
-			warn.TextColor3 = Palette.Green
-		else
-			warn.TextColor3 = Palette.DangerRed
-		end
 		lv.Text = tostring(s.level)
 		coins.Text = fmt(s.coins)
 		fill.Size = UDim2.fromScale(math.clamp(s.xpInto / math.max(1, s.xpNeed), 0, 1), 1)
 	end
-	player:GetAttributeChangedSignal("BR_FriendPercent"):Connect(refresh)
 	ProgressUi.changed.Event:Connect(refresh)
 	refresh()
 	return f
