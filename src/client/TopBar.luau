@@ -85,7 +85,7 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	-- Under the icons: the friend boost, grey at 0%, green with a friend in the server (server/Progress).
 	local boost = K.text(strip, "FriendBoost", K.BOLD, 11, K.DIM, 1.5)
 	boost.AnchorPoint = Vector2.new(1, 0)
-	boost.Position = UDim2.new(1, 0, 1, 5)
+	boost.Position = UDim2.new(1, 0, 1, 9)
 	boost.Size = UDim2.fromOffset(150, 12)
 	boost.TextXAlignment = Enum.TextXAlignment.Right
 	local boostStroke = boost:FindFirstChildOfClass("UIStroke") :: UIStroke
