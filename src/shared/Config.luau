@@ -332,6 +332,7 @@ Config.RateLimit = {
 	Move_Skid = 16, -- start, release, jump and land share this limit
 	Move_WallKick = 6,
 	Lobby_Vote = 4,
+	Lobby_Afk = 2,
 	Lobby_Practice = 2,
 	Progress_Request = 4,
 	Progress_Claim = 2,
@@ -993,6 +994,8 @@ Config.Progress = {
 		{ seconds = 15 * 60, coins = 10, xp = 15 },
 		{ seconds = 30 * 60, coins = 15, xp = 20 },
 	},
+	GiftNoticeSeconds = 3,
+	GiftFadeSeconds = 0.4,
 	CodeMaxBytes = 32,
 	ClaimTimeout = 12, -- UI may retry after this long. The server still serializes requests.
 	AbilityOrder = { "dash", "blink", "grapple", "shockwave" },

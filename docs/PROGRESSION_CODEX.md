@@ -43,7 +43,7 @@ The scorer gets the normal goal payout. Helpers get one bonus each. Everyone inv
 
 | Moment | Experience |
 |---|---|
-| First 0–10 seconds | A blank steel band on the starter hammer stamps itself with the player’s number **01** in the Codex illustration. One line under the objective reads **Finish a match to choose your first finish**. No extra tap. The first vote can lock in 1.5 s. If the pitch is occupied, offer Practice with the same finish preview immediately. |
+| First 0–10 seconds | A blank steel band on the starter hammer stamps itself with the player’s number **01** in the lobby illustration. One line under the objective reads **Finish a match to choose your first finish**. No extra tap. The first vote can lock in 1.5 s. If the pitch is occupied, offer Practice with the same finish preview immediately. |
 | First live action | The first pickup lights the band. A real block or K.O. adds a tiny **+2 ◉** to the existing personal confirmation. A steal combines into **STEAL +5 ◉** while both awards remain available. Show actual capped deltas only, marked pending until Results. No new sound over fuse ticks or off-screen warnings. |
 | First finish, even a loss | In the existing six seconds of ROUND STATS, the personal footer fills the XP bar, stamps **LV 2**, then opens a steel case showing two named choices. One tap equips either free finish. Ignore it and the choice waits indefinitely. Keep the stats and awards visible. |
 | Next games | **Relay 1/3 · Finish two more or link a goal next game**. Completing the strip reveals the team play, or a personal match stat if there was no link. Show the exact balance toward one pinned purchase. No forced shop visit or extra intermission. |

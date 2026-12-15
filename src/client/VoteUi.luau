@@ -248,7 +248,7 @@ function VoteUi.start()
 	local padHints: { TextLabel } = {}
 	local function cast(mode: string): boolean
 		local v = State.vote
-		if not State.uiHidden and not State.overlayOpen and not preview and v and not State.inMatch()
+		if not player:GetAttribute("BR_Afk") and not State.uiHidden and not State.overlayOpen and not preview and v and not State.inMatch()
 			and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
 		then
 			VoteRemote:FireServer(mode)
@@ -347,7 +347,7 @@ function VoteUi.start()
 		local skin = if typeof(style) == "string" then skins[style] else nil
 		preview = skin ~= nil and (sample == true or sample == "multi")
 		local live = State.vote
-		local open = live ~= nil and live.active == true and not State.inMatch()
+		local open = not player:GetAttribute("BR_Afk") and live ~= nil and live.active == true and not State.inMatch()
 		local hud = player:GetAttribute("BR_Hud")
 		local hudPreview = typeof(hud) == "string" and SKINS[hud] ~= nil and player:GetAttribute("BR_HudPreview") == true
 		-- Always recompute from the live ballot, including the first frame after restoring.

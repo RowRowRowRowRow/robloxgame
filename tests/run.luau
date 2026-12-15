@@ -2018,6 +2018,58 @@ test("a drop clears the carry's helpers", function()
 	eq(#RelayRules.goal(RCFG, s, "b1", 3), 0)
 end)
 
+suite("Manual AFK")
+test("manual AFK overrides both movement and the idle vote-back route", function()
+	for _, idle in { false, true } do
+		local audience, plays = VoteRules.participation(false, true, idle)
+		eq(audience, false)
+		eq(plays, false)
+	end
+end)
+
+test("idle returnees can still vote and active contestants stay out of the ballot", function()
+	local audience, plays = VoteRules.participation(false, false, true)
+	eq(audience, true)
+	eq(plays, false)
+	audience, plays = VoteRules.participation(true, false, false)
+	eq(audience or plays, false)
+	audience, plays = VoteRules.participation(false, false, false)
+	eq(audience and plays, true)
+end)
+
+suite("GiftRules")
+local Gifts = require("../src/shared/Rules/GiftRules")
+test("loaded and rollover snapshots set silent baselines", function()
+	local box = Gifts.new()
+	local quests = { { label = "Goal", done = true, coins = 90 } }
+	Gifts.update(box, 1, quests, { 300 })
+	eq(box.ready, 1)
+	eq(box.unread, 0)
+	eq(#box.queue, 0)
+	Gifts.update(box, 1, quests, { 300, 900 })
+	eq(#box.queue, 1)
+	Gifts.update(box, 2, quests, {})
+	eq(box.ready + box.unread + #box.queue, 0)
+end)
+
+test("simultaneous completions queue once and opening quests only clears those", function()
+	local box = Gifts.new()
+	Gifts.update(box, 1, {}, {})
+	local quests = { { label = "Goal", done = true, coins = 90 }, { label = "Play", done = true, coins = 60 } }
+	for _ = 1, 2 do
+		Gifts.update(box, 1, quests, { 300, 900 })
+	end
+	eq(box.unread, 2)
+	eq(box.ready, 2)
+	eq(#box.queue, 4)
+	Gifts.read(box)
+	eq(#box.queue, 2)
+	eq(box.queue[1].key, "playtime")
+	Gifts.update(box, 1, quests, { 900 })
+	eq(box.ready, 1)
+	eq(box.unread, 0)
+end)
+
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then

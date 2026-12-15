@@ -671,7 +671,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 end
 
 -- The code-built dressing that the rooftop-oval art replaces (by part name): floor lines, wall trim,
--- banners, the how-to board (the guide is in the Codex), the practice signs and centre marks, pipes,
+-- banners, the how-to board, the practice signs and centre marks, pipes,
 -- and the portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
 local LOBBY_LEGACY = {
 	Line = true, Trim = true, Banner = true, BannerStripe = true, HowTo = true,

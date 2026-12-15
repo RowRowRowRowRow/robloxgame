@@ -180,7 +180,7 @@ local function codes(b: Frame, submit: (string) -> ())
 	end
 end
 
-function RewardUi.start(badge: (boolean, boolean) -> ())
+function RewardUi.start(badge: (boolean, number, { any }, { number }) -> ())
 	local render: ((any, string?, boolean) -> ())? = nil
 	local kind: string? = nil
 	local body: Frame? = nil
@@ -207,13 +207,15 @@ function RewardUi.start(badge: (boolean, boolean) -> ())
 		local step, ready = Rules.calendar(C, if valid then s.calendarStep else 0, if valid then s.calendarDay else -1, day)
 		local played = if valid then s.played + math.max(0, now - s.asOf) else 0
 		local paid = if valid then s.paid else {}
-		local timed = false
-		for _, row in C.Playtime do
-			if played >= row.seconds and not paid[Rules.milestoneKey(row.seconds)] then
-				timed = true
+		local timed = {}
+		if canClaim then
+			for _, row in C.Playtime do
+				if played >= row.seconds and not paid[Rules.milestoneKey(row.seconds)] then
+					table.insert(timed, row.seconds)
+				end
 			end
 		end
-		badge(canClaim == true and ready, canClaim == true and timed)
+		badge(canClaim == true and ready, if valid then day else -1, if valid then s.quests else {}, timed)
 		if pending and os.clock() - sentAt >= C.ClaimTimeout then
 			if kind == pending then
 				message = STATUS.retry

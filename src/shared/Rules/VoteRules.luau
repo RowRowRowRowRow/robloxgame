@@ -10,6 +10,12 @@ local function defaultRand(n: number): number
 	return math.random(1, n)
 end
 
+-- An idle returnee still needs a ballot so they can vote their way back in.
+function VoteRules.participation(inMatch: boolean, manual: boolean, idle: boolean): (boolean, boolean)
+	local audience = not inMatch and not manual
+	return audience, audience and not idle
+end
+
 -- Casting closes at the deadline even if the server has yet to end the vote.
 function VoteRules.canCast(active: boolean, locked: boolean, now: number, endsAt: number): boolean
 	return active and not locked and now < endsAt

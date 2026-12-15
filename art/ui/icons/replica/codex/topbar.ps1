@@ -160,3 +160,23 @@ function DrawPlaytime {
     Shape 'FFFFFF' 'M-87 -21Q-75 -79 -16 -89L-24 -83Q-67 -70 -80 -27Z'
     $dc.Pop()
 }
+
+# A pause key set into a steel inset dial.
+function DrawAfk {
+    Oval $metal 128 136 110 109 13
+    Oval $chrome 128 121 110 108 10
+    Shape 'FFFFFF' 'M29 99Q52 12 146 20Q68 26 29 99Z'
+    Oval '16243F 34537A' 128 122 92 90 8
+    Oval '146AE6 38C8FF 91F6FF' 128 123 84 82
+    Oval '19223A 344869' 128 121 74 73 5
+    foreach($x in 99,157){
+        Place $x 123
+        Shape $white 'M-19 -43L-12 -51H12L19 -44V45L12 53H-12L-19 45Z' 10
+        Shape $white 'M-19 -43L-12 -51H12L19 -44V45L12 53H-12L-19 45Z'
+        Shape 'FFFFFF' 'M-19 -43L-12 -51H12L19 -44H-8L-12 -38V36L-19 43Z'
+        Shape 'B39985' 'M-19 42H12V-35L19 -42V45L12 53H-12Z'
+        $dc.Pop()
+    }
+    Rivet 128 22 1
+    Rivet 128 220 1
+}

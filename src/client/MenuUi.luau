@@ -16,7 +16,6 @@ local State = require(script.Parent.State)
 local ChatClear = require(script.Parent.ChatClear)
 local TopBar = require(script.Parent.TopBar)
 local RewardUi = require(script.Parent.RewardUi)
-local CodexUi = require(script.Parent.CodexUi)
 local UiVisibility = require(script.Parent.UiVisibility)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
@@ -34,7 +33,7 @@ local RAIL_W, BUTTON_H, GAP = 190, 46, 12
 local PANEL_W, PANEL_H = 504, 296
 local TITLE_ICONS = {
 	SETTINGS = "settings", STATS = "stats", LOCKER = "locker", QUESTS = "quest",
-	CODEX = "codex", CODES = "codes", ["DAILY REWARDS"] = "calendar", ["PLAYTIME REWARDS"] = "playtime",
+	CODES = "codes", ["DAILY REWARDS"] = "calendar", ["PLAYTIME REWARDS"] = "playtime",
 }
 
 local function corner(f: GuiObject, r: number?)
@@ -138,7 +137,7 @@ function MenuUi.start()
 	-- Rail
 	local rail = Instance.new("Frame")
 	rail.Name = "Rail"
-	rail.Size = UDim2.fromOffset(RAIL_W, 4 * (BUTTON_H + GAP) + 30)
+	rail.Size = UDim2.fromOffset(RAIL_W, 3 * BUTTON_H + 2 * GAP + 28)
 	rail.BackgroundTransparency = 1
 	rail.Parent = gui
 
@@ -158,12 +157,11 @@ function MenuUi.start()
 	local entries = {
 		{ key = "locker", label = "LOCKER", color = Palette.Green, icon = "locker" },
 		{ key = "practice", label = "PRACTICE", color = Palette.Violet, icon = "practice" },
-		{ key = "settings", label = "SETTINGS", color = Palette.Blue, icon = "settings" },
-		{ key = "stats", label = "STATS", color = Palette.Orange, icon = "stats" },
+		{ key = "afk", label = "AFK: OFF", color = CoreKit.RED, icon = "afk" },
 	}
 	local buttons: { [string]: TextButton } = {}
 	for i, e in entries do
-		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, 28 + (i - 1) * (BUTTON_H + GAP)), e.color, false)
+		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, 28 + (i - 1) * (BUTTON_H + GAP)), e.color, e.key == "afk")
 		-- UIPadding moves children too, so the icon sits at -padding + 4 to land 4 px from the edge.
 		Icons.image(b, e.icon, BUTTON_H - 6, UDim2.new(0, 4 - (BUTTON_H + 2), 0.5, 0), Vector2.new(0, 0.5))
 		local pad = Instance.new("UIPadding")
@@ -218,21 +216,21 @@ function MenuUi.start()
 	-- two rows below chat. Keep the badge and menu hint alongside one another.
 	local compact: boolean? = nil
 	local function fitRail(s: Vector2, chatBottom: number): number
-		local fold = chatBottom > 0 and s.Y - chatBottom < 340
+		local fold = chatBottom > 0 and s.Y - chatBottom < 294
 		if compact ~= fold then
 			compact = fold
 			for i, entry in entries do
 				local b = buttons[entry.key]
 				local col = if fold then (i - 1) % 2 else 0
 				local row = if fold then (i - 1) // 2 else i - 1
-				b.Size = UDim2.fromOffset(if fold then 132 else RAIL_W, BUTTON_H)
+				b.Size = UDim2.fromOffset(if fold then (if i == 3 then 276 else 132) else RAIL_W, BUTTON_H)
 				b.Position = UDim2.fromOffset(col * 144, (if fold then 0 else 28) + row * (BUTTON_H + GAP))
 				b.TextSize = if fold then 13 else 16
-				b.NextSelectionRight = if fold and col == 0 then buttons[entries[i + 1].key] else bar.buttons[1]
+				b.NextSelectionRight = if fold and i == 1 then buttons.practice else bar.buttons[1]
 			end
 			hint.Position = if fold then UDim2.fromOffset(159, -39) else UDim2.new()
 		end
-		local y = if fold then s.Y - 117 else math.min(s.Y - 260, math.max(chatBottom + 94, (s.Y - 164) / 2))
+		local y = if fold then s.Y - 117 else math.min(s.Y - 202, math.max(chatBottom + 94, (s.Y - 106) / 2))
 		rail.Position = UDim2.fromOffset(14, math.floor(y))
 		badgeScale.Scale = if fold then 0.74 else math.clamp((y - 8) / 82, 0.5, 1)
 		badge.Position = UDim2.fromOffset(0, -math.floor(badgeScale.Scale * 82))
@@ -518,6 +516,7 @@ function MenuUi.start()
 			end
 		end
 		local function questRows()
+			bar.readQuests()
 			local st = ProgressUi.state
 			if not st or not st.loaded then
 				text(content, "Loading today's quests...", UDim2.new(1, 0, 0, 60), UDim2.new(), Enum.Font.GothamBold, nil, 16)
@@ -624,8 +623,6 @@ function MenuUi.start()
 			openStats()
 		elseif key == "locker" or key == "quests" then
 			openLocker(key == "quests")
-		elseif key == "codex" then
-			CodexUi.mount(newBody("CODEX"))
 		elseif key == "codes" then
 			rewards("code", newBody("CODES", 240))
 		elseif key == "calendar" then
@@ -635,11 +632,12 @@ function MenuUi.start()
 		end
 	end
 
-	for _, name in { "locker", "settings", "stats" } do
-		buttons[name].Activated:Connect(function()
-			activate(name)
-		end)
-	end
+	buttons.locker.Activated:Connect(function()
+		activate("locker")
+	end)
+	buttons.afk.Activated:Connect(function()
+		Net.event("Lobby_Afk"):FireServer(player:GetAttribute("BR_Afk") ~= true)
+	end)
 	buttons.practice.Activated:Connect(function()
 		PracticeRemote:FireServer(not State.inPractice())
 	end)
@@ -711,13 +709,17 @@ function MenuUi.start()
 	end)
 	buttons.locker.NextSelectionUp = bar.buttons[1]
 	local function layout()
-		for _, b in buttons do
-			b.BackgroundTransparency = if State.menuOpen then 0.02 else 0.18
+		local away = player:GetAttribute("BR_Afk") == true
+		buttons.afk.Text = if away then "AFK: ON" else "AFK: OFF"
+		buttons.afk.BackgroundColor3 = if away then CoreKit.GREEN else CoreKit.RED
+		buttons.afk.TextColor3 = if away then CoreKit.NAVY else CoreKit.WHITE
+		for key, b in buttons do
+			b.BackgroundTransparency = if key == "afk" then 0 elseif State.menuOpen then 0.02 else 0.18
 		end
 		fit()
 		local down = if bar.drop.Visible then bar.firstRow elseif rail.Visible and not panel.Visible then buttons.locker else nil
-		for _, b in bar.buttons do
-			b.NextSelectionDown = down
+		for i, b in bar.buttons do
+			b.NextSelectionDown = if i == 2 and bar.popup.Visible and State.menuOpen then bar.noticeButton else down
 		end
 	end
 	layout()

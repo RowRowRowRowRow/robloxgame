@@ -1,6 +1,6 @@
 # Run with Windows PowerShell. WPF path coordinates use a 256-unit canvas.
-# -TopBar updates only the seven 256 px exports in ../../final/.
-param([switch]$TopBar)
+# -TopBar updates only the menu exports in ../../final/.
+param([switch]$TopBar, [switch]$Afk)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore,WindowsBase
 $ink='080F22'
@@ -229,6 +229,11 @@ $rows=@(
 function ResizeIcon($icon,$size){
     $ratio=$size/$icon.PixelWidth
     return [System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new($ratio,$ratio))
+}
+if ($Afk) {
+    . "$PSScriptRoot/topbar.ps1"
+    SaveBitmap (ResizeIcon (RenderIcon 'afk') 256) "../../final/afk"
+    return
 }
 if ($TopBar) {
     . "$PSScriptRoot/topbar.ps1"

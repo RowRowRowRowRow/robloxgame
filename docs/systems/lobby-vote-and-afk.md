@@ -6,14 +6,21 @@ Player-facing rules: README "Lobby vote" and "AFK". This file covers the impleme
 
 ## Vote loop (`Vote.start`)
 
-- Polls every `Vote.PollInterval`. When the match is idle and at least one eligible player is in the lobby, it opens a `Vote.Duration` vote and broadcasts `Vote_State`.
+- Polls every `Vote.PollInterval`. When the match is idle and at least one lobby or practice player has manual AFK off, it opens a `Vote.Duration` vote and broadcasts `Vote_State`.
 - Eligible: in the lobby and not sitting out for AFK. Votes for unknown modes are ignored.
 - `VoteRules.decided` locks the vote early once no remaining voter can change the winner; the match starts `LockedDelay` seconds after the lock.
 - `VoteRules.winner` picks the top mode; on a tie it leaves out last game's mode and picks randomly (random among all tied modes on the first game). Randomness is injectable for tests.
 - `Match:start(mode, players)` takes up to the mode's `maxPlayers`; bots fill empty slots.
-- Practice room: players in it still count as present (a vote opens), but `VoteRules.matchPlayers` drops any practising player who didn't vote, so practice is never interrupted. The vote panel shows in practice too, and frees the mouse while it's open; clicks on its buttons take priority over the practice swing. Once a vote locks, the ballot and winner are fixed (leavers' votes stay), and casting closes exactly at the deadline on both server and client (`VoteRules.canCast`). A rejected vote doesn't clear the AFK flag; walking does. If everyone left is practising and nobody voted, no match starts and the vote reopens on the next poll. `Match.beforeStart` pulls voting practice players out of practice before they're placed.
+- Practice room: players in it still count as present (a vote opens), but `VoteRules.matchPlayers` drops any practising player who didn't vote, so practice is never interrupted. The vote panel shows in practice too, and frees the mouse while it's open; clicks on its buttons take priority over the practice swing. Once a vote locks, manual withdrawal is the only exception to a fixed winner (leavers' votes stay), and casting closes exactly at the deadline on both server and client (`VoteRules.canCast`). A rejected vote doesn't clear the AFK flag; walking does. If everyone left is practising and nobody voted, no match starts and the vote reopens on the next poll. `Match.beforeStart` pulls voting practice players out of practice before they're placed.
 
-## AFK
+## Manual AFK
+
+- The left button requests a boolean through `Lobby_Afk` (two requests per second). The server sets the session-only `BR_Afk` player attribute. Absence means off. Walking, voting, practice and respawning never clear manual AFK. Turning it off also clears automatic sit-out.
+- `VoteRules.participation` feeds the existing eligible list. Manual AFK removes a player from the ballot audience, voter count, early lock and roster. Their vote is discarded and new votes are ignored. If everyone opts out, voting stops until someone returns. Automatic idle returnees can still vote back in.
+- During the locked lobby countdown, opting out withdraws the player. Withdrawing a locked vote reopens voting until the original deadline with remaining votes. No eligible players ends the countdown. After roster selection the server rejects changes through match countdown and play. Late joiners only receive snapshots. Bots fill empty slots and handle backfill. No bots-only match starts.
+- Practice remains available while opted out and cannot pull the player into a match. A short notice explains skipped matches. The automatic in-match idle rules below are unchanged.
+
+## Automatic AFK
 
 - Only live play counts: not countdowns, goal pauses, being dead or stunned. Being knocked around isn't movement; moving faster than `Afk.MoveSpeed` or any combat action is.
 - `WarnAfter` seconds: `Afk_Warning(kickAt)` to that player. `KickAfter`: sent to the lobby, and `Match.onAfk` adds them to `Vote`'s sit-out list.

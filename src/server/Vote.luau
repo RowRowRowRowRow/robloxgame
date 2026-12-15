@@ -27,6 +27,7 @@ local active = false
 local locked = false
 local winner: string? = nil
 local endsAt = 0
+local ballotDeadline = 0
 local votes: { [Player]: string } = {}
 local lastMode: string? = nil
 local isPractising: (Player) -> boolean = function(_player: Player)
@@ -41,14 +42,18 @@ local function rootPosition(player: Player): Vector3?
 end
 
 -- Lobby players who'll play the next match: not in a match, not sitting out as AFK.
-local function eligiblePlayers(): { Player }
+local function eligiblePlayers(): ({ Player }, boolean)
+	local audience = false
 	local list = {}
 	for _, player in Players:GetPlayers() do
-		if match and not match:combatantFor(player) and not afk[player] then
+		local present, eligible = VoteRules.participation(match == nil or match:combatantFor(player) ~= nil,
+			player:GetAttribute("BR_Afk") == true, afk[player] ~= nil)
+		audience = audience or present
+		if eligible then
 			table.insert(list, player)
 		end
 	end
-	return list
+	return list, audience
 end
 
 local function snapshot(): { [string]: any }
@@ -81,12 +86,41 @@ local function stop()
 	end
 end
 
+-- Reserve the chosen roster before Match:start can yield while spawning bots.
+local starting: { [Player]: boolean } = {}
+function Vote.setAfk(player: Player, enabled: boolean)
+	if not match or starting[player] or match:combatantFor(player) or (player:GetAttribute("BR_Afk") == true) == enabled then
+		return
+	end
+	player:SetAttribute("BR_Afk", enabled)
+	afk[player] = nil
+	if enabled then
+		if lockedEligible then
+			lockedEligible[player] = nil
+		end
+		local voted = votes[player] ~= nil
+		votes[player] = nil
+		local eligible, audience = eligiblePlayers()
+		if not audience or (locked and #eligible == 0) then
+			stop()
+		elseif voted then
+			if locked then
+				-- Withdraw a deciding vote too. Never extend the original deadline by toggling.
+				locked, lockedEligible, winner = false, nil, nil
+				endsAt = ballotDeadline
+			end
+			broadcast()
+		end
+		Net.event("Notify"):FireClient(player, "AFK is on. You'll sit out matches until you turn it off.")
+	end
+end
+
 -- A player picked (or changed) their vote. The caller checks the type; this checks the state.
 function Vote.cast(player: Player, mode: string)
 	if not VoteRules.canCast(active, locked, workspace:GetServerTimeNow(), endsAt) or not table.find(MODES, mode) then
 		return
 	end
-	if match and match:combatantFor(player) then
+	if player:GetAttribute("BR_Afk") or (match and match:combatantFor(player)) then
 		return
 	end
 	afk[player] = nil -- voting proves they're back
@@ -145,18 +179,16 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				stop()
 				continue
 			end
-			local eligible = eligiblePlayers()
-			-- The ballot stays open while anyone is in the lobby, even if all of them are sitting out
-			-- as AFK: voting is how they come back (Vote.cast clears the flag). Nobody eligible: no
-			-- early lock, and at the deadline no match starts (the roster would be empty).
-			if #Players:GetPlayers() == 0 and not locked then
+			local eligible, audience = eligiblePlayers()
+			if not audience then
 				stop()
 				continue
 			end
 			local t = workspace:GetServerTimeNow()
 			if not active then
 				active, locked, winner = true, false, nil
-				endsAt = t + Config.Vote.Duration
+				ballotDeadline = t + Config.Vote.Duration
+				endsAt = ballotDeadline
 				votes = {}
 				broadcast()
 				continue
@@ -218,7 +250,16 @@ function Vote.start(m: Match.Match, practising: ((Player) -> boolean)?)
 				-- start); the loop opens a fresh vote on its next poll.
 				if #chosen > 0 then
 					lastMode = mode
+					for _, player in chosen do
+						starting[player] = true
+					end
+					for _, player in Players:GetPlayers() do
+						if player:GetAttribute("BR_Afk") then
+							Net.event("Notify"):FireClient(player, "AFK is on. You're sitting out this match.")
+						end
+					end
 					m:start(mode :: Match.Mode, chosen)
+					table.clear(starting)
 				end
 			end
 		end

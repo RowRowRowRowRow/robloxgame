@@ -13,6 +13,7 @@ Net.ClientToServer = {
 	"Combat_Dash", -- (moveDir: Vector3)
 	"Move_Skid", -- (active: boolean, phase: string?) start/release, or continue with "jump" or "land"
 	"Move_WallKick", -- (normal: Vector3) kicked off the wall facing `normal` (predicted; the server checks)
+	"Lobby_Afk", -- (enabled: boolean) response via player attribute BR_Afk
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
 	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)

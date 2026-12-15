@@ -187,6 +187,12 @@ Net.event("Progress_Claim").OnServerEvent:Connect(function(player, kind, value, 
 	Progress.claim(player, kind, value, day)
 end)
 
+Net.event("Lobby_Afk").OnServerEvent:Connect(function(player, enabled)
+	if typeof(enabled) == "boolean" and allowed(player, "Lobby_Afk") then
+		Vote.setAfk(player, enabled)
+	end
+end)
+
 Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)
