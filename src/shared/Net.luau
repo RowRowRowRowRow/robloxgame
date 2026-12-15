@@ -15,7 +15,8 @@ Net.ClientToServer = {
 	"Move_WallKick", -- (normal: Vector3) kicked off the wall facing `normal` (predicted; the server checks)
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
-	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll", id: string?) the locker and shop
+	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)
+	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll" | "sync", id: string?) the locker and shop
 }
 
 -- Server -> Client
@@ -35,6 +36,7 @@ Net.ServerToClient = {
 	-- "sparring" extra = { on: boolean }; sent to players in practice.
 	-- "photoFinish" extra = { fuseLeft: number, scorer: string, color: Color3 }.
 	"Fx_Cue",
+	"Progress_ClaimResult", -- (kind, status, coins, xp) no code, catalog or usage history
 	"Progress_State", -- (snapshot) your level, coins, items, quests (server/Progress snapshot)
 	"Progress_Pop", -- ({ label, coins, xp }) a reward as it happens (K.O., goal, block, steal, Relay)
 	"Progress_Report", -- (ProgressRules.Report) the match payout, for the results screen

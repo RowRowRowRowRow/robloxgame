@@ -334,6 +334,7 @@ Config.RateLimit = {
 	Lobby_Vote = 4,
 	Lobby_Practice = 2,
 	Progress_Request = 4,
+	Progress_Claim = 2,
 	Default = 10,
 }
 
@@ -981,6 +982,20 @@ Config.Progress = {
 	-- A match pays only if the server accepted at least MinActions things from the player in it (swings,
 	-- parries, dashes, pickups), on top of the AFK system's removal of idle players.
 	MinActions = 3,
+	-- Seven successful claim days, then repeat. Missing days never loses a step.
+	Calendar = {
+		{ coins = 10, xp = 10 }, { coins = 10, xp = 15 }, { coins = 15, xp = 15 },
+		{ coins = 15, xp = 20 }, { coins = 20, xp = 20 }, { coins = 20, xp = 25 },
+		{ coins = 25, xp = 30 },
+	},
+	Playtime = {
+		{ seconds = 5 * 60, coins = 5, xp = 10 },
+		{ seconds = 15 * 60, coins = 10, xp = 15 },
+		{ seconds = 30 * 60, coins = 15, xp = 20 },
+	},
+	CodeMaxBytes = 32,
+	ClaimTimeout = 12, -- UI may retry after this long. The server still serializes requests.
+	AbilityOrder = { "dash", "blink", "grapple", "shockwave" },
 	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
 	QuestTiers = { "easy", "medium", "hard" },
 	Quests = {

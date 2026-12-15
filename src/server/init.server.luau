@@ -165,6 +165,28 @@ Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
 	end
 end)
 
+-- One rate bucket across all claims, including malformed attempts. No client amounts or clocks.
+Net.event("Progress_Claim").OnServerEvent:Connect(function(player, kind, value, day)
+	if not allowed(player, "Progress_Claim") then
+		return
+	end
+	if kind == "code" then
+		if typeof(value) ~= "string" or #value > Config.Progress.CodeMaxBytes or day ~= nil then
+			Net.event("Progress_ClaimResult"):FireClient(player, kind, "invalid", 0, 0)
+			return
+		end
+	elseif kind == "calendar" or kind == "playtime" then
+		local rows = if kind == "calendar" then Config.Progress.Calendar else Config.Progress.Playtime
+		if typeof(value) ~= "number" or value % 1 ~= 0 or not rows[value]
+			or typeof(day) ~= "number" or day % 1 ~= 0 then
+			return
+		end
+	else
+		return
+	end
+	Progress.claim(player, kind, value, day)
+end)
+
 Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)

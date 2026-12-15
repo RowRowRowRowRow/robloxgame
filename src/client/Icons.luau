@@ -27,6 +27,14 @@ Icons.ids = {
 	quest = "rbxassetid://91521204447216",
 	win = "rbxassetid://72485641202222",
 	reward = "rbxassetid://127520862658425",
+	-- Top bar
+	calendar = "rbxassetid://118426918550957",
+	gift = "rbxassetid://84139850485558",
+	hide_ui = "rbxassetid://118803999646723",
+	show_ui = "rbxassetid://109859740315550",
+	codex = "rbxassetid://97927610242486",
+	codes = "rbxassetid://81136519043353",
+	playtime = "rbxassetid://94382473787858",
 	-- Menu
 	locker = "rbxassetid://128287076818386",
 	practice = "rbxassetid://93619318336116",
@@ -73,6 +81,9 @@ function Icons.preload()
 	local ContentProvider = game:GetService("ContentProvider")
 	local list = {}
 	for _, id in Icons.ids do
+		if id == "" then
+			continue
+		end
 		local im = Instance.new("ImageLabel")
 		im.Image = id
 		table.insert(list, im)

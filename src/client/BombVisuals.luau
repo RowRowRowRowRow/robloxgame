@@ -435,7 +435,7 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	r.beam.Width0 = C.BeamWidth * (0.9 + 0.2 * pulse)
 	-- PICK UP: only for someone who could (in that bomb's match or practice room, not carrying it).
 	local canGrab = if b.Name == "PracticeBomb" then State.inPractice() else State.inMatch()
-	r.label.Enabled = ground and not popping and canGrab and BombVisuals.myCarriedBomb() == nil
+	r.label.Enabled = not State.uiHidden and ground and not popping and canGrab and BombVisuals.myCarriedBomb() == nil
 	if flash <= 0 then
 		r.flashAt = nil
 	end

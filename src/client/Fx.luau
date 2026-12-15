@@ -119,6 +119,9 @@ local function burst(position: Vector3, color: Color3, fromSize: number, toSize:
 end
 
 local function floatingText(position: Vector3, text: string, color: Color3)
+	if State.uiHidden then
+		return
+	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -400,7 +403,7 @@ end
 local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean): StateRec
 	local rec = startState(kind, model, duration)
 	local head = model:FindFirstChild("Head")
-	if stars and head and head:IsA("BasePart") then
+	if not State.uiHidden and stars and head and head:IsA("BasePart") then
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "StunStars"
 		gui.Size = UDim2.fromOffset(90, 40)
@@ -424,6 +427,9 @@ end
 
 -- Small "OPEN" tag over a swinger whose parry missed, so opponents see the opening.
 local function openTag(model: Model): Instance?
+	if State.uiHidden then
+		return nil
+	end
 	local head = model:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
 		return nil
@@ -1348,7 +1354,7 @@ local function updateBomb()
 	local mineFp = b ~= nil and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId
 		and CameraController.isFirstPersonActive()
 	-- The number only while someone carries it: on the ground the bomb shows no countdown (2026-12-13).
-	gui.Enabled = visible and not mineFp and b ~= nil and b.state == "Carried"
+	gui.Enabled = not State.uiHidden and visible and not mineFp and b ~= nil and b.state == "Carried"
 	if not visible or not left then
 		return
 	end
@@ -1496,7 +1502,7 @@ function Fx.start()
 		end
 	end)
 
-	-- A soft click on every UI button the player presses (menu, settings, vote, how-to-play).
+	-- A soft click on every UI button the player presses (menu, settings, vote, top bar).
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local hooked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local function hookButton(b: Instance)

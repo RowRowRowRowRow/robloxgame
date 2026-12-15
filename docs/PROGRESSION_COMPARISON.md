@@ -1,6 +1,43 @@
 # Progression: Claude vs Codex
 
-Brief: [briefs/progression-2026-12-13.md](briefs/progression-2026-12-13.md). Proposals: [Claude](PROGRESSION_CLAUDE.md), [Codex (gpt-6.3-astra), "The Relay"](PROGRESSION_CODEX.md). Written independently; nothing is built.
+Brief: [briefs/progression-2026-12-13.md](briefs/progression-2026-12-13.md). Proposals: [Claude](PROGRESSION_CLAUDE.md), [Codex (gpt-6.3-astra), "The Relay"](PROGRESSION_CODEX.md). The proposals below predate implementation. The live reward design follows.
+
+## Top bar rewards
+
+### Calendar and time played
+
+Each UTC day allows one calendar claim. Missing a day pauses the track indefinitely. Day 7 stays marked as claimed until midnight, then the next claim starts a new cycle. There are no catch-up claims or streak losses.
+
+| Calendar day | Coins | XP | With all three playtime claims (coins / XP) |
+|---|---:|---:|---:|
+| 1 | 10 | 10 | 40 / 55 |
+| 2 | 10 | 15 | 40 / 60 |
+| 3 | 15 | 15 | 45 / 60 |
+| 4 | 15 | 20 | 45 / 65 |
+| 5 | 20 | 20 | 50 / 65 |
+| 6 | 20 | 25 | 50 / 70 |
+| 7 | 25 | 30 | 55 / 75 |
+
+| Time today | Coins | XP |
+|---|---:|---:|
+| 5 min | 5 | 10 |
+| 15 min | 10 | 15 |
+| 30 min | 15 | 20 |
+| Total | 30 | 45 |
+
+The daily maximum is **55 coins and 75 XP** before level bonuses. A full seven-day cycle with all milestones pays 325 coins and 450 XP. For comparison, an easy quest pays 60 coins and 100 XP, and finishing an eligible match pays 20 coins and 60 XP before any actions. Existing quests still pay automatically at match end.
+
+Time counts while connected with a loaded profile, including the lobby, practice and matches. Each threshold is independent. Rejoining resumes saved time without counting the gap. Midnight UTC clears the time and unclaimed milestones. The server counts only the part of an interval after midnight on the new day. An abrupt server failure can lose time since the last save.
+
+### Adding a promotion
+
+Edit only `src/server/PromoCodes.luau`. Give each entry a unique uppercase ASCII key up to `Config.Progress.CodeMaxBytes` (32 bytes), integer `coins` and `xp`, and optionally `expiresAt` as a UTC Unix timestamp in seconds. A code stops working at that instant. Keep expired entries for the expired message. Never reuse keys. Redemption trims surrounding whitespace and ignores case. The starter pays 25 coins and 30 XP once per player, outside the daily total. Code text and receipts stay off the replicated state.
+
+### Authority and persistence
+
+- `Config.Progress.Calendar` and `Playtime` hold public tuning. `Progress_Claim` accepts a kind with a row index and snapshot day, or a code string. The shared bucket allows two attempts per second. The server checks input type and length, its own UTC day and connection time, the actual row and prior receipts. A stale click cannot collect tomorrow's reward. `Progress_ClaimResult` returns only the kind, status and direct amounts. `Progress_State` carries the updated balance, time anchor, calendar and milestone state.
+- The existing locked `BR_Progress_v1` profile gains `calendarDay`, `calendarStep`, `daily.played`, `daily.paid` and a permanent `redeemed` map. Missing fields default to an empty track and history. Existing balances, equipment, quests, first win and reroll survive loading. Milestone keys use the threshold in seconds. Day rollover leaves code history and calendar progress intact.
+- `ProgressRules.reward` resolves a claim without mutation. `Progress` reserves one claim at a time and stages the receipt, grant and ordinary level rewards together in the same locked save. Only a successful write deposits into the live profile, preserving matches paid during the write. A failed or ambiguous write keeps the reservation for retry, autosave or finalization. The retry stages from the unpaid balance, even if the first attempt reached storage. A lost lock, missing DataStore access or an unloaded profile prevents new claims. Studio without API access can preview panels but cannot grant these rewards.
 
 ## The two in one paragraph each
 

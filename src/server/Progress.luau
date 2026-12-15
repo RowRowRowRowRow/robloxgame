@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local PromoCodes = require(script.Parent.PromoCodes)
 local ProgressRules = require(Shared.Rules.ProgressRules)
 local RelayRules = require(Shared.Rules.RelayRules)
 
@@ -34,6 +35,7 @@ local Progress = {}
 
 local StateRemote = Net.event("Progress_State")
 local PopRemote = Net.event("Progress_Pop")
+local ClaimResult = Net.event("Progress_ClaimResult")
 local ReportRemote = Net.event("Progress_Report")
 local NotifyRemote = Net.event("Notify")
 
@@ -43,6 +45,8 @@ type Session = {
 	saving: boolean, -- this server holds the lock and may write
 	token: string?, -- this server's lock token
 	dirty: boolean,
+	cursor: number, -- last server timestamp counted, never saved
+	claim: ProgressRules.Reward?, -- reserved until a locked save confirms the balance AND receipt
 	busy: boolean, -- a save is in flight
 	gone: boolean, -- the player left
 	finalized: boolean,
@@ -77,6 +81,15 @@ local function isNoAccess(err: any): boolean
 	return e:find("StudioAccessToApisNotAllowed") ~= nil or e:find("access to APIs is not allowed") ~= nil or e:find("403") ~= nil
 end
 
+local function advance(player: Player, s: Session): boolean
+	if s.gone or not s.loaded then
+		return false
+	end
+	local changed
+	s.cursor, changed = ProgressRules.advance(C, s.profile, player.UserId, s.cursor, workspace:GetServerTimeNow())
+	return changed
+end
+
 -- The state the client shows: level, coins, items, quests, today's trial, save health.
 local function snapshot(s: Session): any
 	local p = s.profile
@@ -84,7 +97,7 @@ local function snapshot(s: Session): any
 	local quests = {}
 	for _, q in p.daily.quests do
 		local def = C.Quests[q.kind]
-		table.insert(quests, { label = def and def.label or q.kind, progress = q.progress, target = q.target, coins = q.coins, done = q.done })
+		table.insert(quests, { label = def and def.label or q.kind, progress = q.progress, target = q.target, coins = q.coins, xp = q.xp, done = q.done })
 	end
 	local pickLevel = 0
 	for lv, unlock in C.Unlocks do
@@ -103,6 +116,12 @@ local function snapshot(s: Session): any
 		active = ProgressRules.activeAbility(C, p),
 		trial = ProgressRules.trialAbility(C, p.daily.day),
 		quests = quests,
+		day = p.daily.day,
+		played = p.daily.played,
+		asOf = s.cursor,
+		paid = p.daily.paid,
+		calendarDay = p.calendarDay,
+		calendarStep = p.calendarStep,
 		rerolled = p.daily.rerolled,
 		firstWinUsed = p.daily.firstWin,
 		canPick = not p.picked and level >= pickLevel,
@@ -115,7 +134,8 @@ end
 
 local function send(player: Player)
 	local s = sessions[player]
-	if s and player.Parent then
+	if s and not s.gone and player.Parent then
+		advance(player, s)
 		StateRemote:FireClient(player, snapshot(s))
 	end
 end
@@ -147,7 +167,14 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 	local okAll = true
 	repeat
 		s.dirty = false
+		advance(player, s)
 		local data = deepCopy(s.profile)
+		local claim = s.claim
+		if claim then
+			-- Always stage from the unpaid live profile, even after a timeout where
+			-- UpdateAsync may actually have committed. Retries write the same receipt.
+			ProgressRules.deposit(C, data, claim)
+		end
 		local token = s.token
 		local lost = false
 		local ok, err = pcall(function()
@@ -173,6 +200,14 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 				NotifyRemote:FireClient(player, "Your progress is open on another server and isn't being saved here.")
 			end
 			break
+		end
+		if claim then
+			s.claim = nil
+			ProgressRules.deposit(C, s.profile, claim)
+			send(player)
+			if player.Parent and not s.gone then
+				ClaimResult:FireClient(player, claim.kind, "paid", claim.coins, claim.xp)
+			end
 		end
 	until not s.dirty
 	s.busy = false
@@ -244,6 +279,7 @@ local function load(player: Player, s: Session)
 			end
 			table.clear(s.pending)
 			ProgressRules.rollDay(C, s.profile, today(), player.UserId)
+			s.cursor = workspace:GetServerTimeNow() -- connection time starts with the loaded profile
 			s.loaded = true
 			s.dirty = true
 			if s.gone then
@@ -437,6 +473,7 @@ function Progress.matchEnd(roster: { any }, winnerSide: string?, completed: bool
 			sum.won = winnerSide ~= nil and c.side == winnerSide
 			local report
 			if s.loaded then
+				advance(player, s)
 				report = ProgressRules.applyMatch(C, s.profile, sum, day, player.UserId)
 				s.dirty = true
 				task.spawn(save, player, s)
@@ -496,7 +533,7 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 	if not s.loaded then
 		why = "loading"
 	else
-		ProgressRules.rollDay(C, s.profile, today(), player.UserId)
+		advance(player, s)
 		local spends = action == "buy" or action == "pick" or action == "reroll"
 		if spends and not s.saving and not noAccess then
 			why = "notsaved" -- never spend what we can't save
@@ -520,6 +557,39 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 	return ok, why
 end
 
+-- Reject concurrent requests before yielding. Never expose an unconfirmed grant, even
+-- in Studio without API access. A failed write keeps its reservation through autosave
+-- or leave. The same request may retry it, but cannot reserve a second payout.
+function Progress.claim(player: Player, kind: string, value: any, day: number?)
+	local s = sessions[player]
+	local function reply(status: string)
+		if player.Parent and s and not s.gone then
+			ClaimResult:FireClient(player, kind, status, 0, 0)
+		end
+	end
+	if not s or not s.loaded or not s.saving or s.busy or s.gone or not store then
+		reply("retry")
+		return
+	end
+	advance(player, s)
+	local reward, status = ProgressRules.reward(C, s.profile, PromoCodes, s.cursor, kind, value, day)
+	if not reward then
+		send(player)
+		reply(status)
+		return
+	end
+	local pending = s.claim
+	if pending and (pending.kind ~= kind or pending.key ~= reward.key or pending.day ~= reward.day) then
+		reply("retry")
+		return
+	end
+	s.claim = pending or reward
+	save(player, s)
+	if s.claim then
+		reply("retry")
+	end
+end
+
 -- Lifecycle ----------------------------------------------------------------------------------------
 
 function Progress.start()
@@ -540,6 +610,8 @@ function Progress.start()
 			saving = false,
 			token = nil,
 			dirty = false,
+			cursor = workspace:GetServerTimeNow(),
+			claim = nil,
 			busy = false,
 			gone = false,
 			finalized = false,
@@ -562,6 +634,7 @@ function Progress.start()
 		if not s then
 			return
 		end
+		advance(player, s)
 		s.gone = true
 		tallies[player] = nil
 		finalize(player, s)
@@ -572,6 +645,7 @@ function Progress.start()
 		for player, s in sessions do
 			left += 1
 			task.spawn(function()
+				advance(player, s)
 				s.gone = true
 				finalize(player, s)
 				left -= 1
@@ -586,12 +660,11 @@ function Progress.start()
 	task.spawn(function()
 		while true do
 			task.wait(C.SaveInterval)
-			local day = today()
 			for player, s in sessions do
 				if s.gone then
 					continue
 				end
-				if ProgressRules.rollDay(C, s.profile, day, player.UserId) then
+				if advance(player, s) then
 					send(player)
 				end
 				if s.saving then

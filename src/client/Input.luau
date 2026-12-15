@@ -5,6 +5,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -103,7 +104,8 @@ end
 
 -- Combat actions apply in a match or in the practice room.
 local function inPlay(): boolean
-	return State.inMatch() or State.inPractice()
+	return not State.menuOpen and UserInputService:GetFocusedTextBox() == nil
+		and (State.inMatch() or State.inPractice())
 end
 
 local function inLivePlay(): boolean
@@ -331,6 +333,23 @@ function Input.start()
 		ContextActionService:SetTitle("BR_Dash", string.upper(ProgressUi.abilityName()))
 	end)
 	ContextActionService:SetTitle("BR_Skid", "SKID")
+	-- These are our four CAS buttons. Leave Roblox's jump and movement controls alone.
+	if UserInputService.TouchEnabled then
+		for _, action in { "BR_Swing", "BR_Parry", "BR_Dash", "BR_Skid" } do
+			task.spawn(function()
+				local button = ContextActionService:GetButton(action)
+				if button then
+					local function update(kind: string)
+						if kind == "visibility" then
+							button.Visible = not (State.uiHidden or State.overlayOpen)
+						end
+					end
+					State.changed.Event:Connect(update)
+					update("visibility")
+				end
+			end)
+		end
+	end
 	-- Carriers can't dash; the same key is Bomb Bash (the server decides which).
 	local carrying = false
 	State.changed.Event:Connect(function(kind: string)

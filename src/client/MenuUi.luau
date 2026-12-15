@@ -1,7 +1,6 @@
 --!strict
--- The lobby menu: a rail of buttons on the left edge (LOCKER, PRACTICE, HOW TO PLAY, SETTINGS, STATS) and
--- the panels they open. Shown outside matches (lobby and practice). M toggles it; an open panel
--- frees the mouse (State.menuOpen, CameraController). Touch players tap the buttons directly.
+-- One menu controller owns the lobby rail, top bar and panels. Cursor mode
+-- also works in matches. Closing a panel always returns control to gameplay.
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -14,7 +13,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
-local HowToPlay = require(script.Parent.HowToPlay)
+local ChatClear = require(script.Parent.ChatClear)
+local TopBar = require(script.Parent.TopBar)
+local RewardUi = require(script.Parent.RewardUi)
+local CodexUi = require(script.Parent.CodexUi)
+local UiVisibility = require(script.Parent.UiVisibility)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Icons = require(script.Parent.Icons)
@@ -28,8 +31,11 @@ local ProgressRemote = Net.event("Progress_Request")
 local MenuUi = {}
 
 local RAIL_W, BUTTON_H, GAP = 190, 46, 12
-local PANEL_W, PANEL_H = 420, 330
-local TITLE_ICONS = { SETTINGS = "settings", STATS = "stats", LOCKER = "locker" }
+local PANEL_W, PANEL_H = 504, 296
+local TITLE_ICONS = {
+	SETTINGS = "settings", STATS = "stats", LOCKER = "locker", QUESTS = "quest",
+	CODEX = "codex", CODES = "codes", ["DAILY REWARDS"] = "calendar", ["PLAYTIME REWARDS"] = "playtime",
+}
 
 local function corner(f: GuiObject, r: number?)
 	local c = Instance.new("UICorner")
@@ -117,20 +123,24 @@ function MenuUi.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BombRushMenu"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 8
-	gui.Parent = player:WaitForChild("PlayerGui")
+	gui.DisplayOrder = 60
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local playerGui = player:WaitForChild("PlayerGui")
+	gui.Parent = playerGui
+	local visibility = UiVisibility.start(playerGui)
+	local activate: (string) -> ()
+	local bar = TopBar.mount(gui, function(key)
+		activate(key)
+	end)
+	local rewards = RewardUi.start(bar.badge)
 
 	---------------------------------------------------------------------------
 	-- Rail
 	local rail = Instance.new("Frame")
 	rail.Name = "Rail"
-	rail.AnchorPoint = Vector2.new(0, 0.5)
-	rail.Position = UDim2.new(0, 14, 0.5, 0)
-	rail.Size = UDim2.fromOffset(RAIL_W, 5 * (BUTTON_H + GAP) + 30)
+	rail.Size = UDim2.fromOffset(RAIL_W, 4 * (BUTTON_H + GAP) + 30)
 	rail.BackgroundTransparency = 1
 	rail.Parent = gui
-	local railScale = Instance.new("UIScale")
-	railScale.Parent = rail
 
 	local hint = text(rail, "", UDim2.fromOffset(RAIL_W, 22), UDim2.fromOffset(0, 0), Enum.Font.GothamBlack, Palette.CoreGold, 16)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
@@ -141,12 +151,13 @@ function MenuUi.start()
 	showHint()
 	Controls.onChanged(showHint)
 
-	ProgressUi.badge(rail, UDim2.fromOffset(0, -86)) -- level, XP and coins above the rail
+	local badge = ProgressUi.badge(rail, UDim2.fromOffset(0, -86))
+	local badgeScale = Instance.new("UIScale")
+	badgeScale.Parent = badge
 
 	local entries = {
 		{ key = "locker", label = "LOCKER", color = Palette.Green, icon = "locker" },
 		{ key = "practice", label = "PRACTICE", color = Palette.Violet, icon = "practice" },
-		{ key = "help", label = "HOW TO PLAY", color = Palette.CoreGold, icon = "core" },
 		{ key = "settings", label = "SETTINGS", color = Palette.Blue, icon = "settings" },
 		{ key = "stats", label = "STATS", color = Palette.Orange, icon = "stats" },
 	}
@@ -173,9 +184,8 @@ function MenuUi.start()
 	-- Panel (one at a time, rebuilt per open)
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	-- Below the top-centre vote panel, beside the rail.
-	panel.AnchorPoint = Vector2.new(0, 0)
-	panel.Position = UDim2.new(0, 14 + RAIL_W + 16, 0.47, 0)
+	panel.AnchorPoint = Vector2.new(1, 0)
+	panel.Active = true
 	panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 	panel.BackgroundColor3 = Palette.Gunmetal
 	panel.BackgroundTransparency = 0
@@ -204,26 +214,64 @@ function MenuUi.start()
 	local body: Frame? = nil
 	local openKey: string? = nil
 
+	-- When chat leaves too little height for the vertical rail, fold it into
+	-- two rows below chat. Keep the badge and menu hint alongside one another.
+	local compact: boolean? = nil
+	local function fitRail(s: Vector2, chatBottom: number): number
+		local fold = chatBottom > 0 and s.Y - chatBottom < 340
+		if compact ~= fold then
+			compact = fold
+			for i, entry in entries do
+				local b = buttons[entry.key]
+				local col = if fold then (i - 1) % 2 else 0
+				local row = if fold then (i - 1) // 2 else i - 1
+				b.Size = UDim2.fromOffset(if fold then 132 else RAIL_W, BUTTON_H)
+				b.Position = UDim2.fromOffset(col * 144, (if fold then 0 else 28) + row * (BUTTON_H + GAP))
+				b.TextSize = if fold then 13 else 16
+				b.NextSelectionRight = if fold and col == 0 then buttons[entries[i + 1].key] else bar.buttons[1]
+			end
+			hint.Position = if fold then UDim2.fromOffset(159, -39) else UDim2.new()
+		end
+		local y = if fold then s.Y - 117 else math.min(s.Y - 260, math.max(chatBottom + 94, (s.Y - 164) / 2))
+		rail.Position = UDim2.fromOffset(14, math.floor(y))
+		badgeScale.Scale = if fold then 0.74 else math.clamp((y - 8) / 82, 0.5, 1)
+		badge.Position = UDim2.fromOffset(0, -math.floor(badgeScale.Scale * 82))
+		buttons.practice.Text = if not State.inPractice() then "PRACTICE" elseif fold then "LEAVE" else "LEAVE PRACTICE"
+		return if fold then 276 else RAIL_W
+	end
+
+	-- Right-align the window inside the remaining chat-safe area.
 	local function fit()
 		local s = gui.AbsoluteSize
-		if s.X > 0 and s.Y > 0 then
-			local k = math.min(1, (s.X - 40) / (RAIL_W + PANEL_W + 50), (s.Y * 0.5 - 16) / PANEL_H)
-			railScale.Scale = k
-			panelScale.Scale = k
-			panel.Position = UDim2.new(0, 14 + (RAIL_W + 16) * k, 0.47, 0)
+		if s.X <= 0 or s.Y <= 0 then
+			return
 		end
+		local showRail = not State.uiHidden and not State.inMatch()
+		local chat = if panel.Visible or showRail then ChatClear.corner(playerGui) else nil
+		local width = if showRail then fitRail(s, if chat then chat.Y else 0) else 0
+		if panel.Visible then
+			local left = math.max(width + 26, if chat then chat.X + 10 else 0)
+			-- If a narrow safe area cannot fit both, give the open panel the rail's space.
+			if s.X - left - 14 < PANEL_W * (44 / 48) then
+				showRail = false
+				left = if chat then chat.X + 10 else 10
+			end
+			local h = panel.Size.Y.Offset
+			local k = math.min(1.15, (s.Y - 16) / h, math.max(0.1, (s.X - left - 14) / PANEL_W))
+			panelScale.Scale = k
+			panel.Position = UDim2.new(1, -14, 0, math.min(12, math.floor((s.Y - h * k - 5) / 2)))
+		end
+		rail.Visible = showRail
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
 
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
 	local function selectIn(container: Instance)
-		if not Controls.gamepad() then
+		if not Controls.gamepad() or not container.Parent then
 			return
 		end
 		local first: GuiObject? = nil
 		for _, d in container:GetDescendants() do
-			if d:IsA("TextButton") and d.Visible then
+			if d:IsA("TextButton") and d.Visible and d.Interactable and d.Selectable then
 				if d.Text ~= "X" then
 					GuiService.SelectedObject = d
 					return
@@ -238,28 +286,38 @@ function MenuUi.start()
 		return s ~= nil and s:IsDescendantOf(container)
 	end
 
-	local function closePanel()
+	local function clear()
+		local focused = UserInputService:GetFocusedTextBox()
+		if focused and focused:IsDescendantOf(gui) then
+			focused:ReleaseFocus(false)
+		end
+		if selectionIn(gui) or selectionIn(bar.gui) then
+			GuiService.SelectedObject = nil
+		end
+		rewards(nil, nil)
 		openKey = nil
 		panel.Visible = false
 		if body then
 			body:Destroy()
 			body = nil
 		end
-		if State.menuOpen and not selectionIn(rail) then
-			selectIn(rail)
-		end
 	end
 
-	local function newBody(title: string, _color: Color3): Frame
-		if body then
-			body:Destroy()
-		end
+	local function closePanel()
+		clear()
+		State.menuOpen = false
+		visibility(false, false)
+		bar.show(nil, false)
+	end
+
+	local function newBody(title: string, height: number?): Frame
+		panel.Size = UDim2.fromOffset(PANEL_W, height or PANEL_H)
 		local b = Instance.new("Frame")
 		b.BackgroundTransparency = 1
 		b.Size = UDim2.fromScale(1, 1)
 		b.Parent = panel
 		body = b
-		local t = text(b, title, UDim2.new(1, -80, 0, 30), UDim2.fromOffset(20, 18), Enum.Font.GothamBlack, Palette.WarmWhite, 26)
+		local t = text(b, title, UDim2.new(1, -140, 0, 30), UDim2.fromOffset(20, 18), Enum.Font.GothamBlack, Palette.WarmWhite, 26)
 		t.FontFace = CoreKit.HEAVY
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		local icon = TITLE_ICONS[title]
@@ -267,9 +325,10 @@ function MenuUi.start()
 			Icons.image(b, icon, 38, UDim2.fromOffset(18, 14))
 			t.Position = UDim2.fromOffset(64, 18)
 		end
-		local close = button(b, "X", UDim2.fromOffset(36, 36), UDim2.new(1, -48, 0, 14), Palette.WarmWhite)
+		local close = button(b, "X", UDim2.fromOffset(48, 48), UDim2.new(1, -61, 0, 9), Palette.WarmWhite)
 		close.Activated:Connect(closePanel)
 		panel.Visible = true
+		fit()
 		task.defer(selectIn, b) -- once the rows are built
 		return b
 	end
@@ -280,7 +339,7 @@ function MenuUi.start()
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		local v = text(parent, value(), UDim2.fromOffset(80, 30), UDim2.fromOffset(190, y), Enum.Font.GothamBlack, Palette.CoreGold, 18)
 		for i, a in actions do
-			local b = button(parent, a.label, UDim2.fromOffset(52, 32), UDim2.fromOffset(PANEL_W - 24 - i * 58 + 6, y - 1), Palette.Blue)
+			local b = button(parent, a.label, UDim2.fromOffset(68, 48), UDim2.fromOffset(PANEL_W - 24 - i * 78 + 10, y - 9), Palette.Blue)
 			b.Activated:Connect(function()
 				a.run()
 				v.Text = value()
@@ -293,8 +352,11 @@ function MenuUi.start()
 	end
 
 	local function openSettings()
-		local b = newBody("SETTINGS", Palette.Blue)
+		local b = newBody("SETTINGS")
 		local st = State.settings
+		local note = text(b, "Mouse sensitivity is in the Roblox menu.", UDim2.fromOffset(193, 40), UDim2.fromOffset(232, 13), Enum.Font.GothamBold, CoreKit.DIM, 12)
+		note.TextWrapped = true
+		note.Visible = UserInputService.MouseEnabled
 		settingRow(b, 80, "Sound volume", function()
 			return ("%d%%"):format(math.floor(st.volume * 100 + 0.5))
 		end, {
@@ -305,28 +367,25 @@ function MenuUi.start()
 				st.volume = math.max(0, st.volume - 0.1)
 			end },
 		})
-		settingRow(b, 130, "Camera shake", function()
+		settingRow(b, 136, "Camera shake", function()
 			return onOff(st.shake)
 		end, { { label = "SWAP", run = function()
 			st.shake = not st.shake
 		end } })
-		settingRow(b, 180, "Control hints", function()
+		settingRow(b, 192, "Control hints", function()
 			return onOff(st.hints)
 		end, { { label = "SWAP", run = function()
 			st.hints = not st.hints
 		end } })
-		settingRow(b, 230, "View", function()
+		settingRow(b, 248, "View", function()
 			return if st.firstPerson then "1ST" else "3RD"
 		end, { { label = "SWAP", run = function()
 			st.firstPerson = not st.firstPerson
 		end } })
-		local note = text(b, "Mouse sensitivity is in the Roblox menu (Esc).", UDim2.new(1, -48, 0, 40), UDim2.fromOffset(24, 290), Enum.Font.GothamBold, nil, 14)
-		note.TextWrapped = true
-		note.TextTransparency = 0.3
 	end
 
 	local function openStats()
-		local b = newBody("STATS", Palette.Orange)
+		local b = newBody("STATS")
 		local ls = player:FindFirstChild("leaderstats")
 		local y = 80
 		for _, name in { "Wins", "Goals", "K.O.s" } do
@@ -344,16 +403,20 @@ function MenuUi.start()
 	end
 
 	-- The Locker: abilities (the dash slot), hammer skins and today's quests (server/Progress).
-	local ABILITIES = { "dash", "blink", "grapple", "shockwave" }
+	local ABILITIES = Config.Progress.AbilityOrder
 	local SKINS = { "classic", "ember", "frost", "thunder" }
 	local lockerTab = "abilities"
-	local lockerConn: RBXScriptConnection? = nil
-	local function openLocker()
-		local b = newBody("LOCKER", Palette.Green)
-		local content = Instance.new("Frame")
+	local function openLocker(questsOnly: boolean)
+		local b = newBody(if questsOnly then "QUESTS" else "LOCKER")
+		local top = if questsOnly then 68 else 122
+		local content = Instance.new("ScrollingFrame")
 		content.BackgroundTransparency = 1
-		content.Size = UDim2.new(1, 0, 1, -96)
-		content.Position = UDim2.fromOffset(0, 96)
+		content.BorderSizePixel = 0
+		content.ScrollBarThickness = 5
+		content.ScrollBarImageColor3 = CoreKit.DIM
+		content.ScrollingDirection = Enum.ScrollingDirection.Y
+		content.Size = UDim2.new(1, 0, 1, -top - 6)
+		content.Position = UDim2.fromOffset(0, top)
 		content.Parent = b
 		local tabs = {}
 		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string?): Frame
@@ -369,7 +432,8 @@ function MenuUi.start()
 				Icons.image(f, icon, 42, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
 				x = 54
 			end
-			local n = text(f, name, UDim2.new(1, -150 - x + 12, 0, 24), UDim2.fromOffset(x, 3), Enum.Font.GothamBlack, nameColor, 17)
+			local n = text(f, name, UDim2.new(1, -150 - x + 12, 0, 24), UDim2.fromOffset(x, 3), Enum.Font.GothamBlack, nameColor, if icon == "quest" then 15 else 17)
+			n.TextTruncate = Enum.TextTruncate.AtEnd
 			n.TextXAlignment = Enum.TextXAlignment.Left
 			local d = text(f, blurb, UDim2.new(1, -150 - x + 12, 0, 18), UDim2.fromOffset(x, 26), Enum.Font.GothamBold, nil, 12)
 			d.TextXAlignment = Enum.TextXAlignment.Left
@@ -378,8 +442,9 @@ function MenuUi.start()
 			return f
 		end
 		local function action(f: Frame, label: string, color: Color3, run: (() -> ())?)
-			local btn = button(f, label, UDim2.fromOffset(124, 36), UDim2.new(1, -130, 0, 6), color)
+			local btn = button(f, label, UDim2.fromOffset(124, 48), UDim2.new(1, -130, 0, 0), color)
 			btn.TextSize = 15
+			btn.Selectable = run ~= nil
 			if not run then
 				btn.AutoButtonColor = false
 				btn.BackgroundTransparency = 0.25
@@ -392,7 +457,7 @@ function MenuUi.start()
 			local st = ProgressUi.state
 			for i, id in ids do
 				local item = Config.Progress.Items[id]
-				local y = (i - 1) * 54
+				local y = (i - 1) * 59
 				local isTrial = st and st.trial == id and not (st.owned and st.owned[id])
 				local f = row(y, item.name .. (if isTrial then "" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), if isTrial then "Free to try today" else item.blurb, if isTrial then Palette.Green else nil, if kind == "ability" then id else "skins")
 				if not st then
@@ -403,7 +468,7 @@ function MenuUi.start()
 				local current = if kind == "ability" then st.active == id else st.equipped.skin == id
 				-- Today's free trial: TRY (equip for today) next to the way to keep it for good.
 				if isTrial and not current then
-					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 36), UDim2.new(1, -192, 0, 6), Palette.Green)
+					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 48), UDim2.new(1, -195, 0, 0), Palette.Green)
 					tryBtn.TextSize = 15
 					tryBtn.Activated:Connect(function()
 						ProgressRemote:FireServer("equip", id)
@@ -413,7 +478,7 @@ function MenuUi.start()
 					action(f, if owned then "EQUIPPED" else "ON TRIAL", Palette.Green, nil)
 					if not owned and kind == "ability" and st.canPick then
 						-- still offer the free pick below the row text
-						local pickBtn = button(f, "KEEP FREE", UDim2.fromOffset(90, 36), UDim2.new(1, -226, 0, 6), Palette.Orange)
+						local pickBtn = button(f, "KEEP FREE", UDim2.fromOffset(90, 48), UDim2.new(1, -229, 0, 0), Palette.Orange)
 						pickBtn.TextSize = 13
 						pickBtn.Activated:Connect(function()
 							ProgressRemote:FireServer("pick", id)
@@ -430,6 +495,7 @@ function MenuUi.start()
 				elseif item.price then
 					local short = item.price - st.coins
 					local btn = action(f, ProgressUi.format(item.price) .. " coins", if short > 0 then Palette.WarmWhite else Palette.CoreGold, nil)
+					btn.Selectable = true
 					btn.AutoButtonColor = true
 					btn.BackgroundTransparency = 0.12
 					btn.Activated:Connect(function()
@@ -447,17 +513,18 @@ function MenuUi.start()
 				end
 			end
 			if kind == "ability" and st and st.canPick then
-				local n = text(content, "Level " .. st.pickLevel .. " reward: pick one ability free!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 4 * 54 - 2), Enum.Font.GothamBold, Palette.Orange, 13)
+				local n = text(content, "Level " .. st.pickLevel .. " reward: pick one ability free!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, 4 * 59), Enum.Font.GothamBold, Palette.Orange, 13)
 				n.TextXAlignment = Enum.TextXAlignment.Left
 			end
 		end
 		local function questRows()
 			local st = ProgressUi.state
-			if not st then
+			if not st or not st.loaded then
+				text(content, "Loading today's quests...", UDim2.new(1, 0, 0, 60), UDim2.new(), Enum.Font.GothamBold, nil, 16)
 				return
 			end
 			for i, q in st.quests do
-				local f = row((i - 1) * 54, q.label, if q.done then "Done!" else ("%d / %d"):format(q.progress, q.target), if q.done then Palette.Green else nil, "quest")
+				local f = row((i - 1) * 54, q.label, (if q.done then "Paid" else ("%d / %d"):format(q.progress, q.target)) .. ("    +%d XP"):format(q.xp), if q.done then Palette.Green else nil, "quest")
 				action(f, ("+%d coins"):format(q.coins), if q.done then Palette.Green else Palette.CoreGold, nil)
 			end
 			local y = #st.quests * 54
@@ -465,7 +532,7 @@ function MenuUi.start()
 			fw.TextXAlignment = Enum.TextXAlignment.Left
 			fw.TextWrapped = true
 			if not st.rerolled then
-				local rb = button(content, "NEW QUESTS", UDim2.fromOffset(124, 32), UDim2.new(1, -146, 0, y + 2), Palette.Blue)
+				local rb = button(content, "NEW QUESTS", UDim2.fromOffset(124, 48), UDim2.new(1, -146, 0, y + 2), Palette.Blue)
 				rb.TextSize = 14
 				rb.Activated:Connect(function()
 					ProgressRemote:FireServer("reroll")
@@ -486,138 +553,175 @@ function MenuUi.start()
 				t.BackgroundColor3 = if on then Palette.WarmWhite else CoreKit.NAVY
 				t.TextColor3 = if on then CoreKit.NAVY else CoreKit.DIM
 			end
-			if lockerTab == "abilities" then
+			local quests = questsOnly or lockerTab == "quests"
+			content.CanvasSize = UDim2.fromOffset(0, if quests then 221 else 258)
+			if quests then
+				questRows()
+			elseif lockerTab == "abilities" then
 				itemRows(ABILITIES, "ability")
 			elseif lockerTab == "skins" then
 				itemRows(SKINS, "skin")
-			else
-				questRows()
 			end
 		end
-		for i, t in { { "abilities", "ABILITIES" }, { "skins", "SKINS" }, { "quests", "QUESTS" } } do
-			local tb = button(b, t[2], UDim2.fromOffset(122, 32), UDim2.fromOffset(16 + (i - 1) * 130, 56), Palette.Green)
+		local options = if questsOnly then {} else { { "abilities", "ABILITIES" }, { "skins", "SKINS" }, { "quests", "QUESTS" } }
+		for i, t in options do
+			local tb = button(b, t[2], UDim2.fromOffset(150, 48), UDim2.fromOffset(16 + (i - 1) * 161, 64), Palette.Green)
 			tb.TextSize = 15
 			tabs[t[1]] = tb
 			tb.Activated:Connect(function()
 				lockerTab = t[1]
+				content.CanvasPosition = Vector2.zero
 				fill()
 			end)
 		end
 		fill()
-		if lockerConn then
-			lockerConn:Disconnect()
-		end
-		lockerConn = ProgressUi.changed.Event:Connect(function()
-			if openKey == "locker" and content.Parent then
+		local lockerConn = ProgressUi.changed.Event:Connect(function()
+			if b.Parent then
+				local selected = selectionIn(content)
 				fill()
+				if selected then
+					selectIn(b)
+				end
 			end
+		end)
+		b.Destroying:Once(function()
+			lockerConn:Disconnect()
 		end)
 	end
 
-	local function setOpen(open: boolean)
-		State.menuOpen = open
-		if open then
-			selectIn(rail)
-		else
-			closePanel()
-			if selectionIn(gui) then
-				GuiService.SelectedObject = nil
-			end
-		end
+	local function showUi()
+		visibility(false, false)
+		bar.show(nil, false)
 	end
 
-	local function toggle(key: string, open: () -> ())
-		if openKey == key then
+	activate = function(key)
+		if key == "show_ui" then
+			showUi()
+			return
+		end
+		if key == "close" or openKey == key then
 			closePanel()
+			return
+		end
+		clear()
+		if key == "hide_ui" then
+			State.menuOpen = false
+			visibility(true, false)
+			bar.show(nil, true)
 			return
 		end
 		openKey = key
-		open()
+		State.menuOpen = true
+		visibility(false, true)
+		bar.show(key, false)
+		if key == "gift" then
+			if Controls.gamepad() then
+				GuiService.SelectedObject = bar.firstRow
+			end
+		elseif key == "settings" then
+			openSettings()
+		elseif key == "stats" then
+			openStats()
+		elseif key == "locker" or key == "quests" then
+			openLocker(key == "quests")
+		elseif key == "codex" then
+			CodexUi.mount(newBody("CODEX"))
+		elseif key == "codes" then
+			rewards("code", newBody("CODES", 240))
+		elseif key == "calendar" then
+			rewards(key, newBody("DAILY REWARDS", 280))
+		elseif key == "playtime" then
+			rewards(key, newBody("PLAYTIME REWARDS"))
+		end
 	end
 
-	buttons.locker.Activated:Connect(function()
-		toggle("locker", openLocker)
-		State.menuOpen = openKey ~= nil or State.menuOpen
-	end)
-	buttons.settings.Activated:Connect(function()
-		toggle("settings", openSettings)
-		State.menuOpen = openKey ~= nil or State.menuOpen
-	end)
-	buttons.stats.Activated:Connect(function()
-		toggle("stats", openStats)
-		State.menuOpen = openKey ~= nil or State.menuOpen
-	end)
-	buttons.help.Activated:Connect(function()
-		closePanel()
-		if selectionIn(gui) then
-			GuiService.SelectedObject = nil -- the card takes over; it closes on any button
-		end
-		HowToPlay.show() -- keeps the mouse free until the card closes
-	end)
+	for _, name in { "locker", "settings", "stats" } do
+		buttons[name].Activated:Connect(function()
+			activate(name)
+		end)
+	end
 	buttons.practice.Activated:Connect(function()
-		-- The menu closes when the server confirms (Practice_State); a refused join (re-entry
-		-- cooldown) leaves it open to try again.
 		PracticeRemote:FireServer(not State.inPractice())
 	end)
-	State.changed.Event:Connect(function(kind: string)
-		if kind == "practice" and State.menuOpen and openKey == nil then
-			setOpen(false)
-		end
-	end)
 
-	-- M toggles menu mode (the mouse is freed to click the rail and panels); M again closes it.
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or input.KeyCode ~= Enum.KeyCode.M then
-			return
+	local function focusMenu()
+		if Controls.gamepad() then
+			if body then
+				selectIn(body)
+			elseif openKey == "gift" then
+				GuiService.SelectedObject = bar.firstRow
+			else
+				GuiService.SelectedObject = bar.buttons[1]
+			end
+		elseif selectionIn(gui) or selectionIn(bar.gui) then
+			GuiService.SelectedObject = nil
 		end
-		if State.inMatch() then
-			return
-		end
-		setOpen(not State.menuOpen)
-	end)
-	-- Gamepad: Y opens and closes the menu; B closes the open panel, then the menu (and passes
-	-- through to the game's own B, the slide, while the menu is closed).
-	local function cardOpen(): boolean -- the how-to card handles its own buttons (any closes it)
-		return player.PlayerGui:FindFirstChild("BombRushHowToPlay") ~= nil
 	end
+	Controls.onChanged(function()
+		if State.menuOpen then
+			focusMenu()
+		end
+	end)
+	local function toggle()
+		if State.uiHidden then
+			showUi()
+		elseif State.menuOpen then
+			closePanel()
+		else
+			State.menuOpen = true
+			focusMenu()
+		end
+	end
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.M and not UserInputService:GetFocusedTextBox() then
+			toggle()
+		end
+	end)
 	ContextActionService:BindActionAtPriority("BR_MenuPad", function(_, inputState)
-		if inputState ~= Enum.UserInputState.Begin or State.inMatch() or cardOpen() then
+		if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() then
 			return Enum.ContextActionResult.Pass
 		end
-		setOpen(not State.menuOpen)
+		toggle()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Config.Controls.MenuGamepad)
 	ContextActionService:BindActionAtPriority("BR_MenuBack", function(_, inputState)
-		if inputState ~= Enum.UserInputState.Begin or not State.menuOpen or cardOpen() then
-			return Enum.ContextActionResult.Pass
+		if inputState ~= Enum.UserInputState.Begin or not State.menuOpen then
+			return Enum.ContextActionResult.Pass -- B is slide during play
 		end
-		if openKey ~= nil then
-			closePanel()
-		else
-			setOpen(false)
-		end
+		closePanel()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
 
-	-- Visibility: outside matches only; the PRACTICE button reads JOIN or LEAVE.
-	local lastPractice: boolean? = nil
-	RunService.RenderStepped:Connect(function()
-		local show = not State.inMatch()
-		rail.Visible = show
-		if not show and (State.menuOpen or panel.Visible) then
-			setOpen(false)
-		end
-		local practicing = State.inPractice()
-		if practicing ~= lastPractice then
-			lastPractice = practicing
-			buttons.practice.Text = if practicing then "LEAVE PRACTICE" else "PRACTICE"
-		end
-		-- Menu mode: the rail glows so it's clear the mouse is for the menu now.
-		local glow = State.menuOpen
-		for _, b in buttons do
-			b.BackgroundTransparency = if glow then 0.02 else 0.18
+	-- Close once on entry, including late joins. Let the bar reopen during play.
+	local inMatch, practicing = State.inMatch(), State.inPractice()
+	State.changed.Event:Connect(function(kind: string)
+		if kind == "match" then
+			local now = State.inMatch()
+			if now and not inMatch and State.menuOpen then
+				closePanel()
+			end
+			inMatch = now
+		elseif kind == "practice" and State.inPractice() ~= practicing then
+			practicing = State.inPractice()
+			if State.menuOpen then
+				closePanel()
+			end
 		end
 	end)
+	buttons.locker.NextSelectionUp = bar.buttons[1]
+	local function layout()
+		for _, b in buttons do
+			b.BackgroundTransparency = if State.menuOpen then 0.02 else 0.18
+		end
+		fit()
+		local down = if bar.drop.Visible then bar.firstRow elseif rail.Visible and not panel.Visible then buttons.locker else nil
+		for _, b in bar.buttons do
+			b.NextSelectionDown = down
+		end
+	end
+	layout()
+	RunService.RenderStepped:Connect(layout)
 end
 
 return MenuUi

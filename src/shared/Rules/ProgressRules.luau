@@ -7,7 +7,9 @@
 local ProgressRules = {}
 
 export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean }
-export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean }
+export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
+	played: number, paid: { [string]: boolean } }
+export type Reward = { kind: string, key: string, day: number, coins: number, xp: number }
 export type Profile = {
 	v: number,
 	xp: number,
@@ -16,6 +18,9 @@ export type Profile = {
 	equipped: { ability: string, skin: string },
 	picked: boolean, -- the free level-up ability pick has been used
 	daily: Daily,
+	calendarDay: number, -- UTC day last paid, independent of the rotating daily block
+	calendarStep: number, -- last paid step, zero for a new profile
+	redeemed: { [string]: boolean },
 	relays: number, -- lifetime Relay credits (as helper)
 }
 
@@ -88,7 +93,7 @@ end
 -- Profiles -------------------------------------------------------------------------------------------
 
 local function newDaily(day: number): Daily
-	return { day = day, firstWin = false, quests = {}, rerolled = false }
+	return { day = day, firstWin = false, quests = {}, rerolled = false, played = 0, paid = {} }
 end
 
 function ProgressRules.new(cfg: any): Profile
@@ -104,12 +109,20 @@ function ProgressRules.new(cfg: any): Profile
 		equipped = { ability = cfg.DefaultAbility, skin = cfg.DefaultSkin },
 		picked = false,
 		daily = newDaily(-1),
+		calendarDay = -1,
+		calendarStep = 0,
+		redeemed = {},
 		relays = 0,
 	}
 end
 
 local function num(v: any): number
 	return if type(v) == "number" and v == v and v >= 0 and v < 1e12 then math.floor(v) else 0
+end
+
+-- String keys keep a partially claimed track a dictionary on both Roblox transports.
+function ProgressRules.milestoneKey(seconds: number): string
+	return "t" .. seconds
 end
 
 -- A stored profile (or nil, or anything malformed) as a clean one. Unknown items are dropped and a
@@ -139,9 +152,30 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 			p.equipped.skin = s
 		end
 	end
+	if type(raw.calendarDay) == "number" and raw.calendarDay >= 0 then
+		p.calendarDay = num(raw.calendarDay)
+		p.calendarStep = math.min(num(raw.calendarStep), #cfg.Calendar)
+	end
+	-- Keep receipts even for retired codes. Never depend on the current catalog for this.
+	if type(raw.redeemed) == "table" then
+		for key, paid in raw.redeemed do
+			if type(key) == "string" and paid == true then
+				p.redeemed[key] = true
+			end
+		end
+	end
 	local d = raw.daily
 	if type(d) == "table" and type(d.day) == "number" then
 		p.daily = newDaily(math.floor(d.day))
+		if type(d.played) == "number" and d.played >= 0 and d.played <= 86400 then
+			p.daily.played = d.played -- preserve fractions across short sessions
+		end
+		if type(d.paid) == "table" then
+			for _, milestone in cfg.Playtime do
+				local key = ProgressRules.milestoneKey(milestone.seconds)
+				p.daily.paid[key] = d.paid[key] == true
+			end
+		end
 		p.daily.firstWin, p.daily.rerolled = d.firstWin == true, d.rerolled == true
 		if type(d.quests) == "table" then
 			for _, q in d.quests do
@@ -217,6 +251,26 @@ function ProgressRules.rollDay(cfg: any, p: Profile, day: number, userId: number
 	p.daily = newDaily(day)
 	p.daily.quests = ProgressRules.rollQuests(cfg, day, userId)
 	return true
+end
+
+-- The cursor belongs to the live session only. Never count time between sessions.
+-- Include just the part of the interval after midnight, even if a match rolled the day first.
+function ProgressRules.advance(cfg: any, p: Profile, userId: number, cursor: number, now: number): (number, boolean)
+	if now < cursor then
+		return cursor, false
+	end
+	local changed = ProgressRules.rollDay(cfg, p, ProgressRules.day(now), userId)
+	local start = math.max(cursor, p.daily.day * 86400)
+	p.daily.played = math.min(86400, p.daily.played + math.max(0, now - start))
+	return now, changed
+end
+
+-- The client also uses this to draw the track. Keep day seven visible until tomorrow.
+function ProgressRules.calendar(cfg: any, step: number, last: number, day: number): (number, boolean)
+	if last >= day then
+		return step, false
+	end
+	return step % #cfg.Calendar + 1, true
 end
 
 -- Replace today's unfinished quests once a day (the free reroll). Finished ones stay.
@@ -366,6 +420,78 @@ local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level
 		table.insert(rewards, { level = lv, coins = c, unlock = unlock })
 	end
 	return rewards
+end
+
+-- Resolve the request without granting anything. Only the server supplies the clock,
+-- the connection time in p.daily, and the private code definitions.
+function ProgressRules.reward(cfg: any, p: Profile, codes: any, now: number, kind: string, value: any, day: number?): (Reward?, string)
+	local today = ProgressRules.day(now)
+	local key, row
+	if kind == "code" then
+		if type(value) ~= "string" or #value > cfg.CodeMaxBytes then
+			return nil, "invalid"
+		end
+		key = string.upper(string.match(value, "^%s*(.-)%s*$") or "")
+		row = codes[key]
+		if key == "" or not row then
+			return nil, "invalid"
+		elseif p.redeemed[key] then
+			return nil, "used"
+		elseif row.expiresAt and now >= row.expiresAt then
+			return nil, "expired"
+		end
+	else
+		-- A delayed double-click at rollover must not claim the next day.
+		if day ~= today or p.daily.day ~= today or type(value) ~= "number" or value % 1 ~= 0 then
+			return nil, "retry"
+		end
+		if kind == "calendar" then
+			local step, available = ProgressRules.calendar(cfg, p.calendarStep, p.calendarDay, today)
+			if not available or value ~= step then
+				return nil, "used"
+			end
+			key, row = tostring(step), cfg.Calendar[step]
+		elseif kind == "playtime" then
+			row = cfg.Playtime[value]
+			if not row or p.daily.played < row.seconds then
+				return nil, "retry"
+			end
+			key = ProgressRules.milestoneKey(row.seconds)
+			if p.daily.paid[key] then
+				return nil, "used"
+			end
+		else
+			return nil, "invalid"
+		end
+	end
+	return { kind = kind, key = key, day = today, coins = row.coins, xp = row.xp }, "paid"
+end
+
+-- Apply to a private save image, then to the live profile only after the write succeeds.
+-- A match may have paid or midnight may have passed while the write yielded. Grant
+-- against the current balance and never stamp yesterday's milestone on the new day.
+function ProgressRules.deposit(cfg: any, p: Profile, r: Reward)
+	if r.kind == "code" then
+		if p.redeemed[r.key] then
+			return
+		end
+		p.redeemed[r.key] = true
+	elseif r.kind == "calendar" then
+		if p.calendarDay >= r.day then
+			return
+		end
+		p.calendarStep, p.calendarDay = tonumber(r.key) :: number, r.day
+	elseif r.kind == "playtime" then
+		if p.daily.day == r.day then
+			if p.daily.paid[r.key] then
+				return
+			end
+			p.daily.paid[r.key] = true
+		end
+	else
+		return
+	end
+	grant(cfg, p, r.coins, r.xp)
 end
 
 -- Apply a finished match to a profile (on `day`): payout, first win of the day, daily quests and level

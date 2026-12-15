@@ -1,4 +1,6 @@
 # Run with Windows PowerShell. WPF path coordinates use a 256-unit canvas.
+# -TopBar updates only the seven 256 px exports in ../../final/.
+param([switch]$TopBar)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore,WindowsBase
 $ink='080F22'
@@ -227,6 +229,13 @@ $rows=@(
 function ResizeIcon($icon,$size){
     $ratio=$size/$icon.PixelWidth
     return [System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new($ratio,$ratio))
+}
+if ($TopBar) {
+    . "$PSScriptRoot/topbar.ps1"
+    foreach ($name in 'calendar','gift','hide_ui','show_ui','codex','codes','playtime') {
+        SaveBitmap (ResizeIcon (RenderIcon $name) 256) "../../final/$name"
+    }
+    return
 }
 $sheet=[System.Windows.Media.DrawingVisual]::new()
 [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($sheet,'HighQuality')

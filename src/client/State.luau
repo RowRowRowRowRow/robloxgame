@@ -18,7 +18,9 @@ local State = {
 	cooldownReadyAt = {} :: { [string]: number },
 	goalSweepUntil = 0, -- os.clock() until which Fx's GOAL! sweep is up (Hud hides its centre text)
 	matchScreenUp = false,
-	menuOpen = false, -- a lobby menu panel is open (the shoulder camera frees the mouse)
+	menuOpen = false, -- cursor mode, including the top bar in a match
+	overlayOpen = false, -- dropdown or panel occupies the play surface
+	uiHidden = false, -- only the restore control remains
 	-- Player settings (MenuUi), for this session.
 	settings = { volume = 1, shake = true, hints = true, firstPerson = Config.Camera.FirstPerson }, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
 	notifications = {} :: { { text: string, at: number } },

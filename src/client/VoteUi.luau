@@ -248,7 +248,7 @@ function VoteUi.start()
 	local padHints: { TextLabel } = {}
 	local function cast(mode: string): boolean
 		local v = State.vote
-		if not preview and v and not State.inMatch()
+		if not State.uiHidden and not State.overlayOpen and not preview and v and not State.inMatch()
 			and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
 		then
 			VoteRemote:FireServer(mode)
@@ -328,7 +328,7 @@ function VoteUi.start()
 
 	-- Gamepad: the D-pad votes (left, up, right, down = the modes in order), anywhere, no cursor needed.
 	ContextActionService:BindActionAtPriority("BR_VotePad", function(_, inputState, input)
-		if inputState ~= Enum.UserInputState.Begin or not gui.Enabled then
+		if inputState ~= Enum.UserInputState.Begin or not gui.Enabled or State.menuOpen then
 			return Enum.ContextActionResult.Pass
 		end
 		local index = table.find(Config.Controls.VoteGamepad, input.KeyCode)
@@ -350,8 +350,9 @@ function VoteUi.start()
 		local open = live ~= nil and live.active == true and not State.inMatch()
 		local hud = player:GetAttribute("BR_Hud")
 		local hudPreview = typeof(hud) == "string" and SKINS[hud] ~= nil and player:GetAttribute("BR_HudPreview") == true
-		gui.Enabled = (open and not hudPreview) or preview
-		State.voteOpen = open
+		-- Always recompute from the live ballot, including the first frame after restoring.
+		gui.Enabled = not State.uiHidden and not State.overlayOpen and ((open and not hudPreview) or preview)
+		State.voteOpen = gui.Enabled and open
 		if not gui.Enabled then
 			return
 		end

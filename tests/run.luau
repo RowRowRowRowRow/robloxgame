@@ -1524,6 +1524,13 @@ end)
 suite("ProgressRules")
 
 local PCFG = {
+	CodeMaxBytes = 32,
+	Calendar = {
+		{ coins = 10, xp = 10 }, { coins = 10, xp = 15 }, { coins = 15, xp = 15 },
+		{ coins = 15, xp = 20 }, { coins = 20, xp = 20 }, { coins = 20, xp = 25 },
+		{ coins = 25, xp = 30 },
+	},
+	Playtime = { { seconds = 300, coins = 5, xp = 10 }, { seconds = 900, coins = 10, xp = 15 }, { seconds = 1800, coins = 15, xp = 20 } },
 	FirstLevelXp = 100, LevelBase = 150, LevelStep = 35, LevelCap = 1200,
 	LevelCoinsBase = 50, LevelCoinsStep = 10, LevelCoinsCap = 500,
 	Unlocks = { [5] = "abilityPick" },
@@ -1775,6 +1782,170 @@ test("reroll never hands back the same unfinished quest when there's another", f
 			end
 		end
 	end
+end)
+
+suite("Calendar, playtime and codes")
+
+local midnight = 100 * 86400
+local codes = { ALPHA = { coins = 15, xp = 20 }, END = { coins = 1, xp = 1, expiresAt = midnight + 10 } }
+local function profile()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 100, 1)
+	return p
+end
+
+local function request(p, kind, value, day, now)
+	return ProgressRules.reward(PCFG, p, codes, now or midnight, kind, value, day or 100)
+end
+
+test("existing v1 save keeps daily progress, ownership and balances", function()
+	local old = profile()
+	old.daily.firstWin, old.daily.rerolled = true, true
+	old.daily.quests[1].progress = 1
+	old.coins, old.xp, old.owned.ember = 77, 18, true
+	old.calendarDay, old.calendarStep, old.redeemed, old.daily.played, old.daily.paid = nil, nil, nil, nil, nil
+	local p = ProgressRules.normalize(PCFG, old)
+	eq(p.coins, 77)
+	eq(p.xp, 18)
+	eq(p.owned.ember, true)
+	eq(p.daily.firstWin and p.daily.rerolled, true)
+	eq(p.daily.quests[1].progress, 1)
+	eq(p.daily.played, 0)
+	eq(next(p.redeemed), nil)
+	eq(request(p, "calendar", 1).coins, 10)
+end)
+
+test("seven paid days, no streak loss on gaps, then loop", function()
+	local p = profile()
+	for i = 1, 8 do
+		local day = 100 + 3 * (i - 1)
+		ProgressRules.rollDay(PCFG, p, day, 1)
+		local step = (i - 1) % 7 + 1
+		local r = request(p, "calendar", step, day, day * 86400)
+		eq(r.coins, PCFG.Calendar[step].coins)
+		ProgressRules.deposit(PCFG, p, r)
+		p = ProgressRules.normalize(PCFG, p)
+		local shown, ready = ProgressRules.calendar(PCFG, p.calendarStep, p.calendarDay, day)
+		eq(shown, step)
+		eq(ready, false)
+		eq(request(p, "calendar", step, day, day * 86400 + 86399), nil)
+	end
+end)
+
+test("refuse wrong step, bogus milestones, client date and stale midnight click", function()
+	local p = profile()
+	eq(request(p, "calendar", 7), nil)
+	eq(request(p, "calendar", 1, 101), nil)
+	eq(request(p, "bonus", 1), nil)
+	for _, i in { 0, -1, 99, 0/0, math.huge, 1.5, {}, "1" } do
+		eq(request(p, "playtime", i), nil)
+	end
+	ProgressRules.rollDay(PCFG, p, 101, 1)
+	eq(request(p, "calendar", 1, 100, midnight + 86400), nil)
+	eq(p.coins, 0)
+end)
+
+test("time is cumulative across saves, never counts offline or backward intervals", function()
+	local p = profile()
+	local cursor = ProgressRules.advance(PCFG, p, 1, midnight, midnight + 120)
+	eq(ProgressRules.advance(PCFG, p, 1, cursor, midnight), cursor)
+	p = ProgressRules.normalize(PCFG, p)
+	cursor = ProgressRules.advance(PCFG, p, 1, midnight + 3000, midnight + 3179.9)
+	eq(request(p, "playtime", 1), nil)
+	ProgressRules.advance(PCFG, p, 1, cursor, midnight + 3180)
+	near(p.daily.played, 300)
+	local r = request(p, "playtime", 1)
+	ProgressRules.deposit(PCFG, p, r)
+	eq(request(ProgressRules.normalize(PCFG, p), "playtime", 1), nil)
+	eq(request(p, "playtime", 2), nil)
+end)
+
+test("milestones claim independently and reset at UTC midnight", function()
+	local p = profile()
+	ProgressRules.advance(PCFG, p, 1, midnight, midnight + 1800)
+	for _, i in { 3, 1, 2 } do
+		ProgressRules.deposit(PCFG, p, request(p, "playtime", i))
+		eq(request(p, "playtime", i), nil)
+	end
+	eq(p.coins, 30)
+	eq(p.xp, 45)
+	local _, rolled = ProgressRules.advance(PCFG, p, 1, midnight + 1800, midnight + 86401)
+	eq(rolled, true)
+	eq(p.daily.played, 1)
+	eq(next(p.daily.paid), nil)
+	eq(request(p, "playtime", 1, 101, midnight + 86401), nil)
+end)
+
+test("an in-flight payment crossing midnight does not take tomorrow's slot", function()
+	local p = profile()
+	p.daily.played = 900
+	local r = request(p, "playtime", 2)
+	ProgressRules.rollDay(PCFG, p, 101, 1)
+	ProgressRules.advance(PCFG, p, 1, midnight + 86399, midnight + 87300)
+	ProgressRules.deposit(PCFG, p, r)
+	eq(p.daily.played, 900)
+	eq(request(p, "playtime", 2, 101, midnight + 87300).coins, 10)
+end)
+
+test("codes trim and fold, receipts survive rollover and rejoin", function()
+	local p = profile()
+	local r = request(p, "code", "  aLpHa\t")
+	ProgressRules.deposit(PCFG, p, r)
+	ProgressRules.rollDay(PCFG, p, 102, 1)
+	p = ProgressRules.normalize(PCFG, p)
+	local again, reason = request(p, "code", "ALPHA", 102, midnight + 172800)
+	eq(again, nil)
+	eq(reason, "used")
+	eq(p.coins, 15)
+	eq(p.xp, 20)
+end)
+
+test("expired at the exact second, malformed and oversized codes never grant", function()
+	local p = profile()
+	eq(request(p, "code", "end", 100, midnight + 9.9).coins, 1)
+	local r, status = request(p, "code", "END", 100, midnight + 10)
+	eq(r, nil)
+	eq(status, "expired")
+	for _, value in { " ", "AL PHA", "bad", string.rep(" ", 28) .. "ALPHA", 123, {} } do
+		local invalid, why = request(p, "code", value)
+		eq(invalid, nil)
+		eq(why, "invalid")
+	end
+	eq(p.xp, 0)
+end)
+
+test("repeating an accepted deposit on the same day cannot pay twice", function()
+	local p = profile()
+	p.daily.played = 301.5
+	for _, r in { request(p, "calendar", 1), request(p, "playtime", 1), (request(p, "code", "alpha")) } do
+		ProgressRules.deposit(PCFG, p, r)
+		p = ProgressRules.normalize(PCFG, p)
+		ProgressRules.deposit(PCFG, p, r)
+	end
+	eq(p.coins, 30)
+	eq(p.xp, 40)
+	near(p.daily.played, 301.5)
+end)
+
+test("a timed-out save stages the same grant again, including just one level bonus", function()
+	local p = profile()
+	p.xp = 95
+	local r = request(p, "code", "ALPHA")
+	for _ = 1, 3 do
+		local image = ProgressRules.normalize(PCFG, p)
+		ProgressRules.deposit(PCFG, image, r)
+		eq(image.coins, 85)
+		eq(image.xp, 115)
+		eq(request(ProgressRules.normalize(PCFG, image), "code", "alpha"), nil)
+	end
+	eq(p.coins, 0)
+	eq(p.redeemed.ALPHA, nil)
+	-- A match paid while UpdateAsync yielded. Reconcile on top of its level reward.
+	ProgressRules.applyMatch(PCFG, p, summary({}), 100, 1)
+	ProgressRules.deposit(PCFG, p, r)
+	eq(p.coins, 20 + 70 + 15)
+	eq(p.xp, 175)
+	eq(request(p, "code", "alpha"), nil)
 end)
 
 suite("RelayRules")

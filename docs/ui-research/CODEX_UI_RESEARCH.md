@@ -18,7 +18,7 @@ Keep the clear centre and score hierarchy of [Concept C](../references/hud/C-Hyb
 
 | Game and platform | Screen to inspect | Apply to Bomb Rush |
 |---|---|---|
-| [Epic Minigames](https://progameguides.com/roblox/all-shine-locations-in-roblox-the-games-2024-all-experiences/) · Roblox | Lobby, Epic Minigames section of the guide | Keep utilities on the left edge so the hub stays visible. Retain text labels for Locker, Practice, How to Play, Settings and Stats. |
+| [Epic Minigames](https://progameguides.com/roblox/all-shine-locations-in-roblox-the-games-2024-all-experiences/) · Roblox | Lobby, Epic Minigames section of the guide | Keep utilities on the left edge so the hub stays visible. Retain text labels for Locker, Practice, Settings and Stats. |
 | [Blade Ball](https://chanhtuoi.com/xep-hang-blade-ball-p11609.html) · Roblox | Abilities tab, selected skill and price | Separate browsing from commitment. Show the selected ability’s effect and distinguish Try, On Trial, Buy and Equipped. Keep Skins and Quests one tab away. |
 | [THE FINALS](https://www.superjumpmagazine.com/the-finals-open-beta-impressions/) · PC / console | Three-contestant team lineup | Make the team name and roster a single visual group in VS. Carry the same colours and order into the score strip. |
 | [Rocket League](https://gamefabrique.com/games/rocket-league/) · Switch / PC | Match HUD, stadium screenshots | Put scores immediately beside a fixed-width clock. Shorten outer labels first when chat opens. |
