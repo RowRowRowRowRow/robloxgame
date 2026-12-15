@@ -134,7 +134,8 @@ function CombatRules.resolveSwing(targets: { SwingTarget }): (SwingOutcome, numb
 	return "eliminated", nil, hit
 end
 
-export type SimTarget = { id: string, parrying: boolean, distance: number, invulnerable: boolean? }
+-- shielded: the bomb carrier's shield is up (a lethal hit reaches it, but doesn't knock it out).
+export type SimTarget = { id: string, parrying: boolean, distance: number, invulnerable: boolean?, shielded: boolean? }
 -- lethal = false: a non-lethal strike (the carrier's Bomb Bash). It is parried and whiffs like a
 -- swing, but the targets it reaches are only "hit" (knocked back and stunned), never eliminated.
 export type SimSwing = { attacker: string, targets: { SimTarget }, lethal: boolean? }
@@ -156,14 +157,21 @@ function CombatRules.resolveSimultaneous(swings: { SimSwing }): ({ SimOutcome },
 		for _, i in hit do
 			local id = swing.targets[i].id
 			table.insert(ids, id)
-			if lethal and not seen[id] then
+			if lethal and not swing.targets[i].shielded and not seen[id] then
 				seen[id] = true
 				table.insert(eliminated, id)
 			end
 		end
 		local parrier = if parrierIndex then swing.targets[parrierIndex].id else nil
 		if lethal then
-			table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = ids, hit = ids })
+			-- A shielded target (the bomb carrier) is hit but not knocked out; the caller breaks the shield.
+			local out: { string } = {}
+			for _, i in hit do
+				if not swing.targets[i].shielded then
+					table.insert(out, swing.targets[i].id)
+				end
+			end
+			table.insert(outcomes, { outcome = outcome, parrier = parrier, eliminated = out, hit = ids })
 		else
 			local kind = if outcome == "eliminated" then "hit" else outcome
 			table.insert(outcomes, { outcome = kind, parrier = parrier, eliminated = {}, hit = ids })

@@ -88,6 +88,48 @@ test("goes straight between arms when the diagonal clears the corner", function(
 	eq(BotRules.plusWaypoint(plusCentre, 20, 75, south, east), east)
 end)
 
+local function countRole(roles: { string }, role: string): number
+	local n = 0
+	for _, r in roles do
+		n += if r == role then 1 else 0
+	end
+	return n
+end
+
+test("a full bot team has one defender, one support and two attackers, every round", function()
+	for round = 0, 7 do
+		local roles = BotRules.roles(4, 0, round)
+		eq(#roles, 4)
+		eq(countRole(roles, "defend"), 1)
+		eq(countRole(roles, "support"), 1)
+		eq(countRole(roles, "attack"), 2)
+	end
+end)
+
+test("the defending bot rotates between rounds", function()
+	eq(BotRules.roles(4, 0, 0)[1], "defend")
+	eq(BotRules.roles(4, 0, 1)[2], "defend")
+end)
+
+test("humans count as attackers, and small teams drop support first", function()
+	eq(countRole(BotRules.roles(1, 3, 5), "defend"), 1)
+	eq(countRole(BotRules.roles(1, 0, 5), "attack"), 1)
+	eq(countRole(BotRules.roles(2, 0, 0), "support"), 0)
+	eq(countRole(BotRules.roles(2, 0, 0), "defend"), 1)
+	eq(countRole(BotRules.roles(3, 1, 2), "support"), 1)
+	eq(#BotRules.roles(0, 4, 1), 0)
+end)
+
+test("toward stops at the distance and never passes the target", function()
+	local p = BotRules.toward(v(0, 3, 0), v(30, 9, 40), 10)
+	near(p.X, 6)
+	near(p.Z, 8)
+	eq(p.Y, 3)
+	local q = BotRules.toward(v(0, 3, 0), v(3, 0, 4), 10)
+	eq(q.X, 3)
+	eq(q.Z, 4)
+end)
+
 test("keeps choosing the nearest target while the carrier is out of range", function()
 	eq(BotRules.attackTarget("carrier", 8, "nearest", 3, 7), "nearest")
 	eq(BotRules.attackTarget("carrier", 9, "nearest", 3, 7), "nearest")
@@ -584,6 +626,21 @@ test("two attackers in each other's cones trade: both are eliminated", function(
 	eq(#gone, 2)
 	eq(gone[1], "B")
 	eq(gone[2], "A")
+end)
+
+test("a shielded carrier is hit but not knocked out; others in the swing are", function()
+	local shielded = { id = "C", parrying = false, distance = 3, shielded = true }
+	local outcomes, gone = CombatRules.resolveSimultaneous({
+		{ attacker = "A", targets = { shielded, tgt("D", false, 4) } },
+		{ attacker = "B", targets = { shielded } },
+	})
+	eq(#gone, 1)
+	eq(gone[1], "D")
+	eq(#outcomes[1].hit, 2)
+	eq(#outcomes[1].eliminated, 1)
+	eq(outcomes[2].outcome, "eliminated") -- it connected: no whiff recovery
+	eq(#outcomes[2].hit, 1)
+	eq(#outcomes[2].eliminated, 0)
 end)
 
 test("order does not matter: same result with the swings reversed", function()

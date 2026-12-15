@@ -4,7 +4,7 @@
 local Config = {}
 
 Config.Match = {
-	GoalsToWin = 3,
+	GoalsToWin = 5, -- 3 until 2026-12-15
 	MatchDuration = 180, -- seconds of live play before time runs out
 	CountdownDuration = 3,
 	GoalPauseDuration = 3,
@@ -24,7 +24,7 @@ Config.Match = {
 Config.ModeOrder = { "Team2" }
 Config.Modes = {
 	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
-	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 3, maxPlayers = 6 },
+	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 4, maxPlayers = 8 },
 	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Orange", "Blue", "Green", "Violet" }, teamSize = 2, maxPlayers = 8 },
 }
 
@@ -56,7 +56,7 @@ Config.Goal = {
 }
 
 Config.Bomb = {
-	FuseDuration = 12, -- seconds of carry time before the bomb detonates
+	FuseDuration = 18, -- seconds of carry time before the bomb detonates (12 until 2026-12-15)
 	-- false: the fuse keeps burning across carriers (steal a nearly-burnt bomb at your peril).
 	-- It only resets after a goal or an explosion.
 	FuseResetsOnPickup = false,
@@ -68,6 +68,12 @@ Config.Bomb = {
 	RespawnDelay = 2,
 	ExplosionRadius = 12, -- holding the bomb when it explodes eliminates you (Match.RespawnDelay)
 	ExplosionKnockback = 90,
+	-- The carrier's shield (2026-12-15): picking up the bomb gives a fresh one, and it takes ShieldHits
+	-- hammer hits before a hit knocks the carrier out (0 turns it off). A hit on it doesn't drop the bomb.
+	-- Breaking it makes the carrier safe for ShieldGrace seconds, so two hunters swinging together
+	-- can't beat it at once. The fuse ignores it.
+	ShieldHits = 1,
+	ShieldGrace = 0.6,
 }
 
 -- Bomb Bash: the carrier's Q. A short, telegraphed shove with the bomb that knocks enemies in front
@@ -414,6 +420,17 @@ Config.Bots = {
 	AttackAngle = math.rad(60), -- ...and within this angle of the bot's facing
 	BashRange = 6, -- a carrying bot bashes an enemy this close...
 	BashAngle = math.rad(55), -- ...and within this angle of its facing
+	-- Roles in team modes (2026-12-15; BotRules.roles): each team's bots split into one defender, one
+	-- support and attackers, dealt again at every kick-off. The defender waits GuardDistance studs in
+	-- front of its own goal, toward the bomb, and leaves that post only for an enemy or a free bomb
+	-- within EngageRadius of the goal. Support follows SupportDistance behind the play, takes a free
+	-- bomb within SupportGrab studs, and cuts an enemy carrier off InterceptLead studs ahead of it.
+	Roles = true,
+	GuardDistance = 20,
+	EngageRadius = 48,
+	SupportDistance = 16,
+	SupportGrab = 14,
+	InterceptLead = 18,
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
 
@@ -859,6 +876,18 @@ Config.CarryPose = {
 	BashLoadYaw = math.rad(30),
 	BashRamPitch = math.rad(-32), -- negative drives forward
 	BashRamYaw = math.rad(-50), -- the lead shoulder turns into the hit
+}
+
+-- The carrier's shield on screen (client/ShieldFx; the rule is Config.Bomb.ShieldHits). Sizes in studs.
+Config.ShieldFx = {
+	Size = 8.5,
+	Transparency = 0.35,
+	Color = Color3.fromRGB(255, 226, 120), -- the carrier's electric gold
+	BreakColor = Color3.fromRGB(245, 240, 225), -- warm white
+	BreakTime = 0.25,
+	BreakPitch = 0.75, -- of the Parry sound, until it has its own
+	Shards = 24,
+	ShardsLow = 8,
 }
 
 -- K.O. and goal "juice" (client-only feel, no gameplay effect). Freeze: the camera holds still for a

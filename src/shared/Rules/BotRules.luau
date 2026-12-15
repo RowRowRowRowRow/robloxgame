@@ -117,4 +117,34 @@ function BotRules.sidestep(from: Point, target: Point, side: number): Point
 	return { X = target.X + (-dz / len) * side, Y = target.Y, Z = target.Z + (dx / len) * side }
 end
 
+export type Role = "defend" | "support" | "attack"
+
+-- The jobs of a team's `bots` bots, dealt again each round (`round` rotates who gets which, so the
+-- same bot doesn't guard all match). `humans` teammates count as attackers. A lone bot with no
+-- human teammate attacks; from two players up one bot guards the goal, and from three one supports.
+function BotRules.roles(bots: number, humans: number, round: number): { Role }
+	local out: { Role } = {}
+	for _ = 1, bots do
+		table.insert(out, "attack")
+	end
+	local size = bots + humans
+	if bots >= 1 and size >= 2 then
+		out[round % bots + 1] = "defend"
+	end
+	if bots >= 2 and size >= 3 then
+		out[(round + 1) % bots + 1] = "support"
+	end
+	return out
+end
+
+-- The point `distance` studs from `from` toward `to` (flat; never past `to`).
+function BotRules.toward(from: Point, to: Point, distance: number): Point
+	local dx, dz = to.X - from.X, to.Z - from.Z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len <= distance or len < 1e-6 then
+		return { X = to.X, Y = from.Y, Z = to.Z }
+	end
+	return { X = from.X + dx / len * distance, Y = from.Y, Z = from.Z + dz / len * distance }
+end
+
 return BotRules

@@ -382,6 +382,7 @@ end
 -- looked like a bot standing where none should be, while the player sat on the K.O. screen).
 -- Everyone's dash is ready again (Config.Combat.DashResetOnGoal).
 function Match._respawnAll(self: Match, t: number)
+	Bots.newRound()
 	local counters: { [string]: number } = {}
 	for i, c in self.roster do
 		if Config.Combat.DashResetOnGoal then
@@ -458,7 +459,7 @@ function Match._respawnBot(self: Match, c: Combatant, seq: number, idx: number?)
 		self:_scheduleBotRespawn(c, 1, idx)
 		return
 	end
-	local spawnPos, look = self:_spawnPoint(c, idx or math.random(1, 3))
+	local spawnPos, look = self:_spawnPoint(c, idx or math.random(1, 4))
 	self:_teleport(c, now(), spawnPos, look)
 	c:resetCombatState()
 	c:protect(now(), Config.Combat.SpawnProtection)
@@ -661,7 +662,7 @@ function Match._backfill(self: Match, side: string)
 			return
 		end
 		self:_addCombatant(bot)
-		local pos, look = self:_spawnPoint(bot, math.random(1, 3))
+		local pos, look = self:_spawnPoint(bot, math.random(1, 4))
 		local t = now()
 		self:_teleport(bot, t, pos, look)
 		bot:resetCombatState()
@@ -697,7 +698,7 @@ function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 	self.acLast[c] = nil
 	c:resetCombatState()
 	c:protect(now(), Config.Combat.SpawnProtection)
-	local pos, look = self:_spawnPoint(c, math.random(1, 3))
+	local pos, look = self:_spawnPoint(c, math.random(1, 4))
 	task.defer(function()
 		if self.byPlayer[player] == c and c.model == character then
 			self:_teleport(c, now(), pos, look)

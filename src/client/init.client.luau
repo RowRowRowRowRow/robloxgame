@@ -23,6 +23,7 @@ local ViewModel = require(script.ViewModel)
 local CarryView = require(script.CarryView)
 local BombVisuals = require(script.BombVisuals)
 local Performance = require(script.Performance)
+local ShieldFx = require(script.ShieldFx)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
@@ -56,5 +57,6 @@ CameraController.start()
 ViewModel.start()
 CarryView.start()
 BombVisuals.start()
+ShieldFx.start()
 VoteUi.start()
 Input.start()

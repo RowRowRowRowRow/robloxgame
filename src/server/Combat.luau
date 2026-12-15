@@ -22,7 +22,7 @@ local CueRemote = Net.event("Fx_Cue")
 local KickRefusedRemote = Net.event("Move_WallKickRefused")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true, blinkStart = true, shockwaveStart = true, shockwave = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true, blinkStart = true, shockwaveStart = true, shockwave = true, shieldHit = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -387,6 +387,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 				parrying = target:isParrying(now) and parryAllowed(match, target),
 				distance = (current - origin).Magnitude,
 				invulnerable = target:isInvulnerable(now),
+				shielded = target.shieldHits > 0,
 			})
 		end
 	end
@@ -443,6 +444,7 @@ local function resolveSwings(match: MatchContext, now: number)
 	local hitDistance: { [string]: number } = {}
 	local hitBy: { [string]: Combatant } = {}
 	local bashed: { { attacker: Combatant, target: Combatant } } = {}
+	local shielded: { [Combatant]: Combatant } = {} -- the first attacker to hit each shield this frame
 	for i, attacker in due do
 		attacker.swingResolveAt = 0
 		local result = outcomes[i]
@@ -499,6 +501,9 @@ local function resolveSwings(match: MatchContext, now: number)
 				if table.find(result.eliminated, info.id) and hitBy[info.id] == nil then
 					hitDistance[info.id] = info.distance
 					hitBy[info.id] = attacker
+				elseif info.shielded and table.find(result.hit, info.id) then
+					local target = byId[info.id]
+					shielded[target] = shielded[target] or attacker
 				end
 			end
 		end
@@ -531,6 +536,16 @@ local function resolveSwings(match: MatchContext, now: number)
 		local x, y, z = CombatRules.knockbackVector(from, at, CB.Knockback, CB.Lift)
 		target:knockback(now, Vector3.new(x, y, z), CB.KnockbackDuration)
 		fx("bash", at, { attacker = b.attacker.model, model = target.model, stun = CB.Stun })
+	end
+
+	-- Hits on the carrier's shield: it takes one hit however many landed this frame, the bomb stays.
+	for target, attacker in shielded do
+		target:hitShield(now)
+		fx("shieldHit", (target.root :: BasePart).Position, {
+			model = target.model,
+			attacker = attacker.model,
+			left = target.shieldHits,
+		})
 	end
 
 	-- 4. Eliminations last, so an attacker taken out this frame still landed its own swing.

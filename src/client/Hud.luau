@@ -476,9 +476,18 @@ function Hud.start()
 		if not root then
 			return {}
 		end
+		-- Only the arena you're in: the other arena's goals (Green, Violet) are scored in by nobody here.
+		local arena: Instance? = nil
+		local arenaDist = math.huge
+		for _, g in goalParts do
+			local d = (g.part.Position - root.Position).Magnitude
+			if g.part.Parent and d < arenaDist then
+				arena, arenaDist = g.part.Parent, d
+			end
+		end
 		local best: { [string]: { pos: Vector3, d: number } } = {}
 		for _, g in goalParts do
-			if g.part.Parent and (ffa or g.team ~= side) then
+			if g.part.Parent == arena and (ffa or g.team ~= side) then
 				local pos = g.part.Position - Vector3.new(0, g.part.Size.X / 2, 0) -- the floor ring
 				local d = (pos - root.Position).Magnitude
 				local cur = best[g.team]
@@ -489,9 +498,7 @@ function Hud.start()
 		end
 		local out = {}
 		for _, b in best do
-			if b.d < 600 then
-				table.insert(out, b.pos)
-			end
+			table.insert(out, b.pos)
 		end
 		return out
 	end
@@ -822,7 +829,10 @@ function Hud.start()
 			afkLabel.Visible = not covered and respawn.Text == ""
 			toast.Visible = not covered and respawn.Text == "" and afkLabel.Text == "" and centre.Text == ""
 		else
-			centre.Visible, respawn.Visible, afkLabel.Visible, toast.Visible = true, true, true, true
+			-- Knocked out: only the red call (who did it, and the countdown).
+			local dead = respawn.Text ~= ""
+			respawn.Visible, afkLabel.Visible = true, not dead
+			centre.Visible, toast.Visible = not dead, not dead
 		end
 	end)
 end

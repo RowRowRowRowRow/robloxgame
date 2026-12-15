@@ -350,7 +350,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 
 	local teamSpawns: { [string]: { Vector3 } } = { Orange = {}, Blue = {} }
 	-- Spread across the width of each team's half, well back from the centre.
-	for _, z in { -38, 0, 38 } do
+	for _, z in { -45, -15, 15, 45 } do -- one per player (4 a side)
 		table.insert(teamSpawns.Orange, origin + Vector3.new(-(halfL - 26), 3, z))
 		table.insert(teamSpawns.Blue, origin + Vector3.new(halfL - 26, 3, z))
 	end

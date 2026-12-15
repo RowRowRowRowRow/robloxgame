@@ -82,6 +82,8 @@ export type Combatant = typeof(setmetatable(
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		knockedOut: boolean, -- since kill(); cleared when a new body is attached
+		shieldHits: number, -- hammer hits the carrier's shield still takes (Config.Bomb.ShieldHits)
+		shieldGraceUntil: number, -- safe for a moment after the shield breaks
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -136,6 +138,8 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		motion = {},
 		spawnProtectUntil = 0,
 		knockedOut = false,
+		shieldHits = 0,
+		shieldGraceUntil = 0,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -273,6 +277,7 @@ end
 function Combatant.setCarrying(self: Combatant, carrying: boolean)
 	if self.carrying ~= carrying then
 		self.carrying = carrying
+		self:_setShield(if carrying then Config.Bomb.ShieldHits else 0)
 		self:_styleHighlight()
 		self:_styleHammer()
 	end
@@ -489,6 +494,21 @@ end
 -- Swings pass through the dead, the dashing and the spawn-protected.
 function Combatant.isInvulnerable(self: Combatant, now: number): boolean
 	return not self:isValid() or now < self.dashInvulnUntil or now < self.spawnProtectUntil
+		or now < self.shieldGraceUntil
+end
+
+-- The carrier's shield: the BR_Shield attribute on the body is what clients draw (client/ShieldFx).
+function Combatant._setShield(self: Combatant, hits: number)
+	self.shieldHits = hits
+	if self.model then
+		self.model:SetAttribute("BR_Shield", if hits > 0 then hits else nil)
+	end
+end
+
+-- A hammer hit on the shield: it loses a hit and the carrier is safe for a moment.
+function Combatant.hitShield(self: Combatant, now: number)
+	self:_setShield(math.max(0, self.shieldHits - 1))
+	self.shieldGraceUntil = now + Config.Bomb.ShieldGrace
 end
 
 -- A teleport (fall rescue): no momentum carries over, and a swing in progress is dropped.
@@ -515,6 +535,7 @@ function Combatant.resetCombatState(self: Combatant)
 	self.swingResolveAt = 0
 	self.recoveryUntil = 0
 	self.dashInvulnUntil = 0
+	self.shieldGraceUntil = 0
 	self.dashUntil = 0
 	self.pendingAbility = nil
 	self:clearSkid()

@@ -32,6 +32,7 @@ type Skid = {
 type Combatant = Combatant.Combatant
 
 type Brain = {
+	role: BotRules.Role?, -- this round's job (team modes); nil until dealt
 	skill: number, -- 0 clumsy .. 1 sharp, rolled at spawn
 	wanderSide: number, -- current sideways drift of the path, studs
 	wanderAt: number, -- when to pick a new drift
@@ -68,6 +69,7 @@ local Bots = {}
 
 local brains: { [Combatant]: Brain } = {}
 local counter = 0
+local round = 0 -- kick-offs so far: rotates which bot guards
 local rng = Random.new()
 
 local function buildModel(color: Color3): Model?
@@ -217,6 +219,86 @@ local function goalFor(match: any, c: Combatant, pos: Vector3): Vector3
 		end
 	end
 	return best
+end
+
+-- The goal `c`'s own team defends (nil in free-for-all).
+local function ownGoal(match: any, c: Combatant): Vector3?
+	local pad = if match.mode ~= "FFA" then match.pitch.goals[c.side] else nil
+	return if pad then pad.center else nil
+end
+
+-- A kick-off (match start, or everyone back after a goal): the next think deals the roles again.
+function Bots.newRound()
+	round += 1
+	for _, brain in brains do
+		brain.role = nil
+	end
+end
+
+-- Deal this round's roles to every bot on `c`'s team.
+local function dealRoles(match: any, c: Combatant)
+	local team: { Brain } = {}
+	local humans = 0
+	for _, other in match:combatants() do
+		if other.side == c.side then
+			if other.player then
+				humans += 1
+			elseif brains[other] then
+				table.insert(team, brains[other])
+			end
+		end
+	end
+	for i, role in BotRules.roles(#team, humans, round) do
+		team[i].role = role
+	end
+end
+
+-- Where a defender or support bot goes instead of chasing the play, or nil to act like an attacker.
+local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, carrier: Combatant?, enemy: Combatant?): Vector3?
+	local B = Config.Bots
+	local home = ownGoal(match, c)
+	if not B.Roles or not home or carrier == c then
+		return nil
+	end
+	if not brain.role then
+		dealRoles(match, c)
+	end
+	if brain.role == "attack" then
+		return nil
+	end
+	local holder = if carrier then carrier:position() else nil
+	local ball: Vector3 = holder
+		or (if match.bomb.state == "Respawning" then match.pitch.centre else match.bombPart.Position)
+	local ballHome = flat(ball - home).Magnitude
+	local theirs = carrier ~= nil and match:isEnemy(c, carrier)
+	if brain.role == "defend" then
+		local epos = if enemy then enemy:position() else nil
+		local intruder = epos ~= nil and flat(epos - home).Magnitude <= B.EngageRadius
+		if ballHome <= B.EngageRadius and (theirs or carrier == nil) then
+			return nil -- the play is at our goal: fight for it
+		end
+		if intruder and flat((epos :: Vector3) - pos).Magnitude <= B.SwingRange * 1.5 then
+			return epos
+		end
+		local p = BotRules.toward(home, ball, B.GuardDistance)
+		return Vector3.new(p.X, pos.Y, p.Z)
+	end
+	-- Support.
+	if theirs and holder then
+		-- Cut the carrier off on its way to our goal instead of trailing it. Close by, just attack.
+		if flat(holder - pos).Magnitude <= B.SwingRange then
+			return nil
+		end
+		local p = BotRules.toward(holder, goalFor(match, carrier :: Combatant, holder), B.InterceptLead)
+		return Vector3.new(p.X, pos.Y, p.Z)
+	elseif carrier == nil and flat(ball - pos).Magnitude > B.SupportGrab then
+		local p = BotRules.toward(ball, home, B.SupportDistance)
+		-- At its spot and nobody has taken the bomb: go and get it.
+		if flat(Vector3.new(p.X, pos.Y, p.Z) - pos).Magnitude > B.ArriveDistance * 2 then
+			return Vector3.new(p.X, pos.Y, p.Z)
+		end
+	end
+	return nil
 end
 
 -- weave: an enemy to weave sideways against while walking (nil: just a wandering path).
@@ -747,11 +829,14 @@ function Bots.think(match: any, t: number)
 		-- An enemy nearby that isn't what we're going for: weave against it on the way.
 		local weave = if enemy and enemy ~= carrier then enemy:position() else nil
 
+		local post = rolePost(match, c, brain, pos, carrier, enemy)
 		brain.moveTarget = nil
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.
 			local ppos = prey:position() or pos
 			moveTo(match, brain, humanoid, pos, ppos)
+		elseif post then
+			moveTo(match, brain, humanoid, pos, post, t, weave)
 		elseif carrier == c then
 			local goal = goalFor(match, c, pos)
 			-- Final approach: straight at the ring's centre (a weave or drift could stop it just
