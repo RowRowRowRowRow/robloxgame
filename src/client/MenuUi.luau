@@ -17,6 +17,7 @@ local ChatClear = require(script.Parent.ChatClear)
 local TopBar = require(script.Parent.TopBar)
 local RewardUi = require(script.Parent.RewardUi)
 local UiVisibility = require(script.Parent.UiVisibility)
+local SettingsUi = require(script.Parent.SettingsUi)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Icons = require(script.Parent.Icons)
@@ -137,19 +138,11 @@ function MenuUi.start()
 	-- Rail
 	local rail = Instance.new("Frame")
 	rail.Name = "Rail"
-	rail.Size = UDim2.fromOffset(RAIL_W, 3 * BUTTON_H + 2 * GAP + 28)
+	rail.Size = UDim2.fromOffset(RAIL_W, 3 * BUTTON_H + 2 * GAP)
 	rail.BackgroundTransparency = 1
 	rail.Parent = gui
 
-	local hint = text(rail, "", UDim2.fromOffset(RAIL_W, 22), UDim2.fromOffset(0, 0), Enum.Font.GothamBlack, Palette.CoreGold, 16)
-	hint.TextXAlignment = Enum.TextXAlignment.Left
-	local function showHint()
-		hint.Text = ("[%s] MENU"):format(Controls.label("Menu"))
-		hint.Visible = not Controls.touch()
-	end
-	showHint()
-	Controls.onChanged(showHint)
-
+	local railHidden = false
 	local badge = ProgressUi.badge(rail, UDim2.fromOffset(0, -86))
 	local badgeScale = Instance.new("UIScale")
 	badgeScale.Parent = badge
@@ -157,11 +150,11 @@ function MenuUi.start()
 	local entries = {
 		{ key = "locker", label = "LOCKER", color = Palette.Green, icon = "locker" },
 		{ key = "practice", label = "PRACTICE", color = Palette.Violet, icon = "practice" },
-		{ key = "afk", label = "AFK: OFF", color = CoreKit.RED, icon = "afk" },
+		{ key = "afk", label = "AFK: OFF", color = CoreKit.GUN_HI, icon = "afk" },
 	}
 	local buttons: { [string]: TextButton } = {}
 	for i, e in entries do
-		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, 28 + (i - 1) * (BUTTON_H + GAP)), e.color, e.key == "afk")
+		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, (i - 1) * (BUTTON_H + GAP)), e.color, false)
 		-- UIPadding moves children too, so the icon sits at -padding + 4 to land 4 px from the edge.
 		Icons.image(b, e.icon, BUTTON_H - 6, UDim2.new(0, 4 - (BUTTON_H + 2), 0.5, 0), Vector2.new(0, 0.5))
 		local pad = Instance.new("UIPadding")
@@ -213,10 +206,10 @@ function MenuUi.start()
 	local openKey: string? = nil
 
 	-- When chat leaves too little height for the vertical rail, fold it into
-	-- two rows below chat. Keep the badge and menu hint alongside one another.
+	-- two rows below chat.
 	local compact: boolean? = nil
 	local function fitRail(s: Vector2, chatBottom: number): number
-		local fold = chatBottom > 0 and s.Y - chatBottom < 294
+		local fold = chatBottom > 0 and s.Y - chatBottom < 266
 		if compact ~= fold then
 			compact = fold
 			for i, entry in entries do
@@ -224,13 +217,12 @@ function MenuUi.start()
 				local col = if fold then (i - 1) % 2 else 0
 				local row = if fold then (i - 1) // 2 else i - 1
 				b.Size = UDim2.fromOffset(if fold then (if i == 3 then 276 else 132) else RAIL_W, BUTTON_H)
-				b.Position = UDim2.fromOffset(col * 144, (if fold then 0 else 28) + row * (BUTTON_H + GAP))
+				b.Position = UDim2.fromOffset(col * 144, row * (BUTTON_H + GAP))
 				b.TextSize = if fold then 13 else 16
 				b.NextSelectionRight = if fold and i == 1 then buttons.practice else bar.buttons[1]
 			end
-			hint.Position = if fold then UDim2.fromOffset(159, -39) else UDim2.new()
 		end
-		local y = if fold then s.Y - 117 else math.min(s.Y - 202, math.max(chatBottom + 94, (s.Y - 106) / 2))
+		local y = if fold then s.Y - 117 else math.min(s.Y - 174, math.max(chatBottom + 94, (s.Y - 78) / 2))
 		rail.Position = UDim2.fromOffset(14, math.floor(y))
 		badgeScale.Scale = if fold then 0.74 else math.clamp((y - 8) / 82, 0.5, 1)
 		badge.Position = UDim2.fromOffset(0, -math.floor(badgeScale.Scale * 82))
@@ -244,7 +236,7 @@ function MenuUi.start()
 		if s.X <= 0 or s.Y <= 0 then
 			return
 		end
-		local showRail = not State.uiHidden and not State.inMatch()
+		local showRail = not railHidden and not State.inMatch()
 		local chat = if panel.Visible or showRail then ChatClear.corner(playerGui) else nil
 		local width = if showRail then fitRail(s, if chat then chat.Y else 0) else 0
 		if panel.Visible then
@@ -304,8 +296,8 @@ function MenuUi.start()
 	local function closePanel()
 		clear()
 		State.menuOpen = false
-		visibility(false, false)
-		bar.show(nil, false)
+		visibility(false)
+		bar.show(nil, railHidden)
 	end
 
 	local function newBody(title: string, height: number?): Frame
@@ -329,57 +321,6 @@ function MenuUi.start()
 		fit()
 		task.defer(selectIn, b) -- once the rows are built
 		return b
-	end
-
-	-- A labelled row with a value and one or two buttons.
-	local function settingRow(parent: Frame, y: number, name: string, value: () -> string, actions: { { label: string, run: () -> () } })
-		local l = text(parent, name, UDim2.fromOffset(170, 30), UDim2.fromOffset(24, y), Enum.Font.GothamBold, nil, 17)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		local v = text(parent, value(), UDim2.fromOffset(80, 30), UDim2.fromOffset(190, y), Enum.Font.GothamBlack, Palette.CoreGold, 18)
-		for i, a in actions do
-			local b = button(parent, a.label, UDim2.fromOffset(68, 48), UDim2.fromOffset(PANEL_W - 24 - i * 78 + 10, y - 9), Palette.Blue)
-			b.Activated:Connect(function()
-				a.run()
-				v.Text = value()
-			end)
-		end
-	end
-
-	local function onOff(b: boolean): string
-		return if b then "ON" else "OFF"
-	end
-
-	local function openSettings()
-		local b = newBody("SETTINGS")
-		local st = State.settings
-		local note = text(b, "Mouse sensitivity is in the Roblox menu.", UDim2.fromOffset(193, 40), UDim2.fromOffset(232, 13), Enum.Font.GothamBold, CoreKit.DIM, 12)
-		note.TextWrapped = true
-		note.Visible = UserInputService.MouseEnabled
-		settingRow(b, 80, "Sound volume", function()
-			return ("%d%%"):format(math.floor(st.volume * 100 + 0.5))
-		end, {
-			{ label = "+", run = function()
-				st.volume = math.min(1, st.volume + 0.1)
-			end },
-			{ label = "-", run = function()
-				st.volume = math.max(0, st.volume - 0.1)
-			end },
-		})
-		settingRow(b, 136, "Camera shake", function()
-			return onOff(st.shake)
-		end, { { label = "SWAP", run = function()
-			st.shake = not st.shake
-		end } })
-		settingRow(b, 192, "Control hints", function()
-			return onOff(st.hints)
-		end, { { label = "SWAP", run = function()
-			st.hints = not st.hints
-		end } })
-		settingRow(b, 248, "View", function()
-			return if st.firstPerson then "1ST" else "3RD"
-		end, { { label = "SWAP", run = function()
-			st.firstPerson = not st.firstPerson
-		end } })
 	end
 
 	local function openStats()
@@ -588,14 +529,11 @@ function MenuUi.start()
 		end)
 	end
 
-	local function showUi()
-		visibility(false, false)
-		bar.show(nil, false)
-	end
-
 	activate = function(key)
-		if key == "show_ui" then
-			showUi()
+		if key == "hide_ui" then
+			railHidden = not railHidden
+			bar.show(openKey, railHidden)
+			fit()
 			return
 		end
 		if key == "close" or openKey == key then
@@ -603,22 +541,16 @@ function MenuUi.start()
 			return
 		end
 		clear()
-		if key == "hide_ui" then
-			State.menuOpen = false
-			visibility(true, false)
-			bar.show(nil, true)
-			return
-		end
 		openKey = key
 		State.menuOpen = true
-		visibility(false, true)
-		bar.show(key, false)
+		visibility(true)
+		bar.show(key, railHidden)
 		if key == "gift" then
 			if Controls.gamepad() then
 				GuiService.SelectedObject = bar.firstRow
 			end
 		elseif key == "settings" then
-			openSettings()
+			SettingsUi.mount(newBody("SETTINGS"))
 		elseif key == "stats" then
 			openStats()
 		elseif key == "locker" or key == "quests" then
@@ -661,9 +593,7 @@ function MenuUi.start()
 		end
 	end)
 	local function toggle()
-		if State.uiHidden then
-			showUi()
-		elseif State.menuOpen then
+		if State.menuOpen then
 			closePanel()
 		else
 			State.menuOpen = true
@@ -672,7 +602,7 @@ function MenuUi.start()
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.M and not UserInputService:GetFocusedTextBox() then
+		if not processed and Controls.matches("Menu", input) and not SettingsUi.capturing(input) and not UserInputService:GetFocusedTextBox() then
 			toggle()
 		end
 	end)
@@ -711,10 +641,9 @@ function MenuUi.start()
 	local function layout()
 		local away = player:GetAttribute("BR_Afk") == true
 		buttons.afk.Text = if away then "AFK: ON" else "AFK: OFF"
-		buttons.afk.BackgroundColor3 = if away then CoreKit.GREEN else CoreKit.RED
-		buttons.afk.TextColor3 = if away then CoreKit.NAVY else CoreKit.WHITE
-		for key, b in buttons do
-			b.BackgroundTransparency = if key == "afk" then 0 elseif State.menuOpen then 0.02 else 0.18
+		buttons.afk.TextColor3 = if away then Color3.fromRGB(114, 255, 158) else Color3.fromRGB(255, 133, 137)
+		for _, b in buttons do
+			b.BackgroundTransparency = if State.menuOpen then 0.02 else 0.18
 		end
 		fit()
 		local down = if bar.drop.Visible then bar.firstRow elseif rail.Visible and not panel.Visible then buttons.locker else nil

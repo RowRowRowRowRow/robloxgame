@@ -2070,6 +2070,154 @@ test("simultaneous completions queue once and opening quests only clears those",
 	eq(box.unread, 0)
 end)
 
+suite("Gift counts")
+test("daily appears in two places and counts once in the total", function()
+	local box = Gifts.new()
+	eq(Gifts.counts(box, false).gift, 0)
+	Gifts.update(box, 3, {}, {})
+	Gifts.update(box, 3, { { done = true, label = "Goal", coins = 5 } }, { 300, 900 })
+	local badges = Gifts.counts(box, true)
+	eq(badges.calendar, 1)
+	eq(badges.quests, 1)
+	eq(badges.playtime, 2)
+	eq(badges.gift, 4)
+	Gifts.read(box)
+	eq(Gifts.counts(box, true).gift, 3)
+	eq(Gifts.counts(box, false).gift, 2)
+	Gifts.update(box, 4, {}, {})
+	eq(Gifts.counts(box, true).gift, 1)
+end)
+
+suite("SettingsRules")
+local Settings = require("../src/shared/Rules/SettingsRules")
+local prefs = {
+	Defaults = { music = 1, volume = 1, firstPerson = true, shake = true, hints = true },
+	Binds = { Swing = "MouseButton1", Parry = "F", ParryAlt = "MouseButton2", Skid = "LeftControl",
+		SkidAlt = "C", Dash = "Q", Menu = "M", Prompt = "E", VoteCursor = "LeftAlt" },
+	Keys = { "B", "C", "E", "F", "M", "Q", "LeftControl", "LeftAlt", "MouseButton1", "MouseButton2", "MouseButton3" },
+	KeyboardOnly = { Prompt = true, VoteCursor = true },
+	KeyLength = 12,
+}
+test("swap, secondary inputs and per-row undo", function()
+	local v = Settings.defaults(prefs)
+	local b = v.binds
+	eq(Settings.bind(prefs, b, "Menu", "Q"), true)
+	eq(b.Dash, "M")
+	eq(Settings.bind(prefs, b, "Dash", prefs.Binds.Dash), true)
+	eq(b.Menu, "M")
+	eq(Settings.bind(prefs, b, "SkidAlt", "MouseButton2"), true)
+	eq(b.ParryAlt, "C")
+	eq(b.Parry, "F")
+	eq(b.Skid, "LeftControl")
+	eq(Settings.bind(prefs, b, "Swing", "MouseButton3"), true)
+	eq(Settings.validate(prefs, v).binds.Swing, "MouseButton3")
+	eq(Settings.defaults(prefs).binds.Swing, "MouseButton1")
+end)
+test("native keyboard prompts always keep usable keys", function()
+	local v = Settings.defaults(prefs)
+	eq(Settings.bind(prefs, v.binds, "Prompt", "MouseButton2"), false)
+	eq(Settings.bind(prefs, v.binds, "Swing", "E"), true)
+	eq(v.binds.Prompt, "B")
+	eq(Settings.bind(prefs, v.binds, "Prompt", "E"), true)
+	eq(v.binds.Swing, "B")
+	eq(Settings.validate(prefs, v).binds.Prompt, "E")
+end)
+test("reserved inputs rejected without changing the original", function()
+	local v = Settings.defaults(prefs)
+	for _, key in { "W", "A", "S", "D", "Space", "One", "Escape", "Slash", "Tab", "ButtonB", "Unknown", "F9" } do
+		eq(Settings.bind(prefs, v.binds, "Swing", key), false)
+		eq(v.binds.Swing, "MouseButton1")
+	end
+	eq(Settings.bind(prefs, v.binds, "Vote", "Q"), false)
+end)
+test("old or invalid data cannot overwrite valid settings", function()
+	eq(Settings.validate(prefs, nil), nil)
+	eq(Settings.validate(prefs, {}), nil)
+	local v = Settings.defaults(prefs)
+	for _, value in { false, -0.01, 1.01, 0/0, math.huge, "1", {} } do
+		v.music = value
+		eq(Settings.validate(prefs, v), nil)
+	end
+	v.music = 0
+	v.shake = 1
+	eq(Settings.validate(prefs, v), nil)
+	v.shake = false
+	v.coins = 999
+	v.binds.cheat = "B"
+	local clean = Settings.validate(prefs, v)
+	eq(clean.coins, nil)
+	eq(clean.binds.cheat, nil)
+	eq(clean.shake, false)
+	eq(clean.music, 0)
+	for _, key in { "ButtonX", "W", "Q", 1, {}, "MouseButton22" } do
+		v.binds.Menu = key
+		eq(Settings.validate(prefs, v), nil)
+	end
+	v.binds.Menu = nil
+	eq(Settings.validate(prefs, v), nil)
+	eq(clean.binds.Menu, "M")
+end)
+
+local function recovered(config, stored)
+	local result = Settings.load(config, stored)
+	assert(Settings.validate(config, result), "recovered settings must be complete and unique")
+	return result
+end
+
+test("load distinguishes absent settings and missing actions", function()
+	eq(Settings.load(prefs, nil), nil)
+	eq(recovered(prefs, {}).music, 1)
+	local stored = Settings.defaults(prefs)
+	stored.binds.Menu = nil
+	stored.binds.Dash = "B"
+	local b = recovered(prefs, stored).binds
+	eq(b.Menu, "M")
+	eq(b.Dash, "B")
+end)
+test("load adds missing settings and drops unknown fields", function()
+	local v = recovered(prefs, { volume = 0.3, shake = false, old = true, binds = { old = "B", Menu = "B" } })
+	eq(v.music, 1)
+	eq(v.volume, 0.3)
+	eq(v.shake, false)
+	eq(v.old, nil)
+	eq(v.binds.old, nil)
+	eq(v.binds.Menu, "B")
+end)
+test("load repairs only the invalid value", function()
+	local stored = Settings.defaults(prefs)
+	stored.music, stored.volume, stored.binds.Menu = 0/0, 0, "B"
+	eq(Settings.validate(prefs, stored), nil)
+	local v = recovered(prefs, stored)
+	eq(v.music, 1)
+	eq(v.volume, 0)
+	eq(v.binds.Menu, "B")
+end)
+test("load replaces a removed key without resetting other binds", function()
+	local config = table.clone(prefs)
+	config.Keys = table.clone(prefs.Keys)
+	table.remove(config.Keys, 1) -- B retired
+	local b = recovered(config, { binds = { Dash = "B", Swing = "MouseButton3" } }).binds
+	eq(b.Dash, "Q")
+	eq(b.Swing, "MouseButton3")
+end)
+test("saved bind outranks a new action's default", function()
+	local config = table.clone(prefs)
+	config.Binds = table.clone(prefs.Binds)
+	config.Binds.Ability = "B"
+	local stored = Settings.defaults(prefs)
+	stored.binds.Menu = "B"
+	local b = recovered(config, stored).binds
+	eq(b.Menu, "B")
+	eq(b.Ability, "M")
+end)
+test("duplicate saved keys break ties alphabetically regardless of insertion order", function()
+	for _, saved in { { Menu = "B", Dash = "B" }, { Dash = "B", Menu = "B" } } do
+		local b = recovered(prefs, { binds = saved }).binds
+		eq(b.Dash, "B")
+		eq(b.Menu, "M")
+	end
+end)
+
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then

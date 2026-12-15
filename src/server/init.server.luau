@@ -152,6 +152,12 @@ end)
 
 -- The locker and shop: buy, pick (the free level-up ability), equip, reroll today's quests, or sync
 -- (send me my progress).
+Net.event("Progress_Settings").OnServerEvent:Connect(function(player, values)
+	if typeof(values) == "table" and allowed(player, "Progress_Settings") then
+		Progress.settings(player, values)
+	end
+end)
+
 local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, sync = true }
 Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
 	if typeof(action) ~= "string" or not PROGRESS_ACTIONS[action] then

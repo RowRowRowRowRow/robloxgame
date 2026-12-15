@@ -531,8 +531,9 @@ function World.buildLobby(): Lobby
 	t.TextColor3 = WARM
 	t.Font = Enum.Font.GothamBold
 	t.Text = "Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
-		.. "Swing: Click / R2   Parry: F / L2   Dash: Q / X\nVote for the next match at the top of the screen."
+		.. "See Settings for controls.\nVote for the next match at the top of the screen."
 	t.Parent = sg
+	t:AddTag("BR_ControlSign")
 	sg.Parent = sign -- Front face (-Z) points back toward the spawn
 
 	model.Parent = Workspace
@@ -653,6 +654,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	sparringPrompt.HoldDuration = pc.SparringPromptHoldDuration
 	sparringPrompt.MaxActivationDistance = pc.SparringPromptDistance
 	sparringPrompt.GamepadKeyCode = Config.Controls.PromptGamepad -- X is dash
+	sparringPrompt:AddTag("BR_SparringPrompt")
 	sparringPrompt.Parent = pedestal
 
 	model.Parent = Workspace

@@ -54,7 +54,6 @@ local function build(model: Model): Plate?
 end
 
 local function refresh(model: Model, plate: Plate)
-	plate.gui.Enabled = not State.uiHidden
 	local name = model:GetAttribute("BR_Name")
 	local side = model:GetAttribute("BR_Side")
 	local color = model:GetAttribute("BR_Color")

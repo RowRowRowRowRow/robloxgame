@@ -25,6 +25,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local PromoCodes = require(script.Parent.PromoCodes)
 local ProgressRules = require(Shared.Rules.ProgressRules)
+local SettingsRules = require(Shared.Rules.SettingsRules)
 local RelayRules = require(Shared.Rules.RelayRules)
 
 type Profile = ProgressRules.Profile
@@ -127,6 +128,7 @@ local function snapshot(s: Session): any
 		canPick = not p.picked and level >= pickLevel,
 		pickLevel = pickLevel,
 		loaded = s.loaded,
+		settings = s.profile.settings,
 		saving = s.saving, -- false: not being saved right now (see offline)
 		offline = noAccess,
 	}
@@ -274,6 +276,7 @@ local function load(player: Player, s: Session)
 			s.token = token
 			s.saving = true
 			s.profile = ProgressRules.normalize(C, loaded)
+			s.profile.settings = SettingsRules.load(Config.Settings, if type(loaded) == "table" then loaded.settings else nil)
 			for _, item in s.pending do -- matches finished while it loaded, oldest first
 				ProgressRules.applyMatch(C, s.profile, item.summary, item.day, player.UserId)
 			end
@@ -587,6 +590,18 @@ function Progress.claim(player: Player, kind: string, value: any, day: number?)
 	save(player, s)
 	if s.claim then
 		reply("retry")
+	end
+end
+
+-- Coalesce changes in memory. The existing autosave and final save serialize the
+-- latest preferences alongside progression, without a store write per slider tick.
+function Progress.settings(player: Player, values: any)
+	local s = sessions[player]
+	if s and s.loaded and not s.gone then
+		local clean = SettingsRules.validate(Config.Settings, values)
+		if clean then
+			s.profile.settings = clean
+		end
 	end
 end
 

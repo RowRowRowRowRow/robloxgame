@@ -32,6 +32,7 @@ Icons.ids = {
 	gift = "rbxassetid://84139850485558",
 	hide_ui = "rbxassetid://118803999646723",
 	show_ui = "rbxassetid://109859740315550",
+	undo = "rbxassetid://133158652501605",
 	afk = "rbxassetid://115946372384792",
 	codes = "rbxassetid://81136519043353",
 	playtime = "rbxassetid://94382473787858",

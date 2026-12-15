@@ -336,6 +336,7 @@ Config.RateLimit = {
 	Lobby_Practice = 2,
 	Progress_Request = 4,
 	Progress_Claim = 2,
+	Progress_Settings = 5,
 	Default = 10,
 }
 
@@ -687,15 +688,35 @@ Config.Performance = {
 -- Controls (client/Controls.luau): the on-screen key names per input device (UserInputService.
 -- PreferredInput), and the gamepad buttons for the menus. Gameplay bindings are in client/Input.luau
 -- (swing R2, parry L2, dash X, skid B, jump A; slam = swing in the air, bash = swing while carrying).
+Config.Settings = {
+	Defaults = { music = 1, volume = 1, shake = true, hints = true, firstPerson = Config.Camera.FirstPerson },
+	Binds = {
+		Swing = "MouseButton1", Parry = "F", ParryAlt = "MouseButton2", Dash = "Q",
+		Skid = "LeftControl", SkidAlt = "C", Menu = "M", Prompt = "E", VoteCursor = "LeftAlt",
+	},
+	KeyLength = 12,
+	KeyboardOnly = { Prompt = true, VoteCursor = true },
+	-- Explicitly exclude movement, zoom, chat, capture, backpack and system keys.
+	Keys = {
+		"B", "C", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R", "T", "U", "V", "X", "Y", "Z",
+		"LeftControl", "LeftAlt", "MouseButton1", "MouseButton2", "MouseButton3",
+	},
+	Debounce = 0.35,
+	PadStep = 0.05,
+	PadPress = 0.65,
+	PadRelease = 0.3,
+	ConfirmSeconds = 4,
+}
+
 Config.Controls = {
 	Labels = {
-		Swing = { KeyboardAndMouse = "Click", Gamepad = "R2", Touch = "SWING" },
-		Parry = { KeyboardAndMouse = "F/RMB", Gamepad = "L2", Touch = "PARRY" },
-		Dash = { KeyboardAndMouse = "Q", Gamepad = "X", Touch = "DASH" },
-		Skid = { KeyboardAndMouse = "Ctrl", Gamepad = "B", Touch = "SKID" },
+		Swing = { Gamepad = "R2", Touch = "SWING" },
+		Parry = { Gamepad = "L2", Touch = "PARRY" },
+		Dash = { Gamepad = "X", Touch = "DASH" },
+		Skid = { Gamepad = "B", Touch = "SKID" },
 		Jump = { KeyboardAndMouse = "Space", Gamepad = "A", Touch = "JUMP" },
-		Menu = { KeyboardAndMouse = "M", Gamepad = "Y", Touch = "MENU" },
-		Prompt = { KeyboardAndMouse = "E", Gamepad = "L1", Touch = "TAP" },
+		Menu = { Gamepad = "Y", Touch = "MENU" },
+		Prompt = { Gamepad = "L1", Touch = "TAP" },
 	},
 	MenuGamepad = Enum.KeyCode.ButtonY, -- opens/closes the menu; B also closes it
 	PromptGamepad = Enum.KeyCode.ButtonL1, -- ProximityPrompts (X is dash)

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local SettingsRules = require(Shared.Rules.SettingsRules)
 local Net = require(Shared.Net)
 
 local State = {
@@ -17,12 +18,10 @@ local State = {
 	practice = nil :: { active: boolean, carrying: boolean? }?, -- last Practice_State
 	cooldownReadyAt = {} :: { [string]: number },
 	goalSweepUntil = 0, -- os.clock() until which Fx's GOAL! sweep is up (Hud hides its centre text)
-	matchScreenUp = false,
+	matchScreenUp = false, -- intro or round stats cover the HUD centre
 	menuOpen = false, -- cursor mode, including the top bar in a match
 	overlayOpen = false, -- dropdown or panel occupies the play surface
-	uiHidden = false, -- only the restore control remains
-	-- Player settings (MenuUi), for this session.
-	settings = { volume = 1, shake = true, hints = true, firstPerson = Config.Camera.FirstPerson }, -- RoundStats' VS intro or ROUND STATS panel is showing (Hud hides its centre text)
+	settings = SettingsRules.defaults(Config.Settings),
 	notifications = {} :: { { text: string, at: number } },
 	changed = Instance.new("BindableEvent"),
 }

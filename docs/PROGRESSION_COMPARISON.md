@@ -39,6 +39,14 @@ Edit only `src/server/PromoCodes.luau`. Give each entry a unique uppercase ASCII
 - The existing locked `BR_Progress_v1` profile gains `calendarDay`, `calendarStep`, `daily.played`, `daily.paid` and a permanent `redeemed` map. Missing fields default to an empty track and history. Existing balances, equipment, quests, first win and reroll survive loading. Milestone keys use the threshold in seconds. Day rollover leaves code history and calendar progress intact.
 - `ProgressRules.reward` resolves a claim without mutation. `Progress` reserves one claim at a time and stages the receipt, grant and ordinary level rewards together in the same locked save. Only a successful write deposits into the live profile, preserving matches paid during the write. A failed or ambiguous write keeps the reservation for retry, autosave or finalization. The retry stages from the unpaid balance, even if the first attempt reached storage. A lost lock, missing DataStore access or an unloaded profile prevents new claims. Studio without API access can preview panels but cannot grant these rewards.
 
+### Saved settings
+
+The optional `profile.settings` field in the existing locked profile stores music and effect gain (0–1), camera shake, control hints, first-person preference and keyboard/mouse bindings. Older profiles use `Config.Settings` defaults. AFK and rail visibility remain session choices.
+
+`Progress_Settings` sends only preferences after 0.35 seconds of quiet, flushing on panel close when spaced far enough apart. The server accepts up to five requests per second. `SettingsRules.validate` checks every required field, range and unique allowed input and copies only known fields. Invalid updates leave the old values intact. The server coalesces changes into existing profile writes, including the autosave and final save. Saving disabled means session-only changes.
+
+The client applies the first loaded snapshot once. Edits made while loading win for the fields changed, treating bindings as a single set. Later reward snapshots cannot undo local changes.
+
 ## The two in one paragraph each
 
 **Claude: a full live-game loop.** Coins and XP pop on every K.O., goal and parry. Every match ends with a results screen where bars fill, and every level gives something. Level 5 unlocks a free ability pick (~40 min in). The daily loop is a double first win, 3 daily quests, a 7-day streak with freezes and a rotating daily shop. Weekly challenges and weekend event modes sit on top, and later a 30-day Rush Pass with free and premium tracks. Eight abilities replace dash as coin-bought sidegrades (Blink, Grapple, Shockwave, Bulwark, Afterimage, Magnet, Rocket Jump, Overclock). Hammer skins change trails, K.O. bursts, slam rings and sounds. Cases are earned only, so there are no paid random items. Robux buys the pass, coin packs, 2x coins and VIP.

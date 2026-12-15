@@ -11,6 +11,7 @@ export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolle
 	played: number, paid: { [string]: boolean } }
 export type Reward = { kind: string, key: string, day: number, coins: number, xp: number }
 export type Profile = {
+	settings: { [string]: any }?, -- validated separately by SettingsRules
 	v: number,
 	xp: number,
 	coins: number,

@@ -320,11 +320,25 @@ function Input.start()
 		end
 	end)
 
-	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
-	-- Right mouse as well as F: Studio's playtest window can swallow F before the game sees it.
-	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.F, Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2)
-	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
-	ContextActionService:BindAction("BR_Skid", onSkid, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
+	-- Device buttons stay mounted. Rebind just the desktop inputs, preserving the
+	-- original Begin/End handlers (including slide release and carrier Bash).
+	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.ButtonL2)
+	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction("BR_Skid", onSkid, true, Enum.KeyCode.ButtonB)
+	local function bindDesktop()
+		local key = Controls.input
+		ContextActionService:BindAction("BR_SwingKeys", onSwing, false, key("Swing"))
+		ContextActionService:BindAction("BR_ParryKeys", onParry, false, key("Parry"), key("ParryAlt"))
+		ContextActionService:BindAction("BR_DashKeys", onDash, false, key("Dash"))
+		ContextActionService:BindAction("BR_SkidKeys", onSkid, false, key("Skid"), key("SkidAlt"))
+	end
+	bindDesktop()
+	State.changed.Event:Connect(function(kind)
+		if kind == "binds" then
+			bindDesktop()
+		end
+	end)
 
 	ContextActionService:SetTitle("BR_Swing", "SWING")
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
@@ -341,7 +355,7 @@ function Input.start()
 				if button then
 					local function update(kind: string)
 						if kind == "visibility" then
-							button.Visible = not (State.uiHidden or State.overlayOpen)
+							button.Visible = not State.overlayOpen
 						end
 					end
 					State.changed.Event:Connect(update)

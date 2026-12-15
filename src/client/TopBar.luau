@@ -1,7 +1,7 @@
 --!strict
 -- The icon strip occupies Roblox's available topbar rectangle. The menu below
 -- lives in the ordinary safe area so the topbar cannot clip its last rows.
-local Controls = require(script.Parent.Controls)
+local Icons = require(script.Parent.Icons)
 local K = require(script.Parent.CoreKit)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local C = require(Shared.Config).Progress
@@ -12,6 +12,7 @@ local TopBar = {}
 local STRIP = { "calendar", "gift", "stats", "hide_ui", "settings" }
 local ROWS = {
 	{ "quests", "QUESTS", "quest" },
+	{ "calendar", "DAILY REWARDS" },
 	{ "playtime", "PLAYTIME REWARDS" },
 	{ "codes", "CODES" },
 }
@@ -19,20 +20,14 @@ local WIDTH, HEIGHT = 32, 20
 local PITCH = if game:GetService("UserInputService").TouchEnabled then 44 else 41
 local DROP_W = 278
 
-local function dot(parent: Instance, x: number, y: number): Frame
-	local d = K.box(parent, "Available", K.GOLD)
-	K.at(d, x, y, 11, 11)
-	K.stroke(d, K.NAVY, 2)
-	K.corner(d)
-	d.ZIndex = 5
-	d.Visible = false
-	return d
-end
-
 local function countBadge(parent: GuiObject, x: number, y: number)
-	local badge = dot(parent, x, y)
-	badge.Size = UDim2.fromOffset(17, 17)
-	local number = K.text(badge, "Count", K.ROUND, 13, K.NAVY)
+	local badge = K.box(parent, "Available", Color3.fromRGB(222, 46, 56))
+	K.at(badge, x, y, 18, 18)
+	K.stroke(badge, K.NAVY, 1.5)
+	K.corner(badge)
+	badge.ZIndex = 6
+	badge.Visible = false
+	local number = K.text(badge, "Count", K.HEAVY, 13, Color3.new(1, 1, 1))
 	return function(n: number)
 		badge.Visible = n > 0
 		number.Text = tostring(n)
@@ -69,26 +64,36 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	strip.Position = UDim2.new(1, -12, 0.5, -2)
 	local buttons: { TextButton } = {}
 	local paints: { (boolean) -> () } = {}
-	local badges: { [string]: Frame } = {}
-	local counts: { [string]: (number) -> () } = {}
+	local dim = false
+	local daily = false
+	local counts: { (GiftRules.Counts) -> () } = {}
+	local function register(key: string, parent: GuiObject, x: number, y: number)
+		local set = countBadge(parent, x, y)
+		table.insert(counts, function(values)
+			set(values[key])
+		end)
+	end
 	local current: string? = nil
 	for i, key in STRIP do
 		local pn = K.panel(strip, key, (i - 1) * PITCH, 0, WIDTH, HEIGHT, K.GUN, 10, 4)
-		K.icon(pn.face, key, 19, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local icon = K.icon(pn.face, key, 19, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		local hit = K.hit(pn.face, key)
 		K.at(hit, (WIDTH - PITCH) / 2, -10, PITCH, 44)
 		hit.Activated:Connect(function()
 			activate(key)
 		end)
 		buttons[i] = hit
-		if key == "gift" then
-			counts.gift = countBadge(pn.face, WIDTH - 10, -8)
-		elseif key == "calendar" then
-			badges[key] = dot(pn.face, WIDTH - 9, -4)
+		if key == "gift" or key == "calendar" then
+			register(key, pn.face, WIDTH - 11, -8)
 		end
 		paints[i] = function(hover)
+			if key == "hide_ui" then
+				icon.Image = Icons.ids[if dim then "show_ui" else "hide_ui"]
+			end
 			local active = current == key
 			K.panelColor(pn, if active then K.STEEL elseif hover then K.GUN_HI else K.GUN, 6, if active then K.DIM else K.STEEL)
+			icon.ImageTransparency = if dim and not (active or hover) then 0.22 else 0
+			pn.face.BackgroundTransparency = icon.ImageTransparency
 			pn.stroke.Color = if active then K.WHITE else K.NAVY
 		end
 		feedback(hit, paints[i])
@@ -98,25 +103,7 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		hit.NextSelectionRight = buttons[i + 1] or buttons[1]
 	end
 
-	local restore = K.panel(bar, "Restore", 0, 0, 120, 24, K.GUN, 12, 4)
-	restore.root.AnchorPoint = Vector2.new(1, 0.5)
-	restore.root.Position = UDim2.new(1, -12, 0.5, 0)
-	K.icon(restore.face, "show_ui", 20, UDim2.fromOffset(6, 2))
-	local hint = K.text(restore.face, "Shortcut", K.HEAVY, 12, K.WHITE)
-	K.at(hint, 26, 0, 91, 24)
-	local function updateHint()
-		hint.Text = if Controls.touch() then "SHOW UI" else ("[%s] SHOW UI"):format(Controls.label("Menu"))
-	end
-	updateHint()
-	Controls.onChanged(updateHint)
-	local back = K.hit(restore.face, "ShowUI")
-	K.at(back, 0, -10, 120, 44)
-	back.Activated:Connect(function()
-		activate("show_ui")
-	end)
-	restore.root.Visible = false
-
-	local drop = K.panel(gui, "GiftMenu", 0, 10, DROP_W, 190, K.GUN, 16)
+	local drop = K.panel(gui, "GiftMenu", 0, 10, DROP_W, 246, K.GUN, 16)
 	drop.root.AnchorPoint = Vector2.new(1, 0)
 	drop.root.Position = UDim2.new(1, -12, 0, 10)
 	drop.root.Visible = false
@@ -134,7 +121,7 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.Text = title
 		if key ~= "codes" then
-			counts[key] = countBadge(f, 32, 3)
+			register(key, f, w - 14, -4)
 		end
 		local hit = K.hit(f, title)
 		hit.Activated:Connect(function()
@@ -161,11 +148,11 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	close.NextSelectionLeft = rows[1]
 
 	local function show(key: string?, hidden: boolean)
-		strip.Visible, restore.root.Visible = not hidden, hidden
-		drop.root.Visible = key == "gift" and not hidden
+		dim = hidden
+		drop.root.Visible = key == "gift"
 		current = if key == "calendar" or key == "stats" or key == "settings" or key == "gift" then key else nil
 		for _, row in ROWS do
-			if row[1] == key then
+			if row[1] == key and key ~= "calendar" then
 				current = "gift"
 			end
 		end
@@ -199,14 +186,14 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		popup.Visible = false
 	end
 	click.Activated:Connect(function()
-		if notice and not State.uiHidden then
+		if notice then
 			local key = notice.key
 			dismiss()
 			activate(key)
 		end
 	end)
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
-		if State.uiHidden or State.overlayOpen then
+		if State.overlayOpen then
 			popup.Visible = false
 			return
 		end
@@ -228,9 +215,10 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		end
 	end)
 	local function redraw()
-		counts.quests(inbox.unread)
-		counts.playtime(inbox.ready)
-		counts.gift(inbox.unread + inbox.ready)
+		local values = GiftRules.counts(inbox, daily)
+		for _, paint in counts do
+			paint(values)
+		end
 	end
 	local function readQuests()
 		if notice and notice.key == "quests" then
@@ -240,7 +228,7 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 		redraw()
 	end
 	local function badge(calendar: boolean, day: number, quests: { any }, ready: { number })
-		badges.calendar.Visible = calendar
+		daily = calendar
 		if day ~= inbox.day or (notice and notice.seconds and not table.find(ready, notice.seconds)) then
 			dismiss()
 		end

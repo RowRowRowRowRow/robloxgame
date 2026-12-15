@@ -16,6 +16,7 @@ Net.ClientToServer = {
 	"Lobby_Afk", -- (enabled: boolean) response via player attribute BR_Afk
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
+	"Progress_Settings", -- (settings table, SettingsRules.validate)
 	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)
 	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll" | "sync", id: string?) the locker and shop
 }

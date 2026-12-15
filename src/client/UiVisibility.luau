@@ -16,39 +16,37 @@ function UiVisibility.start(playerGui: Instance)
 	local listWasOn = false
 
 	local function gate(child: Instance)
-		if (State.uiHidden or State.overlayOpen) and screens[child.Name] and child:IsA("ScreenGui") and child.Enabled then
+		if State.overlayOpen and screens[child.Name] and child:IsA("ScreenGui") and child.Enabled then
 			muted[child] = true
 			child.Enabled = false
 		end
 	end
-	playerGui.ChildAdded:Connect(gate) -- includes flashes and goal sweeps created mid-hide
+	playerGui.ChildAdded:Connect(gate) -- includes flashes and goal sweeps created under a panel
 	playerGui.ChildRemoved:Connect(function(child)
 		if child:IsA("ScreenGui") then
 			muted[child] = nil
 		end
 	end)
 
-	return function(hidden: boolean, overlay: boolean)
-		if hidden == State.uiHidden and overlay == State.overlayOpen then
+	return function(overlay: boolean)
+		if overlay == State.overlayOpen then
 			return
 		end
 		-- The Roblox player list uses the same right edge as the dropdown. Restore
 		-- its previous availability on exit, including on a match transition.
-		if overlay ~= State.overlayOpen then
-			pcall(function()
-				local list = Enum.CoreGuiType.PlayerList
-				if overlay then
-					listWasOn = StarterGui:GetCoreGuiEnabled(list)
-					if listWasOn then
-						StarterGui:SetCoreGuiEnabled(list, false)
-					end
-				elseif listWasOn then
-					StarterGui:SetCoreGuiEnabled(list, true)
+		pcall(function()
+			local list = Enum.CoreGuiType.PlayerList
+			if overlay then
+				listWasOn = StarterGui:GetCoreGuiEnabled(list)
+				if listWasOn then
+					StarterGui:SetCoreGuiEnabled(list, false)
 				end
-			end)
-		end
-		State.uiHidden, State.overlayOpen = hidden, overlay
-		if hidden or overlay then
+			elseif listWasOn then
+				StarterGui:SetCoreGuiEnabled(list, true)
+			end
+		end)
+		State.overlayOpen = overlay
+		if overlay then
 			State.voteOpen = false
 			for _, child in playerGui:GetChildren() do
 				gate(child)

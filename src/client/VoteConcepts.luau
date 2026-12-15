@@ -12,6 +12,7 @@ export type View = {
 	counts: { [string]: number },
 	mine: string?,
 	winner: string?,
+	cursor: string,
 	pad: boolean,
 	touch: boolean,
 	practice: boolean,
@@ -148,7 +149,7 @@ function VoteConcepts.mount(gui: ScreenGui, workshop: boolean, modes: { string }
 		footer.Text = if v.winner then (Config.Modes :: any)[v.winner].label .. " locked in"
 			elseif not v.canCast then "Voting closed"
 			elseif v.practice and v.pad and solo then (Config.Controls.VoteGamepadNames[1] or "D-pad") .. " to vote and join play"
-			elseif v.practice then (if v.pad then "D-pad" elseif v.touch then "Tap" else "Hold Alt") .. " to vote and join play"
+			elseif v.practice then (if v.pad then "D-pad" elseif v.touch then "Tap" else "Hold " .. v.cursor) .. " to vote and join play"
 			else Config.Controls.VoteGamepadNames[1] or ""
 		for i, mode in modes do
 			local hint = if v.pad and v.canCast then Config.Controls.VoteGamepadNames[i] or "" else ""

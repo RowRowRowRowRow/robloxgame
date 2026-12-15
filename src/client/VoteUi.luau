@@ -248,7 +248,7 @@ function VoteUi.start()
 	local padHints: { TextLabel } = {}
 	local function cast(mode: string): boolean
 		local v = State.vote
-		if not player:GetAttribute("BR_Afk") and not State.uiHidden and not State.overlayOpen and not preview and v and not State.inMatch()
+		if not player:GetAttribute("BR_Afk") and not State.overlayOpen and not preview and v and not State.inMatch()
 			and VoteRules.canCast(v.active == true, v.locked == true, Workspace:GetServerTimeNow(), v.endsAt or 0)
 		then
 			VoteRemote:FireServer(mode)
@@ -351,7 +351,7 @@ function VoteUi.start()
 		local hud = player:GetAttribute("BR_Hud")
 		local hudPreview = typeof(hud) == "string" and SKINS[hud] ~= nil and player:GetAttribute("BR_HudPreview") == true
 		-- Always recompute from the live ballot, including the first frame after restoring.
-		gui.Enabled = not State.uiHidden and not State.overlayOpen and ((open and not hudPreview) or preview)
+		gui.Enabled = not State.overlayOpen and ((open and not hudPreview) or preview)
 		State.voteOpen = gui.Enabled and open
 		if not gui.Enabled then
 			return
@@ -376,14 +376,14 @@ function VoteUi.start()
 		if skin then
 			skin.update({
 				left = left, winner = winner, mine = mine, counts = v.counts or {},
-				pad = Controls.gamepad(), practice = State.inPractice(), touch = Controls.touch(),
+				cursor = Controls.key("VoteCursor"), pad = Controls.gamepad(), practice = State.inPractice(), touch = Controls.touch(),
 				canCast = canCast, preview = preview,
 			})
 			return
 		end
 		ChatClear.place(gui, root, rootScale, width, TOP)
 		title.Text = ("Game Starting in %d %s"):format(left, if left == 1 then "Second" else "Seconds")
-		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif canCast and Controls.gamepad() then "D-pad to vote" elseif State.inPractice() and canCast then "Hold Alt to vote" else "Vote for the next gamemode"
+		header.Text = if winner then ("%s wins!"):format((Config.Modes :: any)[winner].label) elseif canCast and Controls.gamepad() then "D-pad to vote" elseif State.inPractice() and canCast then "Hold " .. Controls.key("VoteCursor") .. " to vote" else "Vote for the next gamemode"
 		for _, p in padHints do
 			p.Visible = canCast and Controls.gamepad()
 		end

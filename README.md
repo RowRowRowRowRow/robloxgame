@@ -59,9 +59,15 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 
 ### Controls
 
+These are the defaults. Open the top-right cog to change keyboard and mouse controls, volumes, camera shake, hints and view. Select a bind and press a new key or mouse button. Escape cancels. Controller and touch controls stay fixed.
+
 | Action | PC | Gamepad | Touch |
 |---|---|---|---|
 | Swing (Bomb Bash while carrying) | Left click (aims at camera direction) | R2 | SWING / BASH button |
+| Free cursor or close menu | M | Y (B to close) | Tap a panel or its X |
+| Practice vote cursor | Hold Left Alt | D-pad votes | Tap a mode |
+| Sparring prompt | E | L1 | Tap |
+| Camera | Mouse | Right stick | Drag |
 | Parry | F or right click | L2 | PARRY button |
 | Dash | Q | X | DASH button |
 | Skid (hold; touch: tap to toggle) | Ctrl / C | B | SKID button |
@@ -69,7 +75,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
 | Wall kick | Space again in the air, next to a wall | A again in the air | JUMP again in the air |
 
 **Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. Practice isn't interrupted by matches: to play, walk back out through the portal (or vote).
-| Camera | Mouse (over-the-shoulder, always on, fixed zoom) | Right stick | Drag |
+
 
 ### Not in M0 (by design)
 

@@ -15,6 +15,7 @@ export type VoteView = {
 	winner: string?,
 	pad: boolean,
 	touch: boolean,
+	cursor: string,
 	practice: boolean,
 	canCast: boolean,
 	preview: boolean,
@@ -137,7 +138,7 @@ function VoteCore.mount(gui: ScreenGui, modes: { string })
 		end
 		footer.Text = if v.winner then modeLabel(v.winner) .. " it is - get ready"
 			elseif not v.canCast then "Voting closed"
-			elseif v.practice then (if v.pad then "D-pad" elseif v.touch then "Tap a mode" else "Hold Alt and click a mode") .. " to vote and join the match"
+			elseif v.practice then (if v.pad then "D-pad" elseif v.touch then "Tap a mode" else "Hold " .. v.cursor .. " and click a mode") .. " to vote and join the match"
 			elseif v.pad then "D-pad to vote"
 			elseif v.touch then "Tap a mode to vote"
 			else "Click a mode to vote"

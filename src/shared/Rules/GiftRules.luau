@@ -10,6 +10,12 @@ end
 
 type Inbox = typeof(GiftRules.new())
 
+export type Counts = { [string]: number }
+function GiftRules.counts(box: Inbox, daily: boolean): Counts
+	local calendar = if daily then 1 else 0
+	return { calendar = calendar, quests = box.unread, playtime = box.ready, gift = box.unread + box.ready + calendar }
+end
+
 function GiftRules.read(box: Inbox)
 	box.unread = 0
 	for i = #box.queue, 1, -1 do

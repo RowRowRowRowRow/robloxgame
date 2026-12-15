@@ -6,6 +6,10 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local effects = Instance.new("SoundGroup")
+effects.Name = "BombRushEffects"
+effects.Volume = 1
+effects.Parent = SoundService
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -43,6 +47,7 @@ type SoundDef = {
 local soundTemplates: { [string]: Sound } = {}
 for name, def in Config.Sounds :: { [string]: SoundDef } do
 	local s = Instance.new("Sound")
+	s.SoundGroup = effects
 	s.Name = name
 	s.SoundId = def.id
 	s.Volume = def.volume
@@ -119,9 +124,6 @@ local function burst(position: Vector3, color: Color3, fromSize: number, toSize:
 end
 
 local function floatingText(position: Vector3, text: string, color: Color3)
-	if State.uiHidden then
-		return
-	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -180,7 +182,7 @@ local function playSound(name: string, position: Vector3, speedMul: number?, vol
 	local volume = SoundRules.pickOffset(math.random(), lastVolume[name], gap)
 	lastPitch[name], lastVolume[name] = pitch, volume
 	local speed = def.speed * (speedMul or 1) * (1 + pitch * def.pitchJitter)
-	local vol = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0)) * State.settings.volume
+	local vol = def.volume * (volumeMul or 1) * (1 + volume * (def.volumeJitter or 0))
 	-- Short effects cut off crisply; long ones (crowds) fade out gently. maxDuration is at the
 	-- sound's own speed, so a slowed play (lower pitch) gets proportionally longer.
 	local duration = def.maxDuration * def.speed / math.max(speed, 0.05)
@@ -403,7 +405,7 @@ end
 local function startTint(kind: string, model: Model, _color: Color3, duration: number, _pulse: boolean, stars: boolean): StateRec
 	local rec = startState(kind, model, duration)
 	local head = model:FindFirstChild("Head")
-	if not State.uiHidden and stars and head and head:IsA("BasePart") then
+	if stars and head and head:IsA("BasePart") then
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "StunStars"
 		gui.Size = UDim2.fromOffset(90, 40)
@@ -427,9 +429,6 @@ end
 
 -- Small "OPEN" tag over a swinger whose parry missed, so opponents see the opening.
 local function openTag(model: Model): Instance?
-	if State.uiHidden then
-		return nil
-	end
 	local head = model:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
 		return nil
@@ -1354,7 +1353,7 @@ local function updateBomb()
 	local mineFp = b ~= nil and b.state == "Carried" and b.carrierUserId == Players.LocalPlayer.UserId
 		and CameraController.isFirstPersonActive()
 	-- The number only while someone carries it: on the ground the bomb shows no countdown (2026-12-13).
-	gui.Enabled = not State.uiHidden and visible and not mineFp and b ~= nil and b.state == "Carried"
+	gui.Enabled = visible and not mineFp and b ~= nil and b.state == "Carried"
 	if not visible or not left then
 		return
 	end
@@ -1383,6 +1382,12 @@ local function updateBomb()
 end
 
 function Fx.start()
+	effects.Volume = State.settings.volume
+	State.changed.Event:Connect(function(kind)
+		if kind == "settings" then
+			effects.Volume = State.settings.volume
+		end
+	end)
 	task.spawn(function()
 		local list = {}
 		for _, s in soundTemplates do
@@ -1432,7 +1437,7 @@ function Fx.start()
 				scrapeFade = nil
 			end
 			local s = scrapeSound
-			s.Volume = Config.Sounds.SkidLoop.volume * State.settings.volume
+			s.Volume = Config.Sounds.SkidLoop.volume
 			s.TimePosition = 0
 			s:Play()
 			scrape = s
