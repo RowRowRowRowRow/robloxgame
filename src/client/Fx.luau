@@ -29,6 +29,7 @@ local State = require(script.Parent.State)
 local ViewModel = require(script.Parent.ViewModel)
 local CarryView = require(script.Parent.CarryView)
 local BombVisuals = require(script.Parent.BombVisuals)
+local HammerFx = require(script.Parent.HammerFx)
 local SwingAnim = require(script.Parent.SwingAnim)
 local KickPose = require(script.Parent.KickPose)
 
@@ -835,6 +836,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			stopState("telegraph", model)
 			CombatCues.clearMarker(model)
 			SwingAnim.stopBash(model)
+			SwingAnim.cancel(model)
 			clearSlamWarning(model)
 			if isMe(model) then
 				ViewModel.cancel()
@@ -919,6 +921,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			stopSkidSparks(model)
 			CombatCues.clearMarker(model)
 			clearSlamWarning(model)
+			SwingAnim.cancel(model) -- practice can reset a player without killing the humanoid
+			if isMe(model) then
+				ViewModel.cancel()
+			end
 		end
 		local explosion = typeof(extra) == "table" and extra.cause == "explosion"
 		if typeof(extra) == "table" and not explosion and typeof(extra.by) == "string" and typeof(extra.victim) == "string" then
@@ -944,6 +950,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		burst(pos, Palette.DangerRed, 2, 12, 0.35)
 		burst(pos, Palette.WarmWhite, 1, 7, 0.2)
 		floatingText(pos, "K.O.!", Palette.DangerRed)
+		if typeof(extra) == "table" and extra.cause == "hammer" and practiceKo == State.inPractice() then
+			local killer = if typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
+			HammerFx.contact(pos, if killer then killer.Character else nil, true)
+		end
 		if BombVisuals.wasCarrier(model, 0.5) then
 			BombVisuals.carrierBurst(pos) -- the carrier bursts into sparks (the bomb drops)
 		end
@@ -1024,6 +1034,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		ring(floorPos, Palette.WarmWhite, radius * 2.2, 0.35)
 		ring(floorPos, Palette.DangerRed, radius * 2.8, 0.5)
 		burst(floorPos, Color3.fromRGB(190, 175, 150), 3, radius * 1.6, 0.45)
+		local attacker = if typeof(extra) == "table" then extra.model else nil
+		if typeof(attacker) == "Instance" and attacker:IsA("Model") then
+			HammerFx.contact(floorPos, attacker, false)
+		end
 		playMine({ if typeof(extra) == "table" then extra.model else nil }, "SlamImpact", pos)
 		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and (root.Position - pos).Magnitude <= radius * 2.5 then

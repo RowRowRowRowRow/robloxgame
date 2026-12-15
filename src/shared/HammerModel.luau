@@ -81,4 +81,18 @@ function HammerModel.build(length: number, s: number, accent: Color3): Built
 	return { model = m, handle = handle, head = head, ring = ring }
 end
 
+-- ArtAssets normalizes HeadShell to Head. Keep HeadGlow and PommelGlow in team
+-- colour, and use FaceGlow for the seam. The fallback keeps its panels and collars.
+function HammerModel.paint(part: BasePart, style: { Head: Color3, Seam: Color3 }): boolean
+	local name = part.Name
+	if name == "Head" or name == "Blade" or name == "BladeHook" then
+		part.Color = style.Head
+	elseif name == "FaceRim" or name == "BladeEdge" or name:find("BR_Hammer_FaceGlow", 1, true) then
+		part.Color = style.Seam
+	else
+		return false
+	end
+	return true
+end
+
 return HammerModel

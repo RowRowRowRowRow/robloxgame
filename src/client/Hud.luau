@@ -22,6 +22,7 @@ local Concepts = require(script.Parent.HudConcepts)
 local Toybox = require(script.Parent.UiToybox)
 local Jumbotron = require(script.Parent.UiJumbotron)
 local CoreKit = require(script.Parent.CoreKit)
+local CombatCues = require(script.Parent.CombatCues)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
 -- grey-box score chips, fuse bar and cooldown list.

@@ -986,6 +986,58 @@ Config.ShieldFx = {
 	ShardsLow = 8,
 }
 
+-- Client cosmetics only. Keep DangerRed exclusive to threats.
+local paint = Config.Palette
+Config.HammerSkins = {
+	RefreshSeconds = 0.5, -- live equips and profiles that finish loading after spawn
+	TrailLife = 0.12,
+	ViewTrailLife = 0.09,
+	TrailTail = 0.04,
+	LowTrailScale = 0.6,
+	TrailAlpha = 0.35,
+	TrailEmission = 0.7,
+	TrailCap = 8,
+	LowTrailCap = 4,
+	PulseWidth = 0.04,
+	MaxDistance = 120,
+	ViewBurstCap = 40,
+	ViewFrameCap = 64,
+	BurstCap = 15,
+	LowBurstCap = 6,
+	FrameCap = 60,
+	LowFrameCap = 24,
+	SecondCap = 240,
+	LowSecondCap = 96,
+	MaxBursts = 8,
+	LowMaxBursts = 4,
+	ImpactCount = 10,
+	KOCount = 15,
+	Lifetime = NumberRange.new(0.15, 0.32),
+	ImpactSpread = 75,
+	KOSpread = 180,
+	BoltLife = 0.11,
+	BoltWidth = 0.13,
+	BoltPath = { Vector3.new(-1, 4, 0), Vector3.new(0.4, 2, 0), Vector3.new(-0.6, 2, 0), Vector3.zero },
+	Styles = {
+		classic = {
+			Head = paint.Gunmetal, Seam = paint.WarmWhite, Tail = paint.Gunmetal:Lerp(paint.WarmWhite, 0.55),
+			Speed = NumberRange.new(10, 18), Lift = -24, Size = 0.18, Squash = -1, Width = 0.65,
+		},
+		ember = {
+			Head = paint.Gunmetal:Lerp(paint.Orange, 0.18), Seam = paint.Orange, Tail = paint.Orange:Lerp(paint.WarmWhite, 0.5),
+			Speed = NumberRange.new(8, 16), Lift = 26, Size = 0.32, Squash = -0.6, Width = 0.9,
+		},
+		frost = {
+			Head = paint.Blue:Lerp(paint.WarmWhite, 0.48), Seam = paint.WarmWhite, Tail = paint.Blue,
+			Speed = NumberRange.new(12, 21), Lift = -42, Size = 0.24, Squash = -1.6, Width = 0.8,
+		},
+		thunder = {
+			Head = paint.Gunmetal:Lerp(paint.Violet, 0.38), Seam = paint.Violet, Tail = paint.Blue:Lerp(paint.WarmWhite, 0.7),
+			Speed = NumberRange.new(18, 28), Lift = 0, Size = 0.15, Squash = -2.5, Width = 0.55,
+		},
+	},
+}
+
 -- brick: explicit BrickColor name, so Roblox Teams stay distinct (nearest-colour matching could merge them).
 Config.Teams = {
 	Orange = { name = "Orange", color = Config.Palette.Orange, brick = "Neon orange" },
