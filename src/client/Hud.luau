@@ -221,6 +221,7 @@ function Hud.start()
 			humanoid.Died:Connect(function()
 				if player.Character == character then
 					deadAt = deadAt or os.clock()
+					CombatCues.hideCalls()
 				end
 			end)
 		end

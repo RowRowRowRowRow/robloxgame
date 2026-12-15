@@ -278,6 +278,7 @@ function Combatant.setCarrying(self: Combatant, carrying: boolean)
 	if self.carrying ~= carrying then
 		self.carrying = carrying
 		self:_setShield(if carrying then Config.Bomb.ShieldHits else 0)
+		self.shieldGraceUntil = 0 -- the grace belongs to the carry: losing the bomb ends it
 		self:_styleHighlight()
 		self:_styleHammer()
 	end

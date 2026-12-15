@@ -243,8 +243,31 @@ end
 local TOAST_TIME = 1
 local toastLabel: TextLabel? = nil
 local toastToken = 0
+local callouts: { [string]: { label: TextLabel, token: number } } = {} -- CombatCues.callout
+
+-- Knocked out: the red respawn call is the only text on screen (Hud), so these wait for the next life.
+local function amDown(): boolean
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health <= 0
+end
+
+-- Hide whatever is showing (you were just knocked out).
+function CombatCues.hideCalls()
+	if toastLabel then
+		toastToken += 1
+		toastLabel.Visible = false
+	end
+	for _, e in callouts do
+		e.token += 1
+		e.label.Visible = false
+	end
+end
 
 function CombatCues.koToast(victim: string)
+	if amDown() then
+		return
+	end
 	local g = ensureGui()
 	if not g then
 		return
@@ -286,8 +309,10 @@ end
 -- A short text callout on screen, one per `key` (a newer one replaces it). `y` is the screen-height
 -- fraction of its centre. Used for the slide-jump chain counter, the photo finish banner and the
 -- sparring toast.
-local callouts: { [string]: { label: TextLabel, token: number } } = {}
 function CombatCues.callout(key: string, text: string, color: Color3, y: number, textSize: number, duration: number)
+	if amDown() then
+		return
+	end
 	local g = ensureGui()
 	if not g then
 		return

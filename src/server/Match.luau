@@ -484,24 +484,33 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	if isTeamMode(mode) then
 		-- Deal players round the teams, then fill every team up to its size with bots.
 		sides = table.clone(modeCfg.teams)
-		local counts: { [string]: number } = {}
 		for _, side in sides do
-			counts[side] = 0
 			self.sideInfo[side] = { label = side, color = (Config.Teams :: any)[side].color }
 		end
 		for i, player in players do
 			local side = sides[((i - 1) % #sides) + 1]
-			counts[side] += 1
 			local c = Combatant.new("P" .. player.UserId, player.DisplayName, player, side, (Config.Teams :: any)[side].color)
 			self:_addCombatant(c)
 			player.Team = getTeam(side)
 			player.Neutral = false
 		end
-		for _, side in sides do
-			for _ = counts[side] + 1, modeCfg.teamSize do
-				local c = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
-				self:_addCombatant(c)
+		-- Building a bot yields, and a human can leave meanwhile: recount the roster until every side is full.
+		local function emptiest(): string?
+			local n: { [string]: number } = {}
+			for _, c in self.roster do
+				n[c.side] = (n[c.side] or 0) + 1
 			end
+			for _, side in sides do
+				if (n[side] or 0) < modeCfg.teamSize then
+					return side
+				end
+			end
+			return nil
+		end
+		local side = emptiest()
+		while side and self:_humanCount() > 0 do
+			self:_addCombatant(Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color))
+			side = emptiest()
 		end
 	else
 		local colorIndex = 0

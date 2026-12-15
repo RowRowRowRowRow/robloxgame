@@ -50,6 +50,15 @@ function Controls.touch(): boolean
 	return Controls.device() == "Touch"
 end
 
+-- A PlayStation pad's names for the face buttons that Config.Controls.Labels calls A, B, X and Y.
+-- Roblox reports the connected pad's own name (GetStringForKeyCode); other pads keep the letter.
+local FACE = { A = Enum.KeyCode.ButtonA, B = Enum.KeyCode.ButtonB, X = Enum.KeyCode.ButtonX, Y = Enum.KeyCode.ButtonY }
+local PLAYSTATION = { ButtonCross = "Cross", ButtonCircle = "Circle", ButtonSquare = "Square", ButtonTriangle = "Triangle" }
+local function padName(label: string): string
+	local key = FACE[label]
+	return if key then PLAYSTATION[UserInputService:GetStringForKeyCode(key)] or label else label
+end
+
 -- The key name for `action` (a key of Config.Controls.Labels) on the current device.
 function Controls.label(action: string): string
 	if Controls.device() == "KeyboardAndMouse" and State.settings.binds[action] then
@@ -57,7 +66,10 @@ function Controls.label(action: string): string
 		return Controls.key(action) .. (if State.settings.binds[alt] then "/" .. Controls.key(alt) else "")
 	end
 	local l = (Config.Controls.Labels :: any)[action]
-	return if l then l[Controls.device()] else action
+	if not l then
+		return action
+	end
+	return if Controls.gamepad() then padName(l.Gamepad) else l[Controls.device()]
 end
 
 -- Call `fn` whenever the player switches device.

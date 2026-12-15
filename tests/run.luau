@@ -120,6 +120,12 @@ test("humans count as attackers, and small teams drop support first", function()
 	eq(#BotRules.roles(0, 4, 1), 0)
 end)
 
+test("a guard leaves its post only for a bomb nobody wants", function()
+	eq(BotRules.guardLeaves(0, 5), false)
+	eq(BotRules.guardLeaves(4.9, 5), false)
+	eq(BotRules.guardLeaves(5, 5), true)
+end)
+
 test("toward stops at the distance and never passes the target", function()
 	local p = BotRules.toward(v(0, 3, 0), v(30, 9, 40), 10)
 	near(p.X, 6)

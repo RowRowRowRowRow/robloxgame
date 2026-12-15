@@ -428,8 +428,11 @@ Config.Bots = {
 	Roles = true,
 	GuardDistance = 20,
 	EngageRadius = 48,
+	GuardPatience = 5, -- seconds the bomb lies free before the guard goes for it too
+	GuardChase = 1.5, -- times SwingRange: how close an intruder must be for the guard to step up
 	SupportDistance = 16,
 	SupportGrab = 14,
+	SupportArrive = 3, -- studs from its spot: there, and the bomb still free, it goes for the bomb
 	InterceptLead = 18,
 	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
 }
@@ -878,18 +881,6 @@ Config.CarryPose = {
 	BashRamYaw = math.rad(-50), -- the lead shoulder turns into the hit
 }
 
--- The carrier's shield on screen (client/ShieldFx; the rule is Config.Bomb.ShieldHits). Sizes in studs.
-Config.ShieldFx = {
-	Size = 8.5,
-	Transparency = 0.35,
-	Color = Color3.fromRGB(255, 226, 120), -- the carrier's electric gold
-	BreakColor = Color3.fromRGB(245, 240, 225), -- warm white
-	BreakTime = 0.25,
-	BreakPitch = 0.75, -- of the Parry sound, until it has its own
-	Shards = 24,
-	ShardsLow = 8,
-}
-
 -- K.O. and goal "juice" (client-only feel, no gameplay effect). Freeze: the camera holds still for a
 -- few frames (an impact freeze). Shake: degrees of random camera wobble, decaying over its time.
 -- Flash: a full-screen tint fading from this transparency.
@@ -977,6 +968,22 @@ Config.Palette = {
 	WarmWhite = Color3.fromRGB(242, 235, 221), -- #F2EBDD
 	DangerRed = Color3.fromRGB(255, 59, 48), -- #FF3B30, threat only
 	CoreGold = Color3.fromRGB(255, 210, 63), -- #FFD23F, the energy core
+}
+
+-- The carrier's shield on screen (client/ShieldFx; the rule is Config.Bomb.ShieldHits). Sizes in studs.
+Config.ShieldFx = {
+	Size = 8.5,
+	Transparency = 0.35,
+	Color = Config.Highlight.CarrierOutline, -- the carrier's electric gold
+	BreakColor = Config.Palette.WarmWhite,
+	BreakGrow = 1.5,
+	ShardSize = 0.35,
+	ShardLife = NumberRange.new(0.25, 0.5),
+	ShardSpeed = NumberRange.new(14, 30),
+	BreakTime = 0.25,
+	BreakPitch = 0.75, -- of the Parry sound, until it has its own
+	Shards = 24,
+	ShardsLow = 8,
 }
 
 -- brick: explicit BrickColor name, so Roblox Teams stay distinct (nearest-colour matching could merge them).

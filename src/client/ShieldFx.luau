@@ -57,17 +57,17 @@ local function shatter(position: Vector3)
 	shards.Enabled = false
 	shards.Color = ColorSequence.new(S.BreakColor, S.Color)
 	shards.LightEmission = 1
-	shards.Size = NumberSequence.new(0.35, 0)
-	shards.Lifetime = NumberRange.new(0.25, 0.5)
-	shards.Speed = NumberRange.new(14, 30)
+	shards.Size = NumberSequence.new(S.ShardSize, 0)
+	shards.Lifetime = S.ShardLife
+	shards.Speed = S.ShardSpeed
 	shards.SpreadAngle = Vector2.new(180, 180)
 	shards.Parent = p
 	shards:Emit(if player:GetAttribute("LowSpec") then S.ShardsLow else S.Shards)
 	TweenService:Create(p, TweenInfo.new(S.BreakTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.one * S.Size * 1.5,
+		Size = Vector3.one * S.Size * S.BreakGrow,
 		Transparency = 1,
 	}):Play()
-	task.delay(0.6, function()
+	task.delay(math.max(S.BreakTime, S.ShardLife.Max), function()
 		p:Destroy()
 	end)
 end

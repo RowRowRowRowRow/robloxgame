@@ -137,6 +137,12 @@ function BotRules.roles(bots: number, humans: number, round: number): { Role }
 	return out
 end
 
+-- A guard stays home while the play is elsewhere, unless the bomb has lain free for `patience`
+-- seconds: then nobody else is going for it (idle teammates), so the guard does.
+function BotRules.guardLeaves(freeFor: number, patience: number): boolean
+	return freeFor >= patience
+end
+
 -- The point `distance` studs from `from` toward `to` (flat; never past `to`).
 function BotRules.toward(from: Point, to: Point, distance: number): Point
 	local dx, dz = to.X - from.X, to.Z - from.Z

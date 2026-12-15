@@ -70,6 +70,7 @@ local Bots = {}
 local brains: { [Combatant]: Brain } = {}
 local counter = 0
 local round = 0 -- kick-offs so far: rotates which bot guards
+local freeSince: number? = nil -- since when the bomb has been there for the taking (nil: held or away)
 local rng = Random.new()
 
 local function buildModel(color: Color3): Model?
@@ -230,6 +231,7 @@ end
 -- A kick-off (match start, or everyone back after a goal): the next think deals the roles again.
 function Bots.newRound()
 	round += 1
+	freeSince = nil
 	for _, brain in brains do
 		brain.role = nil
 	end
@@ -254,7 +256,7 @@ local function dealRoles(match: any, c: Combatant)
 end
 
 -- Where a defender or support bot goes instead of chasing the play, or nil to act like an attacker.
-local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, carrier: Combatant?, enemy: Combatant?): Vector3?
+local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, carrier: Combatant?, enemy: Combatant?, t: number): Vector3?
 	local B = Config.Bots
 	local home = ownGoal(match, c)
 	if not B.Roles or not home or carrier == c then
@@ -277,7 +279,10 @@ local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, ca
 		if ballHome <= B.EngageRadius and (theirs or carrier == nil) then
 			return nil -- the play is at our goal: fight for it
 		end
-		if intruder and flat((epos :: Vector3) - pos).Magnitude <= B.SwingRange * 1.5 then
+		if freeSince and BotRules.guardLeaves(t - freeSince, B.GuardPatience) then
+			return nil
+		end
+		if intruder and flat((epos :: Vector3) - pos).Magnitude <= B.SwingRange * B.GuardChase then
 			return epos
 		end
 		local p = BotRules.toward(home, ball, B.GuardDistance)
@@ -294,7 +299,7 @@ local function rolePost(match: any, c: Combatant, brain: Brain, pos: Vector3, ca
 	elseif carrier == nil and flat(ball - pos).Magnitude > B.SupportGrab then
 		local p = BotRules.toward(ball, home, B.SupportDistance)
 		-- At its spot and nobody has taken the bomb: go and get it.
-		if flat(Vector3.new(p.X, pos.Y, p.Z) - pos).Magnitude > B.ArriveDistance * 2 then
+		if flat(Vector3.new(p.X, pos.Y, p.Z) - pos).Magnitude > B.SupportArrive then
 			return Vector3.new(p.X, pos.Y, p.Z)
 		end
 	end
@@ -788,6 +793,12 @@ local function maybeChaseDash(match: any, c: Combatant, brain: Brain, carrier: C
 end
 
 function Bots.think(match: any, t: number)
+	local bombState = match.bomb.state
+	if match:isLive() and (bombState == "AtCentre" or bombState == "Loose") then
+		freeSince = freeSince or t
+	else
+		freeSince = nil
+	end
 	for _, c in match:combatants() do
 		if c.player then
 			continue
@@ -829,7 +840,7 @@ function Bots.think(match: any, t: number)
 		-- An enemy nearby that isn't what we're going for: weave against it on the way.
 		local weave = if enemy and enemy ~= carrier then enemy:position() else nil
 
-		local post = rolePost(match, c, brain, pos, carrier, enemy)
+		local post = rolePost(match, c, brain, pos, carrier, enemy, t)
 		brain.moveTarget = nil
 		if prey then
 			-- Someone near us is stunned or recovering: close in and take the free hit.

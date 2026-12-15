@@ -537,6 +537,11 @@ function BombVisuals.wasCarrier(model: Instance?, window: number): boolean
 	return at ~= nil and os.clock() - at < window
 end
 
+-- Particles in a one-off burst: fewer on low-end devices (client/Performance only thins Rate).
+local function burstCount(n: number): number
+	return if player:GetAttribute("LowSpec") then math.floor(n * Config.Performance.ParticleScale) else n
+end
+
 -- A carrier's body bursting into a shower of yellow-orange spark streaks.
 function BombVisuals.carrierBurst(pos: Vector3)
 	local anchor = fxPart("CarrierBurst", Vector3.one * 0.2, Color3.new(), Enum.Material.SmoothPlastic)
@@ -556,7 +561,7 @@ function BombVisuals.carrierBurst(pos: Vector3)
 	streaks.Drag = 2
 	streaks.Enabled = false
 	streaks.Parent = anchor
-	streaks:Emit(70)
+	streaks:Emit(burstCount(70))
 	local glow = Instance.new("ParticleEmitter")
 	glow.Color = ColorSequence.new(C.CarrierColor)
 	glow.LightEmission = 1
@@ -566,7 +571,7 @@ function BombVisuals.carrierBurst(pos: Vector3)
 	glow.SpreadAngle = Vector2.new(180, 180)
 	glow.Enabled = false
 	glow.Parent = anchor
-	glow:Emit(25)
+	glow:Emit(burstCount(25))
 	task.delay(1, function()
 		anchor:Destroy()
 	end)
@@ -622,7 +627,7 @@ function BombVisuals.bashBurst(pos: Vector3)
 	streaks.SpreadAngle = Vector2.new(180, 180)
 	streaks.Enabled = false
 	streaks.Parent = anchor
-	streaks:Emit(C.ImpactSparks)
+	streaks:Emit(burstCount(C.ImpactSparks))
 	task.delay(0.6, function()
 		flash:Destroy()
 		anchor:Destroy()
