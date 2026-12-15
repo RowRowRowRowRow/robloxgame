@@ -19,6 +19,8 @@ local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
 local HudView = require(script.Parent.HudView)
 local Concepts = require(script.Parent.HudConcepts)
+local Toybox = require(script.Parent.UiToybox)
+local Jumbotron = require(script.Parent.UiJumbotron)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
 -- grey-box score chips, fuse bar and cooldown list.
@@ -27,7 +29,11 @@ local VARIANTS: { [string]: any } = {
 	codex = require(script.Parent.HudCodex),
 	codexA = Concepts.codexA,
 	codexB = Concepts.codexB,
+	claudeA = Toybox.hud, -- Claude's "Toybox"
+	claudeB = Jumbotron.hud, -- Claude's "Jumbotron"
 }
+-- Full UI concepts (HUD + vote, see VoteUi's BR_Vote): their own fixture and layout rules.
+local CONCEPTS = { codexA = true, codexB = true, claudeA = true, claudeB = true }
 local DEFAULT_VARIANT = "claude"
 
 local player = Players.LocalPlayer
@@ -635,7 +641,7 @@ function Hud.start()
 
 		-- Concept C variant: hides the legacy score block, fuse bar and cooldown list.
 		local variantName = player:GetAttribute("BR_Hud")
-		local concept = variantName == "codexA" or variantName == "codexB"
+		local concept = typeof(variantName) == "string" and CONCEPTS[variantName] == true
 		local narrow = concept and gui.AbsoluteSize.X < 1024
 		feedScale.Scale = if narrow then 0.75 else 1
 		feed.Position = UDim2.new(1, -8, 0, if narrow then (if m and m.scores and #m.scores == 4 then 142 else 98) else 8)
@@ -711,7 +717,7 @@ function Hud.start()
 			if concept then
 				local vote = player:GetAttribute("BR_Vote")
 				local sample = player:GetAttribute("BR_VotePreview")
-				if (vote == "codexA" or vote == "codexB") and (sample == true or sample == "multi") then
+				if typeof(vote) == "string" and CONCEPTS[vote] and (sample == true or sample == "multi") then
 					view.active = false
 				end
 			end

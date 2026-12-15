@@ -20,6 +20,7 @@ globals:
   Random: {any: true}
   BrickColor: {any: true}
   ColorSequence: {any: true}
+  ColorSequenceKeypoint: {any: true}
   NumberSequence: {any: true}
   NumberSequenceKeypoint: {any: true}
   NumberRange: {any: true}

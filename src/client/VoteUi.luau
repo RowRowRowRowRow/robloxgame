@@ -24,6 +24,16 @@ local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
 local Concepts = require(script.Parent.VoteConcepts)
+local Toybox = require(script.Parent.UiToybox)
+local Jumbotron = require(script.Parent.UiJumbotron)
+
+-- Vote styles picked by the player attribute BR_Vote (none = the default panel below).
+local SKINS: { [string]: (ScreenGui, { string }) -> any } = {
+	codexA = function(g, ms) return Concepts.mount(g, false, ms) end,
+	codexB = function(g, ms) return Concepts.mount(g, true, ms) end,
+	claudeA = Toybox.vote.mount, -- Claude's "Toybox"
+	claudeB = Jumbotron.vote.mount, -- Claude's "Jumbotron"
+}
 local Palette = Config.Palette
 
 local player = Players.LocalPlayer
@@ -263,14 +273,12 @@ function VoteUi.start()
 		table.insert(padHints, pad)
 	end
 
-	local variants = {
-		codexA = Concepts.mount(gui, false, modes),
-		codexB = Concepts.mount(gui, true, modes),
-	}
-	local samples = {
-		codexA = Concepts.mount(gui, false, Concepts.previewModes),
-		codexB = Concepts.mount(gui, true, Concepts.previewModes),
-	}
+	local variants: { [string]: any } = {}
+	local samples: { [string]: any } = {}
+	for name, mount in SKINS do
+		variants[name] = mount(gui, modes)
+		samples[name] = mount(gui, Concepts.previewModes)
+	end
 	for _, skin in variants do
 		for mode, click in skin.clicks do
 			click.Activated:Connect(function()
@@ -317,12 +325,12 @@ function VoteUi.start()
 		local style = player:GetAttribute("BR_Vote")
 		local sample = player:GetAttribute("BR_VotePreview")
 		local skins = if sample == "multi" then samples else variants
-		local skin = if style == "codexA" then skins.codexA elseif style == "codexB" then skins.codexB else nil
+		local skin = if typeof(style) == "string" then skins[style] else nil
 		preview = skin ~= nil and (sample == true or sample == "multi")
 		local live = State.vote
 		local open = live ~= nil and live.active == true and not State.inMatch()
 		local hud = player:GetAttribute("BR_Hud")
-		local hudPreview = (hud == "codexA" or hud == "codexB") and player:GetAttribute("BR_HudPreview") == true
+		local hudPreview = typeof(hud) == "string" and SKINS[hud] ~= nil and player:GetAttribute("BR_HudPreview") == true
 		gui.Enabled = (open and not hudPreview) or preview
 		State.voteOpen = open
 		if not gui.Enabled then
