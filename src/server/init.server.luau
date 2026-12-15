@@ -39,13 +39,14 @@ local lobby = World.buildLobby() -- first, so early players have the spawn while
 ArtAssets.load() -- the art-sprint models (yields for the downloads; the pitches below use them)
 Gear.load() -- the contestant armour (yields; Combatant.attach puts it on)
 local pitches = {
+	Presses = World.buildPressesPitch(Config.Halls.Presses.origin, teamColors),
 	Rect = World.buildRectPitch(Vector3.zero, teamColors), -- Free-for-all and 2 Teams
 	Plus = World.buildPlusPitch(Vector3.new(400, 0, 0), teamColors), -- 4 Teams
 }
 local match = Match.new(pitches, lobby)
 local practiceRoom = World.buildPractice(lobby)
 World.dressVenues(lobby, practiceRoom)
-for _, venue in { "Rect", "Plus", "Lobby", "Practice" } do
+for _, venue in { "Rect", "Presses", "Plus", "Lobby", "Practice" } do
 	Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
 end
 local practice = Practice.new(practiceRoom)

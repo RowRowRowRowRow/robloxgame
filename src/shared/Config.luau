@@ -17,14 +17,32 @@ Config.Match = {
 }
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
--- "Plus": four goals). Team modes: each team defends its own goal and scores in any other.
+-- "Presses": raised beds and two goals, "Plus": four goals). Team modes: each team defends its own goal and scores in any other.
 -- Only 2 Teams for now (2026-12-03: prove one loop first). The other modes still work; add them back
 -- here to offer them. With one mode the vote is a ready button: it starts when someone clicks it or
 -- when the timer runs out.
+Config.ForceMap = nil :: string? -- pin a listed, available 2 Teams arena for playtesting
+Config.MapNames = { Rect = "THE FOUNDRY", Presses = "FOUR PRESSES" }
+Config.Rectangle = {
+	Length = 160, Width = 130, Ceiling = 92,
+	SpawnInset = 26, SpawnY = 3, SpawnZ = { -45, -15, 15, 45 },
+}
+Config.Presses = {
+	X = 26, Z = 26, Length = 12, Width = 16, Height = 8, Run = 16,
+	DropInset = 1.6, BallY = 1.5, EdgeWidth = 0.24,
+	Clearance = 1.8, Corner = 3.5, LookAhead = 3, WaypointRadius = 0.5, Flank = 40,
+	StallTime = 0.8, StallTravel = 1, RecoveryTime = 0.45,
+	DetourChance = 0.35, FlankChance = 0.35, FuseReserve = 2,
+	CameraRadius = 0.72, ShoulderEase = 7, SurfacePadding = 0.12,
+	CameraClose = 3, CameraLift = 4.5,
+	BodyRadius = 1, RootClearance = 0.65, RiseSpeed = 65, FallSpeed = 105,
+	WarningStep = 1, -- width of warning bands on a stepped surface
+	CrestSnap = 0.65,
+}
 Config.ModeOrder = { "Team2" }
 Config.Modes = {
 	FFA = { label = "Free-for-all", pitch = "Rect", minCombatants = 4, maxPlayers = 6 },
-	Team2 = { label = "2 Teams", pitch = "Rect", teams = { "Orange", "Blue" }, teamSize = 4, maxPlayers = 8 },
+	Team2 = { label = "2 Teams", pitch = "Rect", maps = { "Rect", "Presses" }, teams = { "Orange", "Blue" }, teamSize = 4, maxPlayers = 8 },
 	Team4 = { label = "4 Teams", pitch = "Plus", teams = { "Orange", "Blue", "Green", "Violet" }, teamSize = 2, maxPlayers = 8 },
 }
 
@@ -614,10 +632,16 @@ Config.Art = {
 	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
-	-- The Foundry decor around the Rect pitch (art/scripts/foundry_export.py), one Model per Blender
+	-- Arena decor (art/scripts/presses.py and foundry_export.py), one Model per Blender
 	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
 	-- by Size instead of ImportScale. Display only; if any piece fails, the code-built dressing stays.
+	Presses = { -- bounds from art/scripts/presses.py. Populate all four IDs together.
+		{ name = "Beds", id = 0, size = Vector3.new(96, 8.042, 68.186), centre = Vector3.new(0, 4.021, 0) },
+		{ name = "Gantry", id = 0, size = Vector3.new(72, 62.56, 157), centre = Vector3.new(0, 31.28, 0) },
+		{ name = "Floor", id = 0, size = Vector3.new(141.468, 0.077, 119.4), centre = Vector3.new(0, 0.0015, 0) },
+		{ name = "Surround", id = 0, size = Vector3.new(186, 42.5, 162), centre = Vector3.new(0, 21.25, 0) },
+	},
 	Foundry = {
 		-- `drop`: parts left out once placed (the deck material has its own panel joints).
 		{ name = "Floor", id = 111287446483429, size = Vector3.new(170, 0.06, 128), centre = Vector3.new(0, 0.03, 0), drop = "DF_PanelSeams" },
@@ -668,6 +692,7 @@ Config.Art = {
 -- The look is Blender art (art/scripts/halls.py, Config.Art.Halls); the code adds the collision.
 -- accents = the neon band colour on the -X, +X, -Z and +Z walls (Palette names).
 Config.Halls = {
+	Presses = { origin = Vector3.new(-400, 0, 0), halfX = 114, halfZ = 100, height = 96, art = "Rect", accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
 	Rect = { origin = Vector3.new(0, 0, 0), halfX = 114, halfZ = 100, height = 96, accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
 	Plus = { origin = Vector3.new(400, 0, 0), halfX = 98, halfZ = 98, height = 96, accents = { "Orange", "Blue", "Green", "Violet" } },
 	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 52, halfZ = 42, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" }, lampLights = true },

@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local CombatRules = require(Shared.Rules.CombatRules)
+local PressSurface = require(Shared.PressSurface)
 local Combatant = require(script.Parent.Combatant)
 local Telemetry = require(script.Parent.Telemetry)
 
@@ -78,6 +79,12 @@ end
 -- Raycast params hitting only the arena's solid parts (direct children; character rigs are
 -- separate models): walls block swings and stop a bash lunge.
 local function arenaRayParams(match: MatchContext): RaycastParams
+	if match:arenaModel().Name == "Presses" then
+		local cached = PressSurface.params(Config.Halls.Presses.origin)
+		if cached then
+			return cached
+		end
+	end
 	local solids: { Instance } = {}
 	for _, child in match:arenaModel():GetChildren() do
 		if child:IsA("BasePart") and child.CanCollide then
@@ -91,14 +98,21 @@ local function arenaRayParams(match: MatchContext): RaycastParams
 	return params
 end
 
--- Lunge `c` along `aim` at `speed` for `duration` (stopped 1.5 studs short of an arena wall), and
--- record the path: the strike resolves along it (start, middle, end), fixed now, because the
--- player's own client moves it and the server's view lags behind. Returns the lunge length.
--- `from`: where the lunge starts (the server's view of the attacker, or a lag-compensated point).
+-- Preserve the original flat-pitch wall gap. On Presses account for body width as well.
+local function travel(match: MatchContext, from: Vector3, dir: Vector3, distance: number): number
+	local params = arenaRayParams(match)
+	if match:arenaModel().Name == "Presses" then
+		return PressSurface.travel(from, dir * distance, params)
+	end
+	local wall = workspace:Raycast(from, dir * (distance + 1.5), params)
+	return if wall then math.max(0, wall.Distance - 1.5) else distance
+end
+
+-- Fix the start, middle and end now. The server sees a client-owned
+-- character behind its actual position when the lunge resolves.
 local function startLunge(match: MatchContext, c: Combatant, from: Vector3, aim: Vector3, speed: number, duration: number, now: number): number
 	local reach = speed * duration
-	local wall = workspace:Raycast(from, aim * (reach + 1.5), arenaRayParams(match))
-	local lunge = if wall then math.max(0, wall.Distance - 1.5) else reach
+	local lunge = travel(match, from, aim, reach)
 	c.swingFrom = from
 	c.swingOrigin = from + aim * lunge
 	if lunge > 0.05 then
@@ -113,6 +127,9 @@ end
 local function momentumStart(match: MatchContext, c: Combatant, root: BasePart, now: number): Vector3
 	local here = root.Position
 	if c.dashEndPos and c.dashUntil > 0 and now - c.dashUntil <= CC.MomentumGrace then
+		if match:arenaModel().Name == "Presses" and workspace:Raycast(here, c.dashEndPos - here, arenaRayParams(match)) then
+			return here
+		end
 		return c.dashEndPos
 	end
 	local v = root.AssemblyLinearVelocity
@@ -123,11 +140,7 @@ local function momentumStart(match: MatchContext, c: Combatant, root: BasePart, 
 	if ahead.Magnitude < 0.05 then
 		return here
 	end
-	local wall = workspace:Raycast(here, ahead + ahead.Unit * 1.5, arenaRayParams(match))
-	if wall then
-		return here + ahead.Unit * math.max(0, wall.Distance - 1.5)
-	end
-	return here + ahead
+	return here + ahead.Unit * travel(match, here, ahead.Unit, ahead.Magnitude)
 end
 
 -- lookDir: aim direction claimed by the client (nil for bots: use facing). Starts the wind-up.
@@ -141,6 +154,24 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 	then
 		return false
 	end
+	local root = attacker.root :: BasePart
+	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+	local arena = arenaRayParams(match)
+	local presses = match:arenaModel().Name == "Presses"
+	local from = momentumStart(match, attacker, root, now)
+	local distance = travel(match, from, aim, CC.SlamForward * CC.SlamLiftTime)
+	local ahead = from + aim * distance
+	local standing = (attacker.humanoid and attacker.humanoid.HipHeight or 2) + root.Size.Y / 2
+	local lift = Vector3.yAxis * (CC.SlamLift * CC.SlamLiftTime)
+	local floor = workspace:Raycast(ahead + (if presses then lift else Vector3.yAxis * 2), -Vector3.yAxis * 60, arena)
+	-- Validate before spending the cooldown or showing a tell. The clipped
+	-- drift also drives the actual lift, so the body doesn't push into a lip.
+	if presses and (not floor or floor.Normal.Y < 0.7
+		or workspace:Spherecast(from, Config.Presses.BodyRadius, ahead + lift - from, arena)
+		or workspace:Raycast(root.Position, from - root.Position, arena)) then
+		return false
+	end
+	local landing = if floor then floor.Position + Vector3.yAxis * standing else ahead
 	if not attacker.cooldowns:use("Swing", now, CC.SlamCooldown) then
 		return false
 	end
@@ -152,18 +183,6 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 	match:endSkid(attacker, now, true)
 	attacker:unprotect()
 	Telemetry.swing(attacker)
-	local root = attacker.root :: BasePart
-	local aim = (lookDir and horizontal(lookDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
-	-- Where it lands: from the lag-compensated position, the forward drift of the lift (stopped short
-	-- of a wall), then down to the floor.
-	local arena = arenaRayParams(match)
-	local from = momentumStart(match, attacker, root, now)
-	local drift = CC.SlamForward * CC.SlamLiftTime
-	local wall = workspace:Raycast(from, aim * (drift + 1.5), arena)
-	local ahead = from + aim * (if wall then math.max(0, wall.Distance - 1.5) else drift)
-	local floor = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -60, 0), arena)
-	local standing = (attacker.humanoid and attacker.humanoid.HipHeight or 2) + root.Size.Y / 2
-	local landing = if floor then Vector3.new(ahead.X, floor.Position.Y + standing, ahead.Z) else ahead
 	attacker.swingDir = aim
 	attacker.swingKind = "slam"
 	attacker.swingFrom, attacker.swingOrigin = nil, landing
@@ -174,7 +193,7 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 	local speed = math.min(Vector3.new(vel.X, 0, vel.Z).Magnitude, attacker:recentSpeed(now))
 	attacker.slamRadius = CombatRules.slamRadius(speed, CC)
 	attacker.swingResolveAt = now + CC.SlamWindup
-	attacker:knockback(now, aim * CC.SlamForward + Vector3.new(0, CC.SlamLift, 0), CC.SlamLiftTime, true)
+	attacker:knockback(now, aim * (if presses then distance / CC.SlamLiftTime else CC.SlamForward) + Vector3.new(0, CC.SlamLift, 0), CC.SlamLiftTime, true)
 	-- Then the drive down: SlamDropTime before it resolves, straight down fast enough to cover the
 	-- worst-case height (start above the landing, the lift, the coast after it, plus a margin), so the
 	-- attacker reaches the floor by impact. Hitting the floor early just stops them there.
@@ -197,6 +216,7 @@ local function slam(match: MatchContext, attacker: Combatant, lookDir: Vector3?,
 		side = attacker.side,
 		kind = "slam",
 		landing = landing,
+		presses = presses,
 		floorY = landing.Y - standing, -- where to draw the warning (a client ray could hit a character)
 		radius = attacker.slamRadius,
 	})
@@ -246,7 +266,7 @@ function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now
 	local contact: Vector3? = nil
 	for _, dy in { 0, 1.5, -1.5 } do
 		local hit = workspace:Raycast(root.Position + Vector3.new(0, dy, 0), -n * reach, params)
-		if hit and hit.Normal:Dot(n) > 0.7 then
+		if hit and hit.Instance.Name ~= "PressRamp" and math.abs(hit.Normal.Y) < 0.45 and hit.Normal:Dot(n) > 0.7 then
 			contact = hit.Position
 			break
 		end
@@ -374,7 +394,8 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 			origin = here
 		end
 		if origin then
-			if workspace:Raycast(origin, current - origin, arenaRay) then
+			if workspace:Raycast(origin, current - origin, arenaRay)
+				or (lunge and match:arenaModel().Name == "Presses" and workspace:Raycast(here, origin - here, arenaRay)) then
 				continue
 			end
 			if now < target.dashInvulnUntil then
@@ -608,8 +629,7 @@ local function resolveAbilities(match: MatchContext, now: number)
 		local from = root.Position
 		if pending.kind == "blink" then
 			local B = AB.blink
-			local wall = workspace:Raycast(from, pending.dir * (B.Distance + 1.5), arenaRayParams(match))
-			local dist = if wall then math.max(0, wall.Distance - 1.5) else B.Distance
+			local dist = travel(match, from, pending.dir, B.Distance)
 			if dist > 0.5 then
 				local time = dist / B.Speed
 				c:knockback(now, pending.dir * B.Speed, time, true)
@@ -626,7 +646,9 @@ local function resolveAbilities(match: MatchContext, now: number)
 				end
 				local off = oroot.Position - from
 				local flat = Vector3.new(off.X, 0, off.Z)
-				if flat.Magnitude <= S.Radius and math.abs(off.Y) <= S.Height then
+				if flat.Magnitude <= S.Radius and math.abs(off.Y) <= S.Height
+					and (match:arenaModel().Name ~= "Presses" or not workspace:Raycast(from, off, arenaRayParams(match)))
+				then
 					local dir = if flat.Magnitude > 0.1 then flat.Unit else (horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1))
 					match:endSkid(other, now, true)
 					other:knockback(now, dir * S.PushSpeed + Vector3.new(0, S.Lift, 0), S.PushTime)
@@ -674,7 +696,8 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 		if dist < 1 then
 			return true
 		end
-		local time = math.min(dist / spec.Speed, spec.MaxTime)
+		local travelDist = if match:arenaModel().Name == "Presses" then travel(match, root.Position, delta.Unit, dist) else dist
+		local time = math.min(travelDist / spec.Speed, spec.MaxTime)
 		c:knockback(now, delta.Unit * spec.Speed + Vector3.new(0, spec.Lift, 0), time, true)
 		c.dashUntil = now + time
 		c.dashEndPos = nil -- the reel can be blocked: no momentum lunge from a predicted end point
@@ -819,9 +842,10 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 	-- Where it ends (stopped short of a wall): a momentum swing right after starts its lunge there.
 	local length = CC.DashSpeed * CC.DashDuration
-	local wall = workspace:Raycast(root.Position, dir * (length + 1.5), arenaRayParams(match))
-	c.dashEndPos = root.Position + dir * (if wall then math.max(0, wall.Distance - 1.5) else length)
-	c:knockback(now, dir * CC.DashSpeed, CC.DashDuration)
+	local distance = travel(match, root.Position, dir, length)
+	c.dashEndPos = root.Position + dir * distance
+	local blocked = match:arenaModel().Name == "Presses" and distance < length
+	c:knockback(now, dir * CC.DashSpeed, if blocked then distance / CC.DashSpeed else CC.DashDuration, blocked)
 	fx("dash", root.Position, { model = c.model })
 	return true
 end

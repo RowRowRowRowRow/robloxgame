@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local PressSurface = require(Shared.PressSurface)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
 
@@ -91,7 +92,8 @@ local function applyZoomAndFov(camera: Camera?)
 	end
 end
 
-local function update()
+local shoulder = 1
+local function update(dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -124,7 +126,24 @@ local function update()
 	-- Re-applied every frame: the default camera scripts reset MouseBehavior, and a respawn brings a new humanoid.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	h.AutoRotate = false
-	h.CameraOffset = (if CameraController.isFirstPerson() then Vector3.zero else Config.Camera.ShoulderOffset) + currentKick()
+	local params = PressSurface.params(r.Position)
+	local offset = Config.Camera.ShoulderOffset
+	if params and not CameraController.isFirstPerson() then
+		local p = Config.Presses
+		local focus = r.Position + Vector3.yAxis * r.Size.Y / 2
+		local side = cam.CFrame.RightVector * offset.X + Vector3.yAxis * offset.Y
+		local back = -cam.CFrame.LookVector * (Config.Camera.Distance + zoomPush)
+		if Workspace:Spherecast(focus, p.CameraRadius, side, params)
+			or Workspace:Spherecast(focus, p.CameraRadius, side + back, params) then
+			shoulder = 0
+		else
+			shoulder += (1 - shoulder) * (1 - math.exp(-p.ShoulderEase * dt))
+		end
+		offset *= shoulder
+	else
+		shoulder = 1
+	end
+	h.CameraOffset = (if CameraController.isFirstPerson() then Vector3.zero else offset) + currentKick()
 	local look = if holdDir and os.clock() < holdUntil then holdDir else cam.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 1e-3 then
@@ -181,10 +200,62 @@ end
 
 local baseCFrame: CFrame? = nil -- this frame's camera before the freeze and shake
 
+-- Do not feed the temporary near-wall pitch back into Roblox's camera input.
+local restoreCamera: CFrame? = nil
+local function beforeCamera()
+	local camera = Workspace.CurrentCamera
+	if restoreCamera and camera then
+		camera.CFrame = restoreCamera
+	end
+	restoreCamera = nil
+end
+
 local function postEffects()
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
+	end
+	-- Also guard touch and the first frame of a turn. Cast from the body,
+	-- before the shoulder offset, even if the collision parts are transparent.
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and not CameraController.isFirstPersonActive() then
+		local params = PressSurface.params(root.Position)
+		if params then
+			local focus = root.Position + Vector3.yAxis * root.Size.Y / 2
+			local original = camera.CFrame
+			local delta = original.Position - focus
+			local p = Config.Presses
+			local function obstruction(offset: Vector3): RaycastResult?
+				if offset.Magnitude == 0 then
+					return nil
+				end
+				return Workspace:Spherecast(focus, p.CameraRadius, offset, params) or Workspace:Raycast(focus, offset, params)
+			end
+			if delta.Magnitude < p.CameraClose or obstruction(delta) then
+				local back = -original.LookVector * (Config.Camera.Distance + zoomPush)
+				local hit = obstruction(back)
+				local distance = if hit then math.max(0, hit.Distance - p.SurfacePadding) else back.Magnitude
+				local offset = back.Unit * distance
+				restoreCamera = original
+				camera.CFrame = original.Rotation + focus + offset
+				if distance < p.CameraClose then
+					-- With the player's back flush against a side, shortening
+					-- the boom alone would put the camera inside their head.
+					local up = Vector3.yAxis * (p.CameraLift * (1 - distance / p.CameraClose))
+					local raised = offset + up
+					if not obstruction(raised) and raised.Magnitude > 0 then
+						local right = original.RightVector
+						local sight = -raised.Unit
+						local across = sight:Cross(Vector3.yAxis)
+						if across.Magnitude > 1e-3 then
+							right = across.Unit
+						end
+						camera.CFrame = CFrame.fromMatrix(focus + raised, right, right:Cross(sight), -sight)
+					end
+				end
+			end
+		end
 	end
 	baseCFrame = camera.CFrame
 	local now = os.clock()
@@ -225,6 +296,7 @@ function CameraController.isShiftLocked(): boolean
 end
 
 function CameraController.start()
+	RunService:BindToRenderStep("BR_CameraRestore", Enum.RenderPriority.Camera.Value - 1, beforeCamera)
 	-- Run right after the default camera has moved this frame.
 	RunService:BindToRenderStep("BR_ShoulderCam", Enum.RenderPriority.Camera.Value + 1, update)
 	RunService:BindToRenderStep("BR_CameraJuice", Enum.RenderPriority.Camera.Value + 2, postEffects)

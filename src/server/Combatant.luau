@@ -15,6 +15,7 @@ local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local Net = require(Shared.Net)
 local Knockback = require(Shared.Knockback)
 local CombatRules = require(Shared.Rules.CombatRules)
+local PressSurface = require(Shared.PressSurface)
 local MovementRules = require(Shared.Rules.MovementRules)
 
 -- Collision groups: live characters are "Characters"; knocked-out bodies become "Ragdoll", which
@@ -384,18 +385,6 @@ function Combatant.continueSkid(self: Combatant, now: number, isCarrier: boolean
 	return true
 end
 
-function Combatant.clearSkid(self: Combatant, now: number?)
-	if now and self.skidAir then
-		self.endedSkidAirUntil = now + Config.Skid.MaxAirTime
-	end
-	if now and self.skidUntil > 0 then
-		self.skidEndedAt = now
-	end
-	self.skidUntil = 0
-	self.skidStartedAt = 0
-	self.skidAir = false
-end
-
 local function isAboveSkidGround(self: Combatant): boolean
 	local root, humanoid, model = self.root, self.humanoid, self.model
 	if not root or not humanoid or not model then
@@ -404,8 +393,23 @@ local function isAboveSkidGround(self: Combatant): boolean
 	local cfg = Config.Skid
 	local standingHeight = humanoid.HipHeight + root.Size.Y / 2
 	skidRayParams.FilterDescendantsInstances = { model }
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(standingHeight + cfg.AirborneHeight), 0), skidRayParams)
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(standingHeight + cfg.AirborneHeight), 0), PressSurface.params(root.Position) or skidRayParams)
 	return MovementRules.airborne(if hit then hit.Distance - standingHeight else nil, cfg)
+end
+
+function Combatant.clearSkid(self: Combatant, now: number?)
+	-- A skid can leave a deck without a jump message. Preserve the air
+	-- restriction on release until the server sees the landing.
+	local root = self.root
+	if now and (self.skidAir or (self.skidUntil > 0 and root and PressSurface.params(root.Position) and isAboveSkidGround(self))) then
+		self.endedSkidAirUntil = now + Config.Skid.MaxAirTime
+	end
+	if now and self.skidUntil > 0 then
+		self.skidEndedAt = now
+	end
+	self.skidUntil = 0
+	self.skidStartedAt = 0
+	self.skidAir = false
 end
 
 -- Poll after release so touching down clears the deadline even without a combat input.

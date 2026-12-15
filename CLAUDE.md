@@ -23,12 +23,12 @@ python tools/agent_dashboard.py     # read-only Claude + Codex dashboard on http
 
 ## Architecture
 
-Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` (`init.server.luau` is the Script), and `src/client` → `StarterPlayer.StarterPlayerScripts.Client` (`init.client.luau` is the LocalScript). **Everything in the world is built from code at server start** (`World.luau`), so the place file contains only scripts.
+Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` (`init.server.luau` is the Script), and `src/client` → `StarterPlayer.StarterPlayerScripts.Client` (`init.client.luau` is the LocalScript). **Everything in the world is built from code at server start** (`World.luau`), with the ArenaDeck material variant supplied by `default.project.json`.
 
-- **Pure rules vs. Roblox wiring.** `src/shared/Rules/*` are pure state machines and maths: time passed in, no Roblox APIs, vectors as plain `{X,Y,Z}`. They're the only tested code, so logic that can be pure belongs there, with tests. Server modules wire them to instances.
+- **Pure rules vs. Roblox wiring.** `src/shared/Rules/*` are pure state machines and maths: time passed in, no Roblox APIs, vectors as plain `{X,Y,Z}`. Keep pure logic there with tests. Lune fixtures also cover selected wiring, including rectangular court construction and map rotation. Server modules wire them to instances.
 - **Server-authoritative.** Every remote is declared in `src/shared/Net.luau`; client→server remotes are type-checked and rate-limited in `init.server.luau` (`Config.RateLimit`). Clients render from snapshots cached in `State.luau`.
 - **One interface for players and bots** (`Combatant.luau`): combat and match code never branch on player vs. bot.
-- **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). A combatant's `side` is its team name, or its own id in FFA.
+- **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). Team2 alternates Rect and Presses on successful starts. Set `Config.ForceMap` to one of those IDs to pin a playtest. A combatant's `side` is its team name, or its own id in FFA.
 - **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects, built-in `rbxasset://` sounds, or our own (sources in `assets/sfx/`, trimmed and uploaded as audio assets), played through `Fx`.
 
 Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, movement, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.

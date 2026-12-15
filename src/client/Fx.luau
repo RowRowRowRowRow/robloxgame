@@ -19,6 +19,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local PressRules = require(Shared.Rules.PressRules)
 local SoundRules = require(Shared.Rules.SoundRules)
 local Palette = Config.Palette
 local CameraController = require(script.Parent.CameraController)
@@ -585,7 +586,7 @@ end
 
 -- A slam's landing warning: a red disc on the floor that fills in over the wind-up, then goes.
 -- One per attacker, removed early if the slam is cancelled.
-local slamDiscs: { [Model]: BasePart } = {}
+local slamDiscs: { [Model]: Folder } = {}
 local function clearSlamWarning(model: Model)
 	local disc = slamDiscs[model]
 	if disc then
@@ -593,23 +594,29 @@ local function clearSlamWarning(model: Model)
 		disc:Destroy()
 	end
 end
-local function slamWarning(model: Model, landing: Vector3, floorY: number, radius: number, duration: number)
+local function slamWarning(model: Model, landing: Vector3, floorY: number, radius: number, duration: number, presses: boolean?)
 	clearSlamWarning(model)
-	local y = floorY + 0.05
-	local disc = Instance.new("Part")
+	local disc = Instance.new("Folder")
 	disc.Name = "SlamWarning"
-	disc.Shape = Enum.PartType.Cylinder
-	disc.Anchored = true
-	disc.CanCollide = false
-	disc.CanQuery = false
-	disc.CanTouch = false
-	disc.Material = Enum.Material.Neon
-	disc.Color = Palette.DangerRed
-	disc.Transparency = 0.85
-	disc.Size = Vector3.new(0.1, radius * 2, radius * 2)
-	disc.CFrame = CFrame.new(landing.X, y, landing.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local function piece(size: Vector3, frame: CFrame, shape: Enum.PartType)
+		local tile = Instance.new("Part")
+		tile.Shape, tile.Size, tile.CFrame = shape, size, frame
+		tile.Anchored, tile.CanCollide, tile.CanQuery, tile.CanTouch, tile.CastShadow = true, false, false, false, false
+		tile.Material, tile.Color, tile.Transparency = Enum.Material.Neon, Palette.DangerRed, 0.85
+		tile.Parent = disc
+		TweenService:Create(tile, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 0.45 }):Play()
+	end
+	if presses then
+		local origin = Config.Halls.Presses.origin
+		for _, band in PressRules.bands(Config.Presses, landing - origin, radius, Config.Presses.WarningStep) do
+			local frame = CFrame.new(origin + Vector3.new(band.x, band.y + 0.08, band.z))
+			piece(Vector3.new(band.length, 0.06, band.width), frame * CFrame.Angles(0, 0, band.angle), Enum.PartType.Block)
+		end
+	else
+		piece(Vector3.new(0.1, radius * 2, radius * 2),
+			CFrame.new(landing.X, floorY + 0.05, landing.Z) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+	end
 	disc.Parent = folder
-	TweenService:Create(disc, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 0.45 }):Play()
 	slamDiscs[model] = disc
 	task.delay(duration + 0.05, function()
 		if slamDiscs[model] == disc then
@@ -880,7 +887,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 					local radius = if typeof(extra.radius) == "number" then extra.radius else Config.Combat.SlamRadius
 					local windupT = if typeof(extra.windup) == "number" then extra.windup else Config.Combat.SlamWindup
 					local floorY = if typeof(extra.floorY) == "number" then extra.floorY else extra.landing.Y - 3
-					slamWarning(model, extra.landing, floorY, radius, windupT)
+					slamWarning(model, extra.landing, floorY, radius, windupT, extra.presses)
 				end
 			elseif bash then
 				-- The shoulder ram (our own already started on the key press, in Input), and its own

@@ -1,5 +1,5 @@
 --!strict
--- Builds the lobby (contestant prep bay) and both arenas from code, so the prototype needs no
+-- Builds the lobby (contestant prep bay) and the arenas from code, so the prototype needs no
 -- binary place file. Look follows docs/art-direction.md: gunmetal stage, team colour and neon trim.
 
 local Lighting = game:GetService("Lighting")
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local PressRules = require(ReplicatedStorage:WaitForChild("Shared").Rules.PressRules)
 local BombRules = require(ReplicatedStorage:WaitForChild("Shared").Rules.BombRules)
 local ArtAssets = require(script.Parent.ArtAssets)
 local LobbyCollision = require(script.Parent.LobbyCollision) :: { [string]: { { number } } }
@@ -27,6 +28,7 @@ export type Pitch = {
 	teamSpawns: { [string]: { Vector3 } },
 	ffaSpawns: { Vector3 },
 	botFolder: Folder,
+	graph: PressRules.Graph?,
 	plusHalfWidth: number?,
 	plusHalfLength: number?,
 	clamp: (Vector3) -> Vector3, -- nearest point on this pitch's floor, inside the walls
@@ -288,12 +290,48 @@ local function newPitch(
 	}
 end
 
--- Rectangular pitch: Orange goal at -X, Blue goal at +X. Used by Free-for-all (either goal) and 2 Teams.
-function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 }): Pitch
-	local model = Instance.new("Model")
-	model.Name = "Pitch"
+-- Keep each solid a direct child: the same twelve parts support characters,
+-- ragdolls, camera sweeps, combat casts and the material under slide effects.
+local function pressBeds(model: Model, origin: Vector3, colors: { [string]: Color3 }, clad: boolean)
+	local cfg = Config.Presses
+	local h, w, len, run = cfg.Height, cfg.Width, cfg.Length, cfg.Run
+	local slope = math.atan(h / run)
+	for _, sx in { -1, 1 } do
+		local color = if sx < 0 then colors.Orange else colors.Blue
+		for _, sz in { -1, 1 } do
+			local centre = origin + Vector3.new(sx * cfg.X, h / 2, sz * cfg.Z)
+			local block = deck(model, "PressBed", Vector3.new(len, h, w), CFrame.new(centre), tint(color))
+			if clad then
+				block.Transparency = 1
+			end
+			for _, side in { -1, 1 } do
+				local mid = centre + Vector3.xAxis * (side * (len + run) / 2)
+				-- A wedge rises toward local +Z. Its vertical back meets the block exactly.
+				local ramp = deck(model, "PressRamp", Vector3.new(w, h, run), CFrame.new(mid) * CFrame.Angles(0, -side * math.pi / 2, 0), tint(color))
+				ramp.Shape = Enum.PartType.Wedge
+				if clad then
+					ramp.Transparency = 1
+				else
+					local offset = Vector3.zAxis * ((w - cfg.EdgeWidth) / 2)
+					deco(model, "BedEdge", Vector3.new(len, 0.04, cfg.EdgeWidth),
+						CFrame.new(centre + side * offset + Vector3.yAxis * (h / 2 + 0.02)), WARM, Enum.Material.Neon)
+					for _, edge in { -1, 1 } do
+						deco(model, "RampEdge", Vector3.new(math.sqrt(run * run + h * h), 0.04, cfg.EdgeWidth),
+							CFrame.new(mid + edge * offset + Vector3.yAxis * 0.02) * CFrame.Angles(0, 0, -side * slope), WARM, Enum.Material.Neon)
+					end
+				end
+			end
+		end
+	end
+end
 
-	local L, W = 160, 130 -- full length (X) and width (Z); 140 x 80 until 2026-12-06 (widened for room to move)
+-- Shared rectangular court. Orange defends -X, Blue +X.
+local function rectangle(name: string, origin: Vector3, teamColors: { [string]: Color3 }): Pitch
+	local model = Instance.new("Model")
+	local presses = name == "Presses"
+	model.Name = if presses then "Presses" else "Pitch"
+	local rect = Config.Rectangle
+	local L, W = rect.Length, rect.Width
 	local halfL, halfW = L / 2, W / 2
 	local orange, blue = teamColors.Orange, teamColors.Blue
 
@@ -311,7 +349,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		wall(model, xc, 2, W)
 		trim(model, xc, 2, W, if sign < 0 then orange else blue)
 	end
-	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, 92, 0)), GUNMETAL, { Transparency = 1 })
+	part(model, "Ceiling", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, rect.Ceiling, 0)), GUNMETAL, { Transparency = 1 })
 
 	local G = Config.Goal
 	local goals: { [string]: GoalPad } = {
@@ -332,9 +370,27 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 
 	-- Stadium dressing, outside the walls only: the Foundry decor (art sprint, display only) when it
 	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
-	local foundry = ArtAssets.decor("Foundry", origin)
-	if foundry then
-		foundry.Parent = model
+	local decor = ArtAssets.decor(if presses then "Presses" else "Foundry", origin)
+	if decor then
+		decor.Parent = model
+	end
+	if presses then
+		pressBeds(model, origin, teamColors, decor ~= nil)
+		if decor then
+			-- The Surround skin sits inside the wall volume. Keep collision and
+			-- rays on the original wall, and avoid two visible layers at the seam.
+			for _, d in model:GetChildren() do
+				if d:IsA("BasePart") and d.Name == "Wall" then
+					d.Transparency = 1
+				end
+			end
+			for _, d in decor:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CastShadow = false -- keep the decks lit under the press heads
+				end
+			end
+		end
+	elseif decor then
 		local glow = Instance.new("PointLight") -- the Crucible Core's warm light over the pitch
 		glow.Color, glow.Brightness, glow.Range, glow.Shadows = Config.Palette.CoreGold, 1.5, 60, false
 		local holder = deco(model, "CoreLight", Vector3.new(1, 1, 1), CFrame.new(origin + Vector3.new(0, 40, 0)), WARM)
@@ -342,7 +398,7 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		glow.Parent = holder
 	end
 	for _, sign in { -1, 1 } do
-		if not foundry then
+		if not decor then
 			bleachers(model, origin + Vector3.new(0, 0, sign * (halfW + 2)), Vector3.new(0, 0, sign), Vector3.xAxis, L - 20, 4, if sign < 0 then 0 else 1)
 			pipe(model, origin + Vector3.new(sign * (halfL + 5), 1.2, 0), W, false)
 			for _, z in { -14, 14 } do
@@ -356,9 +412,9 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 
 	local teamSpawns: { [string]: { Vector3 } } = { Orange = {}, Blue = {} }
 	-- Spread across the width of each team's half, well back from the centre.
-	for _, z in { -45, -15, 15, 45 } do -- one per player (4 a side)
-		table.insert(teamSpawns.Orange, origin + Vector3.new(-(halfL - 26), 3, z))
-		table.insert(teamSpawns.Blue, origin + Vector3.new(halfL - 26, 3, z))
+	for _, z in rect.SpawnZ do -- one per player (4 a side)
+		table.insert(teamSpawns.Orange, origin + Vector3.new(-(halfL - rect.SpawnInset), rect.SpawnY, z))
+		table.insert(teamSpawns.Blue, origin + Vector3.new(halfL - rect.SpawnInset, rect.SpawnY, z))
 	end
 	local ffaSpawns: { Vector3 } = {}
 	for i = 0, 5 do
@@ -371,7 +427,17 @@ function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 })
 		return origin + Vector3.new(math.clamp(d.X, -(halfL - 2), halfL - 2), d.Y, math.clamp(d.Z, -(halfW - 2), halfW - 2))
 	end
 
-	return newPitch("Rect", model, origin, goals, teamSpawns, ffaSpawns, clamp)
+	return newPitch(name, model, origin, goals, teamSpawns, ffaSpawns, clamp)
+end
+
+function World.buildRectPitch(origin: Vector3, teamColors: { [string]: Color3 }): Pitch
+	return rectangle("Rect", origin, teamColors)
+end
+
+function World.buildPressesPitch(origin: Vector3, teamColors: { [string]: Color3 }): Pitch
+	local pitch = rectangle("Presses", origin, teamColors)
+	pitch.graph = PressRules.build(Config.Presses, Config.Rectangle.Length / 2 - Config.Goal.WallGap)
+	return pitch
 end
 
 -- Plus-shaped arena for 4 Teams: a centre square with an arm on each side and a goal at the end
