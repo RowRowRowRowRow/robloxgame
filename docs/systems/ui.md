@@ -76,6 +76,12 @@ Purely visual; the rules are unchanged (the bomb's logic part, hit cones and goa
 - **Goals:** `World.goal` places the art goal (pad on the scoring ring, the same 4-stud radius; hoop against the end wall) in place of the code-built ring, keeping the faint light column.
 - If a load fails, the code-built looks are used (a warning in the output).
 
+## While you're knocked out
+
+Only the red call shows (who did it and the countdown). `Hud` hides the centre message, toast and AFK line, and `CombatCues.hideCalls` clears and blocks K.O. toasts, streaks and other callouts until the next life. The kill feed stays.
+
+The carrier's SCORE markers count only the goals of the arena the carrier is in (2026-12-15: the plus arena's Green and Violet goals, 400 studs away, also got one).
+
 ## Match rewards
 
 After ROUND STATS, click or tap inside REWARDS or press R1 / RB. The first press finishes the count, XP bar and level-up. Once totals are visible, another press closes the panel. It also closes after seven visible seconds or on entry to practice or a match. Menu overlays pause the display. The client only advances the display clock.

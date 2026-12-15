@@ -33,14 +33,14 @@ function Performance.low(): boolean
 end
 
 -- Reserve the local strike separately so simultaneous contacts cannot starve it.
-local hammerFrame, emitted, viewEmitted = -1, 0, 0
+-- The allowances refill every frame. (Not RunService.FrameNumber: game scripts may not read it.)
+local emitted, viewEmitted = 0, 0
+RunService.RenderStepped:Connect(function()
+	emitted, viewEmitted = 0, 0
+end)
 local recent: { { at: number, count: number } } = {}
 function Performance.emitHammer(emitter: ParticleEmitter, requested: number, firstPerson: boolean?): boolean
 	local budget = Config.HammerSkins
-	local frame = RunService.FrameNumber
-	if frame ~= hammerFrame then
-		hammerFrame, emitted, viewEmitted = frame, 0, 0
-	end
 	local scale = if isLow then C.ParticleScale else 1
 	if firstPerson then
 		local remaining = math.floor(budget.ViewFrameCap * scale + 0.5) - viewEmitted

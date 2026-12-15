@@ -14,8 +14,9 @@ return function(suite, test, eq, near)
 	local c = cfg.HammerSkins
 	local now = 0
 	env.os = { clock = function() return now end }
-	local frame = { FrameNumber = 0 }
-	local heartbeat
+	local frame = {}
+	local heartbeat, nextFrame
+	frame.RenderStepped = { Connect = function(_, fn) nextFrame = fn end }
 	frame.Heartbeat = { Connect = function(_, fn) heartbeat = fn end }
 	local world = {
 		Terrain = r.Instance.new("Terrain"),
@@ -107,11 +108,11 @@ return function(suite, test, eq, near)
 		eq(particles, c.BurstCap)
 		for _ = 1, 20 do performance.emitHammer(emitter, 1000) end
 		eq(particles, c.FrameCap)
-		frame.FrameNumber += 1
+		nextFrame()
 		performance.emitHammer(emitter, 1)
 		eq(particles, c.FrameCap + 1)
 		for _ = 1, 30 do
-			frame.FrameNumber += 1
+			nextFrame()
 			performance.emitHammer(emitter, 1000)
 		end
 		eq(particles, c.SecondCap)
@@ -120,7 +121,7 @@ return function(suite, test, eq, near)
 
 	test("first-person impact keeps 40 sparks and 24 streaks even during a full contact frame", function()
 		local emitter = r.Instance.new("ParticleEmitter")
-		frame.FrameNumber += 1
+		nextFrame()
 		for _ = 1, 4 do performance.emitHammer(emitter, c.KOCount) end
 		particles = 0
 		performance.emitHammer(emitter, cfg.ViewModel.Sparks, true)
@@ -128,7 +129,7 @@ return function(suite, test, eq, near)
 		performance.emitHammer(emitter, cfg.ViewModel.Streaks, true)
 		eq(particles, 64)
 		eq(performance.emitHammer(emitter, 1, true), false)
-		frame.FrameNumber += 1
+		nextFrame()
 		performance.emitHammer(emitter, 1000, true)
 		eq(particles, 104)
 	end)
@@ -138,7 +139,7 @@ return function(suite, test, eq, near)
 		local built = hammer.build(7, 1, cfg.Palette.Blue)
 		built.model:SetAttribute("BR_HammerSkin", "thunder")
 		built.model.Parent = attacker
-		frame.FrameNumber += 1
+		nextFrame()
 		particles = 0
 		fx.contact(r.Vector3.one * c.MaxDistance, attacker, true)
 		eq(particles, 0)
@@ -171,7 +172,7 @@ return function(suite, test, eq, near)
 		end
 		fx.stroke(trail, true, true)
 		eq(trail.Enabled, true)
-		frame.FrameNumber += 1
+		nextFrame()
 		particles = 0
 		local emitter = r.Instance.new("ParticleEmitter")
 		performance.emitHammer(emitter, c.ImpactCount)

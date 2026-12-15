@@ -1,12 +1,12 @@
 # Project status
 
-_Last updated: 2026-12-06._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-15._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
 **M0 grey-box kill test** (see README): find out cheaply whether the core loop is fun. All of M0's planned features are in; it's waiting on playtests with real players.
 
-Work in progress lives on branch `fix/playtest-parry-and-queue`, PR #1 into `main` (not merged).
+Work in progress lives on branch `ui/claude-concepts`, which grew out of `fix/playtest-parry-and-queue` (PR #1 into `main`, not merged).
 
 ## Done in M0
 
@@ -15,6 +15,13 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 2026-12-03 autonomous polish session (Claude leading, Codex auditing and implementing; log in `.agent-logs/`): health bars hidden, three Codex audits' worth of fixes (bot routing on the plus arena, swings blocked by walls, skid/dash/landing input fixes, respawn countdown from the server, facing held through the swing, anti-cheat that allows knockback and dash impulses, winning goal pause, FFA leaver standings, vote locking and deadline, effect-tracking leaks), plus new polish: bots skid, practice sparring switch, slide-jump CHAIN counter, PHOTO FINISH banner, practice K.O.s kept out of the match kill feed.
 
 2026-12-04 to 12-06 (Claude leading, Codex reviewing): wall kick with carried momentum, speed-scaled slam radius, vertical swing aim, goals as small floor rings, a wider 160 x 130 arena, gravity 0.7x, the dusk-circuit look (skyline, floodlights, neon edges), match screens (VS intro, ROUND STATS with awards, K.O. streak calls, GOAL! sweep, winner celebration), session leaderstats, and fixes from two Codex audits (AFK solo vote-back, wall-kick carry on teleport, airborne goals, cooldown resets, motion samples). See `docs/systems/ui.md` and `docs/systems/movement.md`.
+
+## Overnight 2026-12-15 (Claude leading, Codex building; morning report: docs/reports/morning-2026-12-15.md)
+
+- **Match:** 2 Teams is 4v4, first to 5, 18 s fuse. Bots get roles at every kick-off (guard, support, attackers). The bomb carrier has a shield (`docs/systems/match-and-bomb.md`).
+- **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, P, D, PTS), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
+- **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
+- **Proposals, nothing built** (`docs/proposals/`): second map and rotation, arena floor, lobby declutter, PS5 and mobile, gamepasses, AFK world, tutorial, abilities, sound list.
 
 ## Evening sprint 2026-12-12 (brief: docs/briefs/evening-sprint-2026-12-12.md)
 All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art/reports/PROGRESS.md`.
@@ -25,7 +32,7 @@ All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art
 - **Gear** (Gear.luau): gear v3 armour on every combatant, fitted per R15 part.
 - **Bots**: rate-limited steering with sway and hesitation (turn-rate p50 0 -> 20 deg/s, p99 1600 -> 401, snap turns 2.3% -> 0.2%).
 - **Leaderboard** (PlayerStats.luau, Rules/LifetimeRules): lifetime K.O.s, wins, goals and (since 2026-12-14) blocks for real players in DataStores; RUSH LEGENDS board (K.O.s, wins, goals) from OrderedDataStores, read every 5 minutes with this server's own players shown live over it; offline fallback. Since 2026-12-13 the board sits on Codex's "Split Wing" leaderboard kit (picked by Rowan; header reads ALL-TIME; 0.85 scale at the lobby's +X wall, export art/leaderboard/integration/export_board.py, asset 94082818021619), with K.O.s / WINS / GOALS columns on its screen. The top three by wins stand on its podiums as their own avatars, with name and wins on a plaque in front (Config.Lifetime.Podiums).
-- **Progression MVP part 1** (2026-12-13; docs/PROGRESSION_COMPARISON.md): levels, coins, per-match payout with caps, first win of the day x2, three daily quests with a reroll, the Relay assist credit, a LOCKER on the lobby menu (abilities, skins, quests), the level-5 free ability pick and a daily free ability trial. Saved per player in BR_Progress_v1 with a token-checked session lock (Rules/ProgressRules, Rules/RelayRules, server/Progress, client/ProgressUi). Abilities in the dash slot: Blink, Grapple, Shockwave (Config.Abilities; bots keep Dash). Verified in Studio with a scripted match (pops, payout, Relay, level-up). Not yet: hammer skins on the hammer, a real live-DataStore test, ability balance playtests, streaks, cases, season pass, Robux products.
+- **Progression MVP part 1** (2026-12-13; docs/PROGRESSION_COMPARISON.md): levels, coins, per-match payout with caps, first win of the day x2, three daily quests with a reroll, the Relay assist credit, a LOCKER on the lobby menu (abilities, skins, quests), the level-5 free ability pick and a daily free ability trial. Saved per player in BR_Progress_v1 with a token-checked session lock (Rules/ProgressRules, Rules/RelayRules, server/Progress, client/ProgressUi). Abilities in the dash slot: Blink, Grapple, Shockwave (Config.Abilities; bots keep Dash). Verified in Studio with a scripted match (pops, payout, Relay, level-up). Not yet: a real live-DataStore test, ability balance playtests, streaks, cases, season pass, Robux products.
 - **Playtest (part 7)**: two full Team2 matches (54 s, 35 s; 4 and 3 goals; 12 and 10 K.O.s) with no client or server errors or warnings. Weaknesses found and fixed during the sprint (each in its part's commit): duplicate Blender object names broke lamp glow; the stats board claimed "All-time" while offline and retried an impossible DataStore; gamepad Y/B conflicted with onboarding; the carrier rim stuck after a drop; armour collided in the ragdoll; a turn-limited bot could orbit a goal ring.
 - **Unverified**: real gamepad and touch play (the MCP cannot emulate them); DataStores against a live server (Studio has no API access here); first-person gauntlets (added 2026-12-13, fitted by eye; swing and slam poses not checked frame by frame); bot movement against real player data (none recorded yet: the Telemetry samples can be used once people play); deep-flexion clipping of the armour on non-blocky avatars.
 - **For Rowan**: enable Studio API access (Game Settings > Security) or test lifetime stats in a published server; try a controller; save the place (it holds every change, unsaved); publish.

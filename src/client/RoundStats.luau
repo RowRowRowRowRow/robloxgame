@@ -323,7 +323,8 @@ function RoundStats.start()
 		end
 		local key = text(body, "E Eliminations   G Goals   S Steals   P Parries   D Deaths   PTS Points",
 			UDim2.fromOffset(PANEL_W - 40, 19), UDim2.fromOffset(20, y), Enum.Font.GothamBold)
-		key.TextWrapped = false
+		key.TextScaled = false
+		key.TextSize = 16
 		y += 26
 		-- Awards strip.
 		if #awards > 0 then

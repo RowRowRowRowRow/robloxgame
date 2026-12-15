@@ -17,15 +17,16 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - After a match everyone returns to the lobby and the next vote opens.
 - **Modes and arenas**
   - **Free-for-all** (up to 6): rectangular pitch; either goal counts.
-  - **2 Teams** (Orange vs Blue, 3 each): rectangular pitch (160 x 130 studs); score in the other team's goal.
+  - **2 Teams** (Orange vs Blue, 4 each): rectangular pitch (160 x 130 studs); score in the other team's goal.
   - **4 Teams** (Orange, Blue, Green, Violet, 2 each): plus-shaped arena with a goal at the end of each arm; score in any goal but your own.
   - The bomb sits at the centre.
 - **AFK**
   - If you don't move or act for 10 s of live play, a warning counts down; at 15 s you're sent back to the lobby and sit out matches until you move or vote. Countdowns, goal pauses, being dead or stunned, and being knocked around don't count.
 - **Bomb**
   - Walk into it to pick it up. While you carry it you move at 130% speed and can't swing, dash or parry: Bomb Bash is your answer.
+  - **Shield:** picking up the bomb gives you a glowing shield that takes one hammer hit. You keep the bomb, you're safe for 0.6 s, and the next hit knocks you out. It doesn't stop the fuse.
   - **Bomb Bash** (left click while carrying): a 0.15 s shoulder ram where you aim (faster than the hammer's 0.35 s wind-up, so it lands first and its stun cancels the swing): you lunge about 4 studs forward, shoulder first, and the bomb hits everyone in a wide 6-stud cone along the way (about 10 studs of reach). Enemies it reaches are knocked back about 14 studs and stunned for 0.6 s; it never eliminates. 2.5 s cooldown. A parry blocks it like a swing (in practice it's too fast to parry on reaction: read it early or keep your distance) (you're stunned and bounced, still holding the bomb), and a bash that reaches nobody leaves you recovering for 0.4 s.
-  - The **fuse** (12s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
+  - The **fuse** (18 s) burns only while the bomb is carried. It does **not** reset when the bomb is stolen, so grabbing a nearly-burnt bomb is a gamble.
   - If the fuse hits 0, it explodes on the carrier: the carrier dies and respawns 3 seconds later, nearby players are blasted, and the bomb respawns.
   - **Score** by standing on an enemy goal with it: a small glowing ring on the floor near the far wall (8 studs across). Jumping over it doesn't count; your feet have to be on it. In free-for-all, any goal counts.
 - **Combat**
@@ -43,7 +44,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - **Slide-jump:** jump during a slide to keep all your speed through the air. Land with Ctrl held (or press it just after landing) and the slide continues with a small boost: chain slide, jump, slide, jump. Land without it and you're back to walking pace. Swinging in the air is the slam (see Combat); you can't parry in the air.
 - **Match**
   - 3-second countdown.
-  - First to 3 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
+  - First to 5 goals or 3:00 of play wins. A tie goes to sudden death, where the next goal wins.
   - 3-second pause after each goal, then a results screen.
 - **HUD**
   - Score, timer and centre messages.
@@ -79,14 +80,10 @@ These are the defaults. Open the top-right cog to change keyboard and mouse cont
 
 ### Not in M0 (by design)
 
-These come later:
-- saving data, coins and levels;
-- cosmetics and the shop;
-- abilities;
-- multiple pitches;
-- more maps;
-- real art, animations and sound;
+These come later (proposals for several are in `docs/proposals/`):
+- multiple pitches and more maps;
 - the tutorial;
+- gamepasses;
 - analytics.
 
 See the milestones in the research report.
