@@ -32,6 +32,49 @@ function Performance.low(): boolean
 	return isLow
 end
 
+-- Reserve the local strike separately so simultaneous contacts cannot starve it.
+local hammerFrame, emitted, viewEmitted = -1, 0, 0
+local recent: { { at: number, count: number } } = {}
+function Performance.emitHammer(emitter: ParticleEmitter, requested: number, firstPerson: boolean?): boolean
+	local budget = Config.HammerSkins
+	local frame = RunService.FrameNumber
+	if frame ~= hammerFrame then
+		hammerFrame, emitted, viewEmitted = frame, 0, 0
+	end
+	local scale = if isLow then C.ParticleScale else 1
+	if firstPerson then
+		local remaining = math.floor(budget.ViewFrameCap * scale + 0.5) - viewEmitted
+		local count = math.min(remaining, math.floor(math.min(requested, budget.ViewBurstCap) * scale + 0.5))
+		if count <= 0 then
+			return false
+		end
+		viewEmitted += count
+		emitter:Emit(count)
+		return true
+	end
+	local cap = if isLow then budget.LowBurstCap else budget.BurstCap
+	local remaining = (if isLow then budget.LowFrameCap else budget.FrameCap) - emitted
+	local now = os.clock()
+	local available = if isLow then budget.LowSecondCap else budget.SecondCap
+	for i = #recent, 1, -1 do
+		local burst = recent[i]
+		if now - burst.at >= 1 then
+			table.remove(recent, i)
+		else
+			available -= burst.count
+		end
+	end
+	local scaled = math.floor(requested * scale + 0.5)
+	local count = math.min(cap, remaining, available, scaled)
+	if count <= 0 then
+		return false
+	end
+	table.insert(recent, { at = now, count = count })
+	emitted += count
+	emitter:Emit(count)
+	return true
+end
+
 local function forget(inst: Instance)
 	local e = saved[inst]
 	if e then

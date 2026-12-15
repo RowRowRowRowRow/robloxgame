@@ -1,5 +1,5 @@
 -- Runs the pure-logic test suites under Lune:  lune run tests/run
--- Only Shared/Rules modules are covered: they have no Roblox dependencies.
+-- Pure rules plus offline hammer rendering checks using Lune Roblox datatypes.
 
 local BotRules = require("../src/shared/Rules/BotRules")
 local BombRules = require("../src/shared/Rules/BombRules")
@@ -2245,6 +2245,8 @@ test("duplicate saved keys break ties alphabetically regardless of insertion ord
 		eq(b.Menu, "M")
 	end
 end)
+
+require("./hammer-skins")(suite, test, eq, near)
 
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))

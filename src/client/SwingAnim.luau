@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local HammerFx = require(script.Parent.HammerFx)
 local CameraController = require(script.Parent.CameraController)
 
 local S = Config.Swing
@@ -157,44 +158,14 @@ type Holder = {
 	ik: IKControl?,
 	grip: Attachment?,
 	trail: Trail?,
+	skin: string?,
+	hammer: Instance?,
+	added: RBXScriptConnection?,
 	swingStartedAt: number?, -- os.clock() of the current swing
 	slam: boolean, -- the current swing is a slam (its own, longer timeline)
 }
 
 local holders: { [Model]: Holder } = {}
-
--- Trail between two attachments across the hammer head; only emits during the strike.
-local function ensureTrail(model: Model): Trail?
-	local hammer = model:FindFirstChild("Hammer")
-	local head = hammer and hammer:FindFirstChild("Head") :: BasePart?
-	if not head then
-		return nil
-	end
-	local existing = head:FindFirstChild("SwingTrail") :: Trail?
-	if existing then
-		return existing
-	end
-	local a0 = Instance.new("Attachment")
-	a0.Name = "TrailTop"
-	a0.Position = Vector3.new(0, 0, -head.Size.Z * 0.6) -- the striking face (HammerModel)
-	a0.Parent = head
-	local a1 = Instance.new("Attachment")
-	a1.Name = "TrailBottom"
-	a1.Position = Vector3.new(0, 0, head.Size.Z) -- the hooked blade
-	a1.Parent = head
-	local trail = Instance.new("Trail")
-	trail.Name = "SwingTrail"
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Lifetime = 0.12
-	trail.Color = ColorSequence.new(Config.Palette.WarmWhite)
-	trail.Transparency = NumberSequence.new(0.35, 1)
-	trail.LightEmission = 0.5
-	trail.FaceCamera = true
-	trail.Enabled = false
-	trail.Parent = head
-	return trail
-end
 
 local function findHolder(model: Model): Holder?
 	local function find(part: string, name: string): Joint?
@@ -214,7 +185,10 @@ local function findHolder(model: Model): Holder?
 		joints = { Shoulder = shoulder, Elbow = elbow, Wrist = wrist, Waist = waist },
 		ik = nil,
 		grip = nil,
-		trail = ensureTrail(model),
+		trail = nil,
+		skin = nil,
+		hammer = nil,
+		added = nil,
 		swingStartedAt = nil,
 		slam = false,
 	}
@@ -251,8 +225,9 @@ local function dropHolder(model: Model, holder: Holder)
 	if holder.grip then
 		holder.grip:Destroy()
 	end
-	if holder.trail then
-		holder.trail.Enabled = false
+	HammerFx.clear(holder.trail)
+	if holder.added then
+		holder.added:Disconnect()
 	end
 	holders[model] = nil
 end
@@ -283,10 +258,23 @@ function SwingAnim.startedRecently(model: Model, window: number, slam: boolean?)
 	return at ~= nil and os.clock() - at < window and holder.slam == (slam == true)
 end
 
+function SwingAnim.cancel(model: Model)
+	local holder = holders[model]
+	if holder then
+		holder.swingStartedAt = nil
+		HammerFx.clear(holder.trail)
+	end
+end
+
+local function alive(model: Model): boolean
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
+end
+
 local function stepHolders(dt: number)
 	for _, hammer in CollectionService:GetTagged("Hammer") do
 		local model = hammer.Parent
-		if model and model:IsA("Model") and not holders[model] then
+		if model and model:IsA("Model") and not holders[model] and alive(model) then
 			local holder = findHolder(model)
 			if holder then
 				holders[model] = holder
@@ -295,16 +283,29 @@ local function stepHolders(dt: number)
 	end
 	local now = os.clock()
 	for model, holder in holders do
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local hammer = model:FindFirstChild("Hammer")
-		if not model.Parent or not hammer or not humanoid or humanoid.Health <= 0 then
+		if not model.Parent or not hammer or not alive(model) or (holder.hammer and holder.hammer ~= hammer) then
 			dropHolder(model, holder) -- gone, disarmed or knocked out (the ragdoll takes over)
 			continue
 		end
+		if not holder.hammer then
+			holder.hammer = hammer
+			holder.added = hammer.DescendantAdded:Connect(function(part)
+				if part:IsA("BasePart") then
+					holder.skin = nil -- repaint late replicated pieces
+				end
+			end)
+		end
+		local skin = HammerFx.skin(hammer)
+		if skin ~= holder.skin then
+			holder.trail = HammerFx.dress(hammer, skin)
+			holder.skin = skin
+		end
+		local hidden = model == Players.LocalPlayer.Character and CameraController.isFirstPersonActive()
 		-- Your own hammer is faded so the big head doesn't block your view (others see it solid); in
 		-- first person it's hidden (the viewmodel hammer is drawn instead).
 		if model == Players.LocalPlayer.Character then
-			local fade = if CameraController.isFirstPersonActive() then 1 else Config.Hammer.OwnFade -- shown again in menus (shoulder view)
+			local fade = if hidden then 1 else Config.Hammer.OwnFade -- shown again in menus (shoulder view)
 			for _, part in hammer:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.LocalTransparencyModifier = fade
@@ -313,6 +314,9 @@ local function stepHolders(dt: number)
 		end
 		-- The carrier hugs the bomb instead (carry pose below); blend the stance out and back in.
 		local target = if model:HasTag("BombCarrier") then 0 else 1
+		if target == 0 and holder.swingStartedAt then
+			SwingAnim.cancel(model)
+		end
 		local step = dt / math.max(S.HoldBlend, 1e-3)
 		holder.weight = if target > holder.weight
 			then math.min(target, holder.weight + step)
@@ -328,10 +332,13 @@ local function stepHolders(dt: number)
 				holder.swingStartedAt = nil
 			end
 		end
-		if holder.trail then
+		if hidden or target == 0 then
+			HammerFx.clear(holder.trail)
+		elseif holder.trail then
 			local strikeFrom = if holder.slam then S.SlamHoldUntil else S.WindupTime
 			local strikeTo = if holder.slam then S.SlamStrikeTime else S.StrikeTime
-			holder.trail.Enabled = swingT ~= nil and swingT >= strikeFrom and swingT < strikeTo + 0.04
+			local active = swingT ~= nil and swingT >= strikeFrom and swingT < strikeTo + Config.HammerSkins.TrailTail
+			HammerFx.stroke(holder.trail, active, false)
 		end
 
 		local w = holder.weight

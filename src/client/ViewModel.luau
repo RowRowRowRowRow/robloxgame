@@ -17,6 +17,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Performance = require(script.Parent.Performance)
+local HammerFx = require(script.Parent.HammerFx)
 local HammerModel = require(Shared.HammerModel)
 local CameraController = require(script.Parent.CameraController)
 local CarryView = require(script.Parent.CarryView)
@@ -72,18 +74,19 @@ local usedArt = false -- the model is the art-sprint hammer (rebuilt once that t
 local artHands = false -- the hands are the art gauntlets (rebuilt once those templates arrive)
 local buttToPivot = L / 2 -- studs along the shaft from its bottom end to the model's pivot
 
-local function build(): Model
+local currentSkin = ""
+local function build(skin: string): Model
+	currentSkin = skin
 	-- The art-sprint hammer every character holds (ArtTemplates), else the code-built one
 	-- (HammerModel). Either way the shaft runs along the pivot's Y axis and the face is on -Z.
 	local art = ArtTemplates.clone("Hammer")
-	local m: Model, head: BasePart
-	local teamParts: { BasePart }
+	local m: Model
 	local upperY, lowerY = L / 2 - 1.1, -L / 2 + 0.75
 	if art and art:FindFirstChild("Head", true) then
 		-- Smaller in first person (VM.ArtScale), so it stays out of the way at the screen edge.
 		art:ScaleTo(art:GetScale() * VM.ArtScale)
-		m, head = art, art:FindFirstChild("Head", true) :: BasePart
-		teamParts = ArtTemplates.teamParts(art)
+		m = art
+		local head = art:FindFirstChild("Head", true) :: BasePart
 		-- Fists just under the head and near the butt.
 		upperY = head.Position.Y - head.Size.Y / 2 - 0.35
 		local bottom = ArtTemplates.bottomY(art)
@@ -92,7 +95,7 @@ local function build(): Model
 		usedArt = true
 	else
 		local built = HammerModel.build(L, 1, VM.AccentColor)
-		m, head, teamParts = built.model, built.head, { built.ring }
+		m = built.model
 		buttToPivot = L / 2
 		usedArt = false
 	end
@@ -102,27 +105,8 @@ local function build(): Model
 			d.Anchored = true -- placed by CFrame each frame; nothing is simulated
 		end
 	end
-	-- Smear trail across the head, on during the downstroke.
-	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0, -head.Size.Z * 0.6)
-	a0.Parent = head
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, 0, head.Size.Z)
-	a1.Parent = head
-	local t = Instance.new("Trail")
-	t.Attachment0, t.Attachment1 = a0, a1
-	t.Lifetime = 0.09
-	t.Color = ColorSequence.new(Palette.WarmWhite, Color3.fromRGB(150, 210, 255))
-	t.Transparency = NumberSequence.new(0.2, 1)
-	t.LightEmission = 0.8
-	t.Enabled = false
-	t.Parent = head
-	trail = t
-	-- Gauntlets (team colour, set each frame) with forearms reaching back toward the camera.
 	table.clear(gauntletParts)
-	for _, p in teamParts do
-		table.insert(gauntletParts, p) -- the hammer's team-coloured parts, as on the world hammer
-	end
+	trail = HammerFx.dress(m, skin, gauntletParts)
 	-- The art gauntlets (gear v3) when the server has them: the right hand on the upper grip, the
 	-- left on the lower, the shaft through VM.GauntletGrip, forearm toward the camera. Else the
 	-- code-built fists below.
@@ -396,8 +380,9 @@ local function impact()
 	anchor.Size = Vector3.one * 0.2
 	anchor.CFrame = CFrame.new(at)
 	anchor.Parent = folder
+	local style = if currentSkin == Config.Progress.DefaultSkin then nil else Config.HammerSkins.Styles[currentSkin]
 	local sparks = Instance.new("ParticleEmitter")
-	sparks.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 200, 255))
+	sparks.Color = if style then ColorSequence.new(style.Tail, style.Seam) else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 200, 255))
 	sparks.LightEmission = 1
 	sparks.Size = NumberSequence.new(0.35, 0)
 	sparks.Lifetime = NumberRange.new(0.15, 0.35)
@@ -406,9 +391,9 @@ local function impact()
 	sparks.Drag = 6
 	sparks.Enabled = false
 	sparks.Parent = anchor
-	sparks:Emit(VM.Sparks)
+	Performance.emitHammer(sparks, VM.Sparks, true)
 	local streaks = Instance.new("ParticleEmitter")
-	streaks.Color = ColorSequence.new(Color3.fromRGB(190, 230, 255))
+	streaks.Color = if style then ColorSequence.new(style.Tail) else ColorSequence.new(Color3.fromRGB(190, 230, 255))
 	streaks.LightEmission = 1
 	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
 	streaks.Size = NumberSequence.new(0.12, 0)
@@ -418,7 +403,7 @@ local function impact()
 	streaks.SpreadAngle = Vector2.new(180, 180)
 	streaks.Enabled = false
 	streaks.Parent = anchor
-	streaks:Emit(VM.Streaks)
+	Performance.emitHammer(streaks, VM.Streaks, true)
 	Debris:AddItem(anchor, 0.6)
 	CameraController.shake(VM.ShakeDegrees, VM.ShakeTime) -- off if camera shake is off in Settings
 end
@@ -435,13 +420,14 @@ local function step(dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hammer = character and character:FindFirstChild("Hammer")
 	local show = camera ~= nil
 		and CameraController.isFirstPersonActive()
 		and character ~= nil
 		and humanoid ~= nil
 		and humanoid.Health > 0
 		and humanoid:GetState() ~= Enum.HumanoidStateType.Dead -- a K.O. ragdoll keeps its hammer
-		and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
+		and hammer ~= nil -- in a match or practice
 	-- Picking up the bomb drops the hammer out of the bottom of the view (CarryView holds the ball);
 	-- losing it brings the hammer back up.
 	local away = CarryView.hammerAway()
@@ -451,7 +437,8 @@ local function step(dt: number)
 		crosshair.Visible = CameraController.isFirstPersonActive() and g ~= nil
 	end
 	if not show then
-		if model then
+		if model and model.Parent then
+			HammerFx.clear(trail)
 			model.Parent = nil
 		end
 		swingAt = nil
@@ -460,12 +447,14 @@ local function step(dt: number)
 		return
 	end
 	local cam = camera :: Camera
-	if model and ((not usedArt and ArtTemplates.get("Hammer")) or (not artHands and ArtTemplates.get("GauntletGripR") and ArtTemplates.get("GauntletGripL"))) then
-		model:Destroy() -- the art-sprint hammer has arrived: swap to it
+	local skin = HammerFx.skin(hammer)
+	if model and (skin ~= currentSkin or (not usedArt and ArtTemplates.get("Hammer")) or (not artHands and ArtTemplates.get("GauntletGripR") and ArtTemplates.get("GauntletGripL"))) then
+		HammerFx.clear(trail)
+		model:Destroy() -- skin change or late art template
 		model = nil
 	end
 	if not model then
-		model = build()
+		model = build(skin)
 		P = (if usedArt then VM.ArtPoses else VM.Poses) :: { [string]: Pose }
 	end
 	local m = model :: Model
@@ -496,8 +485,11 @@ local function step(dt: number)
 			swingAt = nil
 		end
 	end
-	if trail and trail.Enabled ~= smear then
-		trail.Enabled = smear
+	if character:HasTag("BombCarrier") then
+		swingAt = nil
+		HammerFx.clear(trail)
+	elseif trail then
+		HammerFx.stroke(trail, smear, true)
 	end
 	-- Sway: a slow idle bob, a walk bob with speed, turn lag, and lifted when looking down.
 	local now = os.clock()
@@ -549,9 +541,8 @@ end
 
 -- The server cancelled your wind-up: drop back to idle without an impact.
 function ViewModel.cancel()
-	if swingAt and not impactDone then
-		swingAt = nil
-	end
+	swingAt = nil
+	HammerFx.clear(trail)
 end
 
 function ViewModel.start()
