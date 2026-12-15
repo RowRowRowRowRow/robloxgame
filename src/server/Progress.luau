@@ -325,6 +325,7 @@ local function load(player: Player, s: Session)
 			s.token = token
 			s.saving = true
 			s.profile = ProgressRules.normalize(C, loaded)
+			ProgressRules.grantAll(C, s.profile, player.UserId)
 			s.profile.settings = SettingsRules.load(Config.Settings, if type(loaded) == "table" then loaded.settings else nil)
 			applyPending(player, s)
 			ProgressRules.rollDay(C, s.profile, today(), player.UserId)
@@ -693,6 +694,7 @@ function Progress.start()
 			finalizing = false,
 			pending = {},
 		}
+		ProgressRules.grantAll(C, s.profile, player.UserId)
 		ProgressRules.rollDay(C, s.profile, today(), player.UserId)
 		sessions[player] = s
 		for other, peer in sessions do

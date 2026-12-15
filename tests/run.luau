@@ -2247,6 +2247,19 @@ test("equip: owned items or today's trial ability; trials expire", function()
 	eq(ProgressRules.equip(PCFG, p, "ember"), false)
 end)
 
+test("unlock-all accounts own every item; others don't", function()
+	local cfg = table.clone(PCFG) :: any
+	cfg.UnlockAll = { [7] = true }
+	local mine, other = ProgressRules.new(cfg), ProgressRules.new(cfg)
+	ProgressRules.grantAll(cfg, mine, 7)
+	ProgressRules.grantAll(cfg, other, 8)
+	for id in cfg.Items do
+		eq(mine.owned[id], true)
+		eq(ProgressRules.equip(cfg, mine, id), true)
+	end
+	eq(other.owned.blink, nil)
+end)
+
 test("normalize cleans a bad record", function()
 	local p = ProgressRules.normalize(PCFG, {
 		xp = -5, coins = 1e15, owned = { ember = true, nope = true }, equipped = { ability = "blink", skin = "ember" },

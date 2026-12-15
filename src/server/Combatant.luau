@@ -60,6 +60,7 @@ export type Combatant = typeof(setmetatable(
 		acImpulses: { AntiCheatRules.Impulse },
 		acFramePos: Vector3?, -- per-frame anti-cheat: last position seen and when it last changed
 		acFrameT: number,
+		acShift: Vector3, -- server-made hops since the last sampled anti-cheat check
 		swingResolveAt: number, -- a swing is winding up and resolves at this server time (0 = none)
 		swingDir: Vector3, -- aim locked at the swing press (horizontal)
 		swingPitch: number?, -- its pitch (a player's hammer swing only; nil: no vertical check)
@@ -118,6 +119,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		acImpulses = {},
 		acFramePos = nil,
 		acFrameT = 0,
+		acShift = Vector3.zero,
 		swingResolveAt = 0,
 		swingDir = Vector3.new(0, 0, -1),
 		swingPitch = nil,
@@ -217,6 +219,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	self.acFramePos = nil -- new body: the per-frame anti-cheat starts fresh
+	self.acShift = Vector3.zero
 	table.clear(self.acImpulses)
 	-- For the clients' team-coloured name tags (client/Nameplates).
 	model:SetAttribute("BR_Side", self.side)
@@ -815,6 +818,23 @@ function Combatant.teleport(self: Combatant, now: number, position: Vector3, loo
 	self.movementExemptUntil = now + 1.5
 	-- A server teleport must never look like a cheat: restart the per-frame check from here.
 	table.clear(self.acImpulses)
+	self.acShift = Vector3.zero
+	self.acFramePos = self:position()
+	self.acFrameT = now
+end
+
+-- An instant move mid-play (Blink): keeps facing. The anti-cheat's baselines move along with it (the
+-- sampled one through acShift, in Match._antiCheat), so the hop itself never counts as travel and
+-- earns no extra allowance.
+function Combatant.hop(self: Combatant, now: number, offset: Vector3)
+	local root = self.root
+	if not root then
+		return
+	end
+	table.clear(self.motion) -- not speed: it must not grow a slam's radius
+	root.CFrame += offset
+	self:knockback(now, Vector3.zero, 0, true) -- end any push or slide still driving the body
+	self.acShift += Vector3.new(offset.X, 0, offset.Z)
 	self.acFramePos = self:position()
 	self.acFrameT = now
 end

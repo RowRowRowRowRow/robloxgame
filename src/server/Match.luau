@@ -1021,13 +1021,16 @@ function Match._antiCheat(self: Match, c: Combatant, t: number)
 	local rec = self.acLast[c]
 	if not rec then
 		self.acLast[c] = { pos = pos, t = t, strikes = 0 }
+		c.acShift = Vector3.zero
 		return
 	end
 	local dt = t - rec.t
 	if dt < Config.AntiCheat.SampleInterval then
 		return
 	end
-	local speed = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(rec.pos.X, 0, rec.pos.Z)).Magnitude / dt
+	local base = rec.pos + c.acShift -- a hop the server made (Combatant.hop) isn't travel
+	c.acShift = Vector3.zero
+	local speed = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(base.X, 0, base.Z)).Magnitude / dt
 	local cap = if self:carrier() == c then Config.AntiCheat.CarrierMaxSpeed else Config.AntiCheat.MaxSpeed
 	local extra = AntiCheatRules.impulseAllowance(c.acImpulses, rec.t, t, cap)
 	rec.pos, rec.t = pos, t

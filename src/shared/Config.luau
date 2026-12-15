@@ -1175,7 +1175,7 @@ Config.Progress = {
 	-- The shop. kind "ability" (takes the dash slot) or "skin" (hammer look); no price = not for sale.
 	Items = {
 		dash = { kind = "ability", name = "Dash", blurb = "A quick burst. Brief invulnerability." },
-		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way after a shimmer." },
+		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way, instantly." },
 		grapple = { kind = "ability", name = "Grapple", price = 1500, blurb = "Hook a wall or floor and reel in." },
 		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
@@ -1184,28 +1184,27 @@ Config.Progress = {
 		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", price = 3000, blurb = "Lightning trail and a thunder K.O." },
 	},
 	StarterItems = { "dash", "classic" },
+	UnlockAll = { [202186284] = true }, -- user ids that own every item (the developer)
 	DefaultAbility = "dash",
 	DefaultSkin = "classic",
 	TrialRotation = { "blink", "grapple", "shockwave" }, -- one ability free to everyone each day
 }
 
 -- Abilities that replace Dash (server/Combat useAbility; Config.Progress.Items; client Input, Fx). They
--- share the dash's cooldown slot and its refresh on a K.O. or goal. Sidegrades: each trades something
--- for what it adds, and each has a tell enemies can read.
+-- share the dash's cooldown slot and its refresh on a goal, and on a K.O. unless ResetOnKO is false.
+-- Sidegrades: each trades something for what it adds.
 Config.Abilities = {
-	-- Blink: a shimmer, then a near-instant hop of Distance studs (stops at walls). No invulnerability.
-	-- Playtest 2026-12-13: knockback moves land ~1.3x their nominal distance (Dash: 12.6 -> ~16 studs).
-	-- Blink at 12/80 matched Dash with a wind-up and no invulnerability, so it was strictly worse: it now
-	-- reaches further (~19 studs measured at Speed 120), the long-range option. Speed stays near Dash's
-	-- 70 because the anti-cheat allowance follows it (Codex review: 120 left room after a pickup).
-	blink = { Cooldown = 9, Windup = 0.15, Distance = 16, Speed = 90 },
+	-- Blink: an instant teleport of Distance studs (stops at walls). No invulnerability. Until 2026-12-15
+	-- it was a 0.15 s shimmer and a fast push (16 nominal, ~19 studs measured; Dash lands ~16).
+	-- Its path is walked in StepLength pieces, climbing at most StepHeight in each; HeadHeight is above the root.
+	blink = { Cooldown = 9, Windup = 0, Distance = 19, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
 	-- Grapple: hook the first wall or floor within Range along your aim (at most MaxPitch up or down, and
 	-- at most MaxRise studs above you: playtest 2026-12-13, aimed straight up it hooked the dressing and
 	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown.
 	grapple = { Cooldown = 10, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
-	-- no stun, and a carrier keeps the bomb.
-	shockwave = { Cooldown = 12, Windup = 0.25, Radius = 8, Height = 5, PushSpeed = 42, PushTime = 0.2, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aims at ~12
+	-- no stun, and a carrier keeps the bomb. A K.O. doesn't refresh it (Radius was 8 until 2026-12-15).
+	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 20, Height = 5, PushSpeed = 42, PushTime = 0.2, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aims at ~12
 }
 
 return Config

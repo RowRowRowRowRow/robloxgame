@@ -581,6 +581,15 @@ end
 
 -- The shop -----------------------------------------------------------------------------------------
 
+-- Accounts in cfg.UnlockAll own every item, including ones added later.
+function ProgressRules.grantAll(cfg: any, p: Profile, userId: number)
+	if cfg.UnlockAll and cfg.UnlockAll[userId] then
+		for id in cfg.Items do
+			p.owned[id] = true
+		end
+	end
+end
+
 -- Buy `id` for its price. Returns ok and a reason ("owned", "unknown", "coins", "level").
 function ProgressRules.buy(cfg: any, p: Profile, id: string): (boolean, string?)
 	local item = cfg.Items[id]

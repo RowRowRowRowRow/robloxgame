@@ -1079,7 +1079,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		playMine({ if typeof(extra) == "table" then extra.model else nil }, "Dash", pos)
 	end,
 	-- Dash-slot abilities (Config.Abilities; server/Combat useAbility).
-	-- Blink: a shimmer at the start (the tell), then a streak to where it lands.
+	-- Blink: a streak to where it lands (blinkStart: a shimmer first, if it has a wind-up).
 	blinkStart = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
 		burst(pos, Palette.Violet, 1, 5, info.windup or 0.15)
@@ -1151,8 +1151,8 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	shockwave = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
 		local radius = if typeof(info.radius) == "number" then info.radius else 8
-		ring(pos - Vector3.new(0, 2.6, 0), Palette.WarmWhite, radius * 2.4, 0.35)
-		burst(pos, Palette.WarmWhite, 2, radius, 0.25)
+		ring(pos - Vector3.new(0, 2.6, 0), Palette.WarmWhite, radius * 2, 0.35) -- the real reach
+		burst(pos, Palette.WarmWhite, 2, math.min(radius, 10), 0.25)
 		playSound("SlamImpact", pos, 1.2, 0.8)
 		if isMe(info.model) then
 			CameraController.shake(0.6, 0.15)

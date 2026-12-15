@@ -615,6 +615,45 @@ end
 
 local AB = Config.Abilities
 
+-- Where a blink lands, relative to `root`. A teleport has no physics to stop it, so walk the path in
+-- StepLength pieces: stop at anything that blocks the body at shin, chest or head height, climb
+-- ramps, and settle back down after a crest.
+local function blinkOffset(root: BasePart, humanoid: Humanoid?, dir: Vector3, spec: any, params: RaycastParams): Vector3
+	local radius = Config.Presses.BodyRadius
+	local standing = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2
+	local from = root.Position
+	local pos, left = from, spec.Distance
+	while left > 1e-3 do
+		local step = math.min(spec.StepLength, left)
+		local go = PressSurface.travel(pos, dir * step, params)
+		local head = workspace:Raycast(pos + Vector3.new(0, spec.HeadHeight, 0), dir * (step + radius), params)
+		if head then
+			go = math.min(go, math.max(0, head.Distance - radius))
+		end
+		local shin = workspace:Raycast(pos + Vector3.new(0, spec.StepHeight - standing, 0), dir * (step + radius), params)
+		if shin and shin.Normal.Y < 0.5 then -- a wall or ledge, not a ramp
+			go = math.min(go, math.max(0, shin.Distance - radius))
+		end
+		local at = pos + dir * go
+		local floor = workspace:Raycast(at, Vector3.new(0, -standing, 0), params)
+		local rise = if floor then standing - floor.Distance else 0
+		if rise > spec.StepHeight then
+			break
+		end
+		pos = at + Vector3.new(0, rise, 0)
+		left -= go
+		if go < step - 1e-3 then
+			break
+		end
+	end
+	local climbed = pos.Y - from.Y
+	if climbed > 0 then
+		local floor = workspace:Raycast(pos, Vector3.new(0, -(standing + climbed), 0), params)
+		pos -= Vector3.new(0, if floor then math.max(0, floor.Distance - standing) else climbed, 0)
+	end
+	return pos - from
+end
+
 -- Fire the wind-up abilities whose time has come (Blink, Shockwave).
 local function resolveAbilities(match: MatchContext, now: number)
 	for _, c in match:combatants() do
@@ -630,14 +669,13 @@ local function resolveAbilities(match: MatchContext, now: number)
 		local from = root.Position
 		if pending.kind == "blink" then
 			local B = AB.blink
-			local dist = travel(match, from, pending.dir, B.Distance)
-			if dist > 0.5 then
-				local time = dist / B.Speed
-				c:knockback(now, pending.dir * B.Speed, time, true)
-				c.dashUntil = now + time
+			local offset = blinkOffset(root, c.humanoid, pending.dir, B, arenaRayParams(match))
+			if offset.Magnitude > 0.5 then
+				c:hop(now, offset)
+				c.dashUntil = now
 				c.dashEndPos = nil -- no momentum lunge from a predicted end point
 			end
-			fx("blink", from, { model = c.model, to = from + pending.dir * dist })
+			fx("blink", from, { model = c.model, to = from + offset })
 		elseif pending.kind == "shockwave" then
 			local S = AB.shockwave
 			for _, other in match:combatants() do
@@ -715,7 +753,9 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 	if kind == "blink" then
 		local dir = (moveDir and horizontal(moveDir)) or horizontal(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
 		c.pendingAbility = { kind = "blink", at = now + spec.Windup, dir = dir }
-		fx("blinkStart", root.Position, { model = c.model, windup = spec.Windup })
+		if spec.Windup > 0 then
+			fx("blinkStart", root.Position, { model = c.model, windup = spec.Windup })
+		end
 		return true
 	elseif kind == "shockwave" then
 		c.pendingAbility = { kind = "shockwave", at = now + spec.Windup, dir = Vector3.zero }
@@ -813,9 +853,11 @@ function Combat.refreshDash(c: Combatant, now: number)
 	c:sendCooldown("Dash", now)
 end
 
--- A hammer K.O. by `killer`: its dash is ready again (Config.Combat.DashResetOnKO).
+-- A hammer K.O. by `killer`: its dash is ready again (Config.Combat.DashResetOnKO), unless the ability
+-- in that slot opts out (Config.Abilities ResetOnKO).
 function Combat.onKO(killer: Combatant, now: number)
-	if CC.DashResetOnKO then
+	local spec = AB[Combat.abilityOf(killer)]
+	if CC.DashResetOnKO and not (spec and spec.ResetOnKO == false) then
 		Combat.refreshDash(killer, now)
 	end
 end

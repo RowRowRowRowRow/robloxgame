@@ -115,4 +115,6 @@ Blink, Grapple and Shockwave replace Dash for players who own or trial one (`Con
 | Grapple | floor 15-20 deg down: 13-15 studs; level at a wall: 25 studs with a 4-stud rise; straight up hooked the dressing and flew 42 studs high | MaxPitch 40 up (60 down), hooks over MaxRise 10 studs above you are misses (1 s penalty) |
 | Shockwave 55 | push applied, but a bot ended up ~17+ studs away (bots also move fast) | PushSpeed 42 (verified: 42 studs/s push, 14 up) |
 
+**2026-12-15 (Rowan):** Blink is now an instant server teleport of 19 studs (`Combatant.hop`; no wind-up, `blinkOffset` walks the path in 1-stud steps, so it stops at walls and ledges and climbs ramps; the anti-cheat baselines move with the hop, which earns no extra allowance; checked at ~300 ms lag: one server jump, no stale snap-back, and a blink onto the bomb keeps it). Shockwave's radius is 20 (was 8) and a K.O. no longer refreshes it (`ResetOnKO = false`); a goal still does.
+
 Bots still use Dash. Not yet measured with two humans or on touch.
