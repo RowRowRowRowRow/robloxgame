@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local State = require(script.Parent.State)
 local Fx = require(script.Parent.Fx)
+local Icons = require(script.Parent.Icons)
+local CoreKit = require(script.Parent.CoreKit)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -202,11 +204,11 @@ function RoundStats.start()
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundColor3 = Palette.Gunmetal
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.02
 	panel.Visible = false
 	panel.Parent = gui
 	corner(panel, 14)
-	stroke(panel, Palette.WarmWhite, 2, 0.6)
+	stroke(panel, CoreKit.NAVY, CoreKit.INK)
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
 	local panelH = 400
@@ -219,10 +221,10 @@ function RoundStats.start()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
 
 	local COLUMNS = {
-		{ key = "goals", label = "GOALS" },
-		{ key = "kos", label = "K.O.s" },
-		{ key = "steals", label = "STEALS" },
-		{ key = "blocks", label = "PARRIES" },
+		{ key = "goals", label = "GOALS", icon = "goal" },
+		{ key = "kos", label = "K.O.s", icon = "ko" },
+		{ key = "steals", label = "STEALS", icon = "steal" },
+		{ key = "blocks", label = "PARRIES", icon = "parry" },
 		{ key = "score", label = "SCORE" },
 	}
 	local NAME_W = 300
@@ -232,18 +234,31 @@ function RoundStats.start()
 		local f = Instance.new("Frame")
 		f.Size = UDim2.fromOffset(PANEL_W - 40, ROW_H)
 		f.Position = UDim2.fromOffset(20, y)
-		f.BackgroundColor3 = color:Lerp(Palette.Gunmetal, 0.35)
+		-- Core Plate: a navy row with a slanted side-colour stripe; yours outlined warm white.
+		f.BackgroundColor3 = CoreKit.NAVY
 		f.Parent = parent
 		corner(f, 6)
 		if mine then
-			stroke(f, Palette.WarmWhite, 2)
+			stroke(f, Palette.WarmWhite, 3)
 		end
+		local stripe = Instance.new("Frame")
+		stripe.BorderSizePixel = 0
+		stripe.BackgroundColor3 = color
+		stripe.Position = UDim2.fromOffset(12, 7)
+		stripe.Size = UDim2.fromOffset(7, ROW_H - 14)
+		stripe.Rotation = 14
+		stripe.Parent = f
+		corner(stripe, 2)
 		local suffix = if r.isBot and not string.find(r.name, "(bot)", 1, true) then "  (bot)" else ""
-		local name = text(f, r.name .. suffix, UDim2.fromOffset(NAME_W - 16, ROW_H - 10), UDim2.fromOffset(12, 5), Enum.Font.GothamBlack)
+		local name = text(f, r.name .. suffix, UDim2.fromOffset(NAME_W - 40, ROW_H - 10), UDim2.fromOffset(32, 5), Enum.Font.GothamBlack)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		for i, col in COLUMNS do
 			local v = r[col.key]
-			text(f, tostring(if typeof(v) == "number" then math.floor(v) else 0), UDim2.fromOffset(COL_W, ROW_H - 10), UDim2.fromOffset(NAME_W + (i - 1) * COL_W, 5), Enum.Font.GothamBlack)
+			local cell = text(f, tostring(if typeof(v) == "number" then math.floor(v) else 0), UDim2.fromOffset(COL_W, ROW_H - 10), UDim2.fromOffset(NAME_W + (i - 1) * COL_W, 5), Enum.Font.GothamBlack)
+			if col.key == "score" then
+				cell.Font = Enum.Font.FredokaOne
+				cell.TextColor3 = Palette.CoreGold
+			end
 		end
 	end
 
@@ -280,8 +295,13 @@ function RoundStats.start()
 			y += 34
 		end
 		for i, col in COLUMNS do
-			local h = text(body, col.label, UDim2.fromOffset(COL_W, 18), UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W, y), Enum.Font.GothamBold)
-			h.TextTransparency = 0.25
+			if col.icon then -- the icon stands in for the word; the word stays for screen readers
+				local ic = Icons.image(body, col.icon, 24, UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W + COL_W / 2, y - 3), Vector2.new(0.5, 0))
+				ic.Name = col.label
+			else
+				local h = text(body, col.label, UDim2.fromOffset(COL_W, 18), UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W, y), Enum.Font.GothamBold)
+				h.TextTransparency = 0.25
+			end
 		end
 		y += 24
 		-- Team modes: grouped by side (in score order); free-for-all: one list, best first.
@@ -322,12 +342,16 @@ function RoundStats.start()
 				local card = Instance.new("Frame")
 				card.Size = UDim2.fromOffset(cardW, 84)
 				card.Position = UDim2.fromOffset(20 + (i - 1) * (cardW + 12), y)
-				card.BackgroundColor3 = Palette.Gunmetal:Lerp(Color3.new(0, 0, 0), 0.35)
+				card.BackgroundColor3 = CoreKit.CARD
 				card.Parent = body
 				corner(card, 10)
-				stroke(card, Palette.CoreGold, 2, 0.3)
-				text(card, a.title, UDim2.new(1, -16, 0, 28), UDim2.fromOffset(8, 6), Enum.Font.FredokaOne, Palette.CoreGold)
-				text(card, who, UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 34), Enum.Font.GothamBlack, whoColor:Lerp(Palette.WarmWhite, 0.2))
+				stroke(card, CoreKit.NAVY, CoreKit.INK)
+				local iconName = Icons.award[a.title]
+				if iconName then
+					Icons.image(card, iconName, 44, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0))
+				end
+				text(card, a.title, UDim2.new(1, if iconName then -56 else -16, 0, 28), UDim2.fromOffset(8, 6), Enum.Font.FredokaOne, Palette.CoreGold)
+				text(card, who, UDim2.new(1, if iconName then -56 else -16, 0, 24), UDim2.fromOffset(8, 34), Enum.Font.GothamBlack, whoColor:Lerp(Palette.WarmWhite, 0.2))
 				local d = text(card, a.detail, UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 60), Enum.Font.GothamBold)
 				d.TextTransparency = 0.25
 			end

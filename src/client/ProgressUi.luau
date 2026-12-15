@@ -17,6 +17,8 @@ local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local Fx = require(script.Parent.Fx)
 local ProgressRules = require(Shared.Rules.ProgressRules)
+local Icons = require(script.Parent.Icons)
+local CoreKit = require(script.Parent.CoreKit)
 
 local Palette = Config.Palette
 local C = Config.Progress
@@ -82,14 +84,14 @@ local function bar(parent: Instance, size: UDim2, pos: UDim2): (Frame, Frame)
 	local track = Instance.new("Frame")
 	track.Size = size
 	track.Position = pos
-	track.BackgroundColor3 = Color3.new(0, 0, 0)
-	track.BackgroundTransparency = 0.45
+	track.BackgroundColor3 = CoreKit.NAVY
+	track.BackgroundTransparency = 0
 	track.BorderSizePixel = 0
 	track.Parent = parent
 	corner(track, 6)
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = Palette.CoreGold
+	fill.BackgroundColor3 = Palette.Green -- XP is green in Core Plate
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 	corner(fill, 6)
@@ -105,23 +107,27 @@ function ProgressUi.badge(parent: Instance, pos: UDim2): Frame
 	f.Size = UDim2.fromOffset(190, 58)
 	f.Position = pos
 	f.BackgroundColor3 = Palette.Gunmetal
-	f.BackgroundTransparency = 0.12
+	f.BackgroundTransparency = 0
 	f.Parent = parent
 	corner(f, 10)
-	stroke(f, Palette.CoreGold, 2, 0.35)
-	local lv = text(f, "LV 1", UDim2.fromOffset(70, 26), UDim2.fromOffset(10, 4), Enum.Font.FredokaOne, Palette.CoreGold, 22)
-	lv.TextXAlignment = Enum.TextXAlignment.Left
-	local coins = text(f, "0", UDim2.fromOffset(100, 26), UDim2.fromOffset(80, 4), Enum.Font.GothamBlack, Palette.WarmWhite, 18)
+	stroke(f, CoreKit.NAVY, CoreKit.INK)
+	-- Core Plate: the level icon with your level in a gold badge, coins in gold, a green XP bar.
+	Icons.image(f, "level", 48, UDim2.fromOffset(2, 2))
+	local badge = Instance.new("Frame")
+	badge.BackgroundColor3 = Palette.CoreGold
+	badge.Position = UDim2.fromOffset(28, 30)
+	badge.Size = UDim2.fromOffset(26, 24)
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.ZIndex = 3
+	badge.Parent = f
+	corner(badge, 12)
+	stroke(badge, CoreKit.NAVY, 2.5)
+	local lv = text(badge, "1", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Enum.Font.FredokaOne, CoreKit.NAVY, 16)
+	lv.ZIndex = 3
+	local coins = text(f, "0", UDim2.fromOffset(100, 26), UDim2.fromOffset(56, 4), Enum.Font.FredokaOne, Palette.CoreGold, 20)
 	coins.TextXAlignment = Enum.TextXAlignment.Right
-	local coin = Instance.new("Frame") -- a little gold coin after the number
-	coin.Size = UDim2.fromOffset(12, 12)
-	coin.Position = UDim2.fromOffset(182 - 2, 11)
-	coin.AnchorPoint = Vector2.new(1, 0)
-	coin.BackgroundColor3 = Palette.CoreGold
-	coin.Parent = f
-	corner(coin, 6)
-	coins.Position = UDim2.fromOffset(62, 4)
-	local _, fill = bar(f, UDim2.fromOffset(170, 10), UDim2.fromOffset(10, 36))
+	Icons.image(f, "coin", 24, UDim2.fromOffset(184, 5), Vector2.new(1, 0)) -- a gold coin after the number
+	local _, fill = bar(f, UDim2.fromOffset(122, 10), UDim2.fromOffset(60, 38))
 	local warn = text(f, "", UDim2.fromOffset(190, 16), UDim2.fromOffset(0, 60), Enum.Font.GothamBold, Palette.DangerRed, 12)
 	warn.TextXAlignment = Enum.TextXAlignment.Left
 	local function refresh()
@@ -133,7 +139,7 @@ function ProgressUi.badge(parent: Instance, pos: UDim2): Frame
 			elseif not s.loaded then "Loading your progress..."
 			elseif not s.saving then "Progress isn't saving right now"
 			else ""
-		lv.Text = "LV " .. s.level
+		lv.Text = tostring(s.level)
 		coins.Text = fmt(s.coins)
 		fill.Size = UDim2.fromScale(math.clamp(s.xpInto / math.max(1, s.xpNeed), 0, 1), 1)
 	end
@@ -220,10 +226,10 @@ local function showReport(report: any)
 	panel.Position = UDim2.new(0.5, 0, 1, -24)
 	panel.Size = UDim2.fromOffset(W, h)
 	panel.BackgroundColor3 = Palette.Gunmetal
-	panel.BackgroundTransparency = 0.06
+	panel.BackgroundTransparency = 0
 	panel.Parent = gui
 	corner(panel, 14)
-	stroke(panel, Palette.CoreGold, 2, 0.3)
+	stroke(panel, CoreKit.NAVY, CoreKit.INK)
 	payPanel = panel
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
@@ -232,9 +238,11 @@ local function showReport(report: any)
 		scale.Scale = math.min(1, (s.X - 20) / W, (s.Y * 0.42) / h)
 	end
 	fit()
-	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -40, 0, 30), UDim2.fromOffset(20, 10), Enum.Font.FredokaOne, if report.firstWin then Palette.Orange else Palette.CoreGold, 26)
+	Icons.image(panel, if report.firstWin then "win" else "reward", 38, UDim2.fromOffset(14, 6))
+	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -230, 0, 30), UDim2.fromOffset(58, 10), Enum.Font.FredokaOne, if report.firstWin then Palette.Orange else Palette.CoreGold, 26)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	local totalCoins = text(panel, "+0", UDim2.fromOffset(160, 30), UDim2.new(1, -180, 0, 10), Enum.Font.FredokaOne, Palette.CoreGold, 26)
+	Icons.image(panel, "coin", 28, UDim2.new(1, -16, 0, 11), Vector2.new(1, 0))
+	local totalCoins = text(panel, "+0", UDim2.fromOffset(150, 30), UDim2.new(1, -200, 0, 10), Enum.Font.FredokaOne, Palette.CoreGold, 26)
 	totalCoins.TextXAlignment = Enum.TextXAlignment.Right
 
 	-- Lines appear one by one; the total counts up with them.
@@ -245,7 +253,7 @@ local function showReport(report: any)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local c = text(panel, ("+%d"):format(l.coins), UDim2.fromOffset(70, ROW), UDim2.new(1, -170, 0, y), Enum.Font.GothamBlack, Palette.CoreGold, 17)
 		c.TextXAlignment = Enum.TextXAlignment.Right
-		local x = text(panel, ("+%d XP"):format(l.xp), UDim2.fromOffset(80, ROW), UDim2.new(1, -96, 0, y), Enum.Font.GothamBold, Palette.Blue, 15)
+		local x = text(panel, ("+%d XP"):format(l.xp), UDim2.fromOffset(80, ROW), UDim2.new(1, -96, 0, y), Enum.Font.GothamBold, Palette.Green, 15)
 		x.TextXAlignment = Enum.TextXAlignment.Right
 		for _, t in { name, c, x } do
 			t.TextTransparency = 1

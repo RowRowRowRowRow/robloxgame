@@ -17,6 +17,8 @@ local State = require(script.Parent.State)
 local HowToPlay = require(script.Parent.HowToPlay)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
+local Icons = require(script.Parent.Icons)
+local CoreKit = require(script.Parent.CoreKit)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -25,8 +27,9 @@ local ProgressRemote = Net.event("Progress_Request")
 
 local MenuUi = {}
 
-local RAIL_W, BUTTON_H, GAP = 190, 46, 8
+local RAIL_W, BUTTON_H, GAP = 190, 46, 12
 local PANEL_W, PANEL_H = 420, 330
+local TITLE_ICONS = { SETTINGS = "settings", STATS = "stats", LOCKER = "locker" }
 
 local function corner(f: GuiObject, r: number?)
 	local c = Instance.new("UICorner")
@@ -61,20 +64,52 @@ local function text(parent: Instance, value: string, size: UDim2, pos: UDim2, fo
 	return t
 end
 
-local function button(parent: Instance, label: string, size: UDim2, pos: UDim2, color: Color3): TextButton
+-- Core Plate two-tone: the colour on top (the highlight band), a step darker below.
+local function twoTone(f: GuiObject)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.44, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.441, Color3.new(0.82, 0.82, 0.82)),
+		ColorSequenceKeypoint.new(1, Color3.new(0.82, 0.82, 0.82)),
+	})
+	g.Parent = f
+end
+
+-- The navy lip under a Core Plate piece (a child sitting just below its outline).
+local function lip(f: GuiObject, r: number)
+	local l = Instance.new("Frame")
+	l.Name = "Lip"
+	l.BorderSizePixel = 0
+	l.BackgroundColor3 = CoreKit.NAVY
+	l.AnchorPoint = Vector2.new(0.5, 0)
+	l.Position = UDim2.new(0.5, 0, 1, CoreKit.INK - 2)
+	l.Size = UDim2.new(1, -math.floor(r * 0.8), 0, CoreKit.LIP + 1)
+	l.Parent = f
+	corner(l, 3)
+end
+
+-- A Core Plate button. `filled`: the plate is `color` with dark or light ink to suit it (panel actions);
+-- otherwise a gunmetal plate with warm-white text (the rail).
+local function button(parent: Instance, label: string, size: UDim2, pos: UDim2, color: Color3, filled: boolean?): TextButton
+	local solid = filled ~= false
 	local b = Instance.new("TextButton")
 	b.Size = size
 	b.Position = pos
-	b.BackgroundColor3 = Palette.Gunmetal
-	b.BackgroundTransparency = 0.12
+	b.BackgroundColor3 = if solid then color else CoreKit.GUN_HI
+	b.BackgroundTransparency = 0
 	b.AutoButtonColor = true
-	b.Font = Enum.Font.GothamBlack
-	b.TextColor3 = Palette.WarmWhite
+	b.FontFace = CoreKit.HEAVY
+	local lum = 0.3 * color.R + 0.59 * color.G + 0.11 * color.B
+	b.TextColor3 = if solid and lum > 0.45 then CoreKit.NAVY else Palette.WarmWhite
 	b.TextSize = 18
 	b.Text = label
 	b.Parent = parent
-	corner(b, 10)
-	stroke(b, color, 2, 0.2)
+	corner(b, 8)
+	stroke(b, CoreKit.NAVY, CoreKit.INK)
+	twoTone(b)
+	lip(b, 8)
 	return b
 end
 
@@ -109,15 +144,23 @@ function MenuUi.start()
 	ProgressUi.badge(rail, UDim2.fromOffset(0, -86)) -- level, XP and coins above the rail
 
 	local entries = {
-		{ key = "locker", label = "LOCKER", color = Palette.Green },
-		{ key = "practice", label = "PRACTICE", color = Palette.Violet },
-		{ key = "help", label = "HOW TO PLAY", color = Palette.CoreGold },
-		{ key = "settings", label = "SETTINGS", color = Palette.Blue },
-		{ key = "stats", label = "STATS", color = Palette.Orange },
+		{ key = "locker", label = "LOCKER", color = Palette.Green, icon = "locker" },
+		{ key = "practice", label = "PRACTICE", color = Palette.Violet, icon = "practice" },
+		{ key = "help", label = "HOW TO PLAY", color = Palette.CoreGold, icon = "core" },
+		{ key = "settings", label = "SETTINGS", color = Palette.Blue, icon = "settings" },
+		{ key = "stats", label = "STATS", color = Palette.Orange, icon = "stats" },
 	}
 	local buttons: { [string]: TextButton } = {}
 	for i, e in entries do
-		buttons[e.key] = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, 28 + (i - 1) * (BUTTON_H + GAP)), e.color)
+		local b = button(rail, e.label, UDim2.fromOffset(RAIL_W, BUTTON_H), UDim2.fromOffset(0, 28 + (i - 1) * (BUTTON_H + GAP)), e.color, false)
+		-- UIPadding moves children too, so the icon sits at -padding + 4 to land 4 px from the edge.
+		Icons.image(b, e.icon, BUTTON_H - 6, UDim2.new(0, 4 - (BUTTON_H + 2), 0.5, 0), Vector2.new(0, 0.5))
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, BUTTON_H + 2)
+		pad.Parent = b
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.TextSize = 16
+		buttons[e.key] = b
 	end
 
 	---------------------------------------------------------------------------
@@ -129,11 +172,27 @@ function MenuUi.start()
 	panel.Position = UDim2.new(0, 14 + RAIL_W + 16, 0.47, 0)
 	panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 	panel.BackgroundColor3 = Palette.Gunmetal
-	panel.BackgroundTransparency = 0.05
+	panel.BackgroundTransparency = 0
 	panel.Visible = false
 	panel.Parent = gui
 	corner(panel, 14)
-	local panelStroke = stroke(panel, Palette.WarmWhite, 2, 0.5)
+	stroke(panel, CoreKit.NAVY, CoreKit.INK)
+	lip(panel, 14)
+	do -- a thin highlight band along the top
+		local band = Instance.new("Frame")
+		band.Name = "Band"
+		band.BorderSizePixel = 0
+		band.BackgroundColor3 = CoreKit.GUN_HI
+		band.Size = UDim2.new(1, 0, 0, 14)
+		band.Parent = panel
+		corner(band, 14)
+		local cover = Instance.new("Frame")
+		cover.BorderSizePixel = 0
+		cover.BackgroundColor3 = Palette.Gunmetal
+		cover.Position = UDim2.fromOffset(0, 8)
+		cover.Size = UDim2.new(1, 0, 0, 6)
+		cover.Parent = band
+	end
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
 	local body: Frame? = nil
@@ -185,7 +244,7 @@ function MenuUi.start()
 		end
 	end
 
-	local function newBody(title: string, color: Color3): Frame
+	local function newBody(title: string, _color: Color3): Frame
 		if body then
 			body:Destroy()
 		end
@@ -194,8 +253,14 @@ function MenuUi.start()
 		b.Size = UDim2.fromScale(1, 1)
 		b.Parent = panel
 		body = b
-		panelStroke.Color = color
-		text(b, title, UDim2.new(1, -40, 0, 40), UDim2.fromOffset(20, 14), Enum.Font.FredokaOne, color)
+		local t = text(b, title, UDim2.new(1, -80, 0, 30), UDim2.fromOffset(20, 18), Enum.Font.GothamBlack, Palette.WarmWhite, 26)
+		t.FontFace = CoreKit.HEAVY
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		local icon = TITLE_ICONS[title]
+		if icon then
+			Icons.image(b, icon, 38, UDim2.fromOffset(18, 14))
+			t.Position = UDim2.fromOffset(64, 18)
+		end
 		local close = button(b, "X", UDim2.fromOffset(36, 36), UDim2.new(1, -48, 0, 14), Palette.WarmWhite)
 		close.Activated:Connect(closePanel)
 		panel.Visible = true
@@ -285,17 +350,22 @@ function MenuUi.start()
 		content.Position = UDim2.fromOffset(0, 96)
 		content.Parent = b
 		local tabs = {}
-		local function row(y: number, name: string, blurb: string, nameColor: Color3?): Frame
+		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string?): Frame
 			local f = Instance.new("Frame")
-			f.BackgroundColor3 = Color3.new(0, 0, 0)
-			f.BackgroundTransparency = 0.7
+			f.BackgroundColor3 = CoreKit.NAVY
+			f.BackgroundTransparency = 0
 			f.Size = UDim2.new(1, -32, 0, 48)
 			f.Position = UDim2.fromOffset(16, y)
 			f.Parent = content
 			corner(f, 8)
-			local n = text(f, name, UDim2.new(1, -150, 0, 24), UDim2.fromOffset(12, 3), Enum.Font.GothamBlack, nameColor, 17)
+			local x = 12
+			if icon then
+				Icons.image(f, icon, 42, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
+				x = 54
+			end
+			local n = text(f, name, UDim2.new(1, -150 - x + 12, 0, 24), UDim2.fromOffset(x, 3), Enum.Font.GothamBlack, nameColor, 17)
 			n.TextXAlignment = Enum.TextXAlignment.Left
-			local d = text(f, blurb, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(12, 26), Enum.Font.GothamBold, nil, 12)
+			local d = text(f, blurb, UDim2.new(1, -150 - x + 12, 0, 18), UDim2.fromOffset(x, 26), Enum.Font.GothamBold, nil, 12)
 			d.TextXAlignment = Enum.TextXAlignment.Left
 			d.TextTransparency = 0.25
 			d.TextTruncate = Enum.TextTruncate.AtEnd
@@ -319,7 +389,7 @@ function MenuUi.start()
 				local item = Config.Progress.Items[id]
 				local y = (i - 1) * 54
 				local isTrial = st and st.trial == id and not (st.owned and st.owned[id])
-				local f = row(y, item.name .. (if isTrial then "  · FREE TODAY" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), item.blurb, if isTrial then Palette.Green else nil)
+				local f = row(y, item.name .. (if isTrial then "  · FREE TODAY" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), item.blurb, if isTrial then Palette.Green else nil, if kind == "ability" then id else "skins")
 				if not st then
 					action(f, "...", Palette.WarmWhite, nil)
 					continue
@@ -382,7 +452,7 @@ function MenuUi.start()
 				return
 			end
 			for i, q in st.quests do
-				local f = row((i - 1) * 54, q.label, if q.done then "Done!" else ("%d / %d"):format(q.progress, q.target), if q.done then Palette.Green else nil)
+				local f = row((i - 1) * 54, q.label, if q.done then "Done!" else ("%d / %d"):format(q.progress, q.target), if q.done then Palette.Green else nil, "quest")
 				action(f, ("+%d coins"):format(q.coins), if q.done then Palette.Green else Palette.CoreGold, nil)
 			end
 			local y = #st.quests * 54
@@ -407,7 +477,9 @@ function MenuUi.start()
 				c:Destroy()
 			end
 			for key, t in tabs do
-				t.BackgroundTransparency = if key == lockerTab then 0 else 0.5
+				local on = key == lockerTab
+				t.BackgroundColor3 = if on then Palette.WarmWhite else CoreKit.NAVY
+				t.TextColor3 = if on then CoreKit.NAVY else CoreKit.DIM
 			end
 			if lockerTab == "abilities" then
 				itemRows(ABILITIES, "ability")

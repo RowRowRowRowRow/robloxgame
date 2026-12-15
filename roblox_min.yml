@@ -24,6 +24,7 @@ globals:
   NumberSequence: {any: true}
   NumberSequenceKeypoint: {any: true}
   NumberRange: {any: true}
+  Rect: {any: true}
   RaycastParams: {any: true}
   UserSettings: {any: true}
   task: {any: true}

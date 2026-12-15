@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local ChatClear = require(script.Parent.ChatClear)
 local HudView = require(script.Parent.HudView)
+local Icons = require(script.Parent.Icons)
 
 local P = Config.Palette
 local NAVY = Color3.fromHex("151B25")
@@ -190,9 +191,8 @@ type Tile = {
 	title: TextLabel,
 	key: TextLabel,
 	secs: TextLabel,
-	lock: Frame,
-	shackle: UIStroke,
-	icons: { [string]: Frame },
+	lock: ImageLabel,
+	icons: { [string]: ImageLabel },
 	scale: UIScale,
 	lastState: string,
 	popAt: number,
@@ -549,38 +549,16 @@ end
 
 local ICON = 44
 
-local function icons(parent: Frame, ink: { GuiObject }): { [string]: Frame }
-	local out: { [string]: Frame } = {}
-	local function holder(name: string): Frame
-		local h = frame(parent, name, NAVY, 1)
-		h.AnchorPoint = Vector2.new(0.5, 0)
-		h.Position = UDim2.new(0.5, 7, 0, 10)
-		h.Size = UDim2.fromOffset(ICON, ICON)
-		out[name] = h
-		return h
-	end
-	local function add(f: GuiObject)
-		table.insert(ink, f)
-	end
-	-- Hammer: a handle and a head.
-	local hammer = holder("Swing")
-	add(bar(hammer, 19, 27, 5, 32, 45, WHITE))
-	add(bar(hammer, 30, 14, 26, 12, 45, WHITE))
-	-- Bash (carrying): the energy core.
-	local core = holder("Bash")
-	local ball = bar(core, 22, 24, 26, 26, 0, WHITE)
-	round(ball)
-	add(ball)
-	add(bar(core, 32, 9, 4, 10, 35, WHITE))
-	-- Shield: a crest on a point.
-	local shield = holder("Parry")
-	add(bar(shield, 22, 15, 28, 16, 0, WHITE))
-	add(bar(shield, 22, 23, 20, 20, 45, WHITE))
-	-- Dash: two chevrons.
-	local dash = holder("Dash")
-	for _, x in { 15, 29 } do
-		add(bar(dash, x, 16, 5, 16, -45, WHITE))
-		add(bar(dash, x, 27, 5, 16, 45, WHITE))
+-- Icons (Icons.luau): one per tile id, plus the carrier's Bash and the equipped dash-slot ability.
+local ICON_FOR = { Swing = "swing", Bash = "bash", Parry = "parry", Dash = "dash", Blink = "blink", Grapple = "grapple", Shockwave = "shockwave" }
+
+local function icons(parent: Frame): { [string]: ImageLabel }
+	local out: { [string]: ImageLabel } = {}
+	for key, name in ICON_FOR do
+		local im = Icons.image(parent, name, ICON + 8, UDim2.new(0.5, 7, 0, 6), Vector2.new(0.5, 0))
+		im.Name = key
+		im.Visible = false
+		out[key] = im
 	end
 	return out
 end
@@ -602,7 +580,7 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 	content.ZIndex = 3
 	content.Position = UDim2.fromOffset(s / 2, 0)
 	content.Size = UDim2.fromOffset(TILE_V, TILE_H)
-	local ic = icons(content, ink)
+	local ic = icons(content)
 	local title = text(content, "Title", HEAVY, 22, WHITE)
 	title.Position = UDim2.fromOffset(-s / 2 + 6, TILE_H - 34)
 	title.Size = UDim2.fromOffset(TILE_V, 26)
@@ -615,23 +593,10 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 	secs.AnchorPoint = Vector2.new(0.5, 0)
 	secs.Position = UDim2.new(0.5, 6, 0, 12)
 	secs.Size = UDim2.fromOffset(TILE_V, 40)
-	-- Padlock: a body and a shackle, beside the icon.
-	local lock = frame(content, "Lock", NAVY, 1)
-	lock.Position = UDim2.new(0.5, 22, 0, 30)
-	lock.Size = UDim2.fromOffset(16, 22)
-	local lockBody = frame(lock, "Body", WHITE)
-	lockBody.Position = UDim2.fromOffset(0, 9)
-	lockBody.Size = UDim2.fromOffset(16, 13)
-	round(lockBody, UDim.new(0, 3))
-	local shackle = frame(lock, "Shackle", WHITE, 1)
-	shackle.Position = UDim2.fromOffset(3, 0)
-	shackle.Size = UDim2.fromOffset(10, 14)
-	round(shackle, UDim.new(0, 5))
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
-	stroke.Color = WHITE
-	stroke.Parent = shackle
-	table.insert(ink, lockBody)
+	-- Padlock, beside the icon.
+	local lock = Icons.image(content, "lock", 26, UDim2.new(0.5, 20, 0, 30))
+	lock.Name = "Lock"
+	lock.ZIndex = 4
 	return {
 		root = tileRoot,
 		body = body,
@@ -642,7 +607,6 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 		key = key,
 		secs = secs,
 		lock = lock,
-		shackle = stroke,
 		icons = ic,
 		scale = scale,
 		lastState = "",
@@ -714,17 +678,23 @@ local function updateTile(t: Tile, a: HudView.Ability, now: number)
 	for _, f in t.ink do
 		f.BackgroundColor3 = inkColor
 	end
-	t.shackle.Color = inkColor
 	t.lock.Visible = st == "locked"
 	t.title.TextColor3 = inkColor
 	t.title.Text = if st == "missed" then "MISSED" elseif st == "off" then a.title .. " OFF" else a.title
 	t.key.TextColor3 = inkColor
 	t.key.Text = if st == "ready" then a.key else ""
-	-- The icon: hammer, or the core while carrying (BASH); hidden behind the seconds while cooling.
+	-- The icon: hammer, or the core while carrying (BASH), or the equipped dash-slot ability;
+	-- hidden behind the seconds while cooling, dimmed while locked or off.
 	local cooling = t.secs.Text ~= ""
+	local want = if a.id == "Swing" then (if a.title == "BASH" then "Bash" else "Swing") elseif a.id == "Dash" then string.upper(string.sub(a.title, 1, 1)) .. string.lower(string.sub(a.title, 2)) else a.id
+	if not t.icons[want] then
+		want = a.id
+	end
+	local dim = st == "locked" or st == "off"
 	for name, ic in t.icons do
-		local want = if a.id == "Swing" then (if a.title == "BASH" then "Bash" else "Swing") else a.id
 		ic.Visible = name == want and not cooling
+		ic.ImageColor3 = if dim then Color3.fromRGB(120, 124, 132) else Color3.new(1, 1, 1)
+		ic.ImageTransparency = if st == "off" then 0.45 else 0
 	end
 end
 

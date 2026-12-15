@@ -21,6 +21,7 @@ local HudView = require(script.Parent.HudView)
 local Concepts = require(script.Parent.HudConcepts)
 local Toybox = require(script.Parent.UiToybox)
 local Jumbotron = require(script.Parent.UiJumbotron)
+local CoreKit = require(script.Parent.CoreKit)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
 -- grey-box score chips, fuse bar and cooldown list.
@@ -31,10 +32,11 @@ local VARIANTS: { [string]: any } = {
 	codexB = Concepts.codexB,
 	claudeA = Toybox.hud, -- Claude's "Toybox"
 	claudeB = Jumbotron.hud, -- Claude's "Jumbotron"
+	core = require(script.Parent.HudCore), -- "Core Plate" (art/ui/mockup)
 }
 -- Full UI concepts (HUD + vote, see VoteUi's BR_Vote): their own fixture and layout rules.
 local CONCEPTS = { codexA = true, codexB = true, claudeA = true, claudeB = true }
-local DEFAULT_VARIANT = "claude"
+local DEFAULT_VARIANT = "core"
 
 local player = Players.LocalPlayer
 
@@ -268,9 +270,58 @@ function Hud.start()
 		return ('<font color="#%s">%s</font>'):format((color or Palette.WarmWhite):ToHex(), name)
 	end
 
+	-- Core Plate feed line: a gunmetal plate with a navy outline, the two names either side of the
+	-- K.O. icon (or the KABOOM icon for a blow-up); yours has a warm-white outline.
+	local function addCoreFeedLine(e: { [string]: any }, mine: boolean): Frame
+		local f = Instance.new("Frame")
+		f.AutomaticSize = Enum.AutomaticSize.X
+		f.Size = UDim2.fromOffset(0, 32)
+		f.BackgroundColor3 = CoreKit.GUN
+		f.BackgroundTransparency = 0.05
+		f.Parent = feed
+		CoreKit.corner(f, 8)
+		CoreKit.stroke(f, if mine then CoreKit.WHITE else CoreKit.NAVY, 3)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		pad.Parent = f
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0, 6)
+		list.Parent = f
+		local function name(n: string, color: Color3?, order: number)
+			local t = CoreKit.text(f, "Name", CoreKit.HEAVY, 14, color or CoreKit.WHITE)
+			t.AutomaticSize = Enum.AutomaticSize.X
+			t.Size = UDim2.fromOffset(0, 32)
+			t.LayoutOrder = order
+			t.Text = n
+		end
+		local blew = e.cause == "explosion" or not e.by
+		if blew then
+			name(e.victim, e.victimColor, 1)
+			CoreKit.icon(f, "kaboom", 24).LayoutOrder = 2
+		else
+			name(e.by, e.byColor, 1)
+			CoreKit.icon(f, "ko", 24).LayoutOrder = 2
+			name(e.victim, e.victimColor, 3)
+		end
+		return f
+	end
+
 	local function addFeedLine(e: { [string]: any })
 		feedCount += 1
 		local mine = e.mine == true or (e.by ~= nil and (e.by == player.DisplayName or e.by == player.Name))
+		if player:GetAttribute("BR_Hud") == "core" then
+			local cf = addCoreFeedLine(e, mine)
+			cf.LayoutOrder = -feedCount
+			table.insert(feedLines, 1, { frame = cf, at = os.clock(), mine = mine })
+			while #feedLines > FEED_MAX do
+				local old = table.remove(feedLines) :: any
+				old.frame:Destroy()
+			end
+			return
+		end
 		local f = Instance.new("Frame")
 		f.LayoutOrder = -feedCount -- newest on top
 		f.AutomaticSize = Enum.AutomaticSize.X
@@ -329,6 +380,10 @@ function Hud.start()
 				for _, d in line.frame:GetChildren() do
 					if d:IsA("TextLabel") then
 						d.TextTransparency = k
+					elseif d:IsA("ImageLabel") then
+						d.ImageTransparency = k
+					elseif d:IsA("UIStroke") then
+						d.Transparency = k
 					end
 				end
 			end
@@ -642,9 +697,10 @@ function Hud.start()
 		-- Concept C variant: hides the legacy score block, fuse bar and cooldown list.
 		local variantName = player:GetAttribute("BR_Hud")
 		local concept = typeof(variantName) == "string" and CONCEPTS[variantName] == true
-		local narrow = concept and gui.AbsoluteSize.X < 1024
+		local narrow = (concept or variantName == "core") and gui.AbsoluteSize.X < 1024
 		feedScale.Scale = if narrow then 0.75 else 1
 		feed.Position = UDim2.new(1, -8, 0, if narrow then (if m and m.scores and #m.scores == 4 then 142 else 98) else 8)
+		feedList.Padding = UDim.new(0, if variantName == "core" then 8 else 2)
 		local variant = VARIANTS[if typeof(variantName) == "string" then variantName else ""]
 		for _, v in VARIANTS do
 			v.setVisible(v == variant)

@@ -76,3 +76,11 @@ Purely visual; the rules are unchanged (the bomb's logic part, hit cones and goa
 - **Bomb:** each client draws the art bomb over the server's ball (hidden locally), its outer ring spinning and its core in the fuse colours; also the first-person carried bomb (`CarryView`). Ground ring, beam, label and drop pop are unchanged.
 - **Goals:** `World.goal` places the art goal (pad on the scoring ring, the same 4-stud radius; hoop against the end wall) in place of the code-built ring, keeping the faint light column.
 - If a load fails, the code-built looks are used (a warning in the output).
+
+## Core Plate (2026-12-14, the default look)
+Mockup and screenshots: `art/ui/mockup/` (`index.html`, `shots/`). Every piece is drawn like the icons (`Icons.luau`): a flat two-tone plate, a 3 px deep-navy (`#151B25`) outline, a lighter highlight band on top and a 5 px navy lip below, with one 14-degree slant. Gold = the core (fuse, coins, rewards), team colours = sides, green = XP and positive, red = danger only.
+- **Kit** (`client/CoreKit.luau`): `plate()` is a slanted plate made of three 9-sliced images (navy ink + lip, a tinted fill, a white highlight band), uploaded from `art/ui/plates/` (`make_plates.py`; face heights 26, 44, 52, 92, width stretches). `panel()` is a rounded plate drawn in code. Fonts: FredokaOne for numbers, GothamSSm Heavy Italic for labels.
+- **HUD** (`client/HudCore.luau`, `BR_Hud = "core"`, now the default; the other variants stay switchable): score ribbon with a YOU tag, possession chip with the core icon, 12-segment fuse ring with YOU HAVE THE BOMB, ability tiles (ready = blue, Bash = gold, locked = charcoal with a padlock, cooldown = seconds and a recovering bar), SCORE markers with distance. Kill-feed lines become plates with the K.O. / KABOOM icon.
+- **Vote** (`client/VoteCore.luau`, `BR_Vote = "core"` by default): mode cards with their icons, a dot per vote (yours white), YOUR PICK / WINNER tags.
+- **Menus and screens:** `MenuUi` buttons and panels, `ProgressUi` badge (level icon with a gold level badge, green XP bar) and match pay, and `RoundStats` rows (navy rows with a slanted side stripe, gold score, icon column headers, award cards) use the same plate rules.
+- Not yet checked in Studio.

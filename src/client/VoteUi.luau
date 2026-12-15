@@ -26,13 +26,15 @@ local Controls = require(script.Parent.Controls)
 local Concepts = require(script.Parent.VoteConcepts)
 local Toybox = require(script.Parent.UiToybox)
 local Jumbotron = require(script.Parent.UiJumbotron)
+local Icons = require(script.Parent.Icons)
 
--- Vote styles picked by the player attribute BR_Vote (none = the default panel below).
+-- Vote styles picked by the player attribute BR_Vote ("core" by default; "legacy" = the panel below).
 local SKINS: { [string]: (ScreenGui, { string }) -> any } = {
 	codexA = function(g, ms) return Concepts.mount(g, false, ms) end,
 	codexB = function(g, ms) return Concepts.mount(g, true, ms) end,
 	claudeA = Toybox.vote.mount, -- Claude's "Toybox"
 	claudeB = Jumbotron.vote.mount, -- Claude's "Jumbotron"
+	core = require(script.Parent.VoteCore).mount, -- "Core Plate", the default
 }
 local Palette = Config.Palette
 
@@ -70,6 +72,7 @@ type SlantButton = {
 	label: TextLabel,
 	count: TextLabel,
 	click: TextButton,
+	icon: ImageLabel?,
 }
 
 -- A parallelogram leaning right ("/"), drawn as horizontal strips: each strip is a dark outline
@@ -172,6 +175,9 @@ local function styleButton(b: SlantButton, picked: boolean, dimmed: boolean)
 		f.frame.BackgroundColor3 = if dimmed then f.color:Lerp(Color3.new(0, 0, 0), 0.55) else f.color
 	end
 	b.label.TextTransparency = if dimmed then 0.45 else 0
+	if b.icon then
+		b.icon.ImageTransparency = if dimmed then 0.45 else 0
+	end
 end
 
 function VoteUi.start()
@@ -255,6 +261,16 @@ function VoteUi.start()
 		local label = (Config.Modes :: any)[mode].label
 		local b = slantButton(panel, 20 + (i - 1) * (BUTTON_W + 16), 52, label, colors[1], colors[2])
 		b.root.Name = mode
+		-- The mode's icon on the left of the button; the label moves over to make room.
+		local icon = Icons.image(b.root, mode, BUTTON_H + 6, UDim2.fromOffset(SLANT / 2 - 2, -3))
+		icon.ZIndex = 4
+		b.label.Position = UDim2.fromOffset(SLANT / 2 + BUTTON_H - 4, 0)
+		b.label.Size = UDim2.fromOffset(BUTTON_W - BUTTON_H - 4, BUTTON_H)
+		b.label.TextScaled = true
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 22
+		cap.Parent = b.label
+		b.icon = icon
 		b.click.Activated:Connect(function()
 			cast(mode)
 		end)
@@ -273,6 +289,9 @@ function VoteUi.start()
 		table.insert(padHints, pad)
 	end
 
+	if player:GetAttribute("BR_Vote") == nil then
+		player:SetAttribute("BR_Vote", "core")
+	end
 	local variants: { [string]: any } = {}
 	local samples: { [string]: any } = {}
 	for name, mount in SKINS do

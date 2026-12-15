@@ -6,6 +6,7 @@ local Input = require(script.Input)
 local KnockbackClient = require(script.KnockbackClient)
 local Fx = require(script.Fx)
 local Hud = require(script.Hud)
+local Icons = require(script.Icons)
 local SkidClient = require(script.SkidClient)
 local SkidPose = require(script.SkidPose)
 local KickPose = require(script.KickPose)
@@ -22,6 +23,8 @@ local ViewModel = require(script.ViewModel)
 local CarryView = require(script.CarryView)
 local BombVisuals = require(script.BombVisuals)
 local Performance = require(script.Performance)
+
+Icons.preload() -- fetch the icon images before the HUD and menus need them
 
 -- No Roblox health bar: a hit is a knockout, so the bar only ever flashed empty as you died.
 task.spawn(function()
