@@ -385,7 +385,7 @@ local function makeHud()
 		end
 		b.title.Text = if st == "missed" then "MISSED" elseif st == "off" then a.title .. " OFF" else a.title
 		b.title.TextColor3 = if ready then WHITE elseif st == "missed" then RED else DIM
-		b.key.Text = if touch then "" elseif st == "locked" then "LOCKED" else "[" .. a.key .. "]"
+		b.key.Text = if touch then "" elseif st == "locked" then "" else "[" .. a.key .. "]"
 		b.lock.Visible = st == "locked"
 		b.lockBody.BackgroundColor3 = DIM
 		b.lockStroke.Color = DIM

@@ -312,7 +312,7 @@ local function makeHud()
 			local ink: { Frame } = {}
 			for _, kind in (if id == "Swing" then { "Swing", "Bash" } else { id }) do
 				local holder, parts = K.icon(r.face, kind)
-				holder.Position = UDim2.fromOffset(28, 18)
+				holder.Position = UDim2.fromOffset(28, 24)
 				icons[kind] = holder
 				for _, part in parts do
 					table.insert(ink, part)
