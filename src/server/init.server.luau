@@ -50,7 +50,7 @@ for _, venue in { "Rect", "Plus", "Lobby", "Practice" } do
 end
 local practice = Practice.new(practiceRoom)
 PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
-PlayerStats.start() -- lifetime K.O.s, wins and goals (DataStores; offline-safe)
+PlayerStats.start() -- lifetime K.O.s, wins, goals and blocks (DataStores; offline-safe)
 Progress.start() -- levels, coins, quests and items (DataStores; offline-safe)
 Combat.abilityOf = function(c) -- the dash slot: each player's equipped ability (bots: Dash)
 	return Progress.ability(c.player)
@@ -246,7 +246,7 @@ end)
 local function addLeaderstats(player: Player)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
-	for _, name in { "Wins", "Goals", "K.O.s" } do
+	for _, name in { "Wins", "Goals", "K.O.s", "Blocks" } do
 		local v = Instance.new("IntValue")
 		v.Name = name
 		v.Parent = folder

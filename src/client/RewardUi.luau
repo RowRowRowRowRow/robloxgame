@@ -3,6 +3,7 @@
 -- snapshots change balances or receipts. Server time interpolates the labels.
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local C = Config.Progress
@@ -180,7 +181,8 @@ local function codes(b: Frame, submit: (string) -> ())
 	end
 end
 
-function RewardUi.start(badge: (boolean, number, { any }, { number }) -> ())
+-- `offer(ready)` is called with each up-to-date snapshot: is today's calendar day unclaimed and claimable?
+function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), offer: (boolean) -> ())
 	local render: ((any, string?, boolean) -> ())? = nil
 	local kind: string? = nil
 	local body: Frame? = nil
@@ -216,6 +218,10 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> ())
 			end
 		end
 		badge(canClaim == true and ready, if valid then day else -1, if valid then s.quests else {}, timed)
+		if valid then
+			-- Studio has no saving, so claims fail there, but the panel still shows for testing.
+			offer(ready and (canClaim == true or RunService:IsStudio()))
+		end
 		if pending and os.clock() - sentAt >= C.ClaimTimeout then
 			if kind == pending then
 				message = STATUS.retry
@@ -259,7 +265,7 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> ())
 		refresh()
 	end)
 	Progress.changed.Event:Connect(refresh)
-	game:GetService("RunService").Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function()
 		local second = math.floor(workspace:GetServerTimeNow())
 		if second ~= tickAt then
 			tickAt = second

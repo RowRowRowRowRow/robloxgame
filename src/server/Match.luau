@@ -85,9 +85,9 @@ export type Match = typeof(setmetatable(
 -- The running match's stats (one match at a time), for hooks that have no match handy.
 local liveStats: StatsRules.Stats? = nil
 
--- The Roblox player list (leaderstats): session totals of wins, goals and K.O.s.
+-- The Roblox player list (leaderstats): session totals of wins, goals, K.O.s and blocks.
 -- Also counts toward the player's lifetime stats (PlayerStats; real players only: bots have none).
-local LIFETIME_FIELD = { ["K.O.s"] = "kos", Wins = "wins", Goals = "goals" }
+local LIFETIME_FIELD = { ["K.O.s"] = "kos", Wins = "wins", Goals = "goals", Blocks = "blocks" }
 local function bumpLeaderstat(player: Player?, name: string)
 	local folder = player and player:FindFirstChild("leaderstats")
 	local value = folder and folder:FindFirstChild(name)
@@ -102,8 +102,10 @@ end
 
 Combat.onBlock = function(parrier: Combatant, _attacker: Combatant, t: number)
 	Progress.onBlock(parrier, t)
-	if liveStats then
+	local row = liveStats and liveStats.rows[parrier.id]
+	if liveStats and row and row.side == parrier.side then -- not a practice parry by someone who left this match
 		StatsRules.add(liveStats, parrier.id, "blocks", 1)
+		bumpLeaderstat(parrier.player, "Blocks")
 	end
 end
 

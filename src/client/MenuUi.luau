@@ -132,7 +132,21 @@ function MenuUi.start()
 	local bar = TopBar.mount(gui, function(key)
 		activate(key)
 	end)
-	local rewards = RewardUi.start(bar.badge)
+	-- Daily Rewards opens by itself once per join, if there was a day to claim on joining: as soon as the
+	-- player is in the lobby with no other panel up. nil until the first snapshot says.
+	local offerDaily: boolean? = nil
+	local started = false
+	local rewards = RewardUi.start(bar.badge, function(ready)
+		if offerDaily == nil then
+			offerDaily = ready
+		end
+		if offerDaily and not ready then
+			offerDaily = false
+		end
+		if started and offerDaily and not State.menuOpen and not State.inMatch() and not State.inPractice() then
+			activate("calendar")
+		end
+	end)
 
 	---------------------------------------------------------------------------
 	-- Rail
@@ -204,6 +218,7 @@ function MenuUi.start()
 	panelScale.Parent = panel
 	local body: Frame? = nil
 	local openKey: string? = nil
+	local panelW = PANEL_W -- the open panel's width
 
 	-- When chat leaves too little height for the vertical rail, fold it into
 	-- two rows below chat.
@@ -242,12 +257,12 @@ function MenuUi.start()
 		if panel.Visible then
 			local left = math.max(width + 26, if chat then chat.X + 10 else 0)
 			-- If a narrow safe area cannot fit both, give the open panel the rail's space.
-			if s.X - left - 14 < PANEL_W * (44 / 48) then
+			if s.X - left - 14 < panelW * (44 / 48) then
 				showRail = false
 				left = if chat then chat.X + 10 else 10
 			end
 			local h = panel.Size.Y.Offset
-			local k = math.min(1.15, (s.Y - 16) / h, math.max(0.1, (s.X - left - 14) / PANEL_W))
+			local k = math.min(1.15, (s.Y - 16) / h, math.max(0.1, (s.X - left - 14) / panelW))
 			panelScale.Scale = k
 			panel.Position = UDim2.new(1, -14, 0, math.min(12, math.floor((s.Y - h * k - 5) / 2)))
 		end
@@ -300,8 +315,11 @@ function MenuUi.start()
 		bar.show(nil, railHidden)
 	end
 
-	local function newBody(title: string, height: number?): Frame
-		panel.Size = UDim2.fromOffset(PANEL_W, height or PANEL_H)
+	-- A panel narrower than the usual one also gets a smaller title row.
+	local function newBody(title: string, height: number?, width: number?): Frame
+		panelW = width or PANEL_W
+		local small = panelW < PANEL_W
+		panel.Size = UDim2.fromOffset(panelW, height or PANEL_H)
 		local b = Instance.new("Frame")
 		b.BackgroundTransparency = 1
 		b.Size = UDim2.fromScale(1, 1)
@@ -312,10 +330,15 @@ function MenuUi.start()
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		local icon = TITLE_ICONS[title]
 		if icon then
-			Icons.image(b, icon, 38, UDim2.fromOffset(18, 14))
-			t.Position = UDim2.fromOffset(64, 18)
+			Icons.image(b, icon, if small then 28 else 38, if small then UDim2.fromOffset(14, 12) else UDim2.fromOffset(18, 14))
+			t.Position = if small then UDim2.fromOffset(48, 11) else UDim2.fromOffset(64, 18)
 		end
-		local close = button(b, "X", UDim2.fromOffset(48, 48), UDim2.new(1, -61, 0, 9), Palette.WarmWhite)
+		if small then
+			t.TextSize = 19
+		end
+		local closeSize = if not small then 48 elseif UserInputService.TouchEnabled then 40 else 30
+		local close = button(b, "X", UDim2.fromOffset(closeSize, closeSize), UDim2.new(1, -closeSize - 13, 0, if small then 8 else 9), Palette.WarmWhite)
+		close.TextSize = if small then 15 else 18
 		close.Activated:Connect(closePanel)
 		panel.Visible = true
 		fit()
@@ -324,20 +347,19 @@ function MenuUi.start()
 	end
 
 	local function openStats()
-		local b = newBody("STATS")
+		local b = newBody("STATS", 222, 292)
 		local ls = player:FindFirstChild("leaderstats")
-		local y = 80
-		for _, name in { "Wins", "Goals", "K.O.s" } do
+		local y = 50
+		for _, name in { "Wins", "Goals", "K.O.s", "Blocks" } do
 			local v = ls and ls:FindFirstChild(name)
 			local value = if v and v:IsA("IntValue") then v.Value else 0
-			local l = text(b, string.upper(name), UDim2.fromOffset(200, 40), UDim2.fromOffset(40, y), Enum.Font.GothamBlack, nil, 22)
+			local l = text(b, string.upper(name), UDim2.fromOffset(140, 30), UDim2.fromOffset(22, y), Enum.Font.GothamBlack, nil, 16)
 			l.TextXAlignment = Enum.TextXAlignment.Left
-			local n = text(b, tostring(value), UDim2.fromOffset(120, 40), UDim2.new(1, -160, 0, y), Enum.Font.FredokaOne, Palette.CoreGold, 34)
+			local n = text(b, tostring(value), UDim2.fromOffset(100, 30), UDim2.new(1, -122, 0, y), Enum.Font.FredokaOne, Palette.CoreGold, 24)
 			n.TextXAlignment = Enum.TextXAlignment.Right
-			y += 52
+			y += 34
 		end
-		local note = text(b, "This session. Win matches, score goals and knock rivals out to climb the player list.", UDim2.new(1, -48, 0, 44), UDim2.fromOffset(24, y + 10), Enum.Font.GothamBold, nil, 14)
-		note.TextWrapped = true
+		local note = text(b, "This session. A block is a swing you parried.", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, y + 4), Enum.Font.GothamBold, nil, 11)
 		note.TextTransparency = 0.3
 	end
 
@@ -550,7 +572,7 @@ function MenuUi.start()
 				GuiService.SelectedObject = bar.firstRow
 			end
 		elseif key == "settings" then
-			SettingsUi.mount(newBody("SETTINGS"))
+			SettingsUi.mount(newBody("SETTINGS", SettingsUi.HEIGHT, SettingsUi.WIDTH))
 		elseif key == "stats" then
 			openStats()
 		elseif key == "locker" or key == "quests" then
@@ -558,6 +580,7 @@ function MenuUi.start()
 		elseif key == "codes" then
 			rewards("code", newBody("CODES", 240))
 		elseif key == "calendar" then
+			offerDaily = false -- seen this session
 			rewards(key, newBody("DAILY REWARDS", 280))
 		elseif key == "playtime" then
 			rewards(key, newBody("PLAYTIME REWARDS"))
@@ -652,6 +675,7 @@ function MenuUi.start()
 		end
 	end
 	layout()
+	started = true
 	RunService.RenderStepped:Connect(layout)
 end
 

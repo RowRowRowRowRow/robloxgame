@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local C = require(Shared.Config).Progress
 local GiftRules = require(Shared.Rules.GiftRules)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local TopBar = {}
 local STRIP = { "calendar", "gift", "stats", "hide_ui", "settings" }
@@ -19,6 +20,7 @@ local ROWS = {
 local WIDTH, HEIGHT = 32, 20
 local PITCH = if game:GetService("UserInputService").TouchEnabled then 44 else 41
 local DROP_W = 278
+local DIMMED = 0.6 -- transparency of the bar while Hide UI is on
 
 local function countBadge(parent: GuiObject, x: number, y: number)
 	local badge = K.box(parent, "Available", Color3.fromRGB(222, 46, 56))
@@ -62,6 +64,22 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	strip.Size = UDim2.fromOffset(PITCH * (#STRIP - 1) + WIDTH, HEIGHT)
 	strip.AnchorPoint = Vector2.new(1, 0.5)
 	strip.Position = UDim2.new(1, -12, 0.5, -2)
+	-- Left of the icons: the key that frees the mouse (keyboard and mouse only).
+	local hint = K.text(strip, "MouseHint", K.BOLD, 11, K.WHITE, 1.5)
+	K.at(hint, -158, 0, 150, HEIGHT)
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	local hintStroke = hint:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local function writeHint()
+		hint.Visible = Controls.device() == "KeyboardAndMouse"
+		hint.Text = ("[%s] toggle mouse"):format(string.lower(Controls.key("Menu")))
+	end
+	writeHint()
+	Controls.onChanged(writeHint)
+	State.changed.Event:Connect(function(kind)
+		if kind == "binds" then
+			writeHint()
+		end
+	end)
 	local buttons: { TextButton } = {}
 	local paints: { (boolean) -> () } = {}
 	local dim = false
@@ -92,8 +110,11 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 			end
 			local active = current == key
 			K.panelColor(pn, if active then K.STEEL elseif hover then K.GUN_HI else K.GUN, 6, if active then K.DIM else K.STEEL)
-			icon.ImageTransparency = if dim and not (active or hover) then 0.22 else 0
+			icon.ImageTransparency = if dim and not (active or hover) then DIMMED else 0
 			pn.face.BackgroundTransparency = icon.ImageTransparency
+			pn.lip.BackgroundTransparency = icon.ImageTransparency
+			pn.lipStroke.Transparency = icon.ImageTransparency
+			pn.stroke.Transparency = icon.ImageTransparency
 			pn.stroke.Color = if active then K.WHITE else K.NAVY
 		end
 		feedback(hit, paints[i])
@@ -149,6 +170,8 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 
 	local function show(key: string?, hidden: boolean)
 		dim = hidden
+		hint.TextTransparency = if hidden then DIMMED else 0
+		hintStroke.Transparency = hint.TextTransparency
 		drop.root.Visible = key == "gift"
 		current = if key == "calendar" or key == "stats" or key == "settings" or key == "gift" then key else nil
 		for _, row in ROWS do

@@ -220,7 +220,7 @@ end
 
 -- Rounded panels -----------------------------------------------------------------------------------
 
-export type Panel = { root: Frame, face: Frame, lip: Frame, stroke: UIStroke, gradient: UIGradient }
+export type Panel = { root: Frame, face: Frame, lip: Frame, lipStroke: UIStroke, stroke: UIStroke, gradient: UIGradient }
 
 -- A rounded plate: navy lip under a face with a navy outline and a highlight band `band` px tall.
 function K.panel(parent: Instance, name: string, x: number, y: number, w: number, h: number, color: Color3?, radius: number?, band: number?): Panel
@@ -230,7 +230,7 @@ function K.panel(parent: Instance, name: string, x: number, y: number, w: number
 	local lip = K.box(root, "Lip", K.NAVY)
 	K.at(lip, 0, K.LIP, w, h)
 	K.corner(lip, r)
-	K.stroke(lip, K.NAVY, K.INK)
+	local lipStroke = K.stroke(lip, K.NAVY, K.INK)
 	local face = K.box(root, "Face", Color3.new(1, 1, 1))
 	K.at(face, 0, 0, w, h)
 	K.corner(face, r)
@@ -238,7 +238,7 @@ function K.panel(parent: Instance, name: string, x: number, y: number, w: number
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
 	g.Parent = face
-	local pn: Panel = { root = root, face = face, lip = lip, stroke = stroke, gradient = g }
+	local pn: Panel = { root = root, face = face, lip = lip, lipStroke = lipStroke, stroke = stroke, gradient = g }
 	K.panelColor(pn, color or K.GUN, band or 8)
 	return pn
 end

@@ -5,7 +5,7 @@
 --   Top: the score ribbon (team plates either side of a navy clock; 4 Teams and FFA adapt).
 --   Under it, for non-carriers: who has the bomb and its fuse; then the objective hint.
 --   Carrier: the 12-segment fuse ring with YOU HAVE THE BOMB, and a SCORE marker on each goal.
---   Bottom: three ability tiles (Swing/Bash, Parry, Dash or the equipped ability).
+--   Bottom: three ability tiles (Parry, Swing/Bash, Dash or the equipped ability).
 
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
@@ -456,7 +456,7 @@ local function buildTiles(parent: Instance)
 	tilesRow.Size = UDim2.fromOffset(w, K.PAD + TILE_H + K.LIP)
 	tilesScale = Instance.new("UIScale")
 	tilesScale.Parent = tilesRow
-	for i, id in { "Swing", "Parry", "Dash" } do
+	for i, id in { "Parry", "Swing", "Dash" } do
 		tiles[id] = buildTile(tilesRow, id, (i - 1) * (TILE_W + TILE_GAP))
 	end
 end

@@ -764,7 +764,8 @@ Config.Lifetime = {
 	RetryCap = 8,
 	KeepOps = 10, -- recent save IDs kept in each record, so a retried save never counts twice
 	SaveInterval = 60, -- seconds between autosaves (also on leave and at shutdown)
-	RefreshInterval = 300, -- seconds between board and podium refreshes (5 min; 60 until 2026-12-13)
+	RefreshInterval = 300, -- seconds between reads of the global top lists (this server's own stats show live)
+	DrawDelay = 0.25, -- seconds; stat changes this close together share one redraw of the board
 	BoardRows = 3,
 	-- On the leaderboard's screen (Config.Art.Lobby "Leaderboard"; lobby origin 0,0,250; it faces -X):
 	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).

@@ -1514,6 +1514,34 @@ test("apply merges once per operation id and keeps the last few ids", function()
 	eq(r.kos, 8)
 end)
 
+test("blocks: counted, saved, and zero for records from before they were tracked", function()
+	eq(LifetimeRules.normalize({ kos = 4 }).blocks, 0)
+	local pending = LifetimeRules.zero()
+	pending.blocks = 2
+	eq(LifetimeRules.isEmpty(pending), false)
+	local r = LifetimeRules.apply({ kos = 4, blocks = 5 }, LifetimeRules.copy(pending), "a", 3)
+	eq(r.blocks, 7)
+	eq(r.kos, 4)
+	LifetimeRules.subtract(pending, { kos = 0, wins = 0, goals = 0, blocks = 2 })
+	eq(LifetimeRules.isEmpty(pending), true)
+end)
+
+test("board lays live totals over the global page", function()
+	local global = { { id = 1, name = "A", value = 9 }, { id = 2, name = "B", value = 5 }, { id = 3, name = "C", value = 4 } }
+	local live = { { id = 3, name = "C", value = 7 }, { id = 1, name = "A", value = 2 }, { id = 4, name = "D", value = 0 } }
+	local rows = LifetimeRules.board(global, live, 3)
+	eq(#rows, 3)
+	eq(rows[1].id, 1)
+	eq(rows[1].value, 9) -- a live total that hasn't loaded yet never lowers the saved one
+	eq(rows[2].id, 3)
+	eq(rows[2].value, 7)
+	eq(rows[3].id, 2)
+	eq(#LifetimeRules.board({}, live, 3), 2) -- no zeros
+	eq(LifetimeRules.board(global, { { id = 5, name = "E", value = 6 } }, 2)[2].id, 5)
+	eq(#LifetimeRules.board(global, live, 1), 1)
+	eq(global[3].value, 4)
+end)
+
 test("retryDelay doubles and caps", function()
 	eq(LifetimeRules.retryDelay(1, 1, 8), 1)
 	eq(LifetimeRules.retryDelay(2, 1, 8), 2)

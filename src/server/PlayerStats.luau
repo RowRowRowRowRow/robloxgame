@@ -1,11 +1,12 @@
 --!strict
 -- Lifetime stats and the lobby's RUSH LEGENDS board (2026-12-12 evening sprint, part 9).
--- Real players only (bots never count): every K.O., win and goal (Match's leaderstats bump) adds to
+-- Real players only (bots never count): every K.O., win, goal and block (Match's leaderstats bump) adds to
 -- the player's unsaved increments, which are merged into their DataStore record (keyed by user ID)
 -- with UpdateAsync, so a player in two servers, or a save racing a new K.O., never loses a count.
 -- Saves retry with back-off and run every SaveInterval, when the player leaves, and at shutdown.
 -- After each save the totals go into one OrderedDataStore per stat, and every RefreshInterval the
--- board shows the top names (not IDs) of each. Without DataStore access (Studio without API access,
+-- board reads the top names (not IDs) of each. In between, this server's own players are laid over that
+-- page as their stats change, so a goal shows at once. Without DataStore access (Studio without API access,
 -- an outage) everything keeps working on this server's session numbers, and the board says so.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -26,6 +27,7 @@ local P = Config.Palette
 
 type Entry = { saved: Totals, pending: Totals, saving: boolean }
 local entries: { [Player]: Entry } = {}
+local drawBoard: () -> () -- below: redraw the board soon (stats changed)
 local online = true -- false after a DataStore call fails for good: the board shows this server only
 local store: DataStore? = nil
 local boards: { [string]: OrderedDataStore } = {}
@@ -78,7 +80,7 @@ function PlayerStats.totals(player: Player): Totals
 	return LifetimeRules.merge(e.saved, e.pending)
 end
 
--- Count one stat ("kos", "wins" or "goals") for a real player.
+-- Count one stat (a LifetimeRules field) for a real player.
 function PlayerStats.add(player: Player?, field: string, n: number?)
 	if not player or not player.Parent then
 		return
@@ -86,6 +88,7 @@ function PlayerStats.add(player: Player?, field: string, n: number?)
 	local e = entryFor(player)
 	if (e.pending :: any)[field] ~= nil then
 		(e.pending :: any)[field] += n or 1
+		drawBoard()
 	end
 end
 
@@ -100,6 +103,7 @@ local function load(player: Player)
 	end)
 	if ok then
 		e.saved = LifetimeRules.normalize(res)
+		drawBoard()
 	end
 end
 
@@ -118,6 +122,10 @@ local function publish(player: Player, totals: Totals)
 		end
 	end
 end
+
+type Row = LifetimeRules.Rank
+-- Each stat's last global page (nil: none read, so the board shows this server's players only).
+local pages: { [string]: { Row } } = {}
 
 -- Write this player's unsaved increments (if any). Yields.
 local function save(player: Player)
@@ -138,6 +146,12 @@ local function save(player: Player)
 	if ok then
 		LifetimeRules.subtract(e.pending, snapshot)
 		e.saved = LifetimeRules.normalize(res)
+		-- Into the page in hand too, so the row stays when the player leaves before the next page read.
+		for field, page in pages do
+			local row = { id = player.UserId, name = player.DisplayName, value = (e.saved :: any)[field] }
+			pages[field] = LifetimeRules.board(page, { row }, L.BoardRows)
+		end
+		drawBoard()
 		publish(player, e.saved)
 	end
 end
@@ -182,7 +196,6 @@ end
 -- The top three by Config.Lifetime.Podiums.Field (wins) stand on the leaderboard's podiums as their own
 -- avatars (still, anchored, non-colliding; not combatants), with their name and count on a plaque.
 
-type Row = { id: number, name: string, value: number }
 type Slot = { plaque: SurfaceGui, name: TextLabel, value: TextLabel, id: number?, avatar: Model?, gen: number, loadingGen: number? }
 local slots: { Slot } = {}
 local podiumFolder: Folder? = nil
@@ -358,41 +371,16 @@ local function show(field: string, rows: { Row })
 	end
 end
 
--- Refresh the board: the global top players, or this server's players while offline. Yields.
-local function refresh()
+-- Show the last global pages with this server's players' current totals over them.
+local function draw()
 	local everyGlobal = true
 	for _, col in COLUMNS do
-		local rows: { Row } = {}
-		local board = boards[col.field]
-		local got = false
-		if online and board then
-			local ok, page = pcall(function()
-				return (board :: OrderedDataStore):GetSortedAsync(false, L.BoardRows):GetCurrentPage()
-			end)
-			if not ok and noAccess(page) then
-				online = false
-			elseif ok then
-				got = true
-				for _, item in page do
-					local id = tonumber(item.key)
-					if id and item.value > 0 then
-						table.insert(rows, { id = id, name = nameOf(id), value = item.value })
-					end
-				end
-			end
+		local live: { Row } = {}
+		for _, p in Players:GetPlayers() do
+			table.insert(live, { id = p.UserId, name = p.DisplayName, value = (PlayerStats.totals(p) :: any)[col.field] })
 		end
-		if not got then
-			everyGlobal = false
-			for _, p in Players:GetPlayers() do
-				local v = (PlayerStats.totals(p) :: any)[col.field]
-				if v > 0 then
-					table.insert(rows, { id = p.UserId, name = p.DisplayName, value = v })
-				end
-			end
-			table.sort(rows, function(a, b)
-				return a.value > b.value
-			end)
-		end
+		everyGlobal = everyGlobal and pages[col.field] ~= nil
+		local rows = LifetimeRules.board(pages[col.field] or {}, live, L.BoardRows)
 		show(col.field, rows)
 		if col.field == L.Podiums.Field then
 			showPodiums(rows)
@@ -401,6 +389,43 @@ local function refresh()
 	if footer then
 		footer.Text = if everyGlobal then "All-time leaders  ·  real players only" else "This server only  ·  lifetime stats offline"
 	end
+end
+
+local drawing = false
+drawBoard = function()
+	if not drawing then
+		drawing = true
+		task.delay(L.DrawDelay, function()
+			drawing = false
+			draw()
+		end)
+	end
+end
+
+-- Read the global pages again, then redraw. A failed read keeps the last page. Yields.
+local function refresh()
+	for _, col in COLUMNS do
+		local board = boards[col.field]
+		if online and board then
+			local ok, page = pcall(function()
+				return (board :: OrderedDataStore):GetSortedAsync(false, L.BoardRows):GetCurrentPage()
+			end)
+			if not ok and noAccess(page) then
+				online = false
+			elseif ok then
+				local rows: { Row } = {}
+				for _, item in page do
+					local id = tonumber(item.key)
+					if id and item.value > 0 then
+						table.insert(rows, { id = id, name = nameOf(id), value = item.value })
+					end
+				end
+				-- Over the page in hand, not instead of it: a save may have finished while this one was read.
+				pages[col.field] = LifetimeRules.board(pages[col.field] or {}, rows, L.BoardRows)
+			end
+		end
+	end
+	draw()
 end
 
 function PlayerStats.start()
@@ -444,6 +469,7 @@ function PlayerStats.start()
 		save(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		drawBoard()
 		flush(player)
 		entries[player] = nil
 	end)
