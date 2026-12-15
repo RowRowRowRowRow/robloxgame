@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bomb Rush UI: Core Plate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+/* Core Plate: Bomb Rush UI mockup. Every panel is drawn like the icons: a flat two-tone plate,
+   a thick deep-navy outline, one highlight band and a navy lip below. One slant (14deg) everywhere.
+   Fonts: Fredoka stands in for FredokaOne, Montserrat Heavy Italic for GothamSSm Heavy Italic. */
+:root{
+  --navy:#151B25; --gun:#252C38; --steel:#414B5B; --dim:#8A93A3; --white:#F2EBDD;
+  --orange:#FF7138; --blue:#38C8FF; --green:#B7FF43; --violet:#A77BFF; --gold:#FFD23F; --red:#FF3B30;
+  --ink:3px; --lip:5px; --skew:-14deg;
+  --round:"Fredoka","FredokaOne",system-ui,sans-serif;
+  --bcast:"Montserrat","Gotham",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1219;color:var(--white);font-family:var(--bcast);padding:40px 0 80px}
+.doc{width:1280px;margin:0 auto}
+.doc h1{font:700 44px/1 var(--round);letter-spacing:.5px}
+.doc p.lede{font:600 15px/1.5 var(--bcast);color:var(--dim);max-width:70ch;margin:10px 0 28px}
+.cap{font:700 14px/1.4 var(--bcast);color:var(--dim);margin:34px 0 10px}
+.cap b{color:var(--white);font-weight:900;font-style:italic;margin-right:8px}
+
+/* ---- primitives ------------------------------------------------------------------------- */
+.plate{position:relative;background:linear-gradient(180deg,var(--hi,#2f3747) 0 44%,var(--bg,var(--gun)) 44%);
+  border:var(--ink) solid var(--navy);box-shadow:0 var(--lip) 0 var(--navy);border-radius:8px}
+.slant{transform:skewX(var(--skew));border-radius:6px}
+.slant>.un{transform:skewX(14deg)}
+.icon{display:block;object-fit:contain;filter:drop-shadow(0 2px 0 rgba(21,27,37,.9))}
+.screen{position:relative;width:1280px;height:720px;overflow:hidden;border-radius:14px;
+  background:#000 center/cover no-repeat;outline:1px solid #2a3140}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,13,20,.35),transparent 22%,transparent 70%,rgba(10,13,20,.45))}
+.screen>*{z-index:1}
+.panel{background:linear-gradient(180deg,#323b4c 0 8px,var(--gun) 8px)}
+.key{display:inline-block;font:900 11px/1 var(--bcast);color:var(--navy);background:var(--white);
+  padding:3px 5px 2px;border-radius:4px;box-shadow:0 2px 0 var(--navy);border:2px solid var(--navy)}
+
+/* ---- score ribbon ----------------------------------------------------------------------- */
+.ribbon{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;
+  filter:drop-shadow(0 5px 0 var(--navy))}
+.ribbon .seg{display:flex;align-items:center;gap:14px;height:52px;padding:0 22px;transform:skewX(var(--skew));
+  border:var(--ink) solid var(--navy);margin-left:-3px}
+.ribbon .seg>*{transform:skewX(14deg)}
+.ribbon .team{font:900 italic 24px/1 var(--bcast);letter-spacing:.5px;color:var(--navy)}
+.ribbon .num{font:700 34px/1 var(--round);color:var(--white);-webkit-text-stroke:2px var(--navy);paint-order:stroke fill}
+.ribbon .clock{background:var(--navy);padding:0 24px;font:700 32px/1 var(--round);font-variant-numeric:tabular-nums;color:var(--white)}
+.ribbon .a{background:linear-gradient(180deg,#7fdcff 0 44%,var(--blue) 44%);border-radius:8px 0 0 8px}
+.ribbon .b{background:linear-gradient(180deg,#ff9a70 0 44%,var(--orange) 44%);border-radius:0 8px 8px 0}
+.ribbon .you{position:absolute;bottom:-21px;font:900 italic 11px/1 var(--bcast);color:var(--navy);background:var(--white);
+  padding:3px 8px;border:2px solid var(--navy);border-radius:4px;transform:skewX(var(--skew))}
+.stripes{display:flex;gap:5px;align-items:center;margin:0 8px}
+.stripes i{width:7px;height:40px;transform:skewX(var(--skew));border:2px solid var(--navy);border-radius:2px}
+
+/* ---- ability tiles ---------------------------------------------------------------------- */
+.abilities{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);display:flex;gap:14px}
+.tile{width:128px;height:92px;--bg:var(--gun);--hi:#323b4c}
+.tile .un{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9px;gap:2px}
+.tile img{width:54px;height:54px}
+.tile .verb{font:900 italic 16px/1 var(--bcast);letter-spacing:.6px}
+.tile .key{position:absolute;top:-11px;right:4px}
+.tile.ready{--bg:var(--blue);--hi:#86e1ff}
+.tile.ready .verb{color:var(--navy)}
+.tile.hot{--bg:var(--gold);--hi:#ffe68f}
+.tile.hot .verb{color:var(--navy)}
+.tile.locked{--bg:#2a2f38;--hi:#30363f}
+.tile.locked img.main{opacity:.35;filter:grayscale(1)}
+.tile.locked .verb{color:var(--dim)}
+.tile .padlock{position:absolute;width:30px;height:30px;right:12px;top:10px}
+.tile .clip{position:absolute;inset:0;overflow:hidden;border-radius:4px}
+.tile .cool{position:absolute;left:0;right:0;bottom:0;background:rgba(21,27,37,.72);border-top:3px solid var(--white)}
+.tile .secs{position:absolute;top:16px;left:0;right:0;text-align:center;font:700 34px/1 var(--round);
+  -webkit-text-stroke:2px var(--navy);paint-order:stroke fill}
+
+/* ---- fuse ------------------------------------------------------------------------------- */
+.fuse{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.fuse svg{width:116px;height:116px;filter:drop-shadow(0 5px 0 var(--navy))}
+.fuse .t{position:absolute;top:0;width:116px;height:116px;display:flex;align-items:center;justify-content:center;
+  font:700 36px/1 var(--round);font-variant-numeric:tabular-nums}
+.fuse .t small{font-size:18px;margin-left:1px;margin-top:10px}
+.fuse .tag{margin-top:6px;padding:6px 14px;font:900 italic 13px/1 var(--bcast);letter-spacing:.5px;
+  background:var(--navy);border:2px solid var(--gold);transform:skewX(var(--skew));border-radius:4px}
+.fuse .tag span{display:inline-block;transform:skewX(14deg)}
+.fuse .core{position:absolute;width:42px;height:42px;left:-36px;top:46px}
+
+/* ---- misc hud --------------------------------------------------------------------------- */
+.feed{position:absolute;top:20px;right:20px;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.feed .row{display:flex;align-items:center;gap:8px;padding:5px 12px;font:800 15px/1 var(--bcast);--hi:#2e3646}
+.feed .row img{width:26px;height:26px}
+.feed .row.mine{border-color:var(--white);box-shadow:0 4px 0 var(--navy)}
+.marker{position:absolute;display:flex;flex-direction:column;align-items:center}
+.marker .lbl{display:flex;align-items:center;gap:6px;padding:5px 12px;background:var(--navy);border-radius:4px;transform:skewX(var(--skew));
+  font:900 italic 15px/1 var(--bcast);border:2px solid var(--gold)}
+.marker .lbl>*{transform:skewX(14deg)}
+.marker .lbl img{width:22px;height:22px}
+.marker .chev{width:0;height:0;border:10px solid transparent;border-top:12px solid var(--gold);margin-top:2px}
+.marker .dist{font:700 13px/1 var(--round);margin-top:2px;color:var(--white);-webkit-text-stroke:3px var(--navy);paint-order:stroke fill}
+.edge-glow{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 6px rgba(255,210,63,.35),inset 0 0 0 3px rgba(255,210,63,.55);z-index:2}
+.poss{position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;--bg:var(--gun)}
+.poss img{width:30px;height:30px}
+.poss .who{font:900 italic 14px/1 var(--bcast)}
+.poss .s{font:700 20px/1 var(--round);font-variant-numeric:tabular-nums;color:var(--gold)}
+.callout{position:absolute;top:170px;left:0;right:0;display:flex;flex-direction:column;align-items:center}
+.callout .big{font:700 76px/1 var(--round);color:var(--blue);-webkit-text-stroke:7px var(--navy);paint-order:stroke fill;
+  text-shadow:0 7px 0 var(--navy);transform:rotate(-3deg)}
+.callout .sub{margin-top:10px;display:flex;align-items:center;gap:8px;padding:6px 16px;background:var(--navy);border-radius:4px;
+  font:900 italic 16px/1 var(--bcast);transform:skewX(var(--skew))}
+.callout .sub>*{transform:skewX(14deg)}
+.callout .sub img{width:28px;height:28px}
+
+/* ---- lobby ------------------------------------------------------------------------------ */
+.rail{position:absolute;left:20px;top:110px;display:flex;flex-direction:column;gap:11px}
+.rbtn{width:76px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;--hi:#323b4c}
+.rbtn img{width:40px;height:40px}
+.rbtn span{font:900 italic 11px/1 var(--bcast);letter-spacing:.3px}
+.rbtn.on{--bg:var(--blue);--hi:#86e1ff}.rbtn.on span{color:var(--navy)}
+.rbtn .badge{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:var(--navy);
+  border:3px solid var(--navy);font:700 13px/18px var(--round);text-align:center}
+.rail .mhint{font:800 11px/1 var(--bcast);color:var(--white);text-align:center;margin-top:2px}
+.vote{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:640px;padding:14px 18px 18px;--hi:#2e3646;border-radius:12px}
+.vote h2{display:flex;justify-content:space-between;align-items:center;font:900 italic 20px/1 var(--bcast);margin-bottom:12px}
+.vote h2 .timer{display:flex;align-items:center;gap:6px;font:700 22px/1 var(--round);color:var(--gold);font-style:normal}
+.cards{display:flex;gap:14px}
+.mcard{flex:1;height:178px;display:flex;flex-direction:column;align-items:center;padding-top:12px;--hi:#353e50;--bg:#2b3342;border-radius:10px}
+.mcard img{width:84px;height:84px}
+.mcard .name{font:900 italic 17px/1 var(--bcast);margin-top:8px}
+.mcard .meta{font:700 12px/1 var(--bcast);color:var(--dim);margin-top:5px}
+.mcard .votes{position:absolute;bottom:-14px;display:flex;gap:4px}
+.mcard .votes i{width:22px;height:22px;border-radius:50%;border:3px solid var(--navy)}
+.mcard.mine{border-color:var(--white);box-shadow:0 5px 0 var(--navy),0 0 0 3px var(--navy)}
+.mcard.mine::before{content:"YOUR PICK";position:absolute;top:-12px;font:900 italic 11px/1 var(--bcast);background:var(--white);color:var(--navy);
+  padding:3px 8px;border:2px solid var(--navy);border-radius:4px}
+.me{position:absolute;left:20px;bottom:24px;width:330px;padding:12px 14px 14px 92px;--hi:#2e3646;border-radius:12px}
+.me .lvl{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:76px;height:76px}
+.me .lvl img{width:76px;height:76px}
+.me .lvl b{position:absolute;right:-6px;bottom:-4px;min-width:32px;height:32px;padding:0 6px;border-radius:16px;background:var(--gold);color:var(--navy);
+  border:3px solid var(--navy);display:flex;align-items:center;justify-content:center;font:700 18px/1 var(--round)}
+.me .nm{font:900 italic 17px/1 var(--bcast)}
+.me .xp{margin-top:8px;height:16px;border-radius:8px;background:var(--navy);border:2px solid var(--navy);overflow:hidden}
+.me .xp i{display:block;height:100%;background:linear-gradient(180deg,#d8ff8e 0 45%,var(--green) 45%);border-radius:6px}
+.me .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font:700 13px/1 var(--bcast);color:var(--dim)}
+.coins{display:flex;align-items:center;gap:6px;font:700 20px/1 var(--round);color:var(--gold)}
+.coins img{width:26px;height:26px}
+.qtrack{position:absolute;right:20px;top:20px;width:290px;padding:12px 14px;--hi:#2e3646;border-radius:12px}
+.qtrack h3{display:flex;align-items:center;gap:8px;font:900 italic 15px/1 var(--bcast);margin-bottom:10px}
+.qtrack h3 img{width:28px;height:28px}
+.q{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;margin-top:9px;font:700 13px/1.2 var(--bcast)}
+.q .cells{grid-column:1/-1;display:flex;gap:4px}
+.q .cells i{height:9px;flex:1;transform:skewX(var(--skew));background:var(--navy);border-radius:2px}
+.q .cells i.f{background:var(--gold)}
+.q.done{color:var(--dim)} .q.done .cells i{background:var(--green)}
+.q .rew{font:700 13px/1 var(--round);color:var(--gold)}
+
+/* ---- modal ------------------------------------------------------------------------------ */
+.dim{position:absolute;inset:0;background:rgba(14,18,25,.62);z-index:1}
+.modal{position:absolute;z-index:2;--hi:#2e3646;border-radius:14px;padding:18px 20px}
+.modal h2{font:900 italic 26px/1 var(--bcast);display:flex;align-items:center;gap:10px}
+.modal h2 img{width:40px;height:40px}
+.tabs{display:flex;gap:10px;margin:14px 0 16px}
+.tabs span{padding:8px 16px;font:900 italic 13px/1 var(--bcast);background:var(--navy);border-radius:4px;transform:skewX(var(--skew));color:var(--dim)}
+.tabs span.on{background:var(--white);color:var(--navy);box-shadow:0 3px 0 #000}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.acard{height:200px;display:flex;flex-direction:column;align-items:center;padding-top:14px;--hi:#353e50;--bg:#2b3342;border-radius:10px}
+.acard img{width:78px;height:78px}
+.acard .name{font:900 italic 16px/1 var(--bcast);margin-top:8px}
+.acard .state{position:absolute;bottom:12px;left:10px;right:10px;text-align:center;padding:7px 0;font:900 italic 12px/1 var(--bcast);
+  border-radius:4px;border:2px solid var(--navy);transform:skewX(var(--skew))}
+.acard .state.eq{background:var(--green);color:var(--navy)}
+.acard .state.own{background:var(--white);color:var(--navy)}
+.acard .state.buy{background:var(--gold);color:var(--navy);display:flex;align-items:center;justify-content:center;gap:5px;font:700 15px/1 var(--round);font-style:normal}
+.acard .state.buy img{width:18px;height:18px}
+.acard .state.short{background:var(--navy);color:var(--dim)}
+.acard.sel{border-color:var(--white)}
+.detail{margin-top:16px;display:flex;gap:16px;align-items:center;padding:12px 16px;background:var(--navy);border-radius:10px}
+.detail img{width:56px;height:56px}
+.detail .tx b{font:900 italic 17px/1 var(--bcast);display:block}
+.detail .tx span{font:600 14px/1.4 var(--bcast);color:var(--dim)}
+.btn{margin-left:auto;padding:12px 26px;font:900 italic 16px/1 var(--bcast);color:var(--navy);background:linear-gradient(180deg,#d8ff8e 0 44%,var(--green) 44%);
+  border:3px solid var(--navy);box-shadow:0 5px 0 #000;border-radius:6px;transform:skewX(var(--skew))}
+.qlist .qi{display:grid;grid-template-columns:44px 1fr auto;gap:4px 12px;align-items:center;padding:12px;background:var(--navy);border-radius:10px;margin-top:10px}
+.qlist .qi img{width:44px;height:44px;grid-row:1/3}
+.qlist .qi .lbl{font:800 15px/1.2 var(--bcast)}
+.qlist .qi .tier{font:900 italic 11px/1 var(--bcast);padding:3px 7px;border-radius:3px;color:var(--navy);justify-self:end}
+.qlist .qi .bar{grid-column:2/4;display:flex;gap:5px;align-items:center}
+.qlist .qi .bar i{height:12px;flex:1;transform:skewX(var(--skew));background:#2c3442;border-radius:2px}
+.qlist .qi .bar i.f{background:var(--gold)}
+.qlist .qi .bar em{font:700 14px/1 var(--round);font-style:normal;margin-left:6px;min-width:34px;text-align:right}
+.qlist .qi .pay{grid-column:2/4;display:flex;gap:14px;font:700 13px/1 var(--round);color:var(--gold)}
+.qlist .qi .pay span:last-child{color:var(--green)}
+.qlist .qi.done{outline:3px solid var(--green)}
+
+/* ---- results ---------------------------------------------------------------------------- */
+.res{position:absolute;inset:24px 40px;display:grid;grid-template-columns:1fr 330px;gap:22px;z-index:2}
+.winbar{grid-column:1/-1;display:flex;align-items:center;gap:18px}
+.winbar .big{font:700 64px/1 var(--round);color:var(--blue);-webkit-text-stroke:6px var(--navy);paint-order:stroke fill;text-shadow:0 6px 0 var(--navy)}
+.winbar .sc{display:flex;filter:drop-shadow(0 4px 0 var(--navy))}
+.winbar .sc span{font:700 30px/1 var(--round);padding:8px 18px;border:3px solid var(--navy);transform:skewX(var(--skew));margin-left:-3px}
+.table{padding:14px;--hi:#2e3646;border-radius:12px}
+.trow{display:grid;grid-template-columns:8px 1fr repeat(4,64px) 80px;align-items:center;gap:10px;padding:8px 10px;font:800 14px/1 var(--bcast)}
+.trow.h{font:900 italic 11px/1 var(--bcast);color:var(--dim);padding-top:2px}
+.trow.h img{width:22px;height:22px;justify-self:center}
+.trow>span:not(:nth-child(2)){text-align:center}
+.trow .st{width:8px;height:22px;border-radius:2px;transform:skewX(var(--skew))}
+.trow .pts{font:700 18px/1 var(--round);color:var(--gold)}
+.trow.mine{background:var(--navy);outline:3px solid var(--white);border-radius:6px}
+.trow+.trow:not(.h){border-top:1px solid rgba(242,235,221,.06)}
+.side-gap{height:8px}
+.awards{display:flex;flex-direction:column;gap:12px}
+.award{display:grid;grid-template-columns:60px 1fr;gap:2px 12px;align-items:center;padding:10px 12px;--hi:#353e50;--bg:#2b3342;border-radius:10px}
+.award img{width:60px;height:60px;grid-row:1/3}
+.award b{font:900 italic 16px/1 var(--bcast);color:var(--gold)}
+.award span{font:700 13px/1.2 var(--bcast);color:var(--white)}
+.pay{padding:14px;--hi:#2e3646;border-radius:12px}
+.pay .ln{display:flex;justify-content:space-between;font:700 13px/1.9 var(--bcast);color:var(--dim)}
+.pay .ln b{font:700 15px/1.9 var(--round);color:var(--gold)}
+.pay .ln b.x{color:var(--green)}
+.pay .tot{display:flex;gap:16px;margin-top:6px;padding-top:8px;border-top:2px solid var(--navy)}
+.pay .lvup{margin-top:10px;display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--navy);border-radius:8px;outline:3px solid var(--green)}
+.pay .lvup img{width:40px;height:40px}
+.pay .lvup b{font:900 italic 15px/1.2 var(--bcast)} .pay .lvup span{font:700 13px/1 var(--round);color:var(--gold)}
+
+/* ---- tokens strip ----------------------------------------------------------------------- */
+.tokens{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px}
+.tokens .box{background:#161b24;border-radius:12px;padding:16px;outline:1px solid #262d3a}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sw div{height:56px;border-radius:6px;border:3px solid var(--navy);box-shadow:0 4px 0 var(--navy);display:flex;align-items:flex-end;padding:4px;font:800 9px/1.1 var(--bcast);color:var(--navy)}
+.typ .r{font:700 40px/1 var(--round)} .typ .b{font:900 italic 24px/1.2 var(--bcast);margin-top:6px}
+.typ .s{font:600 13px/1.5 var(--bcast);color:var(--dim);margin-top:6px}
+.anat{display:flex;gap:16px;align-items:center}
+.anat .plate{width:120px;height:80px}
+.anat ul{list-style:none;font:600 12px/1.6 var(--bcast);color:var(--dim)}
+.anat ul b{color:var(--white)}
+.iconrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.iconrow img{width:52px;height:52px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Bomb Rush UI: Core Plate</h1>
+  <p class="lede">The UI is drawn the way the icons are: flat two-tone plates with a thick deep-navy outline, one highlight band and a navy lip underneath, all cut at one slant. Gold belongs to the core, so it marks the fuse, coins and rewards. Team colours mark sides, and red appears only for danger. Screens are 1280×720 mockups on in-game renders of the Foundry and the practice court.</p>
+
+  <div class="tokens">
+    <div class="box">
+      <div class="sw">
+        <div style="background:var(--navy);color:var(--white)">Deep navy<br>#151B25</div>
+        <div style="background:var(--gun);color:var(--white)">Gunmetal<br>#252C38</div>
+        <div style="background:var(--white)">Warm white<br>#F2EBDD</div>
+        <div style="background:var(--gold)">Core gold<br>#FFD23F</div>
+        <div style="background:var(--red)">Danger<br>#FF3B30</div>
+        <div style="background:var(--orange)">Orange<br>#FF7138</div>
+        <div style="background:var(--blue)">Blue<br>#38C8FF</div>
+        <div style="background:var(--green)">Green<br>#B7FF43</div>
+        <div style="background:var(--violet)">Violet<br>#A77BFF</div>
+        <div style="background:var(--steel);color:var(--white)">Steel<br>#414B5B</div>
+      </div>
+    </div>
+    <div class="box typ">
+      <div class="r">GOAL! 01:42 5.4s</div>
+      <div class="b">SWING PARRY DASH</div>
+      <div class="s">FredokaOne for numbers and big moments. GothamSSm Heavy Italic for broadcast labels. Sentence case for everything a player reads as a sentence.</div>
+    </div>
+    <div class="box anat">
+      <div class="plate slant" style="--bg:var(--blue);--hi:#86e1ff"></div>
+      <ul><li><b>Outline</b> 3 px deep navy</li><li><b>Highlight</b> top 44%, one step lighter</li><li><b>Lip</b> 5 px navy, no blur</li><li><b>Slant</b> 14° on every cut edge</li></ul>
+    </div>
+  </div>
+
+  <!-- 1 ------------------------------------------------------------------------------------ -->
+  <div class="cap"><b>1 · Match HUD, you carry the bomb</b>The fuse is the loudest thing on screen and drains live. Swing turns into Bash; your ability locks while carrying.</div>
+  <div class="screen" style="background-image:url(../../renders/final/gameplay_camera.png);background-size:1440px auto;background-position:-80px -150px">
+    <div class="edge-glow"></div>
+    <div class="ribbon">
+      <div class="stripes"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i></div>
+      <div class="seg a"><span class="team">BLUE</span><span class="num">2</span></div>
+      <div class="seg clock"><span>01:42</span></div>
+      <div class="seg b"><span class="num">1</span><span class="team">ORANGE</span></div>
+      <div class="stripes"><i style="background:var(--orange)"></i><i style="background:var(--orange)"></i></div>
+    </div>
+    <div class="feed">
+      <div class="row plate mine"><span style="color:var(--blue)">You</span><img class="icon" src="../icons/replica/codex/ko.png" alt="K.O."><span style="color:var(--orange)">Mallet</span></div>
+      <div class="row plate"><span style="color:var(--orange)">Fuse</span><img class="icon" src="../icons/replica/codex/ko.png" alt="K.O."><span style="color:var(--blue)">Sparky</span></div>
+    </div>
+    <div class="marker" style="left:617px;top:236px">
+      <div class="lbl"><img class="icon" src="../icons/replica/codex/goal.png" alt=""><span>SCORE</span></div>
+      <div class="chev"></div><div class="dist">42 m</div>
+    </div>
+    <div class="fuse" id="fuse">
+      <svg viewBox="0 0 128 128" id="ring"></svg>
+      <div class="t"><span id="secs">5.4</span><small>s</small></div>
+      <div class="tag"><span>YOU HAVE THE BOMB</span></div>
+    </div>
+    <div class="abilities">
+      <div class="tile plate slant hot"><span class="key">Click</span><div class="un"><img class="icon main" src="../icons/replica/codex/bash.png" alt=""><span class="verb">BASH</span></div></div>
+      <div class="tile plate slant ready"><span class="key">F</span><div class="un"><img class="icon main" src="../icons/256/parry.png" alt=""><span class="verb">PARRY</span></div></div>
+      <div class="tile plate slant locked"><span class="key">Q</span><img class="icon padlock" src="../icons/replica/codex/lock.png" alt="Locked"><div class="un"><img class="icon main" src="../icons/256/blink.png" alt=""><span class="verb">BLINK</span></div></div>
+    </div>
+  </div>
+
+  <!-- 2 ------------------------------------------------------------------------------------ -->
+  <div class="cap"><b>2 · Match HUD, defending</b>A compact possession chip replaces the ring. Parry is recovering with a draining fill; a streak callout pops in your colour.</div>
+  <div class="screen" style="background-image:url(../../renders/final/gameplay_camera.png);background-size:1700px auto;background-position:-260px -232px">
+    <div class="ribbon">
+      <div class="stripes"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i></div>
+      <div class="seg a"><span class="team">BLUE</span><span class="num">2</span></div>
+      <div class="seg clock"><span>00:38</span></div>
+      <div class="seg b"><span class="num">2</span><span class="team">ORANGE</span></div>
+      <div class="stripes"><i style="background:var(--orange)"></i><i style="background:var(--orange)"></i></div>
+    </div>
+    <div class="poss plate slant" style="border-color:var(--navy)"><div class="un" style="display:flex;align-items:center;gap:10px">
+      <img class="icon" src="../icons/256/core.png" alt=""><span class="who" style="color:var(--orange)">KABOOM HAS IT</span><span class="s">8.1s</span></div></div>
+    <div class="callout">
+      <div class="big">DOUBLE K.O.!</div>
+      <div class="sub"><img class="icon" src="../icons/replica/codex/ko.png" alt=""><span>You knocked out Kaboom</span></div>
+    </div>
+    <div class="feed">
+      <div class="row plate mine"><span style="color:var(--blue)">You</span><img class="icon" src="../icons/replica/codex/ko.png" alt="K.O."><span style="color:var(--orange)">Kaboom</span></div>
+      <div class="row plate mine"><span style="color:var(--blue)">You</span><img class="icon" src="../icons/replica/codex/ko.png" alt="K.O."><span style="color:var(--orange)">Bonk</span></div>
+      <div class="row plate"><span style="color:var(--orange)">Fuse</span><img class="icon" src="../icons/replica/codex/steal.png" alt="steal"><span style="color:var(--blue)">Sparky</span></div>
+    </div>
+    <div class="abilities">
+      <div class="tile plate slant ready"><span class="key">Click</span><div class="un"><img class="icon main" src="../icons/256/swing.png" alt=""><span class="verb">SWING</span></div></div>
+      <div class="tile plate slant"><div class="clip"><div class="cool" style="height:38%"></div></div><span class="key">F</span><div class="un"><img class="icon main" src="../icons/256/parry.png" alt="" style="opacity:0"><span class="verb" style="color:var(--dim)">PARRY</span></div><div class="secs"><span style="display:inline-block;transform:skewX(14deg)">1.2</span></div></div>
+      <div class="tile plate slant ready"><span class="key">Q</span><div class="un"><img class="icon main" src="../icons/replica/codex/dash.png" alt=""><span class="verb">DASH</span></div></div>
+    </div>
+  </div>
+
+  <!-- 3 ------------------------------------------------------------------------------------ -->
+  <div class="cap"><b>3 · Lobby and mode vote</b>Left rail for menus, the vote on top, your level and coins bottom left, today's quests top right.</div>
+  <div class="screen" style="background-image:url(../../renders/ingame/practice_room.jpg)">
+    <div class="rail">
+      <div class="rbtn plate"><img class="icon" src="../icons/replica/codex/practice.png" alt=""><span>PRACTICE</span></div>
+      <div class="rbtn plate on"><img class="icon" src="../icons/replica/codex/locker.png" alt=""><span>LOCKER</span></div>
+      <div class="rbtn plate"><span class="badge">1</span><img class="icon" src="../icons/replica/codex/quest.png" alt=""><span>QUESTS</span></div>
+      <div class="rbtn plate"><img class="icon" src="../icons/replica/codex/stats.png" alt=""><span>STATS</span></div>
+      <div class="rbtn plate"><img class="icon" src="../icons/replica/codex/settings.png" alt=""><span>SETTINGS</span></div>
+      <div class="mhint"><span class="key">M</span> menu</div>
+    </div>
+    <div class="vote plate panel">
+      <h2><span>Vote for the next match</span><span class="timer">0:12</span></h2>
+      <div class="cards">
+        <div class="mcard plate"><img class="icon" src="../icons/replica/codex/mode_ffa.png" alt=""><span class="name">FREE-FOR-ALL</span><span class="meta">Up to 6 players</span>
+          <div class="votes"><i style="background:var(--violet)"></i></div></div>
+        <div class="mcard plate mine"><img class="icon" src="../icons/replica/codex/mode_2teams.png" alt=""><span class="name">2 TEAMS</span><span class="meta">3 v 3</span>
+          <div class="votes"><i style="background:var(--white)"></i><i style="background:var(--blue)"></i><i style="background:var(--orange)"></i></div></div>
+        <div class="mcard plate"><img class="icon" src="../icons/replica/codex/mode_4teams.png" alt=""><span class="name">4 TEAMS</span><span class="meta">2 v 2 v 2 v 2</span>
+          <div class="votes"><i style="background:var(--green)"></i></div></div>
+      </div>
+    </div>
+    <div class="qtrack plate panel">
+      <h3><img class="icon" src="../icons/replica/codex/quest.png" alt="">Today's quests</h3>
+      <div class="q done"><span>Play 2 matches</span><span class="rew">Done</span><div class="cells"><i></i><i></i></div></div>
+      <div class="q"><span>Block 2 swings</span><span class="rew">+90</span><div class="cells"><i class="f"></i><i></i></div></div>
+      <div class="q"><span>Get 10 K.O.s</span><span class="rew">+120</span><div class="cells"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="me plate panel">
+      <div class="lvl"><img class="icon" src="../icons/replica/codex/level.png" alt=""><b>7</b></div>
+      <div class="nm">You</div>
+      <div class="xp"><i style="width:72%"></i></div>
+      <div class="row"><span>283 / 395 XP</span><span class="coins"><img class="icon" src="../icons/replica/codex/coin.png" alt="">1,240</span></div>
+    </div>
+  </div>
+
+  <!-- 4 ------------------------------------------------------------------------------------ -->
+  <div class="cap"><b>4 · Locker and quests</b>Ability cards say exactly what a tap does: equipped, equip, a price, or how many coins you still need.</div>
+  <div class="screen" style="background-image:url(../../renders/ingame/practice_room.jpg)">
+    <div class="dim"></div>
+    <div class="modal plate panel" style="left:40px;top:40px;width:760px;height:640px">
+      <h2><img class="icon" src="../icons/replica/codex/locker.png" alt="">Locker <span class="coins" style="margin-left:auto"><img class="icon" src="../icons/replica/codex/coin.png" alt="">1,240</span></h2>
+      <div class="tabs"><span class="on">ABILITIES</span><span>HAMMERS</span></div>
+      <div class="grid">
+        <div class="acard plate"><img class="icon" src="../icons/replica/codex/dash.png" alt=""><span class="name">DASH</span><span class="state own">EQUIP</span></div>
+        <div class="acard plate sel"><img class="icon" src="../icons/256/blink.png" alt=""><span class="name">BLINK</span><span class="state eq">EQUIPPED</span></div>
+        <div class="acard plate"><img class="icon" src="../icons/replica/codex/grapple.png" alt=""><span class="name">GRAPPLE</span><span class="state short">260 MORE COINS</span></div>
+        <div class="acard plate"><img class="icon" src="../icons/replica/codex/shockwave.png" alt=""><span class="name">SHOCKWAVE</span><span class="state buy"><img class="icon" src="../icons/replica/codex/coin.png" alt="">1,500</span></div>
+      </div>
+      <div class="detail">
+        <img class="icon" src="../icons/256/blink.png" alt="">
+        <div class="tx"><b>Blink</b><span>Teleport a short way after a shimmer. Takes the Dash slot.</span></div>
+      </div>
+      <div class="detail" style="margin-top:12px">
+        <img class="icon" src="../icons/replica/codex/shockwave.png" alt="">
+        <div class="tx"><b>Shockwave</b><span>Stamp: push everyone near you back.</span></div>
+        <span class="btn" style="background:linear-gradient(180deg,#ffe68f 0 44%,var(--gold) 44%)">Buy for 1,500</span>
+      </div>
+    </div>
+    <div class="modal plate panel qlist" style="left:830px;top:40px;width:410px;height:640px">
+      <h2><img class="icon" src="../icons/replica/codex/quest.png" alt="">Quests</h2>
+      <div style="font:700 13px/1 var(--bcast);color:var(--dim);margin:10px 0 4px">New quests in 6 h 12 m</div>
+      <div class="qi done"><img class="icon" src="../icons/replica/codex/reward.png" alt=""><span class="lbl">Play 2 matches</span><span class="tier" style="background:var(--green)">CLAIMED</span>
+        <div class="bar"><i class="f"></i><i class="f"></i><em>2/2</em></div></div>
+      <div class="qi"><img class="icon" src="../icons/256/parry.png" alt=""><span class="lbl">Block 2 swings</span><span class="tier" style="background:var(--white)">MEDIUM</span>
+        <div class="bar"><i class="f"></i><i></i><em>1/2</em></div>
+        <div class="pay"><span>+90 coins</span><span>+150 XP</span></div></div>
+      <div class="qi"><img class="icon" src="../icons/replica/codex/ko.png" alt=""><span class="lbl">Get 10 K.O.s</span><span class="tier" style="background:var(--gold)">HARD</span>
+        <div class="bar"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><em>4/10</em></div>
+        <div class="pay"><span>+120 coins</span><span>+200 XP</span></div></div>
+    </div>
+  </div>
+
+  <!-- 5 ------------------------------------------------------------------------------------ -->
+  <div class="cap"><b>5 · Round stats</b>Who won, every line with your row outlined, the awards, and what the match paid you.</div>
+  <div class="screen" style="background-image:url(../../renders/final/gameplay_camera.png);background-size:cover">
+    <div class="dim"></div>
+    <div class="res">
+      <div class="winbar"><span class="big">BLUE WINS</span>
+        <div class="sc"><span style="background:var(--blue);color:var(--navy)">3</span><span style="background:var(--navy)">FULL TIME</span><span style="background:var(--orange);color:var(--navy)">2</span></div></div>
+      <div class="table plate panel">
+        <div class="trow h"><span></span><span>PLAYER</span><img class="icon" src="../icons/replica/codex/goal.png" alt="Goals"><img class="icon" src="../icons/replica/codex/ko.png" alt="K.O.s"><img class="icon" src="../icons/replica/codex/steal.png" alt="Steals"><img class="icon" src="../icons/256/parry.png" alt="Parries"><span>SCORE</span></div>
+        <div class="trow mine"><i class="st" style="background:var(--blue)"></i><span>You</span><span>1</span><span>4</span><span>2</span><span>3</span><span class="pts">305</span></div>
+        <div class="trow"><i class="st" style="background:var(--blue)"></i><span>Sparky (bot)</span><span>2</span><span>1</span><span>0</span><span>1</span><span class="pts">251</span></div>
+        <div class="trow"><i class="st" style="background:var(--blue)"></i><span>Mallet (bot)</span><span>0</span><span>2</span><span>1</span><span>2</span><span class="pts">128</span></div>
+        <div class="side-gap"></div>
+        <div class="trow"><i class="st" style="background:var(--orange)"></i><span>Kaboom (bot)</span><span>2</span><span>1</span><span>1</span><span>0</span><span class="pts">262</span></div>
+        <div class="trow"><i class="st" style="background:var(--orange)"></i><span>Fuse (bot)</span><span>0</span><span>3</span><span>0</span><span>1</span><span class="pts">87</span></div>
+        <div class="trow"><i class="st" style="background:var(--orange)"></i><span>Bonk (bot)</span><span>0</span><span>0</span><span>0</span><span>2</span><span class="pts">42</span></div>
+        <div class="awards" style="flex-direction:row;margin-top:14px">
+          <div class="award plate" style="flex:1"><img class="icon" src="../icons/replica/codex/mvp.png" alt=""><b>MVP</b><span>You</span></div>
+          <div class="award plate" style="flex:1"><img class="icon" src="../icons/replica/codex/finisher.png" alt=""><b>FINISHER</b><span>Sparky</span></div>
+          <div class="award plate" style="flex:1"><img class="icon" src="../icons/replica/codex/kaboom.png" alt=""><b>KABOOM</b><span>Bonk</span></div>
+        </div>
+      </div>
+      <div class="pay plate panel">
+        <h2 style="font:900 italic 20px/1 var(--bcast);margin-bottom:8px">Match pay</h2>
+        <div class="ln"><span>Finished</span><b>+20</b></div>
+        <div class="ln"><span>Won</span><b>+30</b></div>
+        <div class="ln"><span>1 goal</span><b>+15</b></div>
+        <div class="ln"><span>4 K.O.s</span><b>+20</b></div>
+        <div class="ln"><span>2 steals</span><b>+10</b></div>
+        <div class="tot"><span class="coins"><img class="icon" src="../icons/replica/codex/coin.png" alt="">+95</span><span class="coins" style="color:var(--green)">+215 XP</span></div>
+        <div class="me" style="position:relative;left:auto;bottom:auto;width:auto;margin-top:12px;padding:10px 10px 12px 84px;background:var(--navy);border-radius:10px;border:0;box-shadow:none">
+          <div class="lvl" style="width:64px;height:64px"><img class="icon" src="../icons/replica/codex/level.png" alt="" style="width:64px;height:64px"><b>8</b></div>
+          <div class="nm">Level 8</div>
+          <div class="xp"><i style="width:26%"></i></div>
+          <div class="row"><span>103 / 430 XP</span></div>
+        </div>
+        <div class="lvup"><img class="icon" src="../icons/replica/codex/reward.png" alt=""><div><b>Level up</b><br><span>+130 coins</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// The fuse ring: 12 segments for the 12 s fuse, draining clockwise from twelve o'clock, with a
+// partial segment for the fraction. Colour steps: white > 7 s, gold <= 7, orange <= 4, red <= 2.
+const ring = document.getElementById('ring'), secs = document.getElementById('secs');
+const N = 12, R = 54, W = 11, C = 64, GAP = 4;
+function arc(a0, a1){ // degrees, 0 = up, clockwise
+  const p = a => [C + R*Math.sin(a*Math.PI/180), C - R*Math.cos(a*Math.PI/180)];
+  const [x0,y0] = p(a0), [x1,y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function draw(left){
+  const col = left <= 2 ? '#FF3B30' : left <= 4 ? '#FF7138' : left <= 7 ? '#FFD23F' : '#F2EBDD';
+  let s = `<circle cx="64" cy="64" r="62" fill="#151B25"/><circle cx="64" cy="64" r="${R-W/2-3}" fill="#252C38"/>`;
+  const per = 360/N;
+  for(let i=0;i<N;i++){
+    const a0 = i*per + GAP/2, a1 = (i+1)*per - GAP/2;
+    s += `<path d="${arc(a0,a1)}" stroke="#323a49" stroke-width="${W}" fill="none"/>`;
+    const fill = Math.max(0, Math.min(1, left - i)); // segment i holds second i..i+1
+    if(fill > 0) s += `<path d="${arc(a0, a0 + (a1-a0)*fill)}" stroke="${col}" stroke-width="${W}" fill="none"/>`;
+  }
+  ring.innerHTML = s;
+  secs.textContent = left.toFixed(1);
+  secs.parentElement.style.color = col;
+}
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let left = 5.4;
+draw(left);
+const params = new URLSearchParams(location.search);
+if(params.has('only')){const n=+params.get('only');const s=document.querySelectorAll('.screen')[n-1];document.body.style.padding='0';document.body.replaceChildren(s);s.style.borderRadius='0';s.style.outline='none';}
+if(!reduce && !params.has('still')){
+  let last = performance.now();
+  (function tick(t){ left -= (t-last)/1000; last = t; if(left < 0.6) left = 12; draw(left); requestAnimationFrame(tick); })(last);
+}
+</script>
+</body>
+</html>
