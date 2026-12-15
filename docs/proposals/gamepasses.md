@@ -2,7 +2,7 @@
 
 > **Decided by Rowan, 15 December 2026.** The 2x Coins pass uses one ordinary wallet. Bonus coins buy both abilities and skins. Rowan accepted the earlier access to abilities in exchange for a simpler pass. Only base match coins double. The pass has its own payout line.
 
-**Built, off sale pending publication.**
+**Built, published and on sale since 2026-12-15.**
 
 ## 2x Coins
 
