@@ -34,7 +34,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Four Presses, 2026-12-15 (built by Codex, xhigh; `docs/reports/four-presses-codex.md`)
 
 - Second 2 Teams map: four raised press decks with ramps, Blender art, its own bot navigation. Rotates with Foundry (`Config.Modes.Team2.maps`; pin one with `Config.ForceMap`).
-- Claude's Studio tests: 10 full bot matches. No bot stuck for long, no bomb buried, no false drops, no errors. By hand (scripted keys): slides over ramps, and a carry over a deck, off its side and into the goal; a K.O. on a ramp leaves the bomb on the surface.
+- Claude's Studio tests: 13 full bot matches. No bot stuck for long, no bomb buried, no false drops, no errors. By hand (scripted keys): slides over ramps, and a carry over a deck, off its side and into the goal; a K.O. on a ramp leaves the bomb on the surface.
 - Found and fixed: flank detours walked down the centre and almost never triggered (now 26% of carries leave the centre); the third-person camera looked straight down with your back to a press.
 - With even numbers (3 bots a side plus an idle player) goals went to the side without the idle player, whichever it was: no sign that the map favours a colour.
 - **Not tested:** several real players, latency, phones, frame rate on weak devices, 4v4 with people.
