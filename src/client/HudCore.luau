@@ -98,7 +98,7 @@ end
 
 local function clockPlate(parent: Instance, x: number): TextLabel
 	local p = K.plate(parent, "Clock", x, K.PAD, CLOCK_W, RIB_H, NAVY)
-	p.hi.ImageTransparency = 0.94
+	K.paint(p, NAVY, 0.94)
 	local t = K.text(p.face, "Clock", K.ROUND, 32, WHITE)
 	return t
 end
@@ -274,7 +274,7 @@ local function updateChip(view: HudView.View, top: number)
 			chipTime.TextColor3 = K.DIM
 		else
 			local who = if view.carrierName then string.upper(view.carrierName) else "?"
-			chipText.Text = who .. (if p == "team" then " HAS IT - ESCORT" else " HAS IT - STOP THEM")
+			chipText.Text = (if p == "team" then "ESCORT " else "STOP ") .. who
 			chipText.TextColor3 = if p == "enemy" then K.ORANGE:Lerp(RED, 0.3) else BLUE
 			chipTime.Text = ("%s<font size=\"14\">s</font>"):format(fmtFuse(f.left))
 			chipTime.TextColor3 = fuseColor(f.left, f.duration)

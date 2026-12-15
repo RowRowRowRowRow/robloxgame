@@ -158,6 +158,12 @@ function MenuUi.start()
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, BUTTON_H + 2)
 		pad.Parent = b
+		-- The padding moves and narrows the lip too: undo it.
+		local l = b:FindFirstChild("Lip") :: Frame?
+		if l then
+			l.Position = UDim2.new(0.5, -(BUTTON_H + 2) / 2, 1, CoreKit.INK - 2)
+			l.Size = UDim2.new(1, BUTTON_H + 2 - 6, 0, CoreKit.LIP + 1)
+		end
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		b.TextSize = 16
 		buttons[e.key] = b
@@ -376,8 +382,7 @@ function MenuUi.start()
 			btn.TextSize = 15
 			if not run then
 				btn.AutoButtonColor = false
-				btn.BackgroundTransparency = 0.6
-				btn.TextTransparency = 0.25
+				btn.BackgroundTransparency = 0.25
 			else
 				btn.Activated:Connect(run)
 			end
@@ -389,7 +394,7 @@ function MenuUi.start()
 				local item = Config.Progress.Items[id]
 				local y = (i - 1) * 54
 				local isTrial = st and st.trial == id and not (st.owned and st.owned[id])
-				local f = row(y, item.name .. (if isTrial then "  · FREE TODAY" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), item.blurb, if isTrial then Palette.Green else nil, if kind == "ability" then id else "skins")
+				local f = row(y, item.name .. (if isTrial then "" elseif item.rarity then "  · " .. string.upper(item.rarity) else ""), if isTrial then "Free to try today" else item.blurb, if isTrial then Palette.Green else nil, if kind == "ability" then id else "skins")
 				if not st then
 					action(f, "...", Palette.WarmWhite, nil)
 					continue

@@ -2,9 +2,11 @@
 -- "Core Plate": the shared look of the Bomb Rush UI (mockup: art/ui/mockup/, shots in art/ui/mockup/shots/).
 -- Every piece is drawn the way the icons are: a flat two-tone plate with a thick deep-navy outline,
 -- one lighter highlight band on top and a navy lip below, cut at one 14-degree slant.
---   plate(): a slanted plate, three stacked 9-sliced images (art/ui/plates/make_plates.py):
+--   plate(): a slanted plate, three stacked image layers (art/ui/plates/make_plates.py):
 --     ink (navy outline + lip, never tinted), fill (tinted), hi (white top band, half transparent).
---     Height classes are fixed (26, 44, 52, 92 design px); width stretches.
+--     Height classes are fixed (26, 44, 52, 92 design px); width stretches. Each layer is a left cap,
+--     a stretched middle and a right cap cut from the texture with ImageRect (Roblox's 9-slice
+--     stretched and cropped these full-height slices at small sizes, measured in Studio 2026-12-14).
 --   panel(): a rounded, unslanted plate drawn in code (UICorner + UIStroke + lip frame) for big boxes.
 -- Gold belongs to the core (fuse, coins, rewards); team colours mark sides; red only for danger.
 
@@ -139,25 +141,53 @@ K.hiTransparency = hiTransparency
 
 export type Plate = {
 	root: Frame, -- the whole canvas: w x (PAD + h + LIP)
-	ink: ImageLabel,
-	fill: ImageLabel,
-	hi: ImageLabel,
+	ink: Frame, -- each layer holds three ImageLabels (left cap, middle, right cap)
+	fill: Frame,
+	hi: Frame,
 	face: Frame, -- content area over the face (unslanted box; keep text inside the middle)
 	h: number,
 }
 
-local function sliced(parent: Instance, name: string, id: string, s: { w: number, cap: number }, h: number, z: number): ImageLabel
-	local im = Instance.new("ImageLabel")
-	im.Name = name
-	im.BackgroundTransparency = 1
-	im.Image = id
-	im.ScaleType = Enum.ScaleType.Slice
-	im.SliceCenter = Rect.new(s.cap * 2, 0, (s.w - s.cap) * 2, (K.PAD + h + K.LIP) * 2)
-	im.SliceScale = 0.5
-	im.Size = UDim2.fromScale(1, 1)
-	im.ZIndex = z
-	im.Parent = parent
-	return im
+-- One layer: left cap, stretched middle, right cap, each a crop of the 2x texture.
+local function sliced(parent: Instance, name: string, id: string, s: { w: number, cap: number }, h: number, z: number): Frame
+	local layer = K.box(parent, name)
+	layer.Size = UDim2.fromScale(1, 1)
+	layer.ZIndex = z
+	local hpx = (K.PAD + h + K.LIP) * 2
+	local function piece(pname: string, rx: number, rw: number, pos: UDim2, size: UDim2)
+		local im = Instance.new("ImageLabel")
+		im.Name = pname
+		im.BackgroundTransparency = 1
+		im.Image = id
+		im.ScaleType = Enum.ScaleType.Stretch
+		im.ImageRectOffset = Vector2.new(rx, 0)
+		im.ImageRectSize = Vector2.new(rw, hpx)
+		im.Position = pos
+		im.Size = size
+		im.ZIndex = z
+		im.Parent = layer
+	end
+	local mid = (s.w - 2 * s.cap) * 2
+	piece("L", 0, s.cap * 2, UDim2.new(), UDim2.new(0, s.cap, 1, 0))
+	-- The middle overlaps each cap by half a pixel so no gap shows when scaled; not on the see-through
+	-- highlight, where the overlap would draw as a brighter line.
+	local over = if name == "Hi" then 0 else 0.5
+	piece("M", s.cap * 2 + 1, mid - 2, UDim2.new(0, s.cap - over, 0, 0), UDim2.new(1, -2 * s.cap + 2 * over, 1, 0))
+	piece("R", (s.w - s.cap) * 2, s.cap * 2, UDim2.new(1, -s.cap, 0, 0), UDim2.new(0, s.cap, 1, 0))
+	return layer
+end
+
+local function layerSet(layer: Frame, color: Color3?, transparency: number?)
+	for _, im in layer:GetChildren() do
+		if im:IsA("ImageLabel") then
+			if color then
+				im.ImageColor3 = color
+			end
+			if transparency then
+				im.ImageTransparency = transparency
+			end
+		end
+	end
 end
 
 -- A slanted plate `w` wide with a face `h` tall (26, 44, 52 or 92), its face's top-left at (x, y).
@@ -178,8 +208,14 @@ function K.plate(parent: Instance, name: string, x: number, y: number, w: number
 end
 
 function K.paint(p: Plate, color: Color3, band: number?)
-	p.fill.ImageColor3 = color
-	p.hi.ImageTransparency = band or hiTransparency(color)
+	layerSet(p.fill, color, nil)
+	layerSet(p.hi, nil, band or hiTransparency(color))
+end
+
+-- Fade a whole plate (0 = solid, 1 = gone), keeping its highlight band in proportion.
+function K.fade(p: Plate, t: number)
+	layerSet(p.ink, nil, t)
+	layerSet(p.fill, nil, t)
 end
 
 -- Rounded panels -----------------------------------------------------------------------------------
