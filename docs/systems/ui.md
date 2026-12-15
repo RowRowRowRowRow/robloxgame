@@ -9,7 +9,7 @@
 ## Layout
 
 - **Top centre** (only one is visible at a time):
-  - Vote panel (`BombRushVote`, DisplayOrder 5): shown while a vote is open and you're not in a match. Title, panel, three slanted mode buttons with count badges; your pick outlined white, losers dimmed once locked.
+  - The default vote panel (`BombRushVote`, DisplayOrder 9) shows a countdown, mode cards, vote dots, the local pick and D-pad hints. Including the lip, one mode takes 324 x 211 design pixels and three take 492 x 211. Each hit area is 148 x 117 before scaling. At half scale the panel can shift right to clear chat.
   - HUD top block (`BombRushHud.TopBlock`): score chips (colour stripe, name sized to fit, score; your side outlined), timer pill, objective hint. Width follows the content.
 - **Top right:** kill feed (`KillFeed`): up to 4 lines, newest on top, `<attacker> KO <victim>` in side colours (or `<victim> blew up`), fading after 4 s; your own lines highlighted; cleared when the match goes idle. Fed by the reliable `Fx_Cue` "eliminate" (`by`, `byColor`, `victim`, `victimColor`). Practice-room K.O.s (`practice = true`) appear only for players who are in practice.
 - **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown (with "Knocked out by <name>" / "Blown up").
@@ -26,7 +26,7 @@
 ## Conventions
 
 - ScreenGuis: `ResetOnSpawn = false`. Layouts using `ChatClear` keep the default inset. The top bar uses `TopbarSafeInsets` and draws its dropdown in the ordinary safe area.
-- Camera (`CameraController`): over-the-shoulder, always on, no Shift toggle. `Config.Camera` sets the shoulder offset (2.25 right, 0.75 up), a fixed 10-stud zoom (scroll zoom off) and FOV 70. The character faces the camera direction. It steps aside while `State.voteOpen` is true, so the mouse is free to vote. Touch-only devices keep the default camera at the same zoom. Camera kicks use `CameraController.kick`, which adds to the shoulder offset.
+- Camera (`CameraController`): over-the-shoulder, always on, no Shift toggle. `Config.Camera` sets the shoulder offset (2.25 right, 0.75 up), a fixed 10-stud zoom (scroll zoom off) and FOV 70. The character faces the camera direction. It steps aside while `State.voteOpen` is true, so the mouse is free for the vote and the match rewards panel. Touch-only devices keep the default camera at the same zoom. Camera kicks use `CameraController.kick`, which adds to the shoulder offset.
 - Check UI at Studio's narrow viewport (about 800-970 px wide) and at 1920 px; at narrow widths both top blocks scale to about 60%.
 
 ## Untested
@@ -37,7 +37,7 @@ Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI tog
 
 `client/RoundStats.luau`, from `snapshot.stats` (`Match._statsPayload`, rules in `Rules/StatsRules`, tested):
 - **VS intro** during each countdown (once per countdown, 2.8 s): two sides get slanted neon bars in their colours, a gunmetal name plate each, their players listed under it and a gold VS; Free-for-all and 4 Teams get a title and a chip per side.
-- **ROUND STATS** at Results: every combatant's line (GOALS, K.O.s, STEALS = carriers knocked out, PARRIES = blocks, SCORE), grouped by side in team colours (FFA: one list, best first), your row outlined, then up to four award cards: MVP (top score), FINISHER (the match-winning goal, set only when `MatchEnded` says Goals and the scorer's side won), BOMB THIEF, THE WALL (2+ parries), BALL HOG (8+ s carrying), KABOOM (blew up holding it). Score = goals x100 + steals x30 + K.O.s x20 + parries x15 + 2 per second carried - 10 per self-destruct.
+- **ROUND STATS** at Results: every combatant's line (E eliminations, G goals, S steals, P parries, D deaths, PTS points), grouped by side in team colours (FFA: one list, best first), your row outlined, then up to four award cards: MVP (top score), FINISHER (the match-winning goal, set only when `MatchEnded` says Goals and the scorer's side won), BOMB THIEF, THE WALL (2+ parries), BALL HOG (8+ s carrying), KABOOM (blew up holding it). Score = goals x100 + steals x30 + K.O.s x20 + parries x15 + 2 per second carried - 10 per self-destruct.
 - Both are hidden for players in practice; the panel scales to fit the screen.
 - **Leaderstats:** the Roblox player list shows session Wins, Goals, K.O.s and Blocks (swings parried in a match; practice doesn't count) (created on join in `init.server`, bumped by `Match`).
 - Checked in Studio with bot matches: the intro listed both teams; the results panel showed six rows and four awards.
@@ -76,6 +76,14 @@ Purely visual; the rules are unchanged (the bomb's logic part, hit cones and goa
 - **Goals:** `World.goal` places the art goal (pad on the scoring ring, the same 4-stud radius; hoop against the end wall) in place of the code-built ring, keeping the faint light column.
 - If a load fails, the code-built looks are used (a warning in the output).
 
+## Match rewards
+
+After ROUND STATS, click or tap inside REWARDS or press R1 / RB. The first press finishes the count, XP bar and level-up. Once totals are visible, another press closes the panel. It also closes after seven visible seconds or on entry to practice or a match. Menu overlays pause the display. The client only advances the display clock.
+
+The server checks each new pair with `IsFriendsWithAsync` off the match thread. Confirmed friendships count for both players until either leaves. Failed or unfinished checks count as zero. The lobby badge shows the live percentage when there is no loading or save warning.
+
+At match end the server records the friend count with the summary. Eligible players receive finish, capped action and win pay, then the first-win multiplier. Friend boost adds 10% per friend up to 30% of those coins, rounded once to the nearest coin with halves up. For example, a 50-coin first win with two friends pays 100 plus 20. XP, quest and level grants receive no boost. If the profile is loading, payouts and reports wait for the saved first-win status and use each match's original day and friend count.
+
 ## Top bar and rewards
 
 - `TopBar` mounts calendar, gift, session stats, hide and settings at the right edge of Roblox's [available top bar area](https://devforum.roblox.com/t/notched-screen-support-full-release/2074324/167). Steel marks the open button. The calendar count signals a daily claim. Faces are 32×20 with 19 px icons. Hit targets are 44×44 on touch and 41×44 otherwise.
@@ -101,7 +109,7 @@ Mockup and screenshots: `art/ui/mockup/` (`index.html`, `shots/`). Every piece i
 - **Kit** (`client/CoreKit.luau`): `plate()` is a slanted plate made of three image layers (navy ink + lip, a tinted fill, a white highlight band), each a left cap, stretched middle and right cap (Roblox's 9-slice distorted them at small sizes), uploaded from `art/ui/plates/` (`make_plates.py`; face heights 26, 44, 52, 92, width stretches). `panel()` is a rounded plate drawn in code. Fonts: FredokaOne for numbers, GothamSSm Heavy Italic for labels.
 - **HUD** (`client/HudCore.luau`, `BR_Hud = "core"`, now the default; the other variants stay switchable): score ribbon with a YOU tag, possession chip with the core icon, 12-segment fuse ring with YOU HAVE THE BOMB, ability tiles (ready = blue, Bash = gold, locked = charcoal with a padlock, cooldown = seconds and a recovering bar), SCORE markers with distance. Kill-feed lines become plates with the K.O. / KABOOM icon.
 - **Vote** (`client/VoteCore.luau`, `BR_Vote = "core"` by default): mode cards with their icons, a dot per vote (yours white), YOUR PICK / WINNER tags.
-- **Menus and screens:** `MenuUi` buttons and panels, `ProgressUi` badge (level icon with a gold level badge, green XP bar) and match pay, and `RoundStats` rows (navy rows with a slanted side stripe, gold score, icon column headers, award cards) use the same plate rules.
+- **Menus and screens:** `MenuUi` buttons and panels, `ProgressUi` badge (level icon with a gold level badge, green XP bar) and match pay, and `RoundStats` rows (navy rows with a slanted side stripe, gold score, letter headers and a one-line key, award cards) use the same plate rules.
 - Checked in Studio at 914x479 (2026-12-14, `art/ui/mockup/ingame/`): live 2 Teams HUD, possession chip, carrier fixture, vote, locker, round stats. Not checked: live carrying, 4 Teams and FFA ribbons, match pay, Settings/Stats panels, the new kill feed, touch and 1080p.
 
 **Previous top bar playtest (2026-12-14, Studio, 914x479, mouse and keyboard):** the bar, gift menu, all panels, opening them mid-match, typing in the code box, Hide UI and M to restore all worked with no script errors; shots in `art/ui/mockup/ingame/`. Not checked live: paid claims and codes (Studio has no DataStore access, so claims answer "try again"), touch, gamepad and 1080p.

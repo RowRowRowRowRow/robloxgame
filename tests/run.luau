@@ -1609,6 +1609,8 @@ end)
 suite("ProgressRules")
 
 local PCFG = {
+	FriendPercent = 10, FriendPercentCap = 30,
+	RewardRowTime = 0.22, RewardLevelTime = 0.4, RewardFillTime = 0.45,
 	CodeMaxBytes = 32,
 	Calendar = {
 		{ coins = 10, xp = 10 }, { coins = 10, xp = 15 }, { coins = 15, xp = 15 },
@@ -1729,6 +1731,68 @@ test("first win of the day doubles that match once", function()
 	eq(r2.firstWin, false)
 	local r3 = ProgressRules.applyMatch(PCFG, p, summary({ won = true }), 101, 1)
 	eq(r3.firstWin, true, "new day")
+end)
+
+test("friend boost uses capped match coins only, rounds once and requires eligibility", function()
+	for n, percent in { [0] = 0, 10, 20, 30, 30, 30 } do
+		local s = summary({ friends = n, kos = 1 })
+		local p = ProgressRules.new(PCFG)
+		local report = ProgressRules.applyMatch(PCFG, p, s, 1, 1)
+		eq(report.coins, 25 + math.floor(25 * percent / 100 + 0.5))
+		eq(report.xp, 70)
+		eq(#report.lines, if n == 0 then 2 else 3)
+		if n > 0 then
+			eq(report.lines[3].label, ("Friend boost +%d%%"):format(percent))
+			eq(report.lines[3].xp, 0)
+		end
+	end
+	local p = ProgressRules.new(PCFG)
+	local missed = ProgressRules.applyMatch(PCFG, p, summary({ finished = false, friends = 3, won = true }), 1, 1)
+	eq(#missed.lines, 0)
+	eq(p.coins, 0)
+	local full = ProgressRules.applyMatch(PCFG, p, summary({ friends = 4, kos = 12, goals = 4 }), 1, 1)
+	-- 20 finish plus 60 capped actions, excluding all quest and level coins.
+	eq(full.lines[4].coins, 24)
+	eq(full.lines[4].label, "Friend boost +30%")
+end)
+
+test("queued summaries keep their friend counts and only double the first win", function()
+	local pending = { summary({ won = true, friends = 2 }), summary({ won = true, friends = 1 }) }
+	local p = ProgressRules.new(PCFG)
+	local base = ProgressRules.new(PCFG)
+	for i, s in pending do
+		local before = p.coins
+		local r = ProgressRules.applyMatch(PCFG, p, s, 7, 4)
+		local plain = ProgressRules.applyMatch(PCFG, base, summary({ won = true }), 7, 4)
+		local bonus = if i == 1 then 20 else 5
+		eq(r.firstWin, i == 1)
+		eq(r.coins, plain.coins + bonus)
+		eq(r.xp, plain.xp)
+		eq(p.coins - before >= r.coins, true)
+		eq(p.coins - base.coins, if i == 1 then 20 else 25)
+	end
+end)
+
+test("reward display skips rows and level segments to the natural endpoint without paying again", function()
+	local p = ProgressRules.new(PCFG)
+	local r = ProgressRules.applyMatch(PCFG, p, summary({ won = true, goals = 3, friends = 2 }), 2, 1)
+	local balance = p.coins
+	local bar = #r.lines * PCFG.RewardRowTime
+	local final = bar + (r.levelAfter - r.levelBefore) * PCFG.RewardLevelTime
+	eq(r.levelAfter >= 3, true)
+	local rows, lv, fraction, done = ProgressRules.rewardFrame(PCFG, r, bar + 0.2, false)
+	eq(rows, #r.lines)
+	eq(lv, r.levelBefore)
+	near(fraction, 0.5)
+	eq(done, false)
+	for _, t in { 0, 0.25, bar + 0.2, final + 0.1, final + 1 } do
+		rows, lv, fraction, done = ProgressRules.rewardFrame(PCFG, r, t, t < final + 1)
+		eq(rows, #r.lines)
+		eq(lv, r.levelAfter)
+		eq(fraction, 1)
+		eq(done, true)
+	end
+	eq(p.coins, balance)
 end)
 
 test("level-ups during a match pay their rewards", function()

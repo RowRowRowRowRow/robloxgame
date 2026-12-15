@@ -22,6 +22,7 @@ local VoteRules = require(Shared.Rules.VoteRules)
 local Net = require(Shared.Net)
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
+local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
 local Concepts = require(script.Parent.VoteConcepts)
 local Toybox = require(script.Parent.UiToybox)
@@ -352,7 +353,8 @@ function VoteUi.start()
 		local hudPreview = typeof(hud) == "string" and SKINS[hud] ~= nil and player:GetAttribute("BR_HudPreview") == true
 		-- Always recompute from the live ballot, including the first frame after restoring.
 		gui.Enabled = not State.overlayOpen and ((open and not hudPreview) or preview)
-		State.voteOpen = gui.Enabled and open
+		-- One writer for the camera's lobby cursor flag. Rewards can outlast the vote.
+		State.voteOpen = (gui.Enabled and open) or ProgressUi.rewardsVisible()
 		if not gui.Enabled then
 			return
 		end

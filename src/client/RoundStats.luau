@@ -1,7 +1,7 @@
 --!strict
 -- Broadcast-style match screens, from the server's snapshot (Match._statsPayload):
 --  * VS intro during the countdown: the sides facing off, with their players.
---  * ROUND STATS at Results: every player's line (goals, K.O.s, steals, parries, score), grouped
+--  * ROUND STATS at Results: every player's line (eliminations, goals, steals, parries, deaths, points), grouped
 --    by side in team colours, and an awards strip (MVP, FINISHER, ...).
 
 local Players = game:GetService("Players")
@@ -221,11 +221,12 @@ function RoundStats.start()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
 
 	local COLUMNS = {
-		{ key = "goals", label = "GOALS", icon = "goal" },
-		{ key = "kos", label = "K.O.s", icon = "ko" },
-		{ key = "steals", label = "STEALS", icon = "steal" },
-		{ key = "blocks", label = "PARRIES", icon = "parry" },
-		{ key = "score", label = "SCORE" },
+		{ key = "kos", label = "E" },
+		{ key = "goals", label = "G" },
+		{ key = "steals", label = "S" },
+		{ key = "blocks", label = "P" },
+		{ key = "deaths", label = "D" },
+		{ key = "score", label = "PTS" },
 	}
 	local NAME_W = 300
 	local COL_W = (PANEL_W - 40 - NAME_W) / #COLUMNS
@@ -295,13 +296,7 @@ function RoundStats.start()
 			y += 34
 		end
 		for i, col in COLUMNS do
-			if col.icon then -- the icon stands in for the word; the word stays for screen readers
-				local ic = Icons.image(body, col.icon, 24, UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W + COL_W / 2, y - 3), Vector2.new(0.5, 0))
-				ic.Name = col.label
-			else
-				local h = text(body, col.label, UDim2.fromOffset(COL_W, 18), UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W, y), Enum.Font.GothamBold)
-				h.TextTransparency = 0.25
-			end
+			text(body, col.label, UDim2.fromOffset(COL_W, 20), UDim2.fromOffset(20 + NAME_W + (i - 1) * COL_W, y), Enum.Font.GothamBlack)
 		end
 		y += 24
 		-- Team modes: grouped by side (in score order); free-for-all: one list, best first.
@@ -326,6 +321,10 @@ function RoundStats.start()
 				y += 8
 			end
 		end
+		local key = text(body, "E Eliminations   G Goals   S Steals   P Parries   D Deaths   PTS Points",
+			UDim2.fromOffset(PANEL_W - 40, 19), UDim2.fromOffset(20, y), Enum.Font.GothamBold)
+		key.TextWrapped = false
+		y += 26
 		-- Awards strip.
 		if #awards > 0 then
 			y += 6
