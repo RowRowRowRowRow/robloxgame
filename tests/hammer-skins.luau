@@ -249,7 +249,7 @@ return function(suite, test, eq, near)
 			local d = locker.layout(size[1], size[2], 23)
 			for y = -10, d.canvasH - d.listH + 10, 7 do
 				local first, last = locker.thumbnailRange(d, y, 23)
-				if d.pitch < 140 then
+				if d.pitch < 124 then
 					eq(last < first, true)
 				else
 					eq(first >= 1 and last <= 23 and last - first + 1 <= 5 * d.columns, true)

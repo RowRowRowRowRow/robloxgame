@@ -7,3 +7,6 @@ art/leaderboard/refs/
 
 # Other games' screenshots used as HUD references (not ours to redistribute)
 docs/references/hud/games/
+
+# Codex run logs
+docs/briefs/.codex_*.log

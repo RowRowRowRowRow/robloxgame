@@ -33,7 +33,8 @@ function Locker.layout(w: number, h: number, count: number)
 	local previewH = if portrait then math.floor(height * 0.54) else height
 	local listY = if portrait then previewH + 12 else 0
 	local columns = math.clamp(math.floor((listW - 6) / 116), 1, 3)
-	local pitch = if height < 230 then 72 elseif height >= 282 and not portrait then 140 else 84
+	-- Cards keep their picture down to laptop and landscape phone heights, while a row and a half still fits.
+	local pitch = if height < 186 then 72 elseif height >= 282 and not portrait then 140 elseif height - listY >= 186 then 124 else 84
 	if columns == 3 and count <= 6 and height >= 282 then
 		pitch = math.floor(height / 2)
 	end
@@ -46,7 +47,7 @@ function Locker.layout(w: number, h: number, count: number)
 		previewW = previewW, previewH = previewH, infoW = infoW,
 		listW = listW, listY = listY, listH = height - listY,
 		columns = columns, pitch = pitch, cellW = cellW,
-		thumbnailH = if pitch >= 140 then pitch - 78 else 0,
+		thumbnailH = if pitch >= 124 then pitch - 78 else 0,
 		canvasH = math.ceil(count / columns) * pitch,
 		modelW = if across then previewW - infoW else previewW,
 		modelY = if across then 0 else 52,

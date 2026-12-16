@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-16._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -23,6 +23,12 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Hammer rarities, 2026-12-16 (Codex building, Claude reviewing)
+
+- **Rarities:** Common, Rare, Epic, Legendary, Exclusive, each with a colour, a title and 1-5 marks (`Config.HammerSkins.Rarities`). The locker shows a turning 3D model, a rarity title that pops, and each hammer's own model on its card (`docs/systems/ui.md`). From Rowan's reference clip: `docs/references/hammer-rarity-reference.md`.
+- **20 new hammers** (`docs/proposals/hammer-catalogue.md`, `art/reports/hammers.md`). 18 are uploaded and for sale at 500 / 1,200 / 3,000 / 5,000 coins, first guesses. **Rink Captain** and **Victory Lap** (Exclusive) stay hidden until Rowan picks how they are earned.
+- Checked in Studio with the mouse: selecting, buying, equipping, refusals, arena look. Not checked: phones, gamepad, low-end performance, swings seen by other players.
+
 ## Rowan's feedback, 2026-12-15
 
 - **Carrier:** shield kept, speed 1.15x (was 1.3x). A broken shield gives 0.2 s of safety (was 0.6 s) and slows the carrier to 0.7x walking speed for 1.2 s; Bomb Bash still works. Not yet playtested. Slide and wall-kick caps are unchanged.
@@ -34,7 +40,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Seven new abilities, 2026-12-16
 
 - Rewind, Barricade, Launch Pad, Tether, Oil Slick, Hammer Throw and Snare Mine, in the dash slot and the shop (`docs/systems/combat.md`). Numbers are first guesses; not playtested by people, nor on touch.
-- Their icons are uploaded, and the published place's scripts are patched to 850fde3 plus the icon ids (without the new hammers). The place still has to be saved and published.
+- Their icons are uploaded, and the published place's scripts are patched to 850fde3 plus the icon ids, and now the hammers below. The place still has to be saved and published.
 
 ## Daily and playtime rewards, 2026-12-16
 
