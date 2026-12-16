@@ -80,3 +80,8 @@ In `docs/proposals/hammer-catalogue.md`, list the new hammers to model in stage 
 - Blender 5.3.1 reimported all 20 FBXs against saved blends. Maximums were 4,752 triangles, 14 meshes and 114.49% of standard in any direction. All idle heads cleared centre.
 - Extended `tests/hammer-skins.luau` for release gates and importer-to-locker colours. Lune passed 295 tests. Selene reported zero errors, warnings or parse errors.
 - `HammerFx.luau:106` and `ViewModel.luau:469` can tint gold Neon cores to team colour in first person. Check this, live import, framing, swings and transactions in Studio. No other open issues or disagreements.
+
+**Follow-up** after Studio acceptance of the original locker
+- `LockerUi`, `HammerPreview` and `LockerRules` now show lazy, static diagonal card models. One build per frame, at most five nearby rows, flat swatches until art arrives and text only on short cards. No Config or asset ID changes.
+- `HammerFx.dress` preserves gold cores in first person. Updated `tests/locker.luau`, `tests/hammer-skins.luau` and both UI and hammer skin system docs. Lune passed 309 tests including Core Breaker, Split Orbit, fallback lights and 23-card scrolling. Selene was clean.
+- Checked projected framing on 22 Blender models at seven sizes. Studio appearance and low-end device performance remain unverified for this follow-up. No build, commit or disagreements.

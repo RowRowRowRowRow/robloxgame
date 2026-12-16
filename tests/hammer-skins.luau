@@ -132,20 +132,25 @@ return function(suite, test, eq, near)
 		end
 	end)
 
-	test("Stadium Frank keeps its bun and mustard when team glow changes in the locker", function()
+	local function imported(skin, roles)
 		-- Exercise the importer's private paint step without InsertService or a published model.
 		local source = fs.readFile("src/server/ArtAssets.luau"):gsub("return ArtAssets%s*$", "return repair")
 		local repair = luau.load(source, { environment = env })()
 		local model = r.Instance.new("Model")
-		for _, role in { "Enamel", "Inlay", "Mustard", "HeadGlow", "FaceGlow" } do
-			local part = r.Instance.new("Part")
-			part.Name, part.Parent = "BR_HammerCB_" .. role, model
+		for _, role in roles do
+			local part = r.Instance.new("MeshPart")
+			part.Name, part.Size, part.Parent = "BR_HammerCB_" .. role, r.Vector3.one, model
 		end
 		repair({
 			GetScale = function() return 1 end,
 			ScaleTo = function() end,
 			GetDescendants = function() return model:GetDescendants() end,
-		}, "hotdog")
+		}, skin)
+		return model
+	end
+
+	test("Stadium Frank keeps its bun and mustard when team glow changes in the locker", function()
+		local model = imported("hotdog", { "Enamel", "Inlay", "Mustard", "HeadGlow", "FaceGlow" })
 		local shown = preview.model("hotdog", model)
 		eq(shown.BR_HammerCB_Enamel.Color, c.Styles.hotdog.Head)
 		eq(shown.BR_HammerCB_Inlay.Color, c.Catalogue.hotdog.trim)
@@ -158,6 +163,30 @@ return function(suite, test, eq, near)
 		end
 		model:Destroy()
 		shown:Destroy()
+	end)
+
+	test("Core Breaker and Split Orbit retain gold while first-person team lights change", function()
+		for _, skin in { "corebreaker", "binary" } do
+			local roles = { "HeadShell", "HeadGlow", "FaceGlow", "Core" }
+			if skin == "corebreaker" then table.insert(roles, "Livery") end
+			local model = imported(skin, roles)
+			model.BR_HammerCB_HeadShell.Name = "Head"
+			local core = model.BR_HammerCB_Core
+			eq(core.Material, r.Enum.Material.Neon)
+			eq(core:GetAttribute("BR_Team"), nil)
+			local team = {}
+			fx.dress(model, skin, team)
+			eq(#team, if skin == "corebreaker" then 3 else 2)
+			for _, tint in { cfg.Palette.Green, cfg.Palette.Blue } do
+				for _, part in team do part.Color = tint end
+				eq(core.Color, cfg.Palette.CoreGold)
+				eq(model.Head.Color, c.Styles[skin].Head)
+				eq(model.BR_HammerCB_HeadGlow.Color, tint)
+				eq(model.BR_HammerCB_FaceGlow.Color, tint)
+				if skin == "corebreaker" then eq(model.BR_HammerCB_Livery.Color, tint) end
+			end
+			model:Destroy()
+		end
 	end)
 
 	test("locker waits for ownership, reports shortfall and never offers source items for sale", function()
@@ -215,6 +244,26 @@ return function(suite, test, eq, near)
 		near(locker.pop(s, 100), 1)
 	end)
 
+	test("thumbnail window covers partial rows, stays bounded and skips compact layouts", function()
+		for _, size in { { 700, 444 }, { 544, 390 }, { 450, 364 }, { 390, 444 }, { 700, 300 } } do
+			local d = locker.layout(size[1], size[2], 23)
+			for y = -10, d.canvasH - d.listH + 10, 7 do
+				local first, last = locker.thumbnailRange(d, y, 23)
+				if d.pitch < 140 then
+					eq(last < first, true)
+				else
+					eq(first >= 1 and last <= 23 and last - first + 1 <= 5 * d.columns, true)
+					for i = 1, 23 do
+						local top = ((i - 1) // d.columns) * d.pitch
+						if top + d.pitch > y and top < y + d.listH then
+							eq(i >= first and i <= last, true)
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	test("showcase paints the fallback and cloned art without touching the template", function()
 		local template = r.Instance.new("Model")
 		for _, name in { "Head", "BR_Hammer_FaceGlow", "BR_Hammer_HeadGlow" } do
@@ -267,7 +316,8 @@ return function(suite, test, eq, near)
 			eq(trail.Enabled, false)
 			eq(built.head.Color, style.Head)
 			eq(built.model.FaceRim.Color, style.Seam)
-			for _, part in { built.model.PanelL, built.model.CollarGlow, built.ring } do
+			eq(#team, 7)
+			for _, part in { built.model.PanelL, built.model.PanelR, built.model.CollarGlow, built.ring } do
 				eq(part.Color, cfg.Palette.Green)
 				eq(table.find(team, part) ~= nil, true)
 			end
@@ -287,8 +337,12 @@ return function(suite, test, eq, near)
 			part.Name, part.Size, part.Parent = name, r.Vector3.one, model
 			part:SetAttribute("BR_Team", if name == "Head" then "paint" else "glow")
 		end
+		-- Imported Neon stays fixed even if its name matches a fallback panel.
+		local accent = r.Instance.new("MeshPart")
+		accent.Name, accent.Material, accent.Parent = "PanelL", r.Enum.Material.Neon, model
 		local team = {}
 		fx.dress(model, "frost", team)
+		eq(table.find(team, accent), nil)
 		for _, part in team do part.Color = cfg.Palette.Orange end
 		eq(model.Head.Color, c.Styles.frost.Head)
 		eq(model.BR_Hammer_FaceGlow_01.Color, c.Styles.frost.Seam)

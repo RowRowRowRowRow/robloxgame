@@ -24,8 +24,7 @@ local function caption(parent: Instance, name: string, font: Font, maxSize: numb
 	return label
 end
 
--- Flat swatches show the finish even before a template replicates. A single
--- live 3D model in the showcase supplies the actual silhouette.
+-- The flat finish stays visible until this card's art is ready.
 local function swatch(tile: Frame, id: string): Frame
 	local paint = Config.HammerSkins.Styles[id]
 	local mark = K.box(tile, "Finish")
@@ -81,7 +80,19 @@ local function card(list: ScrollingFrame, id: string, rank: number)
 	return {
 		tile = tile, border = border, hit = hit, status = status,
 		tier = tier, icon = icon, iconScale = iconScale, name = name,
+		view = nil :: ViewportFrame?, watch = nil :: RBXScriptConnection?,
 	}
+end
+
+local function release(entry: { view: ViewportFrame?, watch: RBXScriptConnection? })
+	if entry.watch then
+		entry.watch:Disconnect()
+		entry.watch = nil
+	end
+	if entry.view then
+		entry.view:Destroy()
+		entry.view = nil
+	end
 end
 
 function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: ScrollingFrame, remote: RemoteEvent)
@@ -115,6 +126,54 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 	local started, deniedUntil = 0, 0
 	local spin: (number) -> ()
 	local layout: typeof(Rules.layout(0, 0, 0))
+	local first, last, retry = 1, 0, 0
+
+	-- The existing panel clock budgets one clone per frame. Once the nearby
+	-- cards are ready, only scrolling, resizing or late geometry wakes this up.
+	local function thumbnails(now: number)
+		if layout.thumbnailH == 0 or panel.AbsoluteSize.X <= 0 then
+			return
+		end
+		local offset = list.CanvasPosition.Y * panel.Size.X.Offset / panel.AbsoluteSize.X
+		local a, b = Rules.thumbnailRange(layout, offset, #ids)
+		if a ~= first or b ~= last then
+			for i = first, last do
+				if i < a or i > b then
+					release(cards[i])
+					cards[i].icon.Visible = true
+				end
+			end
+			first, last, retry = a, b, 0
+		end
+		if now < retry then
+			return
+		end
+		retry = math.huge
+		for i = first, last do
+			local entry = cards[i]
+			if entry.view then
+				continue
+			end
+			local source = HammerPreview.cardTemplate(ids[i])
+			if not source then
+				retry = now + Config.HammerSkins.RefreshSeconds
+				continue
+			end
+			local view = HammerPreview.thumbnail(ids[i], source, layout.cellW - 16, layout.thumbnailH)
+			entry.view = view
+			view.Parent = entry.tile
+			entry.icon.Visible = false
+			entry.watch = source.DescendantAdded:Connect(function(part)
+				if part:IsA("BasePart") then
+					release(entry)
+					entry.icon.Visible = true
+					retry = 0
+				end
+			end)
+			retry = 0
+			break
+		end
+	end
 
 	local function reveal(index: number)
 		local k = panel.AbsoluteSize.X / panel.Size.X.Offset
@@ -141,14 +200,21 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 
 	local function resize()
 		local d = Rules.layout(panel.Size.X.Offset, panel.Size.Y.Offset, #ids)
+		local reframe = not layout or d.cellW ~= layout.cellW or d.thumbnailH ~= layout.thumbnailH
+		if reframe then
+			first, last, retry = 1, 0, 0
+		end
 		layout = d
 		K.at(list, 14, 66 + d.listY, d.listW, d.listH)
 		list.CanvasSize = UDim2.fromOffset(0, d.canvasH)
 		for i, entry in cards do
 			local col, row = (i - 1) % d.columns, (i - 1) // d.columns
 			K.at(entry.tile, 5 + col * d.cellW, 5 + row * d.pitch, d.cellW - 10, d.pitch - 10)
-			local tall = d.pitch >= 140
-			entry.icon.Visible = tall
+			if reframe then
+				release(entry)
+			end
+			local tall = d.thumbnailH > 0
+			entry.icon.Visible = tall and not entry.view
 			entry.iconScale.Scale = math.clamp((d.pitch - 84) / 86, 0.5, 1)
 			K.at(entry.icon, (d.cellW - 10) / 2, (d.pitch - 24) / 2, 68, 68)
 			local top = if tall then d.pitch - 51 else 26
@@ -286,9 +352,13 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 		local still = ShieldFx.reducedMotion()
 		scale.Scale = if still then 1 else Rules.pop(S, now - started)
 		spin(if still then 0 else now - started)
+		thumbnails(now)
 	end)
 	body.Destroying:Once(function()
 		drawing:Disconnect()
+		for _, entry in cards do
+			release(entry)
+		end
 		changed:Disconnect()
 		sizeChanged:Disconnect()
 	end)

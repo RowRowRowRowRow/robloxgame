@@ -97,14 +97,21 @@ local function ribbon(head: BasePart, id: string): Trail
 	return trail
 end
 
+-- Only the code-built HammerModel uses these untagged team lights. Imported
+-- Neon can be a fixed colour, including the gold core on Core Breaker.
+local fallbackGlow: { [string]: boolean } = { PanelL = true, PanelR = true, HeadRing = true, CollarGlow = true }
+
 -- Called on build or skin change, before mounting the first-person gauntlets.
 function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?): Trail?
 	local trail: Trail? = nil
 	for _, part in hammer:GetDescendants() do
 		if part:IsA("BasePart") then
 			local painted = HammerModel.paint(part, styles[id])
-			if teamParts and not painted and (part:GetAttribute("BR_Team") or part.Material == Enum.Material.Neon) then
-				table.insert(teamParts, part)
+			if teamParts and not painted then
+				local fallback = fallbackGlow[part.Name] and part:IsA("Part") and part.Material == Enum.Material.Neon
+				if part:GetAttribute("BR_Team") or fallback then
+					table.insert(teamParts, part)
+				end
 			end
 			if part.Name == "Head" then
 				trail = ribbon(part, id)

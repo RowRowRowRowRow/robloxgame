@@ -46,6 +46,7 @@ function Locker.layout(w: number, h: number, count: number)
 		previewW = previewW, previewH = previewH, infoW = infoW,
 		listW = listW, listY = listY, listH = height - listY,
 		columns = columns, pitch = pitch, cellW = cellW,
+		thumbnailH = if pitch >= 140 then pitch - 78 else 0,
 		canvasH = math.ceil(count / columns) * pitch,
 		modelW = if across then previewW - infoW else previewW,
 		modelY = if across then 0 else 52,
@@ -55,6 +56,17 @@ function Locker.layout(w: number, h: number, count: number)
 end
 
 type ReturnLayout = typeof(Locker.layout(0, 0, 0))
+
+-- Half a row of overscan at each edge. The empty interval also covers short cards.
+function Locker.thumbnailRange(layout: ReturnLayout, offset: number, count: number): (number, number)
+	if layout.thumbnailH == 0 then
+		return 1, 0
+	end
+	local y = math.clamp(offset, 0, math.max(0, layout.canvasH - layout.listH))
+	local first = math.max(0, math.floor(y / layout.pitch - 0.5))
+	local stop = math.ceil((y + layout.listH) / layout.pitch + 0.5)
+	return first * layout.columns + 1, math.min(count, stop * layout.columns)
+end
 
 -- Scroll just far enough to reveal the selection, including a partial last row.
 function Locker.reveal(layout: ReturnLayout, index: number, offset: number): number

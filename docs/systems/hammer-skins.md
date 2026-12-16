@@ -2,9 +2,9 @@
 
 The shop's equipped skin is cosmetic. Combatant sets `BR_HammerSkin` on each world Hammer before parenting it. It checks the in-memory `Progress.skin` again every 0.5 seconds for late profile loads and live equips, writing only changes. The check stops when the body dies, leaves or loses the hammer. No new remote, save field or asset is needed.
 
-A skin can have its own model: `Config.HammerSkins.Models` names its template in `ReplicatedStorage.ArtAssets`, loaded by `ArtAssets` from `Config.Art`. Only Core Breaker does. Equipping it live replaces the world hammer and rebuilds the viewmodel. If the download fails, the standard hammer is repainted with the skin's colours. A new model must keep the standard shaft, the part names ShaftCore, HeadShell and FaceGlow, and HeadShell's lower edge, which places the hands.
+`Config.HammerSkins.Models` names each custom template in `ReplicatedStorage.ArtAssets`, loaded by `ArtAssets` from `Config.Art`. Equipping it live replaces the world hammer and rebuilds the viewmodel. If the download fails, the standard hammer is repainted with the skin's colours. A new model must keep the standard shaft, the part names ShaftCore, HeadShell and FaceGlow, and HeadShell's lower edge, which places the hands.
 
-SwingAnim dresses the world hammer on first use, on attribute changes and when parts arrive late. ViewModel reads the same attribute and rebuilds on a skin or art change. HammerModel paints the normalized Head and FaceGlow seam. HeadGlow and PommelGlow keep team colour. The fallback paints Head, Blade, BladeHook, FaceRim and BladeEdge, leaving the collar strips, panels and ring for the team.
+SwingAnim dresses the world hammer on first use, on attribute changes and when parts arrive late. ViewModel reads the same attribute and rebuilds on a skin or art change. HammerModel paints the normalized Head and the standard hammer's FaceGlow seam. In first person `HammerFx.dress` collects unpainted `BR_Team` parts for team tinting. Core Breaker's Livery, HeadGlow and FaceGlow take team colour. Its untagged Neon Core stays gold, as do the catalogue cores. The code-built fallback paints Head, Blade, BladeHook, FaceRim and BladeEdge. Its untagged Neon PanelL, PanelR, four CollarGlow strips and HeadRing still take team colour.
 
 | Skin | Head and seam | Downstroke and contact |
 | --- | --- | --- |
@@ -18,17 +18,19 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 
 `Config.HammerSkins.Rarities` defines display order, title and colour. Each skin's `rarity` names one entry. Keep `Progress.SkinOrder` in rank order, with every skin exactly once and a corresponding `HammerSkins.Styles` entry. The locker reads this list directly. Rarity has no effect on price, ownership, reach or saved data.
 
-| Rank | Locker colour | Current skins and acquisition |
+| Rank | Locker colour | Base skins and catalogue prices on release |
 | --- | --- | --- |
-| Common | Warm white | Classic, starter |
+| Common | Warm white | Classic, starter. New skins cost 500 coins |
 | Rare | Mint | Ember and Frost, 1,200 coins each |
 | Epic | Periwinkle | Thunderclap, 3,000 coins |
-| Legendary | Core gold | No released skin yet |
+| Legendary | Core gold | 5,000 coins |
 | Exclusive | Orchid | Core Breaker, daily calendar day 7 only |
 
 `client/HammerPreview` runs the same turntable for the [locker](ui.md#hammer-locker) and calendar. The calendar keeps its close-up. The locker frames the whole hammer by bounding each visible part's corners as they turn around the shaft. Both use neutral warm white on team accents and apply `HammerModel.paint` to an anchored copy. A missing custom template uses the standard art, or a code-built hammer while both are missing. The preview updates if a template or its parts arrive late. It never attaches a swing trail or modifies the world model.
 
-See the [reference study](../references/hammer-rarity-reference.md) and [proposed next catalogue](../proposals/hammer-catalogue.md). The proposed skins have no shop entries yet.
+Each tall card uses the same lighting and paint on a separate static `ViewportFrame`. The camera fits the posed part corners once, with the head at upper left. Stadium Frank and Crust Crusher tilt toward the camera to show the toppings. Repaints use the standard Hammer template. A custom card keeps its flat swatch until its own template, primary part and Head arrive. The panel retries missing art at `HammerSkins.RefreshSeconds` intervals and rebuilds a nearby card if another mesh arrives. Cards have no spin or individual render callbacks.
+
+The [catalogue](../proposals/hammer-catalogue.md) adds up to 18 priced designs to the original five. Positive IDs in `Config.Art.HammerIds` enable priced entries. Rink Captain and Victory Lap remain hidden and unobtainable even with IDs. See the [art report](../../art/reports/hammers.md) and [reference study](../references/hammer-rarity-reference.md).
 
 ## What triggers effects
 

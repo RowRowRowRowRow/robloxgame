@@ -1,12 +1,12 @@
 --!strict
--- One turntable for the calendar close-up and full locker showcase. The owner
--- drives it with its existing render connection and destroys the host on close.
+-- Static locker thumbnails and one shared turntable for the calendar and showcase.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local ArtTemplates = require(script.Parent.ArtTemplates)
 local S = Config.HammerSkins.Showcase
 local styles: { [string]: typeof(Config.HammerSkins.Styles.classic) } = Config.HammerSkins.Styles
+local models: { [string]: string } = Config.HammerSkins.Models
 
 local Preview = {}
 
@@ -23,12 +23,8 @@ function Preview.model(skin: string, template: Model?): Model
 	return model
 end
 
--- Each corner sweeps a circle about the shaft. Bound those circles after the
--- diagonal tilt, so the camera stays still and the head fits at every yaw.
-local function frame(model: Model, aspect: number, tilt: number): CFrame
+local function corners(model: Model, visit: (Vector3) -> ())
 	local pivot = model:GetPivot()
-	local s, c = math.sin(tilt), math.cos(tilt)
-	local left, right, bottom, top, depth = math.huge, -math.huge, math.huge, -math.huge, 0
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Transparency < 1 then
 			local cf = pivot:ToObjectSpace(part.CFrame)
@@ -36,24 +32,32 @@ local function frame(model: Model, aspect: number, tilt: number): CFrame
 			for _, x in { -h.X, h.X } do
 				for _, y in { -h.Y, h.Y } do
 					for _, z in { -h.Z, h.Z } do
-						local p = cf * Vector3.new(x, y, z)
-						local radius = math.sqrt(p.X * p.X + p.Z * p.Z)
-						left = math.min(left, -p.Y * s - radius * c)
-						right = math.max(right, -p.Y * s + radius * c)
-						bottom = math.min(bottom, p.Y * c - radius * s)
-						top = math.max(top, p.Y * c + radius * s)
-						depth = math.max(depth, radius)
+						visit(cf * Vector3.new(x, y, z))
 					end
 				end
 			end
 		end
 	end
+end
+
+-- Bound the circles swept by the corners so the turntable fits at every yaw.
+local function frame(model: Model, aspect: number, tilt: number): CFrame
+	local s, c = math.sin(tilt), math.cos(tilt)
+	local left, right, bottom, top, depth = math.huge, -math.huge, math.huge, -math.huge, 0
+	corners(model, function(p)
+		local radius = math.sqrt(p.X * p.X + p.Z * p.Z)
+		left = math.min(left, -p.Y * s - radius * c)
+		right = math.max(right, -p.Y * s + radius * c)
+		bottom = math.min(bottom, p.Y * c - radius * s)
+		top = math.max(top, p.Y * c + radius * s)
+		depth = math.max(depth, radius)
+	end)
 	local span = math.max(top - bottom, (right - left) / aspect)
 	local distance = depth + span * S.Padding / (2 * math.tan(math.rad(S.FieldOfView) / 2))
 	return CFrame.new((left + right) / 2, (top + bottom) / 2, distance)
 end
 
-function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, closeUp: boolean): (number) -> ()
+local function viewport(at: UDim2, size: UDim2): (ViewportFrame, Camera)
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Model"
 	view.BackgroundTransparency = 1
@@ -66,6 +70,45 @@ function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, cl
 	cam.FieldOfView = S.FieldOfView
 	cam.Parent = view
 	view.CurrentCamera = cam
+	return view, cam
+end
+
+-- Wait for the exact silhouette. Repaints share the standard template.
+function Preview.cardTemplate(skin: string): Model?
+	local source = ArtTemplates.get(models[skin] or "Hammer")
+	return if source and source:FindFirstChild("Head", true) then source else nil
+end
+
+-- A fixed pose needs only its actual frustum, leaving more pixels for the head.
+-- Measure each corner against the four sloped sides, including perspective.
+function Preview.thumbnail(skin: string, source: Model, width: number, height: number): ViewportFrame
+	local view, cam = viewport(UDim2.new(0.5, 0, 0, 27 + height / 2), UDim2.fromOffset(width, height))
+	local model = Preview.model(skin, source)
+	local aspect = width / height
+	local topDown = skin == "hotdog" or skin == "piepress"
+	local pitch = if topDown then S.Tilt + S.NarrowTilt else S.NarrowTilt
+	-- Reserve a third of the diagonal's rise for the head above the shaft.
+	local tilt = math.atan(aspect * 1.5)
+	local pose = CFrame.Angles(0, 0, tilt) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, S.StartYaw, 0)
+	local ty = math.tan(math.rad(S.FieldOfView) / 2)
+	local tx = ty * aspect
+	local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
+	corners(model, function(point)
+		local p = pose * point
+		left = math.min(left, p.X - p.Z * tx)
+		right = math.max(right, p.X + p.Z * tx)
+		bottom = math.min(bottom, p.Y - p.Z * ty)
+		top = math.max(top, p.Y + p.Z * ty)
+	end)
+	local distance = math.max((right - left) / (2 * tx), (top - bottom) / (2 * ty))
+	cam.CFrame = CFrame.new((left + right) / 2, (bottom + top) / 2, distance)
+	model:PivotTo(pose)
+	model.Parent = view
+	return view
+end
+
+function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, closeUp: boolean): (number) -> ()
+	local view, cam = viewport(at, size)
 	view.Parent = cell
 
 	local model: Model? = nil
