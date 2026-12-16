@@ -59,3 +59,15 @@ In `docs/proposals/hammer-catalogue.md`, list the new hammers to model in stage 
 - No commits (the sandbox can't commit in a linked worktree, so Claude commits for you), pushes, uploads or Studio. Don't touch untracked files you didn't create.
 - If something blocks you (the video won't decode, Blender won't run), stop and say exactly what failed. Don't work from guesses about the video.
 - Append `## Codex report` to this file and finish with the same short report: what the video shows, files changed, decisions and prices Rowan should check, test and lint results, and what is unverified.
+
+## Codex report
+
+**Stage 1 complete** on `codex/hammer-rarities`. No Stage 2 assets or shop entries, commits, build, uploads or Studio changes.
+
+- Reviewed all 349 frames (12.78 s). The clip shows diagonal thumbnails, a three-column scroll and coloured hover details. The right pane stays empty. The rotating model and 0.30 s title pop are additions requested for Bomb Rush.
+- Added `docs/references/hammer-rarity-reference.md` and `docs/proposals/hammer-catalogue.md`. Updated `docs/systems/hammer-skins.md`, `docs/systems/ui.md` and this brief.
+- Updated `Config.luau`, `MenuUi.luau` and `RewardUi.luau`. Added `LockerRules.luau`, `LockerUi.luau` and `HammerPreview.luau` for the responsive grid and single shared turntable with painted fallback.
+- Mint Rare and periwinkle Epic could resemble Blue or Violet. Separate swatches, written titles, one to five marks and neutral preview accents distinguish them. DangerRed stays reserved.
+- Existing prices and IDs are unchanged. Core Breaker remains Exclusive, day 7 only. Review the 20 proposed designs including Stadium Frank, coin prices of 500 / 1,200 / 3,000 / 5,000 from Common through Legendary, and two event-only Exclusives.
+- Updated `tests/hammer-skins.luau` and `tests/run.luau`, added `tests/locker.luau`. Lune passed 293 tests. Selene reported zero errors, warnings or parse errors.
+- Studio verification remains for live art and framing, font fit, touch, gamepad and server transactions. No other open issues or disagreements.

@@ -8,10 +8,11 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local C = Config.Progress
 local Rules = require(Shared.Rules.ProgressRules)
+local LockerRules = require(Shared.Rules.LockerRules)
 local Net = require(Shared.Net)
 local K = require(script.Parent.CoreKit)
 local Controls = require(script.Parent.Controls)
-local ArtTemplates = require(script.Parent.ArtTemplates)
+local HammerPreview = require(script.Parent.HammerPreview)
 local ShieldFx = require(script.Parent.ShieldFx)
 local Progress = require(script.Parent.ProgressUi)
 local Fx = require(script.Parent.Fx)
@@ -56,8 +57,8 @@ local function clock(seconds: number): string
 end
 
 -- A day that gives an item is a prize card: wider, lit in its own colour, with a glint sweeping over it
--- and twinkles. `exclusive` adds the tag. Returns what to do each frame (t: seconds).
-local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, exclusive: boolean): (number, boolean) -> ()
+-- and twinkles. A hammer carries its locker tag. Returns what to do each frame (t: seconds).
+local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, tier: { title: string, color: Color3 }?): (number, boolean) -> ()
 	cell.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient colours it
 	local back = Instance.new("UIGradient")
 	back.Color = ColorSequence.new(color:Lerp(K.NAVY, 0.3), K.NAVY)
@@ -81,16 +82,16 @@ local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, exclusive
 		star.ZIndex = 6
 		stars[n] = star
 	end
-	if exclusive then
-		local tag = K.box(cell, "Exclusive", K.VIOLET)
+	if tier then
+		local tag = K.box(cell, tier.title, tier.color)
 		tag.AnchorPoint = Vector2.new(0.5, 0.5)
 		K.at(tag, cell.Size.X.Offset / 2, 0, 94, 20)
 		tag.Rotation = -4
 		tag.ZIndex = 8
 		K.corner(tag, 6)
 		K.stroke(tag, K.NAVY, 3)
-		local word = K.text(tag, "Word", K.HEAVY, 13, K.WHITE, 1.5)
-		word.Text = "EXCLUSIVE!"
+		local word = K.text(tag, "Word", K.HEAVY, 13, K.NAVY)
+		word.Text = string.upper(tier.title) .. "!"
 		word.ZIndex = 9
 	end
 	stroke.Color = color
@@ -103,34 +104,6 @@ local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, exclusive
 			star.Size = UDim2.fromOffset(7 * k, 7 * k)
 			star.Visible = k > 0.05
 		end
-	end
-end
-
--- The skin's real model, turning on the spot. Nil until (or unless) the art has loaded.
-local function turntable(cell: Frame, skin: string, at: UDim2, size: UDim2): ((number) -> ())?
-	local name = (Config.HammerSkins.Models :: any)[skin]
-	local model = if name then ArtTemplates.clone(name) else nil
-	if not model then
-		return nil
-	end
-	ArtTemplates.tint(model, K.BLUE)
-	local view = Instance.new("ViewportFrame")
-	view.Name = "Model"
-	view.BackgroundTransparency = 1
-	view.AnchorPoint = Vector2.new(0.5, 0.5)
-	view.Position, view.Size = at, size
-	view.Ambient, view.LightColor = Color3.fromRGB(150, 155, 175), Color3.new(1, 1, 1)
-	view.LightDirection = Vector3.new(-1, -1.2, -1.5)
-	view.ZIndex = 4
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 16
-	cam.CFrame = CFrame.lookAt(Vector3.new(0.85, 2.6, 13.5), Vector3.new(0.85, 2.1, 0)) -- on the head
-	cam.Parent = view
-	view.CurrentCamera = cam
-	model.Parent = view
-	view.Parent = cell
-	return function(t: number)
-		model:PivotTo(CFrame.Angles(0, 0, math.rad(-24)) * CFrame.Angles(0, t * 0.9 - 0.9, 0))
 	end
 end
 
@@ -157,9 +130,11 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		local extra: TextLabel? = nil
 		local live = false
 		if item then
-			local exclusive = item.price == nil
-			local glow = prizeCard(cell, stroke, if exclusive then K.GOLD else K.VIOLET, exclusive)
-			local spin = turntable(cell, pay.item, UDim2.fromOffset(w / 2, 54), UDim2.fromOffset(84, 50))
+			local tiers = Config.HammerSkins.Rarities
+			local tier = if item.kind == "skin" then tiers[LockerRules.rank(tiers, item.rarity)] else nil
+			local glow = prizeCard(cell, stroke, if item.price == nil then K.GOLD else K.VIOLET, tier)
+			local spin = if item.kind == "skin" then HammerPreview.turntable(cell, pay.item,
+				UDim2.fromOffset(w / 2, 54), UDim2.fromOffset(84, 50), true) else nil
 			if not spin then
 				K.icon(cell, if item.kind == "ability" then pay.item else "skins", 50, UDim2.fromOffset(w / 2, 52), Vector2.new(0.5, 0.5))
 			end

@@ -3053,6 +3053,8 @@ do
 	end)
 end
 
+require("./locker")(suite, test, eq)
+
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then

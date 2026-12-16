@@ -40,6 +40,128 @@ return function(suite, test, eq, near)
 	r.implementMethod("Trail", "Clear", function() clears += 1 end)
 	r.implementMethod("ParticleEmitter", "Emit", function(_, n) particles += n end)
 	local fx = loadModule("client/HammerFx")
+	local locker = require("../src/shared/Rules/LockerRules")
+	local progress = cfg.Progress
+	env.script.Parent.ArtTemplates = loadModule("client/ArtTemplates")
+	local preview = loadModule("client/HammerPreview")
+
+	test("rarity order, contrast cues and complete skin catalogue", function()
+		local ranks, colors, seen = {}, {}, {}
+		local p = cfg.Palette
+		eq(#c.Rarities, 5)
+		for rank, title in { "Common", "Rare", "Epic", "Legendary", "Exclusive" } do
+			local tier = c.Rarities[rank]
+			eq(tier.title, title)
+			ranks[title] = rank
+			eq(typeof(tier.color), "Color3")
+			eq(table.find(colors, tier.color), nil, title)
+			table.insert(colors, tier.color)
+			for _, reserved in { p.DangerRed, p.Orange, p.Blue, p.Green, p.Violet } do
+				eq(tier.color == reserved, false, title)
+			end
+		end
+		local last = 0
+		for _, id in progress.SkinOrder do
+			eq(seen[id], nil, id)
+			seen[id] = true
+			local item = progress.Items[id]
+			eq(item.kind, "skin", id)
+			eq(ranks[item.rarity] ~= nil, true, id)
+			eq(ranks[item.rarity] >= last, true, id)
+			last = ranks[item.rarity]
+			local style = c.Styles[id]
+			for _, key in { "Head", "Seam", "Tail" } do
+				eq(typeof(style[key]), "Color3", id .. key)
+			end
+			eq(typeof(style.Speed), "NumberRange", id)
+			eq(style.Width > 0 and style.Size > 0, true, id)
+		end
+		for id, item in progress.Items do
+			eq(seen[id] == true, item.kind == "skin", id)
+		end
+		eq(progress.Items.corebreaker.rarity, "Exclusive")
+		eq(progress.Items.corebreaker.price, nil)
+		eq(progress.Items.corebreaker.source, "DAY 7")
+		for day, reward in progress.Calendar do
+			eq(reward.item == "corebreaker", day == 7)
+		end
+	end)
+
+	test("locker waits for ownership, reports shortfall and never offers source items for sale", function()
+		local state = { loaded = false }
+		local function action(id)
+			return locker.action(progress.Items[id], id, state)
+		end
+		eq(locker.action(progress.Items.classic, "classic", nil), "loading")
+		eq(action("corebreaker"), "loading")
+		state.loaded, state.coins = true, 1199
+		state.owned, state.equipped = { classic = true }, { skin = "classic" }
+		eq(action("classic"), "equipped")
+		eq(action("corebreaker"), "source")
+		local mode, short = action("ember")
+		eq(mode, "buy")
+		eq(short, 1)
+		state.coins += 1
+		eq(select(2, action("ember")), 0)
+		state.owned.corebreaker = true
+		eq(action("corebreaker"), "equip")
+		state.equipped.skin = "corebreaker"
+		eq(action("corebreaker"), "equipped")
+		eq(action("classic"), "equip")
+	end)
+
+	test("locker grid, preview, footer and selected card fit through phone and desktop breakpoints", function()
+		local s = c.Showcase
+		eq(locker.layout(s.Width, s.Height, 25).columns, 3)
+		for _, w in { 280, 320, 390, 449, 450, 504, 614, s.Width } do
+			for _, h in { s.MinHeight, 299, 307, 308, 339, 340, 390, s.Height } do
+				local d = locker.layout(w, h, 25)
+				eq(d.listH >= d.pitch and d.cellW >= 100, true)
+				eq(d.listY + d.listH <= h - 82, true)
+				eq(d.previewX + d.previewW <= w - 28 and d.previewH <= h - 82, true)
+				eq(d.previewX >= d.listW or d.listY >= d.previewH, true)
+				eq(d.infoW >= 120 and d.modelW >= 100 and d.modelH >= 50, true)
+				eq(d.modelY == 0 or d.modelY + d.modelH <= d.previewH - (if d.blurb then 92 else 58), true)
+				local offset = 0
+				for _, i in { 1, 23, 25, 7, 2, 1 } do
+					offset = locker.reveal(d, i, offset)
+					local top = ((i - 1) // d.columns) * d.pitch
+					eq(offset >= 0 and offset + d.listH <= d.canvasH, true)
+					eq(offset <= top and offset + d.listH >= top + d.pitch, true)
+				end
+				eq(offset, 0)
+			end
+		end
+	end)
+
+	test("rarity title overshoots once and settles", function()
+		local s = c.Showcase
+		near(locker.pop(s, 0), s.PopFrom)
+		near(locker.pop(s, s.PopTime * s.PopRise), s.PopPeak)
+		near(locker.pop(s, s.PopTime), 1)
+		near(locker.pop(s, 100), 1)
+	end)
+
+	test("showcase paints the fallback and cloned art without touching the template", function()
+		local template = r.Instance.new("Model")
+		for _, name in { "Head", "BR_Hammer_FaceGlow", "BR_Hammer_HeadGlow" } do
+			local part = r.Instance.new("Part")
+			part.Name, part.Color, part.Parent = name, cfg.Palette.Blue, template
+			part:SetAttribute("BR_Team", "glow")
+		end
+		for _, id in progress.SkinOrder do
+			local built, art = preview.model(id, nil), preview.model(id, template)
+			eq(built.Head.Color, c.Styles[id].Head)
+			eq(built.FaceRim.Color, c.Styles[id].Seam)
+			eq(built.Handle.Anchored, true)
+			eq(art.Head.Color, c.Styles[id].Head)
+			eq(art.BR_Hammer_FaceGlow.Color, c.Styles[id].Seam)
+			eq(art.BR_Hammer_HeadGlow.Color, cfg.Palette.WarmWhite)
+			eq(template.Head.Color, cfg.Palette.Blue)
+			built:Destroy()
+			art:Destroy()
+		end
+	end)
 
 	test("every shop skin has a distinct head and avoids warning red", function()
 		local heads = {}

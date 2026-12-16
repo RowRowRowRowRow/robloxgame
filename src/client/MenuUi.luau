@@ -18,6 +18,7 @@ local State = require(script.Parent.State)
 local ChatClear = require(script.Parent.ChatClear)
 local TopBar = require(script.Parent.TopBar)
 local RewardUi = require(script.Parent.RewardUi)
+local LockerUi = require(script.Parent.LockerUi)
 local UiVisibility = require(script.Parent.UiVisibility)
 local SettingsUi = require(script.Parent.SettingsUi)
 local Controls = require(script.Parent.Controls)
@@ -364,7 +365,7 @@ function MenuUi.start()
 			if not drop then
 				if flexible then
 					pw = math.clamp(w, 280, pw)
-					ph = math.clamp(h, 156, ph)
+					ph = math.clamp(h, if openKey == "locker" then Config.HammerSkins.Showcase.MinHeight else 156, ph)
 				end
 				k = math.max(if not UserInputService.TouchEnabled then 0.1 elseif flexible then 1 else 0.75, math.min(1.15, w / pw, h / ph))
 				panelScale.Scale = k
@@ -389,6 +390,11 @@ function MenuUi.start()
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
 	local function selectIn(container: Instance)
 		if not Controls.gamepad() or not container.Parent then
+			return
+		end
+		local skin = container:FindFirstChild("SelectedSkin", true)
+		if skin and skin:IsA("TextButton") then
+			GuiService.SelectedObject = skin
 			return
 		end
 		local first: GuiObject? = nil
@@ -646,10 +652,8 @@ function MenuUi.start()
 			pitch = if narrow then 114 else 60
 			if key == "quests" then
 				questRows()
-			elseif key == "abilities" then
-				itemRows(Config.Progress.AbilityOrder, "ability")
 			else
-				itemRows(Config.Progress.SkinOrder, "skin")
+				itemRows(Config.Progress.AbilityOrder, "ability")
 			end
 			if selected then
 				selectIn(b)
@@ -887,7 +891,11 @@ function MenuUi.start()
 			SettingsUi.mount(newBody("SETTINGS", SettingsUi.HEIGHT, SettingsUi.WIDTH))
 		elseif key == "stats" then
 			openStats()
-		elseif key == "locker" or key == "abilities" or key == "quests" then
+		elseif key == "locker" then
+			local showcase = Config.HammerSkins.Showcase
+			local b = newBody("LOCKER", showcase.Height, showcase.Width, true)
+			LockerUi.mount(b, panel, panelClose :: TextButton, scrolling(b, 66), ProgressRemote)
+		elseif key == "abilities" or key == "quests" then
 			openProgress(key)
 		elseif key == "coins" then
 			openCoins()

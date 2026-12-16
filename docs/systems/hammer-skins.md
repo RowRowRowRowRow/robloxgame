@@ -14,6 +14,22 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 | Thunderclap | Violet steel and violet | Pulsed ribbon, fast streaks and a short zigzag beam on K.O. |
 | Core Breaker | Its own model, dark metal and core gold | Wide gold ribbon and gold chips |
 
+## Rarity and preview
+
+`Config.HammerSkins.Rarities` defines display order, title and colour. Each skin's `rarity` names one entry. Keep `Progress.SkinOrder` in rank order, with every skin exactly once and a corresponding `HammerSkins.Styles` entry. The locker reads this list directly. Rarity has no effect on price, ownership, reach or saved data.
+
+| Rank | Locker colour | Current skins and acquisition |
+| --- | --- | --- |
+| Common | Warm white | Classic, starter |
+| Rare | Mint | Ember and Frost, 1,200 coins each |
+| Epic | Periwinkle | Thunderclap, 3,000 coins |
+| Legendary | Core gold | No released skin yet |
+| Exclusive | Orchid | Core Breaker, daily calendar day 7 only |
+
+`client/HammerPreview` runs the same turntable for the [locker](ui.md#hammer-locker) and calendar. The calendar keeps its close-up. The locker frames the whole hammer by bounding each visible part's corners as they turn around the shaft. Both use neutral warm white on team accents and apply `HammerModel.paint` to an anchored copy. A missing custom template uses the standard art, or a code-built hammer while both are missing. The preview updates if a template or its parts arrive late. It never attaches a swing trail or modifies the world model.
+
+See the [reference study](../references/hammer-rarity-reference.md) and [proposed next catalogue](../proposals/hammer-catalogue.md). The proposed skins have no shop entries yet.
+
 ## What triggers effects
 
 The first-person chop plays its original impact once at `T.strike`, including on a miss. It uses the aim at the press or the server's slam landing point. Bloom, colour grade, bottom tint, shockwave ball and ring, and camera shake stay the same. Only sparks and streaks take skin colours. Classic keeps the original white and blue.

@@ -1038,6 +1038,10 @@ Config.Palette = {
 	PlateShade = Color3.new(0.82, 0.82, 0.82),
 	AfkOn = Color3.fromRGB(114, 255, 158),
 	AfkOff = Color3.fromRGB(255, 133, 137),
+	-- Locker accents only. Keep team paint and warning red out of rarity labels.
+	Mint = Color3.fromRGB(79, 236, 203),
+	Periwinkle = Color3.fromRGB(161, 161, 255),
+	Orchid = Color3.fromRGB(255, 120, 205),
 }
 
 -- Four jaws lock round the core. Their gold rails tear away on the last hit.
@@ -1090,6 +1094,25 @@ Config.ShieldFx = {
 -- Client cosmetics only. Keep DangerRed exclusive to threats.
 local paint = Config.Palette
 Config.HammerSkins = {
+	-- Item.rarity indexes these titles. Array order also sets the number of rank marks.
+	Rarities = {
+		{ title = "Common", color = paint.WarmWhite },
+		{ title = "Rare", color = paint.Mint },
+		{ title = "Epic", color = paint.Periwinkle },
+		{ title = "Legendary", color = paint.CoreGold },
+		{ title = "Exclusive", color = paint.Orchid },
+	},
+	Showcase = {
+		Width = 700, Height = 444, MinHeight = 244,
+		PopTime = 0.30, PopFrom = 0.66, PopPeak = 1.10, PopRise = 0.43,
+		NeedTime = 1.2,
+		Ambient = Color3.fromRGB(150, 155, 175), Light = paint.PlateLight,
+		LightDirection = Vector3.new(-1, -1.2, -1.5),
+		FieldOfView = 16, TurnRate = 0.9, StartYaw = -2.1, Padding = 1.06,
+		Tilt = math.rad(32), NarrowTilt = math.rad(14),
+		CalendarTilt = math.rad(-24), CalendarYaw = -0.9,
+		CalendarCamera = CFrame.lookAt(Vector3.new(0.85, 2.6, 13.5), Vector3.new(0.85, 2.1, 0)),
+	},
 	RefreshSeconds = 0.5, -- live equips and profiles that finish loading after spawn
 	TrailLife = 0.12,
 	ViewTrailLife = 0.09,
