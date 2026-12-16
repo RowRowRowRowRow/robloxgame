@@ -11,7 +11,8 @@ local Rules = require(Shared.Rules.ProgressRules)
 local Net = require(Shared.Net)
 local K = require(script.Parent.CoreKit)
 local Controls = require(script.Parent.Controls)
-local Icons = require(script.Parent.Icons)
+local ArtTemplates = require(script.Parent.ArtTemplates)
+local ShieldFx = require(script.Parent.ShieldFx)
 local Progress = require(script.Parent.ProgressUi)
 local Fx = require(script.Parent.Fx)
 local Claim = Net.event("Progress_Claim")
@@ -54,51 +55,193 @@ local function clock(seconds: number): string
 	return ("%02d:%02d"):format(n // 60, n % 60)
 end
 
+-- A day that gives an item is a prize card: wider, lit in its own colour, with a glint sweeping over it
+-- and twinkles. `exclusive` adds the tag. Returns what to do each frame (t: seconds).
+local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, exclusive: boolean): (number, boolean) -> ()
+	cell.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient colours it
+	local back = Instance.new("UIGradient")
+	back.Color = ColorSequence.new(color:Lerp(K.NAVY, 0.3), K.NAVY)
+	back.Rotation = 90
+	back.Parent = cell
+	local glint = K.box(cell, "Glint", Color3.new(1, 1, 1))
+	glint.Size = UDim2.fromScale(1, 1)
+	glint.ZIndex = 5
+	K.corner(glint, 10)
+	local sweep = Instance.new("UIGradient")
+	sweep.Rotation = 25
+	local key = NumberSequenceKeypoint.new
+	sweep.Transparency = NumberSequence.new({ key(0, 1), key(0.4, 1), key(0.5, 0.35), key(0.6, 1), key(1, 1) })
+	sweep.Parent = glint
+	local stars = {}
+	for n, at in { { 0.12, 0.2 }, { 0.88, 0.3 }, { 0.16, 0.52 }, { 0.84, 0.56 } } do
+		local star = K.box(cell, "Twinkle", Color3.new(1, 1, 1))
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.Position = UDim2.fromScale(at[1], at[2])
+		star.Rotation = 45
+		star.ZIndex = 6
+		stars[n] = star
+	end
+	if exclusive then
+		local tag = K.box(cell, "Exclusive", K.VIOLET)
+		tag.AnchorPoint = Vector2.new(0.5, 0.5)
+		K.at(tag, cell.Size.X.Offset / 2, 0, 94, 20)
+		tag.Rotation = -4
+		tag.ZIndex = 8
+		K.corner(tag, 6)
+		K.stroke(tag, K.NAVY, 3)
+		local word = K.text(tag, "Word", K.HEAVY, 13, K.WHITE, 1.5)
+		word.Text = "EXCLUSIVE!"
+		word.ZIndex = 9
+	end
+	stroke.Color = color
+	return function(t: number, live: boolean)
+		glint.Visible = live
+		sweep.Offset = Vector2.new(math.min(t % 2.6 / 0.9, 1) * 2.4 - 1.2, 0) -- one pass, then a rest
+		stroke.Thickness = if live then 3.5 + math.sin(t * 3) else 3
+		for n, star in stars do
+			local k = if live then math.max(0, math.sin(t * 2.2 + n * 1.7)) ^ 3 else 0
+			star.Size = UDim2.fromOffset(7 * k, 7 * k)
+			star.Visible = k > 0.05
+		end
+	end
+end
+
+-- The skin's real model, turning on the spot. Nil until (or unless) the art has loaded.
+local function turntable(cell: Frame, skin: string, at: UDim2, size: UDim2): ((number) -> ())?
+	local name = (Config.HammerSkins.Models :: any)[skin]
+	local model = if name then ArtTemplates.clone(name) else nil
+	if not model then
+		return nil
+	end
+	ArtTemplates.tint(model, K.BLUE)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Model"
+	view.BackgroundTransparency = 1
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position, view.Size = at, size
+	view.Ambient, view.LightColor = Color3.fromRGB(150, 155, 175), Color3.new(1, 1, 1)
+	view.LightDirection = Vector3.new(-1, -1.2, -1.5)
+	view.ZIndex = 4
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 16
+	cam.CFrame = CFrame.lookAt(Vector3.new(0.85, 2.6, 13.5), Vector3.new(0.85, 2.1, 0)) -- on the head
+	cam.Parent = view
+	view.CurrentCamera = cam
+	model.Parent = view
+	view.Parent = cell
+	return function(t: number)
+		model:PivotTo(CFrame.Angles(0, 0, math.rad(-24)) * CFrame.Angles(0, t * 0.9 - 0.9, 0))
+	end
+end
+
 local function calendar(b: Frame, claim: (number, number) -> ())
 	local cells = {}
+	local effects: { (number) -> () } = {}
+	local x = 16
 	for i, pay in C.Calendar do
-		local x = 16 + (i - 1) * 68
+		local item = if pay.item then C.Items[pay.item] else nil
+		local w = if item then 88 else 52
 		local cell = K.box(b, "Day" .. i, K.NAVY)
-		K.at(cell, x, 72, 62, 119)
+		K.at(cell, x, if item then 70 else 86, w, if item then 136 else 120)
+		x += w + 6
 		K.corner(cell, 10)
 		local stroke = K.stroke(cell, K.GOLD, 3)
-		local name = label(cell, "DAY " .. i, 0, 5, 62, 18, 12, K.DIM)
+		local top = if item then 10 else 5
+		local name = label(cell, "DAY " .. i, 0, top, w, 18, if item then 14 else 12, K.WHITE)
 		name.FontFace = K.HEAVY
-		local art = K.icon(cell, "coin", 29, UDim2.fromOffset(17, 25))
-		local amount = label(cell, "", 0, 53, 62, 23, 21, K.GOLD)
-		amount.FontFace, amount.TextWrapped = K.ROUND, true
-		local item = if pay.item then C.Items[pay.item] else nil
-		label(cell, "+" .. pay.xp .. " XP", 0, 76, 62, 18, 12, K.GREEN)
-		local state = label(cell, "", 0, 97, 62, 16, 10, K.WHITE)
+		name.ZIndex = 3
+		local amount = label(cell, "+" .. pay.coins, 0, 54, w, 23, 18, K.GOLD)
+		amount.FontFace = K.ROUND
+		local xp = label(cell, "+" .. pay.xp .. " XP", 0, if item then 108 else 78, w, 14, 11, K.GREEN)
+		local state = label(cell, "", 0, if item then 121 else 99, w, 13, 10, K.WHITE)
+		local extra: TextLabel? = nil
+		local live = false
+		if item then
+			local exclusive = item.price == nil
+			local glow = prizeCard(cell, stroke, if exclusive then K.GOLD else K.VIOLET, exclusive)
+			local spin = turntable(cell, pay.item, UDim2.fromOffset(w / 2, 54), UDim2.fromOffset(84, 50))
+			if not spin then
+				K.icon(cell, if item.kind == "ability" then pay.item else "skins", 50, UDim2.fromOffset(w / 2, 52), Vector2.new(0.5, 0.5))
+			end
+			table.insert(effects, function(t: number)
+				glow(t, live)
+				if spin then
+					spin(t)
+				end
+			end)
+			K.at(amount, 0, 79, w, 15)
+			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(item.name), if #item.name > 8 then 12 else 16, K.WHITE
+			local line = label(cell, "", 0, 94, w, 14, 12, K.GOLD)
+			line.FontFace = K.ROUND
+			extra = line
+			for _, l in { amount, line, xp, state } do
+				l.ZIndex = 3
+			end
+		else
+			K.icon(cell, "coin", 27, UDim2.fromOffset(w / 2, 39), Vector2.new(0.5, 0.5))
+		end
 		cells[i] = function(step: number, ready: boolean, owned: { [string]: boolean })
 			local today = i == step
 			local done = i < step or (today and not ready)
-			local give = item ~= nil and (done or not owned[pay.item])
-			art.Image = Icons.ids[if not give then "coin" elseif item.kind == "ability" then pay.item else "skins"]
-			amount.Text = if give then string.upper(item.name) else "+" .. (pay.coins + (if item then pay.ifOwned else 0))
-			amount.TextSize = if give then 11 else 21
-			cell.BackgroundColor3 = if today then K.STEEL else K.NAVY
-			stroke.Enabled = today
+			live = not done and not ShieldFx.reducedMotion()
+			if extra then
+				extra.Text = if owned[pay.item] and not done then "OWNED  +" .. (pay.coins + pay.ifOwned)
+					elseif pay.coins > 0 then ("+%d COINS"):format(pay.coins)
+					else "YOURS TO KEEP"
+			else
+				cell.BackgroundColor3 = if today then K.STEEL else K.NAVY
+				stroke.Enabled = today
+			end
 			name.Text = if today then "TODAY" else "DAY " .. i
 			name.TextColor3 = if today then K.GOLD else K.WHITE
-			state.Text = if done then "CLAIMED" elseif today then "DAY " .. i else "LATER"
-			state.TextColor3 = if done then K.GREEN elseif today then K.GOLD else K.DIM
+			local nextUp = extra ~= nil and not ready and i == step % #C.Calendar + 1
+			state.Text = if done then "CLAIMED" elseif today then "DAY " .. i elseif nextUp then "TOMORROW" else "LATER"
+			state.TextColor3 = if done then K.GREEN elseif today or nextUp then K.GOLD elseif extra then K.WHITE else K.DIM
 		end
 	end
+	local t0 = os.clock()
+	local drawing = RunService.RenderStepped:Connect(function()
+		local t = if ShieldFx.reducedMotion() then 0.9 else os.clock() - t0
+		for _, effect in effects do
+			effect(t)
+		end
+	end)
+	b.Destroying:Connect(function()
+		drawing:Disconnect()
+	end)
 	local day, step = -1, 0
-	local update = action(b, 315, 209, 172, "CLAIM", function()
+	local update = action(b, 315, 217, 172, "CLAIM", function()
 		claim(step, day)
 	end)
-	local info = label(b, "", 20, 205, 283, 60, 14, K.WHITE)
+	local info = label(b, "", 20, 213, 283, 60, 15, K.WHITE)
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.TextWrapped = true
-	info.TextSize = 13
+	-- Always name the next prize and how many claims away it is.
+	local function tease(ready: boolean, owned: { [string]: boolean }): string
+		local n = #C.Calendar
+		local first = if ready then 0 else 1 -- today's claim, or tomorrow's
+		for away = first, first + n - 1 do
+			local pay = C.Calendar[(step - 1 + away) % n + 1]
+			local item = if pay.item then C.Items[pay.item] else nil
+			if item then
+				local what = if owned[pay.item] then ("%d coins"):format(pay.coins + pay.ifOwned) else string.upper(item.name)
+				if away == 0 then
+					return ("%s is ready. Claim it now!"):format(what)
+				elseif away == 1 then
+					return ("Come back TOMORROW for %s!"):format(what)
+				end
+				return ("%s in %d days.\nMissed a day? You keep your place."):format(what, away)
+			end
+		end
+		return ""
+	end
 	return function(view, message: string?, busy: boolean)
 		step, day = view.step, view.day
 		for _, set in cells do
 			set(step, view.ready, view.owned)
 		end
-		info.Text = message or "DAY 2: Blink, yours to keep.\nDAY 7: the Core Breaker hammer + 500 coins.\nMissed a day? Keep your place."
+		info.Text = message or tease(view.ready, view.owned)
+		info.TextColor3 = if message then K.WHITE else K.GOLD
 		update(view.canClaim and view.ready and not busy, if busy then "SAVING" elseif view.ready then "CLAIM DAY " .. step else "CLAIMED")
 	end
 end
