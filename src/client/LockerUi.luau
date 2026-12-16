@@ -6,7 +6,6 @@ local Config = require(Shared.Config)
 local Rules = require(Shared.Rules.LockerRules)
 local Progress = require(script.Parent.ProgressUi)
 local K = require(script.Parent.CoreKit)
-local Fx = require(script.Parent.Fx)
 local Controls = require(script.Parent.Controls)
 local ShieldFx = require(script.Parent.ShieldFx)
 local HammerPreview = require(script.Parent.HammerPreview)
@@ -95,7 +94,7 @@ local function release(entry: { view: ViewportFrame?, watch: RBXScriptConnection
 	end
 end
 
-function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: ScrollingFrame, remote: RemoteEvent)
+function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: ScrollingFrame, remote: RemoteEvent, cases: () -> ())
 	local ids = C.SkinOrder
 	local cards = {}
 	for i, id in ids do
@@ -123,7 +122,7 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 	local button = K.hit(action.face, "Confirm")
 	local selected = 0
 	local waiting = true
-	local started, deniedUntil = 0, 0
+	local started = 0
 	local spin: (number) -> ()
 	local layout: typeof(Rules.layout(0, 0, 0))
 	local first, last, retry = 1, 0, 0
@@ -240,18 +239,17 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 		local state = Progress.state
 		local id = ids[selected]
 		local item = C.Items[id]
-		local mode, short = Rules.action(item, id, state)
-		local enabled = mode == "equip" or mode == "buy"
+		local mode = Rules.action(item, id, state)
+		local enabled = mode == "equip" or mode == "case"
 		if not enabled and GuiService.SelectedObject == button then
 			GuiService.SelectedObject = cards[selected].hit
 		end
 		button.Selectable, button.Interactable = enabled, enabled
-		local color = if mode == "buy" and short == 0 then K.GOLD elseif mode == "equip" then K.GREEN else K.STEEL
+		local color = if mode == "case" then K.GOLD elseif mode == "equip" then K.GREEN else K.STEEL
 		K.paint(action, color)
 		label.TextColor3 = if color == K.STEEL then K.WHITE else K.NAVY
-		if mode == "buy" then
-			label.Text = if short > 0 and os.clock() < deniedUntil then "NEED " .. Progress.format(short)
-				else "BUY · " .. Progress.format(item.price) .. " coins"
+		if mode == "case" then
+			label.Text = "OPEN CASES"
 		elseif mode == "source" then
 			label.Text = item.source or "LOCKED"
 		else
@@ -260,11 +258,11 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 		for i, entry in cards do
 			local skin = C.Items[ids[i]]
 			local status = Rules.action(skin, ids[i], state)
-			entry.status.Text = if status == "buy" then Progress.format(skin.price) .. " coins"
+			entry.status.Text = if status == "case" then "FROM CASES"
 				elseif status == "loading" then "..."
 				elseif status == "source" then skin.source or "LOCKED"
 				elseif status == "equip" then "OWNED" else "EQUIPPED"
-			entry.status.TextColor3 = if status == "equipped" then K.GREEN elseif status == "buy" then K.GOLD else K.WHITE
+			entry.status.TextColor3 = if status == "equipped" then K.GREEN elseif status == "case" then K.GOLD else K.WHITE
 		end
 		navigation()
 	end
@@ -275,7 +273,7 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 			return
 		end
 		selected = index
-		started, deniedUntil = os.clock(), 0
+		started = os.clock()
 		local id = ids[index]
 		local item, tier = C.Items[id], cards[index].tier
 		for i, entry in cards do
@@ -315,13 +313,11 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 	end
 	button.Activated:Connect(function()
 		local id = ids[selected]
-		local mode, short = Rules.action(C.Items[id], id, Progress.state)
-		if short > 0 then
-			Fx.ui("Denied")
-			deniedUntil = os.clock() + S.NeedTime
-			refresh()
-		elseif mode == "equip" or mode == "buy" then
-			remote:FireServer(mode, id)
+		local mode = Rules.action(C.Items[id], id, Progress.state)
+		if mode == "equip" then
+			remote:FireServer("equip", id)
+		elseif mode == "case" then
+			cases()
 		end
 	end)
 	local function update()
@@ -345,10 +341,6 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 	local changed = Progress.changed.Event:Connect(update)
 	local drawing = RunService.RenderStepped:Connect(function()
 		local now = os.clock()
-		if deniedUntil > 0 and now >= deniedUntil then
-			deniedUntil = 0
-			refresh()
-		end
 		local still = ShieldFx.reducedMotion()
 		scale.Scale = if still then 1 else Rules.pop(S, now - started)
 		spin(if still then 0 else now - started)

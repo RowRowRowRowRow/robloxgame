@@ -371,6 +371,7 @@ Config.RateLimit = {
 	Lobby_Afk = 2,
 	Lobby_Practice = 2,
 	Progress_Request = 4,
+	Case_Open = 3,
 	Progress_Claim = 2,
 	Progress_Settings = 5,
 	Default = 10,
@@ -1129,7 +1130,6 @@ Config.HammerSkins = {
 	Showcase = {
 		Width = 700, Height = 444, MinHeight = 244,
 		PopTime = 0.30, PopFrom = 0.66, PopPeak = 1.10, PopRise = 0.43,
-		NeedTime = 1.2,
 		Ambient = Color3.fromRGB(150, 155, 175), Light = paint.PlateLight,
 		LightDirection = Vector3.new(-1, -1.2, -1.5),
 		FieldOfView = 16, TurnRate = 0.9, StartYaw = -2.1, Padding = 1.06,
@@ -1283,7 +1283,7 @@ Config.Progress = {
 	-- Roblox supplies the current price and sale status separately for each player.
 	CoinPacks = {
 		{ id = "pouch", coins = 1000, productId = 3746449822, label = "Coin Pouch" },
-		{ id = "case", coins = 2750, productId = 3746449834, label = "Coin Case" },
+		{ id = "case", coins = 2750, productId = 3746449834, label = "Coin Chest" },
 		{ id = "crate", coins = 7000, productId = 3746449840, label = "Coin Crate" },
 		{ id = "vault", coins = 16000, productId = 3746449845, label = "Coin Vault" },
 	},
@@ -1315,7 +1315,39 @@ Config.Progress = {
 	-- The Relay (Rules/RelayRules): helpers within Radius studs of the carrier, Window seconds before the
 	-- goal; a steal counts if the stealer's team picks the bomb up within StealWindow seconds.
 	Relay = { Radius = 18, Window = 4, StealWindow = 3 },
-	-- The shop. kind "ability" (takes the dash slot) or "skin" (hammer look); no price = not for sale.
+	-- Hammer cases (Rules/CaseRules; docs/systems/cases.md): the only way to get a `case = true` hammer.
+	-- odds: % per rarity, split evenly between its hammers, the same for every player. refund: coins for a
+	-- duplicate. Coins are sold for Robux, so Roblox counts both as paid random items: the odds must be on
+	-- show before paying, and players PolicyService restricts can only open earned cases.
+	Cases = {
+		Bulk = 5, -- "open 5", coins only
+		FreeStart = 3, -- once per profile
+		FreePerLevel = 1,
+		FreePerQuests = 1, -- all three daily quests done, once a day
+		PolicyTries = 5,
+		PolicyRetry = 3, -- seconds, times the attempt
+		hammer = {
+			name = "Hammer Case", price = 250,
+			odds = { Common = 50, Rare = 32, Epic = 14, Legendary = 4 },
+			refund = { Common = 50, Rare = 75, Epic = 125, Legendary = 200 },
+		},
+		premium = {
+			name = "Premium Case", productId = 3746871620, -- 0: coming soon. Off sale until published.
+			odds = { Rare = 50, Epic = 35, Legendary = 15 },
+			refund = { Rare = 200, Epic = 400, Legendary = 800 },
+		},
+		-- The reel: Cards long, stopping on card Stop. Seconds.
+		Reel = { Cards = 22, Stop = 18, Time = 3.2, CardW = 118, Hold = 0.35 },
+		Stand = { -- studs from the lobby origin; the cases face the spawn
+			Prompt = 11, Sign = 22, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
+			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
+			At = { hammer = Vector3.new(-8, 0, 6), premium = Vector3.new(8, 0, 6) },
+			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each
+			DetailsKey = Enum.KeyCode.R, DetailsPad = Enum.KeyCode.ButtonR3,
+		},
+	},
+	-- The shop. kind "ability" (takes the dash slot) or "skin" (hammer look); no price = not for sale;
+	-- case = true: comes from cases.
 	Items = {
 		dash = { kind = "ability", name = "Dash", blurb = "A quick burst. Brief invulnerability." },
 		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way, instantly." },
@@ -1330,9 +1362,9 @@ Config.Progress = {
 		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range." },
 		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
-		ember = { kind = "skin", name = "Ember", rarity = "Rare", price = 1200, blurb = "Molten seams and a fire trail." },
-		frost = { kind = "skin", name = "Frost", rarity = "Rare", price = 1200, blurb = "Ice-blue head and a frost trail." },
-		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", price = 3000, blurb = "Lightning trail and a thunder K.O." },
+		ember = { kind = "skin", name = "Ember", rarity = "Rare", case = true, blurb = "Molten seams and a fire trail." },
+		frost = { kind = "skin", name = "Frost", rarity = "Rare", case = true, blurb = "Ice-blue head and a frost trail." },
+		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", case = true, blurb = "Lightning trail and a thunder K.O." },
 		-- source: how to get an item that is never sold.
 		corebreaker = { kind = "skin", name = "Core Breaker", rarity = "Exclusive", source = "DAY 7", blurb = "Daily reward. A captive bomb core." },
 	},
@@ -1346,7 +1378,6 @@ Config.Progress = {
 -- Unreleased art stays out of Items, including the developer unlock and the server buy/equip paths.
 do
 	local skins, shop = Config.HammerSkins, Config.Progress
-	local prices: { [string]: number } = { Common = 500, Rare = 1200, Epic = 3000, Legendary = 5000 }
 	local catalogue: { [string]: any } = {}
 	local ids: { [string]: number } = Config.Art.HammerIds
 	local models: { [string]: string } = skins.Models
@@ -1356,7 +1387,7 @@ do
 	local function register(id: string, name: string, rarity: string, blurb: string,
 		head: string, trim: string, seam: string, tail: string)
 		local item = {
-			kind = "skin", name = name, rarity = rarity, price = prices[rarity], blurb = blurb,
+			kind = "skin", name = name, rarity = rarity, case = rarity ~= "Exclusive", blurb = blurb,
 			source = if rarity == "Exclusive" then "UNAVAILABLE" else nil,
 		}
 		catalogue[id] = { item = item, trim = Color3.fromHex(trim) }
@@ -1364,7 +1395,7 @@ do
 		local style = table.clone(skins.Styles.classic)
 		style.Head, style.Seam, style.Tail = Color3.fromHex(head), Color3.fromHex(seam), Color3.fromHex(tail)
 		styles[id] = style
-		if ids[id] > 0 and item.price and not item.source then
+		if ids[id] > 0 and item.case then
 			items[id] = item
 			table.insert(released, id)
 		end

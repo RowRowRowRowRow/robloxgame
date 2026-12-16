@@ -19,6 +19,7 @@ local ChatClear = require(script.Parent.ChatClear)
 local TopBar = require(script.Parent.TopBar)
 local RewardUi = require(script.Parent.RewardUi)
 local LockerUi = require(script.Parent.LockerUi)
+local CaseUi = require(script.Parent.CaseUi)
 local UiVisibility = require(script.Parent.UiVisibility)
 local SettingsUi = require(script.Parent.SettingsUi)
 local Controls = require(script.Parent.Controls)
@@ -894,7 +895,10 @@ function MenuUi.start()
 		elseif key == "locker" then
 			local showcase = Config.HammerSkins.Showcase
 			local b = newBody("LOCKER", showcase.Height, showcase.Width, true)
-			LockerUi.mount(b, panel, panelClose :: TextButton, scrolling(b, 66), ProgressRemote)
+			LockerUi.mount(b, panel, panelClose :: TextButton, scrolling(b, 66), ProgressRemote, function()
+				closePanel()
+				CaseUi.show("hammer")
+			end)
 		elseif key == "abilities" or key == "quests" then
 			openProgress(key)
 		elseif key == "coins" then

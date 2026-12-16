@@ -112,7 +112,7 @@ At row pitches of 124 design pixels and up (laptops and landscape phones include
 
 Only the showcase turns. On selection the title grows from 66% to 110% in 0.13 s and settles at 0.30 s. Reduced motion or Shake off holds the initial pose and full-size title. Closing releases thumbnails and disconnects the panel's art, refresh, resize and render callbacks.
 
-`Rules/LockerRules` calculates layout and the displayed action. A shortfall sounds Denied and displays NEED with the missing amount for 1.2 s. Source labels replace Buy, including DAY 7 for Core Breaker. Only Buy and Equip send `Progress_Request`. Updated snapshots refresh the controls without rebuilding the cards, resetting the turntable or changing the chosen skin.
+`Rules/LockerRules` calculates layout and the displayed action. Case hammers show FROM CASES and their button opens the odds panel ([cases](cases.md)). Source labels cover the rest, including DAY 7 for Core Breaker. Only Equip sends `Progress_Request`. Updated snapshots refresh the controls without rebuilding the cards, resetting the turntable or changing the chosen skin.
 
 ## Top bar and rewards
 

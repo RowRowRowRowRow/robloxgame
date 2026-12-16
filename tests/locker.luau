@@ -51,7 +51,7 @@ return function(suite, test, eq)
 			end
 			return instance
 		end }
-		local ui = { poses = poses, calls = calls, now = 0, denied = 0, reduced = false }
+		local ui = { poses = poses, calls = calls, now = 0, cases = 0, reduced = false }
 		local cfg = load("shared/Config")
 		local shared = {
 			Config = cfg, HammerModel = load("shared/HammerModel"),
@@ -69,7 +69,6 @@ return function(suite, test, eq)
 			Icons = {}, Controls = { gamepad = function() return true end },
 			ShieldFx = { reducedMotion = function() return ui.reduced end },
 			ProgressUi = { changed = { Event = progress }, format = tostring },
-			Fx = { ui = function(cue) eq(cue, "Denied") ui.denied += 1 end },
 		}
 		env.game = { GetService = function(_, name) return services[name] end }
 		env.script = { Parent = client }
@@ -86,7 +85,7 @@ return function(suite, test, eq)
 		grid.CanvasPosition = r.Vector2.zero
 		local requests = {}
 		local remote = { FireServer = function(_, op, id) table.insert(requests, op .. "/" .. id) end }
-		locker.mount(body, panel, close, grid, remote)
+		locker.mount(body, panel, close, grid, remote, function() ui.cases += 1 end)
 		ui.resize, ui.render, ui.progress = resize, render, progress
 		ui.cfg, ui.shared, ui.client, ui.gui = cfg, shared, client, gui
 		ui.panel, ui.body, ui.grid, ui.storage, ui.requests = panel, body, grid, storage, requests
@@ -102,7 +101,7 @@ return function(suite, test, eq)
 		local confirm, label = stage.Action.Face.Confirm, stage.Action.Face.Label
 		eq(label.Text, "LOADING")
 		eq(confirm.Selectable, false)
-		local state = { loaded = true, owned = { classic = true, frost = true }, equipped = { skin = "frost" }, coins = 200 }
+		local state = { loaded = true, owned = { classic = true, frost = true }, equipped = { skin = "frost" } }
 		client.ProgressUi.state = state
 		progress.fire()
 		eq(stage:FindFirstChild("Name").Text, "Frost")
@@ -112,24 +111,22 @@ return function(suite, test, eq)
 		eq(gui.SelectedObject, confirm)
 		eq(#requests, 0)
 		confirm.Activated.fire()
-		eq(ui.denied, 1)
-		eq(label.Text, "NEED 1000")
+		eq(ui.cases, 1)
+		eq(label.Text, "OPEN CASES")
+		eq(grid.ember.Status.Text, "FROM CASES")
 		eq(#requests, 0)
 		local view = stage.Turntable.Model
 		eq(#stage.Turntable:GetChildren(), 1)
 		eq(view.Hammer.Head.Color, cfg.HammerSkins.Styles.ember.Head)
 		eq(view:FindFirstChildOfClass("Camera").CFrame.Position.Z > 0, true)
-		state.coins = 1200
 		progress.fire()
 		eq(stage.Turntable.Model, view)
 		eq(gui.SelectedObject, confirm)
-		confirm.Activated.fire()
-		eq(requests[1], "buy/ember")
 		state.owned.ember = true
 		progress.fire()
 		eq(label.Text, "EQUIP")
 		confirm.Activated.fire()
-		eq(requests[2], "equip/ember")
+		eq(requests[1], "equip/ember")
 		state.equipped.skin = "ember"
 		progress.fire()
 		eq(gui.SelectedObject, grid.ember.SelectedSkin)

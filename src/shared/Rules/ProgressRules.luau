@@ -8,7 +8,7 @@ local ProgressRules = {}
 
 export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean }
 export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
-	played: number, paid: { [string]: boolean } }
+	played: number, paid: { [string]: boolean }, casePaid: boolean }
 -- item: given for good, or ifOwned extra coins to a player who already has it.
 export type Reward = { kind: string, key: string, day: number, coins: number, xp: number, item: string?, ifOwned: number? }
 export type CoinPack = { id: string, coins: number, productId: number, label: string }
@@ -24,6 +24,7 @@ export type Profile = {
 	calendarDay: number, -- UTC day last paid, independent of the rotating daily block
 	calendarStep: number, -- last paid step, zero for a new profile
 	redeemed: { [string]: boolean },
+	cases: { free: number, premium: number }, -- unopened: earned Hammer Cases, bought Premium Cases
 	receipts: { string }, -- confirmed PurchaseIds, oldest first
 	relays: number, -- lifetime Relay credits (as helper)
 }
@@ -61,6 +62,7 @@ export type Report = {
 	rewards: { { level: number, coins: number, unlock: string? } },
 	quests: { { kind: string, coins: number, xp: number } }, -- quests finished by this match
 	firstWin: boolean,
+	cases: number, -- free Hammer Cases earned (levels, all daily quests)
 }
 
 ProgressRules.VERSION = 1
@@ -122,7 +124,11 @@ end
 -- Profiles -------------------------------------------------------------------------------------------
 
 local function newDaily(day: number): Daily
-	return { day = day, firstWin = false, quests = {}, rerolled = false, played = 0, paid = {} }
+	return { day = day, firstWin = false, quests = {}, rerolled = false, played = 0, paid = {}, casePaid = false }
+end
+
+local function freeCases(cfg: any, key: string): number
+	return if cfg.Cases then cfg.Cases[key] else 0
 end
 
 function ProgressRules.new(cfg: any): Profile
@@ -141,6 +147,7 @@ function ProgressRules.new(cfg: any): Profile
 		calendarDay = -1,
 		calendarStep = 0,
 		redeemed = {},
+		cases = { free = freeCases(cfg, "FreeStart"), premium = 0 },
 		receipts = {},
 		relays = 0,
 	}
@@ -148,6 +155,20 @@ end
 
 local function num(v: any): number
 	return if type(v) == "number" and v == v and v >= 0 and v < 1e12 then math.floor(v) else 0
+end
+
+-- Is this developer product one Premium Case? Never also a coin pack (a duplicated id sells nothing).
+function ProgressRules.casePack(cfg: any, productId: any): boolean
+	local id = cfg.Cases and cfg.Cases.premium.productId
+	if type(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0 or productId ~= id then
+		return false
+	end
+	for _, pack in cfg.CoinPacks do
+		if pack.productId == productId then
+			return false
+		end
+	end
+	return true
 end
 
 -- Only developer product ids from the configured catalog can fund a deposit.
@@ -165,6 +186,9 @@ function ProgressRules.coinPack(cfg: any, productId: any): CoinPack?
 			match = pack
 		end
 	end
+	if cfg.Cases and cfg.Cases.premium.productId == productId then
+		return nil
+	end
 	return match
 end
 
@@ -176,14 +200,19 @@ end
 -- save image and, only once confirmed, on the live balance.
 function ProgressRules.depositPurchase(cfg: any, p: Profile, productId: any, purchaseId: any): boolean
 	local pack = ProgressRules.coinPack(cfg, productId)
-	if not pack or not ProgressRules.validPurchaseId(purchaseId) or table.find(p.receipts, purchaseId) then
+	local case = ProgressRules.casePack(cfg, productId)
+	if not (pack or case) or not ProgressRules.validPurchaseId(purchaseId) or table.find(p.receipts, purchaseId) then
 		return false
 	end
-	local balance = p.coins + pack.coins
-	if num(balance) ~= balance then
-		return false -- a balance that would not survive normalization
+	if pack then
+		local balance = p.coins + pack.coins
+		if num(balance) ~= balance then
+			return false -- a balance that would not survive normalization
+		end
+		p.coins = balance
+	else
+		p.cases.premium += 1 -- opened separately, so a dropped connection can't lose it
 	end
-	p.coins = balance
 	table.insert(p.receipts, purchaseId)
 	if #p.receipts > cfg.ReceiptLimit then
 		table.remove(p.receipts, 1)
@@ -238,6 +267,9 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 			p.equipped.skin = s
 		end
 	end
+	if type(raw.cases) == "table" then -- missing on profiles from before cases: they keep the starting ones
+		p.cases.free, p.cases.premium = num(raw.cases.free), num(raw.cases.premium)
+	end
 	if type(raw.calendarDay) == "number" and raw.calendarDay >= 0 then
 		p.calendarDay = num(raw.calendarDay)
 		p.calendarStep = math.min(num(raw.calendarStep), #cfg.Calendar)
@@ -277,6 +309,7 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 			end
 		end
 		p.daily.firstWin, p.daily.rerolled = d.firstWin == true, d.rerolled == true
+		p.daily.casePaid = d.casePaid == true
 		if type(d.quests) == "table" then
 			for _, q in d.quests do
 				if type(q) == "table" and type(q.kind) == "string" and cfg.Quests[q.kind] then
@@ -519,6 +552,7 @@ local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level
 	for lv = before + 1, after do
 		local c, unlock = ProgressRules.levelReward(cfg, lv)
 		p.coins += c
+		p.cases.free += freeCases(cfg, "FreePerLevel")
 		if unlock == "abilityPick" and p.picked then
 			unlock = nil -- used at an earlier unlock level
 		end
@@ -668,6 +702,15 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 		end
 	end
 	p.relays += s.relays
+	local casesBefore = p.cases.free
+	local left = 0
+	for _, q in p.daily.quests do
+		left += if q.done then 0 else 1
+	end
+	if s.finished and #p.daily.quests > 0 and left == 0 and not p.daily.casePaid then
+		p.daily.casePaid = true
+		p.cases.free += freeCases(cfg, "FreePerQuests")
+	end
 	local coins, xp = total(lines)
 	local before = ProgressRules.level(cfg, p.xp)
 	local xpBefore = p.xp
@@ -686,6 +729,7 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 		rewards = rewards,
 		quests = quests,
 		firstWin = firstWin,
+		cases = p.cases.free - casesBefore,
 	}
 	if s.coinPass ~= nil then
 		ProgressRules.resolveCoinPass(p, report, s.coinPass)

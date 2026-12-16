@@ -18,6 +18,7 @@ Net.ClientToServer = {
 	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
 	"Progress_Settings", -- (settings table, SettingsRules.validate)
 	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)
+	"Case_Open", -- (kind: "hammer" | "premium", pay: "free" | "coins" | "credit", count: number) what the sign said it would use
 	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll" | "sync", id: string?) the locker and shop
 }
 
@@ -39,6 +40,7 @@ Net.ServerToClient = {
 	-- "photoFinish" extra = { fuseLeft: number, scorer: string, color: Color3 }.
 	"Fx_Cue",
 	"Progress_ClaimResult", -- (kind, status, coins, xp, big?, item?) what was really given; no code, catalog or usage history
+	"Case_Result", -- (kind, pay, results: { CaseRules.Result }?) nil: refused, nothing was spent
 	"Progress_State", -- (snapshot) your level, coins, items, quests (server/Progress snapshot)
 	"Progress_Pop", -- ({ label, coins, xp }) a reward as it happens (K.O., goal, block, steal, Relay)
 	"Progress_Report", -- (ProgressRules.Report) the match payout, for the results screen

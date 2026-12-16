@@ -17,6 +17,7 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local PolicyService = game:GetService("PolicyService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local PromoCodes = require(script.Parent.PromoCodes)
+local CaseRules = require(Shared.Rules.CaseRules)
 local ProgressRules = require(Shared.Rules.ProgressRules)
 local SettingsRules = require(Shared.Rules.SettingsRules)
 local RelayRules = require(Shared.Rules.RelayRules)
@@ -40,6 +42,13 @@ local PopRemote = Net.event("Progress_Pop")
 local ClaimResult = Net.event("Progress_ClaimResult")
 local ReportRemote = Net.event("Progress_Report")
 local NotifyRemote = Net.event("Notify")
+local CaseResult = Net.event("Case_Result")
+
+local rng = Random.new()
+local rarities: { string } = {}
+for i, tier in Config.HammerSkins.Rarities do
+	rarities[i] = tier.title
+end
 
 type Purchase = { productId: number, purchaseId: string }
 type Payout = { summary: Summary, day: number, report: ProgressRules.Report? }
@@ -62,6 +71,7 @@ type Session = {
 	finalized: boolean,
 	finalizing: boolean,
 	friends: { [Player]: boolean }, -- confirmed pairs only, scoped to these sessions
+	restricted: boolean?, -- no paid random items (PolicyService). nil while unknown: treated as restricted
 	coinPass: boolean?, -- session only. nil while ownership is unknown
 	passChecks: { [Payout]: number }, -- deadlines for matches still checking ownership
 	pending: { Payout }, -- payouts waiting for the profile to load
@@ -69,6 +79,19 @@ type Session = {
 local sessions: { [Player]: Session } = {}
 local store: DataStore? = nil
 local noAccess = false -- DataStores refused outright (Studio without API access): nothing to protect
+
+local REASONS: { [string]: string } = {
+	coins = "Not enough coins yet.",
+	level = "You need a higher level for that.",
+	owned = "You already own that.",
+	picked = "You've already used your free pick.",
+	claiming = "Your daily reward is already delivering that.",
+	notsaved = "Your progress isn't being saved right now, so the shop is closed. Try again soon.",
+	loading = "Your progress is still loading.",
+	changed = "That case was already opened.",
+	restricted = "Paid cases aren't available for your account. Earned cases still open.",
+	playing = "You can open cases in the lobby.",
+}
 
 local function key(userId: number): string
 	return "u_" .. userId
@@ -124,6 +147,7 @@ local function snapshot(s: Session): any
 		xpInto = into,
 		xpNeed = need,
 		coins = p.coins,
+		cases = { free = p.cases.free, premium = p.cases.premium, paid = s.restricted == false },
 		coinPass = s.coinPass,
 		bought = s.bought,
 		owned = p.owned,
@@ -234,7 +258,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 		-- Freeze the current prefix. Receipts arriving during UpdateAsync belong to
 		-- the next write. Re-stage this prefix from the unpaid balance on timeout.
 		local count = #s.purchases
-		local before = data.coins
+		local before, casesBefore = data.coins, data.cases.premium
 		for i = 1, count do
 			local purchase = s.purchases[i]
 			ProgressRules.depositPurchase(C, data, purchase.productId, purchase.purchaseId)
@@ -280,6 +304,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			-- Only purchases write receipts. Preserve any match pay or spending
 			-- that changed the live balance while the write yielded.
 			s.profile.coins += data.coins - before
+			s.profile.cases.premium += data.cases.premium - casesBefore
 			s.profile.receipts = table.clone(data.receipts)
 			s.bought += count
 			for _ = 1, count do
@@ -302,7 +327,8 @@ end
 function Progress.processReceipt(info: any): Enum.ProductPurchaseDecision
 	local retry = Enum.ProductPurchaseDecision.NotProcessedYet
 	if type(info) ~= "table" or type(info.PlayerId) ~= "number" or info.PlayerId % 1 ~= 0
-		or not ProgressRules.validPurchaseId(info.PurchaseId) or not ProgressRules.coinPack(C, info.ProductId)
+		or not ProgressRules.validPurchaseId(info.PurchaseId)
+		or not (ProgressRules.coinPack(C, info.ProductId) or ProgressRules.casePack(C, info.ProductId))
 	then
 		return retry
 	end
@@ -312,7 +338,8 @@ function Progress.processReceipt(info: any): Enum.ProductPurchaseDecision
 		return retry
 	end
 	local id = info.PurchaseId
-	if not table.find(s.profile.receipts, id) then
+	local fresh = not table.find(s.profile.receipts, id)
+	if fresh then
 		local queued = false
 		for _, purchase in s.purchases do
 			if purchase.purchaseId == id then
@@ -336,7 +363,63 @@ function Progress.processReceipt(info: any): Enum.ProductPurchaseDecision
 	if s.gone or not player.Parent or sessions[player] ~= s or not s.saving or not table.find(s.profile.receipts, id) then
 		return retry
 	end
+	if fresh and ProgressRules.casePack(C, info.ProductId) then
+		-- The credit is saved; show what was in it now. If this can't open, the credit waits at the case.
+		task.defer(Progress.openCase, player, "premium", "credit", 1)
+	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- May this player open a case right now? Set by init: not while a match has them.
+Progress.canOpenCase = function(_player: Player): boolean
+	return true
+end
+
+-- Roll on the server, then tell the client what it got (the reel is only for show). Never yields before
+-- the profile holds both the cost and the hammers, and refuses to spend what can't be saved.
+function Progress.openCase(player: Player, kind: string, pay: string, count: number)
+	local s = sessions[player]
+	if not s or s.gone or not player.Parent then
+		return
+	end
+	local results, why = nil, nil :: string?
+	if not s.loaded then
+		why = "loading"
+	elseif not noAccess and (not s.saving or s.saveFailed) then
+		why = "notsaved"
+	elseif not Progress.canOpenCase(player) then
+		why = "playing"
+	else
+		results, why = CaseRules.open(C, rarities, s.profile, kind, pay, count, s.restricted, function()
+			return rng:NextNumber()
+		end)
+	end
+	if results then
+		s.dirty = true
+		task.spawn(save, player, s)
+	elseif why and REASONS[why] then
+		NotifyRemote:FireClient(player, REASONS[why])
+	end
+	send(player)
+	CaseResult:FireClient(player, kind, pay, results)
+end
+
+-- Roblox says per player whether paid random items are allowed. Unknown counts as not allowed.
+local function checkPolicy(player: Player, s: Session)
+	for attempt = 1, C.Cases.PolicyTries do
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if s.gone or not player.Parent then
+			return
+		end
+		if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
+			s.restricted = info.ArePaidRandomItemsRestricted
+			send(player)
+			return
+		end
+		task.wait(C.Cases.PolicyRetry * attempt)
+	end
 end
 
 -- The last save when a player leaves or the server shuts down: once per session, waits for a save in
@@ -749,16 +832,6 @@ function Progress.skin(player: Player?): string
 	return if s then s.profile.equipped.skin else C.DefaultSkin
 end
 
-local REASONS = {
-	coins = "Not enough coins yet.",
-	level = "You need a higher level for that.",
-	owned = "You already own that.",
-	picked = "You've already used your free pick.",
-	claiming = "Your daily reward is already delivering that.",
-	notsaved = "Your progress isn't being saved right now, so the shop is closed. Try again soon.",
-	loading = "Your progress is still loading.",
-}
-
 -- Requests from the client (validated in init.server.luau): "buy" / "pick" / "equip" an item id,
 -- "reroll" today's quests, or "sync" (send the snapshot).
 function Progress.request(player: Player, action: string, id: string?): (boolean, string?)
@@ -871,6 +944,7 @@ function Progress.start()
 		end
 		local s: Session = {
 			friends = {},
+			restricted = nil,
 			coinPass = if C.CoinPass.passId > 0 then nil else false,
 			passChecks = {},
 			profile = ProgressRules.new(C),
@@ -897,6 +971,7 @@ function Progress.start()
 		if s.coinPass == nil then
 			task.defer(checkCoinPass, player, s)
 		end
+		task.defer(checkPolicy, player, s)
 		for other, peer in sessions do
 			if other ~= player and not peer.gone then
 				task.defer(checkPair, player, s, other, peer)

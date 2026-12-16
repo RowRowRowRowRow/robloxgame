@@ -28,7 +28,7 @@ local function syncWorld(item: Instance)
 	end
 end
 
-local tags = { "BR_ControlSign", "BR_SparringPrompt" }
+local tags = { "BR_ControlSign", "BR_SparringPrompt", "BR_CasePrompt" }
 local function refreshWorld()
 	for _, tag in tags do
 		for _, item in Collection:GetTagged(tag) do

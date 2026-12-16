@@ -11,15 +11,14 @@ function Locker.rank(tiers: { { title: string } }, title: string): number
 	error("Unknown hammer rarity " .. title)
 end
 
-function Locker.action(item: any, id: string, state: any): (string, number)
+-- "case": comes from hammer cases. "source": item.source says where it comes from.
+function Locker.action(item: any, id: string, state: any): string
 	if not state or not state.loaded then
-		return "loading", 0
+		return "loading"
 	elseif state.owned[id] then
-		return if state.equipped.skin == id then "equipped" else "equip", 0
-	elseif item.source or not item.price then
-		return "source", 0
+		return if state.equipped.skin == id then "equipped" else "equip"
 	end
-	return "buy", math.max(0, item.price - state.coins)
+	return if item.case then "case" else "source"
 end
 
 -- Sizes in menu design pixels, before the window's UIScale. Keep a fixed showcase

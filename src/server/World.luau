@@ -616,6 +616,64 @@ function World.buildLobby(): Lobby
 	}
 end
 
+-- The Hammer Case and the Premium Case on their pedestals (Config.Progress.Cases.Stand), facing the spawn.
+-- Client CaseStands adds what differs per player: prompt words, the odds sign and the hammer above.
+function World.buildCases(lobby: Lobby)
+	local S = Config.Progress.Cases.Stand
+	local at: { [string]: Vector3 } = S.At
+	local metal, smooth, neon = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enum.Material.Neon
+	for kind, offset in at do
+		local rich = kind == "premium"
+		local model = Instance.new("Model")
+		model.Name = if rich then "PremiumCase" else "HammerCase"
+		model:SetAttribute("Case", kind)
+		local origin = CFrame.new(LOBBY_ORIGIN + offset)
+		local glow = if rich then P.CoreGold else P.Blue
+		local shell = if rich then Color3.fromRGB(58, 38, 92) else Color3.fromRGB(52, 62, 80)
+		local edge = if rich then Color3.fromRGB(176, 128, 36) else P.IvoryPaint
+		local function piece(name: string, size: Vector3, pos: Vector3, color: Color3, material: Enum.Material)
+			deco(model, name, size, origin * CFrame.new(pos), color, material)
+		end
+		part(model, "Pedestal", Vector3.new(6.4, 0.8, 4.6), origin * CFrame.new(0, 0.4, 0), GUNMETAL, { Material = metal })
+		piece("PedestalGlow", Vector3.new(6.5, 0.14, 4.7), Vector3.new(0, 0.62, 0), glow, neon)
+		local base = part(model, "Base", Vector3.new(4.6, 1.7, 2.8), origin * CFrame.new(0, 1.65, 0), shell)
+		piece("Seam", Vector3.new(4.64, 0.1, 2.84), Vector3.new(0, 2.5, 0), glow, neon)
+		piece("Lid", Vector3.new(4.7, 0.5, 2.9), Vector3.new(0, 2.78, 0), shell, smooth)
+		piece("LidTop", Vector3.new(4.1, 0.3, 2.3), Vector3.new(0, 3.12, 0), shell:Lerp(Color3.new(1, 1, 1), 0.1), smooth)
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				piece("Corner", Vector3.new(0.5, 2.36, 0.5), Vector3.new(x * 2.18, 1.96, z * 1.28), edge, metal)
+			end
+			piece("Band", Vector3.new(0.44, 2.46, 3.04), Vector3.new(x * 1.15, 2.04, 0), edge, metal)
+			piece("Handle", Vector3.new(0.24, 0.3, 1.3), Vector3.new(x * 2.5, 1.9, 0), P.Gunmetal, metal)
+		end
+		piece("Latch", Vector3.new(1.1, 0.95, 0.24), Vector3.new(0, 2.4, -1.5), edge, metal)
+		piece("LatchGlow", Vector3.new(0.6, 0.45, 0.1), Vector3.new(0, 2.4, -1.64), glow, neon)
+		if rich then
+			piece("Crest", Vector3.new(1.3, 0.34, 1.3), Vector3.new(0, 3.4, 0), edge, metal)
+			piece("CrestGlow", Vector3.new(0.7, 0.2, 0.7), Vector3.new(0, 3.6, 0), glow, neon)
+		end
+		for i, name in { "Open", "Details" } do
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = name
+			prompt.ActionText = name
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = S.Prompt
+			prompt.RequiresLineOfSight = false
+			prompt.KeyboardKeyCode = if i == 1 then Enum.KeyCode.E else S.DetailsKey
+			prompt.GamepadKeyCode = if i == 1 then Config.Controls.PromptGamepad else S.DetailsPad
+			prompt.UIOffset = Vector2.new(0, (i - 1) * 78)
+			if i == 1 then
+				prompt:AddTag("BR_CasePrompt") -- client Preferences keeps it on the player's own key
+			end
+			prompt.Parent = base
+		end
+		model.PrimaryPart = base
+		model:AddTag("BR_CaseStand")
+		model.Parent = lobby.model
+	end
+end
+
 -- A neon arch standing on the floor at `at`, opening toward `facing`, with a PRACTICE sign above it.
 -- Returns the invisible, non-colliding trigger part inside it.
 local function portal(model: Model, name: string, at: Vector3, facing: Vector3, color: Color3): Part

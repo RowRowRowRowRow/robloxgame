@@ -87,7 +87,7 @@ return function(suite, test, eq, near)
 		end
 	end)
 
-	test("catalogue publishes only uploaded priced skins, even when both exclusives have IDs", function()
+	test("catalogue publishes only uploaded skins, none for direct sale, even when both exclusives have IDs", function()
 		local rules = require("../src/shared/Rules/ProgressRules")
 		local source = fs.readFile("src/shared/Config.luau")
 		for _, mode in { "none", "hotdog", "all" } do
@@ -112,13 +112,15 @@ return function(suite, test, eq, near)
 				eq(typeof(skins.Styles[id].Head), "Color3")
 				eq(table.find(heads, skins.Styles[id].Head), nil)
 				table.insert(heads, skins.Styles[id].Head)
-				eq(spec.item.price == nil, hidden, id)
+				eq(spec.item.price, nil, id)
+				eq(spec.item.case, not hidden, id)
 				eq(spec.item.rarity == "Exclusive", hidden, id)
 				eq(shop.Items[id] ~= nil, live, id)
 				eq(table.find(shop.SkinOrder, id) ~= nil, live, id)
 				local before = p.coins
-				eq(rules.buy(shop, p, id), live, id)
-				eq(before - p.coins, if live then spec.item.price else 0, id)
+				eq(rules.buy(shop, p, id), false, id)
+				eq(p.coins, before, id)
+				p.owned[id] = live or nil
 				eq(rules.equip(shop, p, id), live, id)
 			end
 			eq(count, 20)
@@ -189,22 +191,18 @@ return function(suite, test, eq, near)
 		end
 	end)
 
-	test("locker waits for ownership, reports shortfall and never offers source items for sale", function()
+	test("locker waits for ownership and sends case hammers to the cases", function()
 		local state = { loaded = false }
 		local function action(id)
 			return locker.action(progress.Items[id], id, state)
 		end
 		eq(locker.action(progress.Items.classic, "classic", nil), "loading")
 		eq(action("corebreaker"), "loading")
-		state.loaded, state.coins = true, 1199
+		state.loaded = true
 		state.owned, state.equipped = { classic = true }, { skin = "classic" }
 		eq(action("classic"), "equipped")
 		eq(action("corebreaker"), "source")
-		local mode, short = action("ember")
-		eq(mode, "buy")
-		eq(short, 1)
-		state.coins += 1
-		eq(select(2, action("ember")), 0)
+		eq(action("ember"), "case")
 		state.owned.corebreaker = true
 		eq(action("corebreaker"), "equip")
 		state.equipped.skin = "corebreaker"

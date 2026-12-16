@@ -1,0 +1,167 @@
+--!strict
+-- The two cases in the lobby (server/World.buildCases): a hammer turning over each, the odds sign that pops
+-- up when you come near, and what your prompt says it costs. Prices and free cases differ per player, so
+-- the prompts are labelled and answered here; the server checks everything again (Progress.openCase).
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local CaseRules = require(Shared.Rules.CaseRules)
+local CaseUi = require(script.Parent.CaseUi)
+local HammerPreview = require(script.Parent.HammerPreview)
+local K = require(script.Parent.CoreKit)
+local ShieldFx = require(script.Parent.ShieldFx)
+local State = require(script.Parent.State)
+
+local S = Config.Progress.Cases.Stand
+local show: { [string]: string } = S.Show
+local cases: { [string]: any } = Config.Progress.Cases
+local player = Players.LocalPlayer
+local Stands = {}
+
+type Stand = {
+	kind: string, at: Vector3, open: ProximityPrompt, details: ProximityPrompt,
+	sign: BillboardGui, scale: UIScale, price: TextLabel, shown: number, hammer: Model?,
+}
+local stands: { Stand } = {}
+
+local function line(parent: Instance, value: string, font: Font, color: Color3, x: number, y: number, w: number, h: number): TextLabel
+	local t = K.text(parent, "Line", font, 20, color)
+	t.TextScaled = true
+	t.TextWrapped = false
+	t.Position, t.Size = UDim2.fromScale(x, y), UDim2.fromScale(w, h)
+	t.Text = value
+	return t
+end
+
+local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, TextLabel)
+	local color = if kind == "premium" then K.GOLD else K.WHITE
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "CaseSign"
+	sign.ResetOnSpawn = false
+	sign.Size = UDim2.fromScale(S.SignSize.X, S.SignSize.Y)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, S.SignHeight, 0)
+	sign.LightInfluence, sign.AlwaysOnTop, sign.Enabled = 0, true, false
+	sign.Adornee = base
+	local face = K.box(sign, "Face", K.NAVY, 0.08)
+	face.AnchorPoint, face.Position, face.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.96)
+	K.corner(face).CornerRadius = UDim.new(0.06, 0)
+	K.stroke(face, color, 2)
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0
+	scale.Parent = face
+	line(face, string.upper(cases[kind].name), K.HEAVY, color, 0.05, 0.03, 0.9, 0.17)
+	local contents = CaseUi.contents(kind)
+	local h = 0.58 / #contents
+	for i, tier in contents do
+		local y = 0.21 + (i - 1) * h
+		local tall = math.min(h, 0.15)
+		local ink = CaseUi.colors[tier.title]
+		line(face, string.upper(tier.title), K.HEAVY, ink, 0.06, y, 0.56, tall).TextXAlignment = Enum.TextXAlignment.Left
+		line(face, CaseRules.percent(tier.chance), K.HEAVY, ink, 0.64, y, 0.3, tall).TextXAlignment = Enum.TextXAlignment.Right
+	end
+	local price = line(face, "", K.ROUND, K.GOLD, 0.05, 0.81, 0.9, 0.16)
+	sign.Parent = player:WaitForChild("PlayerGui")
+	return sign, scale, price
+end
+
+local function relabel()
+	for _, s in stands do
+		local pay, words = CaseUi.offer(s.kind)
+		s.price.Text = words
+		s.price.TextColor3 = if pay == "free" or pay == "credit" then K.GREEN elseif pay then K.GOLD else K.DIM
+		s.open.ObjectText = cases[s.kind].name
+		s.open.ActionText = if pay then "Open  ·  " .. words else words
+		s.details.ObjectText, s.details.ActionText = "All the odds", "Details"
+	end
+end
+
+local function add(model: Instance)
+	local kind = model:GetAttribute("Case")
+	local base = model:WaitForChild("Base", 10)
+	local open = base and base:WaitForChild("Open", 10)
+	local details = base and base:WaitForChild("Details", 10)
+	if typeof(kind) ~= "string" or not base or not base:IsA("BasePart")
+		or not open or not open:IsA("ProximityPrompt") or not details or not details:IsA("ProximityPrompt")
+	then
+		return
+	end
+	for _, s in stands do
+		if s.open == open then
+			return
+		end
+	end
+	local sign, scale, price = buildSign(kind, base)
+	table.insert(stands, {
+		kind = kind, at = base.Position, open = open, details = details,
+		sign = sign, scale = scale, price = price, shown = 0, hammer = nil,
+	})
+	open.Triggered:Connect(function()
+		CaseUi.act(kind, 1)
+	end)
+	details.Triggered:Connect(function()
+		CaseUi.show(kind)
+	end)
+	relabel()
+end
+
+-- The hammer over the case: its real model, once the art has loaded.
+local function showHammer(s: Stand)
+	local id = show[s.kind]
+	local source = HammerPreview.cardTemplate(id)
+	if not source then
+		return
+	end
+	local model = HammerPreview.model(id, source)
+	model.Name = "CaseHammer"
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = false, false, false, false
+		end
+	end
+	model:ScaleTo(model:GetScale() * S.HammerScale)
+	model.Parent = workspace
+	s.hammer = model
+end
+
+function Stands.start()
+	for _, m in CollectionService:GetTagged("BR_CaseStand") do
+		task.spawn(add, m)
+	end
+	CollectionService:GetInstanceAddedSignal("BR_CaseStand"):Connect(add)
+	CaseUi.changed.Event:Connect(relabel)
+	local nextTry = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local here = if root and root:IsA("BasePart") then root.Position else nil
+		local away = State.inMatch() or State.inPractice() or State.menuOpen
+		local now = os.clock()
+		local try = now >= nextTry
+		if try then
+			nextTry = now + 1
+		end
+		local still = ShieldFx.reducedMotion()
+		for _, s in stands do
+			local far = if here then (here - s.at).Magnitude else math.huge
+			local near = not away and far < S.Sign
+			s.shown = if still then (if near then 1 else 0) else math.clamp(s.shown + (if near then dt else -dt) / S.PopTime, 0, 1)
+			s.sign.Enabled = s.shown > 0
+			local k = s.shown - 1
+			s.scale.Scale = math.max(0, 1 + 2.7 * k ^ 3 + 1.7 * k ^ 2) -- ease out with a small overshoot
+			s.open.Enabled, s.details.Enabled = not away, not away
+			if not s.hammer and try then
+				showHammer(s)
+			end
+			local hammer = s.hammer
+			if hammer and far < 120 then
+				local t = if still then 0 else now
+				hammer:PivotTo(CFrame.new(s.at + Vector3.new(0, S.HammerHeight + math.sin(t * 1.6) * S.Hover, 0))
+					* CFrame.Angles(0, t * S.Turn, 0) * CFrame.Angles(0, 0, math.rad(35)))
+			end
+		end
+	end)
+end
+
+return Stands

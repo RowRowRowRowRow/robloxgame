@@ -23,10 +23,16 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Hammer cases, 2026-12-16 (Claude)
+
+- **Hammers now come from cases** in the lobby instead of direct sale (`docs/systems/cases.md`): a Hammer Case (250 coins or earned) and a Premium Case (Robux only, 79 for now, off sale until published). Odds signs, E to open, a reel, OPEN 5, duplicates pay coins, no pity.
+- Checked in Studio: E, the reel, results, OPEN 5, the odds panel, refused cheats. Purchases are tested against a failing data store, not with real Robux.
+- **Rowan, before publishing:** put the product on sale, and declare paid random items in the maturity questionnaire.
+
 ## Hammer rarities, 2026-12-16 (Codex building, Claude reviewing)
 
 - **Rarities:** Common, Rare, Epic, Legendary, Exclusive, each with a colour, a title and 1-5 marks (`Config.HammerSkins.Rarities`). The locker shows a turning 3D model, a rarity title that pops, and each hammer's own model on its card (`docs/systems/ui.md`). From Rowan's reference clip: `docs/references/hammer-rarity-reference.md`.
-- **20 new hammers** (`docs/proposals/hammer-catalogue.md`, `art/reports/hammers.md`). 18 are uploaded and for sale at 500 / 1,200 / 3,000 / 5,000 coins, first guesses. **Rink Captain** and **Victory Lap** (Exclusive) stay hidden until Rowan picks how they are earned.
+- **20 new hammers** (`docs/proposals/hammer-catalogue.md`, `art/reports/hammers.md`). 18 are uploaded and in the cases. **Rink Captain** and **Victory Lap** (Exclusive) stay hidden until Rowan picks how they are earned.
 - Checked in Studio with the mouse: selecting, buying, equipping, refusals, arena look. Not checked: phones, gamepad, low-end performance, swings seen by other players.
 
 ## Rowan's feedback, 2026-12-15

@@ -18,19 +18,19 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 
 `Config.HammerSkins.Rarities` defines display order, title and colour. Each skin's `rarity` names one entry. Keep `Progress.SkinOrder` in rank order, with every skin exactly once and a corresponding `HammerSkins.Styles` entry. The locker reads this list directly. Rarity has no effect on price, ownership, reach or saved data.
 
-| Rank | Locker colour | Base skins and catalogue prices on release |
+| Rank | Locker colour | Base skins (the rest of each tier is in the [cases](cases.md)) |
 | --- | --- | --- |
-| Common | Warm white | Classic, starter. New skins cost 500 coins |
-| Rare | Mint | Ember and Frost, 1,200 coins each |
-| Epic | Periwinkle | Thunderclap, 3,000 coins |
-| Legendary | Core gold | 5,000 coins |
+| Common | Warm white | Classic, starter |
+| Rare | Mint | Ember and Frost |
+| Epic | Periwinkle | Thunderclap |
+| Legendary | Core gold | None |
 | Exclusive | Orchid | Core Breaker, daily calendar day 7 only |
 
 `client/HammerPreview` runs the same turntable for the [locker](ui.md#hammer-locker) and calendar. The calendar keeps its close-up. The locker frames the whole hammer by bounding each visible part's corners as they turn around the shaft. Both use neutral warm white on team accents and apply `HammerModel.paint` to an anchored copy. A missing custom template uses the standard art, or a code-built hammer while both are missing. The preview updates if a template or its parts arrive late. It never attaches a swing trail or modifies the world model.
 
 Each tall card uses the same lighting and paint on a separate static `ViewportFrame`. The camera fits the posed part corners once, with the head at upper left. Stadium Frank and Crust Crusher tilt toward the camera to show the toppings. Repaints use the standard Hammer template. A custom card keeps its flat swatch until its own template, primary part and Head arrive. The panel retries missing art at `HammerSkins.RefreshSeconds` intervals and rebuilds a nearby card if another mesh arrives. Cards have no spin or individual render callbacks.
 
-The [catalogue](../proposals/hammer-catalogue.md) adds up to 18 priced designs to the original five. Positive IDs in `Config.Art.HammerIds` enable priced entries. Rink Captain and Victory Lap remain hidden and unobtainable even with IDs. See the [art report](../../art/reports/hammers.md) and [reference study](../references/hammer-rarity-reference.md).
+The [catalogue](../proposals/hammer-catalogue.md) adds up to 18 case designs to the original five. Positive IDs in `Config.Art.HammerIds` enable them. Rink Captain and Victory Lap remain hidden and unobtainable even with IDs. See the [art report](../../art/reports/hammers.md) and [reference study](../references/hammer-rarity-reference.md).
 
 ## What triggers effects
 

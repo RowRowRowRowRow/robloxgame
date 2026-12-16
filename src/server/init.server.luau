@@ -50,6 +50,7 @@ local pitches = {
 local match = Match.new(pitches, lobby)
 local practiceRoom = World.buildPractice(lobby)
 World.dressVenues(lobby, practiceRoom)
+World.buildCases(lobby)
 for _, venue in { "Rect", "Presses", "Plus", "Lobby", "Practice" } do
 	Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
 end
@@ -172,6 +173,18 @@ Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
 	end
 	if allowed(player, "Progress_Request") then
 		Progress.request(player, action, id)
+	end
+end)
+
+-- Hammer cases. The server rolls; the client only says which case and what its sign said it would use.
+Progress.canOpenCase = function(player)
+	return match:combatantFor(player) == nil
+end
+Net.event("Case_Open").OnServerEvent:Connect(function(player, kind, pay, count)
+	if (kind == "hammer" or kind == "premium") and (pay == "free" or pay == "coins" or pay == "credit")
+		and typeof(count) == "number" and allowed(player, "Case_Open")
+	then
+		Progress.openCase(player, kind, pay, count)
 	end
 end)
 

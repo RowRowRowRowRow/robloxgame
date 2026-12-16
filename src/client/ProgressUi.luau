@@ -272,7 +272,7 @@ local function showReport(report: any)
 	closeReport()
 	local lines = report.lines or {}
 	local W, ROW = 440, 26
-	local h = 64 + #lines * ROW + 78 + (if #report.rewards > 0 then 34 else 0)
+	local h = 64 + #lines * ROW + 78 + (if #report.rewards > 0 or (report.cases or 0) > 0 then 34 else 0)
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Size = UDim2.fromOffset(W, h)
@@ -329,14 +329,18 @@ local function showReport(report: any)
 	fill.Size = UDim2.fromScale(startFrac, 1)
 	y += 34
 	local levelUp: TextLabel? = nil
-	if #report.rewards > 0 then
+	local earned = report.cases or 0
+	if #report.rewards > 0 or earned > 0 then
 		local coins = 0
 		local unlock = false
 		for _, r in report.rewards do
 			coins += r.coins
 			unlock = unlock or r.unlock == "abilityPick"
 		end
-		levelUp = text(panel, ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if unlock then "  /  Free pick in ABILITIES" else ""), UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
+		local won = if earned == 0 then "" elseif earned == 1 then "+1 FREE CASE" else ("+%d FREE CASES"):format(earned)
+		local words = if #report.rewards == 0 then won
+			else ("LEVEL UP! LV %d  +%d coins%s%s"):format(report.levelAfter, coins, if earned > 0 then "  " .. won else "", if unlock then "  /  Free pick" else "")
+		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
 		levelUp.Visible = false
 	end
 
