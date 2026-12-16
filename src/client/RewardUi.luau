@@ -193,7 +193,7 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 				stroke.Enabled = today
 			end
 			name.Text = if today then "TODAY" else "DAY " .. i
-			name.TextColor3 = if today then K.GOLD else K.WHITE
+			name.TextColor3 = if today and not extra then K.GOLD else K.WHITE
 			local nextUp = extra ~= nil and not ready and i == step % #C.Calendar + 1
 			state.Text = if done then "CLAIMED" elseif today then "DAY " .. i elseif nextUp then "TOMORROW" else "LATER"
 			state.TextColor3 = if done then K.GREEN elseif today or nextUp then K.GOLD elseif extra then K.WHITE else K.DIM
