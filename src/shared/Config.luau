@@ -1065,6 +1065,7 @@ Config.Palette = {
 	Mint = Color3.fromRGB(79, 236, 203),
 	Periwinkle = Color3.fromRGB(161, 161, 255),
 	Orchid = Color3.fromRGB(255, 120, 205),
+	IvoryPaint = Color3.fromRGB(168, 162, 150), -- hammer ivory: WarmWhite washes out under the arena lights and bloom
 }
 
 -- Four jaws lock round the core. Their gold rails tear away on the last hit.
@@ -1372,37 +1373,37 @@ do
 	register("rivet", "Rivet Roller", "Common", "Packs the pitch flat.",
 		"576675", "A2ACBB", "8794A8", "F2EBDD")
 	register("dogbone", "Fetch", "Common", "Good luck getting it back.",
-		"DFD3BC", "957C65", "FFF0D4", "ACB4C6")
+		"A39A88", "957C65", "FFF0D4", "ACB4C6")
 	register("ladle", "Soup Service", "Common", "One serving per swing.",
-		"6A798A", "EBC967", "92A2B7", "FFF1BA")
+		"6A798A", "C09A3A", "92A2B7", "FFF1BA")
 	register("stopper", "Drain Crew", "Common", "Clears stubborn blockages.",
 		"B68B61", "883665", "A262A4", "FF9FCB")
 	register("hotdog", "Stadium Frank", "Rare", "Mustard comes standard.",
-		"B63F23", "EB9A42", "FFCA08", "FFE3AD")
+		"B63F23", "B8702A", "E0A400", "FFE3AD")
 	register("melon", "Rind Rebound", "Rare", "Mind the seeds.",
 		"EE5471", "459961", "FF8FA5", "A7FFCA")
 	register("sucker", "Sugar Spin", "Rare", "Dentist on standby.",
-		"F17AC1", "EBB5DA", "FF88D5", "FFF6E8")
+		"C23E8E", "B98CAB", "FF88D5", "FFF6E8")
 	register("topiary", "Park Patrol", "Rare", "Trimmed for match day.",
 		"895033", "46B47B", "40CD99", "BCFFDC")
 	register("floodlight", "Night Shift", "Rare", "Last one out gets the lights.",
-		"F4AA32", "FFC351", "FFE78B", "FFFDF2")
+		"C07E1C", "C98F2A", "FFE78B", "FFFDF2")
 	register("piepress", "Crust Crusher", "Epic", "Who took a slice?",
 		"D4752F", "823153", "F6A76A", "FFE4AF")
 	register("coil", "Coil Skip", "Epic", "Static with a kick.",
 		"4431A3", "AC99FF", "9286FF", "EEF2FF")
 	register("sundial", "Overtime", "Epic", "Stopped at sudden death.",
-		"25405B", "8CD2E5", "98DAFE", "C9CFDA")
+		"25405B", "5E9DB0", "98DAFE", "C9CFDA")
 	register("sprout", "Full Bloom", "Epic", "Grown under floodlights.",
 		"D44491", "EBA4CF", "C495FF", "FF84C1")
 	register("sonar", "Echo Array", "Epic", "Hear it twice.",
-		"126C7D", "6FF7CA", "41DEDE", "BCEFFF")
+		"126C7D", "45B894", "41DEDE", "BCEFFF")
 	register("binary", "Split Orbit", "Legendary", "Two moons, one swing.",
 		"392963", "C490FF", "BF95FF", "FFF4CF")
 	register("kiln", "Kiln Crown", "Legendary", "Fresh off the line.",
 		"9A4926", "E89A57", "FFA339", "FFF8EE")
 	register("prism", "Sky Fold", "Legendary", "Catches the last light.",
-		"545BBA", "63EAFD", "60E3FF", "D4B9FF")
+		"545BBA", "3FB4C6", "60E3FF", "D4B9FF")
 	register("tempest", "Cloud Nine", "Legendary", "Forecast calls for overtime.",
 		"6688B7", "FFBF29", "C9E6FF", "FFEA66")
 	register("skipper", "Rink Captain", "Exclusive", "The crowd taught it to clap.",

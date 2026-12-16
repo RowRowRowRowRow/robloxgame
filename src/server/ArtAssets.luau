@@ -28,6 +28,7 @@ end
 -- The Blender material library (art/scripts/brlib.py), as Roblox colours and materials.
 local LOOK: { [string]: { any } } = {
 	WarmWhite = { rgb(242, 235, 221), M.SmoothPlastic },
+	Ivory = { Config.Palette.IvoryPaint, M.SmoothPlastic },
 	Dark = { rgb(37, 44, 56), M.Metal },
 	Steel = { rgb(65, 75, 91), M.Metal },
 	Brass = { rgb(196, 156, 72), M.Metal },
@@ -54,7 +55,7 @@ local MAP: { [string]: string } = {
 	HammerCB_ShaftCore = "Steel", HammerCB_Shards = "Dark",
 	-- Shared Crucible Works parts (art/reports/hammers.md). Enamel, inlay and the
 	-- raised condiment use each skin's flat paint, independent of team accents.
-	HammerCB_Frame = "Dark", HammerCB_Steel = "Steel", HammerCB_Ivory = "WarmWhite",
+	HammerCB_Frame = "Dark", HammerCB_Steel = "Steel", HammerCB_Ivory = "Ivory",
 	HammerCB_Enamel = "shell", HammerCB_Inlay = "trim", HammerCB_Mustard = "seam",
 	Goal_Buttress = "paint", Goal_ButtressGlow = "glow", Goal_GlowLip = "glow", Goal_HoopFrame = "Dark",
 	Goal_Hub = "WarmWhite", Goal_Lugs = "Steel", Goal_PadChevrons = "paint", Goal_PadHub = "WarmWhite",
