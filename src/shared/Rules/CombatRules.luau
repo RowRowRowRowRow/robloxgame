@@ -307,6 +307,11 @@ function Cooldowns.use(self: Cooldowns, key: string, now: number, duration: numb
 	return true
 end
 
+-- Not ready before `untilT`, whatever it was (a thrown hammer can't be swung). Never shortens.
+function Cooldowns.hold(self: Cooldowns, key: string, untilT: number)
+	self.readyAt[key] = math.max(self.readyAt[key] or 0, untilT)
+end
+
 function Cooldowns.reset(self: Cooldowns, key: string)
 	self.readyAt[key] = 0
 end

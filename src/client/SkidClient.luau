@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local PressSurface = require(Shared.PressSurface)
+local AbilityMotion = require(Shared.AbilityMotion)
 local MovementRules = require(Shared.Rules.MovementRules)
 local CameraController = require(script.Parent.CameraController)
 local CombatCues = require(script.Parent.CombatCues)
@@ -250,7 +251,7 @@ function SkidClient.begin(): boolean
 		return false
 	end
 	local now = Workspace:GetServerTimeNow()
-	if (State.cooldownReadyAt.Skid or 0) > now then
+	if math.max(State.cooldownReadyAt.Skid or 0, State.cooldownReadyAt.NoSkid or 0) > now then
 		return false
 	end
 	local carrier = State.amCarrier()
@@ -330,12 +331,17 @@ function SkidClient.start()
 				SkidClient.stop(true)
 			else
 				local carrier = State.amCarrier()
+				local character = player.Character
 				local at = landedAt
 				if at and not MovementRules.inLandWindow(os.clock() - at, cfg) then
 					SkidClient.stop(true) -- landed without the slide key: the chain is broken
 				else
 					local inAir = SkidClient.isAirborne()
 					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, inAir)
+					-- Across an enemy oil slick a skid speeds up instead of slowing.
+					if not inAir and AbilityMotion.slickUnder(root, humanoid, character and character:GetAttribute("BR_Side") :: string?) then
+						speed = math.min(speed + Config.Abilities.slick.SkidGain * dt, if carrier then cfg.CarrierMaxSpeed else cfg.MaxSpeed)
+					end
 					if not at and MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, inAir) then
 						SkidClient.stop(true)
 					else

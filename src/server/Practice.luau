@@ -187,6 +187,10 @@ function Practice.carrier(self: Practice): Combatant?
 	return self.carrierC
 end
 
+function Practice.goalPads(self: Practice): { World.GoalPad }
+	return { self.room.goal }
+end
+
 function Practice.has(self: Practice, player: Player): boolean
 	return self.byPlayer[player] ~= nil
 end
@@ -577,6 +581,7 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean, ph
 		and not c:isRecovering(t)
 		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
+		and not c:isSkidBlocked(t) -- snared, chained or slowed by an ability
 		and not c:isShieldSlowed(t) -- a slide would skip the broken-shield slow
 		and c.cooldowns:ready("Skid", t)
 		and (S.CarrierCanSkid or not isCarrier)
@@ -607,11 +612,12 @@ end
 
 -- Same rules as Match._desiredSpeed, with no state gate.
 function Practice._desiredSpeed(self: Practice, c: Combatant, t: number): number
-	if c:isStunned(t) then
+	if c:isStunned(t) or c:isRooted(t) then
 		return 0
 	end
 	local walk = Config.Movement.WalkSpeed
 	local penalty = CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
+	penalty = math.min(penalty, c:abilitySpeed(t))
 	if self.carrierC == c then
 		return walk * CombatRules.carrierSpeed(Config.Movement.CarrierSpeedMultiplier, penalty,
 			c:isShieldSlowed(t), Config.Bomb.ShieldBreakSpeedMultiplier)

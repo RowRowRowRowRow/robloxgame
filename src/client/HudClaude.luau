@@ -559,7 +559,8 @@ end
 local ICON = 44
 
 -- Icons (Icons.luau): one per tile id, plus the carrier's Bash and the equipped dash-slot ability.
-local ICON_FOR = { Swing = "swing", Bash = "bash", Parry = "parry", Dash = "dash", Blink = "blink", Grapple = "grapple", Shockwave = "shockwave" }
+local ICON_FOR = { Swing = "swing", Bash = "bash", Parry = "parry", Dash = "dash", Blink = "blink", Grapple = "grapple", Shockwave = "shockwave",
+	Rewind = "rewind", Barricade = "barricade", Pad = "pad", Tether = "tether", Slick = "slick", Throw = "throw", Mine = "mine" }
 
 local function icons(parent: Frame): { [string]: ImageLabel }
 	local out: { [string]: ImageLabel } = {}

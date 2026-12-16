@@ -433,6 +433,9 @@ local function step(dt: number)
 	-- Picking up the bomb drops the hammer out of the bottom of the view (CarryView holds the ball);
 	-- losing it brings the hammer back up.
 	local away = CarryView.hammerAway()
+	if character and character:GetAttribute("BR_HammerThrown") then
+		away = 1 -- Hammer Throw: it's out there, not in our hands
+	end
 	show = show and away < 1
 	local g = screenGui()
 	if crosshair then

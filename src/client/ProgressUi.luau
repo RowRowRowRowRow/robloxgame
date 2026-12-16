@@ -73,7 +73,7 @@ function ProgressUi.active(): string
 end
 function ProgressUi.abilityName(): string
 	local item = C.Items[ProgressUi.active()]
-	return if item then item.name else "Dash"
+	return if item then item.tile or item.name else "Dash"
 end
 
 -- A thousands-separated number ("1,500").

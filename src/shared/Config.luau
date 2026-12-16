@@ -1249,7 +1249,7 @@ Config.Progress = {
 	ShopPriceTries = 3,
 	ShopPriceRetry = 2, -- seconds before the first retry
 	ReceiptLimit = 512, -- most recent developer product purchases per profile
-	AbilityOrder = { "dash", "blink", "grapple", "shockwave" },
+	AbilityOrder = { "dash", "blink", "grapple", "shockwave", "rewind", "barricade", "pad", "tether", "slick", "throw", "mine" },
 	SkinOrder = { "classic", "ember", "frost", "thunder", "corebreaker" },
 	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
 	QuestTiers = { "easy", "medium", "hard" },
@@ -1274,6 +1274,14 @@ Config.Progress = {
 		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way, instantly." },
 		grapple = { kind = "ability", name = "Grapple", price = 1500, blurb = "Hook a wall or floor and reel in." },
 		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
+		-- tile: a shorter name for the HUD tile and the touch button.
+		rewind = { kind = "ability", name = "Rewind", price = 1500, blurb = "Snap back to where you were 2 s ago." },
+		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a low steel wall for 3 s." },
+		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air." },
+		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s." },
+		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill oil: enemies slide and can't turn." },
+		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range." },
+		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
 		ember = { kind = "skin", name = "Ember", rarity = "Rare", price = 1200, blurb = "Molten seams and a fire trail." },
 		frost = { kind = "skin", name = "Frost", rarity = "Rare", price = 1200, blurb = "Ice-blue head and a frost trail." },
@@ -1285,7 +1293,7 @@ Config.Progress = {
 	UnlockAll = { [202186284] = true }, -- user ids that own every item (the developer)
 	DefaultAbility = "dash",
 	DefaultSkin = "classic",
-	TrialRotation = { "blink", "grapple", "shockwave" }, -- one ability free to everyone each day
+	TrialRotation = { "blink", "grapple", "shockwave", "rewind", "barricade", "pad", "tether", "slick", "throw", "mine" }, -- one ability free to everyone each day
 }
 
 -- Abilities that replace Dash (server/Combat useAbility; Config.Progress.Items; client Input, Fx). They
@@ -1295,14 +1303,43 @@ Config.Abilities = {
 	-- Blink: an instant teleport of Distance studs (stops at walls). No invulnerability. Until 2026-12-15
 	-- it was a 0.15 s shimmer and a fast push (16 nominal, ~19 studs measured; Dash lands ~16).
 	-- Its path is walked in StepLength pieces, climbing at most StepHeight in each; HeadHeight is above the root.
-	blink = { Cooldown = 9, Windup = 0, Distance = 19, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
+	blink = { Cooldown = 9, Breaks = true, Windup = 0, Distance = 19, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
 	-- Grapple: hook the first wall or floor within Range along your aim (at most MaxPitch up or down, and
 	-- at most MaxRise studs above you: playtest 2026-12-13, aimed straight up it hooked the dressing and
 	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown.
-	grapple = { Cooldown = 10, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
+	grapple = { Cooldown = 10, Aim = "look", Breaks = true, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
 	-- no stun, and a carrier keeps the bomb. A K.O. doesn't refresh it (Radius was 8 until 2026-12-15).
 	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 20, Height = 5, PushSpeed = 42, PushTime = 0.2, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aims at ~12
+	-- 2026-12-16: seven more (server/Abilities, Rules/AbilityRules). First numbers, not balanced yet.
+	-- Aim: what the client sends (client/Input): "look" the camera's look, "target" what the crosshair
+	-- points at, "flat" the camera's heading; none: the move direction. Breaks: using it slips a tether.
+	-- What stays in the world goes with a goal, the end of play or its owner leaving, one per owner.
+
+	-- Rewind: after Windup (a ghost shows where), back to where you were Age seconds ago. MinAge: too
+	-- soon after a spawn there is nowhere to go.
+	rewind = { Cooldown = 12, Windup = 0.3, Age = 2, MinAge = 0.5, SampleEvery = 0.1, Breaks = true },
+	-- Barricade: a solid wall Ahead studs in front. Blocks everyone; jumpable (a jump clears ~9 studs).
+	-- An enemy hammer that reaches it breaks it. Bodies within PushPad of it are nudged off as it rises.
+	barricade = { Cooldown = 14, ResetOnKO = false, Aim = "flat", Duration = 3, Ahead = 6, Width = 10, Height = 4, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 5,
+		Sunk = 2, -- studs of it below the floor, so there is no gap on a ramp
+		BotHop = 3, -- a bot walking at it jumps from this close
+	},
+	-- Launch pad: anyone who steps on it, enemies too, is thrown up and the way it points, and may slam.
+	pad = { Cooldown = 14, Aim = "flat", Duration = 6, Ahead = 4, Radius = 3, Height = 1.5, Up = 52, Forward = 28, Time = 0.16, Again = 1, GoalGap = 3 },
+	-- Tether: the enemy nearest the crosshair within HalfAngle and Range can't get further than Leash
+	-- from you. You walk at HolderSpeed. Their parry or dash ability breaks it; so do a stun, a K.O. or
+	-- you taking the bomb. PullMax stays under the carrier's anti-cheat cap. Snap: so far out (studs) it breaks.
+	tether = { Cooldown = 13, ResetOnKO = false, Aim = "target", Windup = 0.2, Range = 20, HalfAngle = math.rad(14), Duration = 2, Leash = 12, PullGain = 6, PullMax = 26, HolderSpeed = 0.6, MissCooldown = 4, Snap = 40 },
+	-- Oil slick: enemies on it steer at Grip studs/s per second (walking normally turns at once). An
+	-- enemy skid across it gains SkidGain studs/s per second, up to the skid's own cap.
+	slick = { Cooldown = 12, ResetOnKO = false, Duration = 5, Radius = 8, Height = 2, Grip = 16, MaxSpeed = 40, CarrierMaxSpeed = 29, SkidGain = 22, Color = Color3.fromRGB(16, 14, 22) },
+	-- Hammer throw: straight, stopped by walls. Staggers (Stun) and slows the first enemy; a shielded
+	-- carrier is only slowed. Parryable. You have no hammer for Disarm seconds.
+	throw = { Cooldown = 14, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 35, Speed = 85, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.3, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5 },
+	-- Snare mine: armed after Arm seconds, roots the first enemy on it (they can still swing and parry).
+	-- Any enemy swing that reaches it destroys it.
+	mine = { Cooldown = 16, ResetOnKO = false, Arm = 1, Duration = 30, Radius = 2.8, Height = 2, Root = 0.8 },
 }
 
 return Config

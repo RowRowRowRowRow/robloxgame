@@ -728,6 +728,11 @@ local function ring(position: Vector3, color: Color3, toSize: number, duration: 
 	Debris:AddItem(p, duration + 0.05)
 end
 
+-- The basics, for client/AbilityFx.
+Fx.kit = {
+	burst = burst, ring = ring, floatingText = floatingText, playSound = playSound, playMine = playMine, isMe = isMe, startTint = startTint,
+}
+
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
 	for model, e in entries do

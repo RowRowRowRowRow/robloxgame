@@ -19,7 +19,8 @@ Lune covers the pure rules and selected wiring with Roblox datatypes and stubbed
 server/init.server ─► World, Match, Vote, Net, Config, CombatRules (RateLimiter)
 Vote    ─► Match, VoteRules, Net, Config
 Match   ─► World, Combatant, Combat, Bots, MatchRules, MapRules, PressRules, BombRules, CombatRules, Net, Config
-Combat  ─► Combatant, CombatRules, Net, Config
+Combat  ─► Combatant, Abilities, CombatRules, Net, Config
+Abilities ─► Combatant, AbilityRules, AbilityMotion, CombatRules, Config
 Bots    ─► Combatant, Combat, BotRules, PressRules, PressSurface, Config
 Combatant ─► Knockback, CombatRules (Cooldowns), Net, Config
 

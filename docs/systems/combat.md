@@ -119,3 +119,19 @@ Blink, Grapple and Shockwave replace Dash for players who own or trial one (`Con
 **2026-12-15 (Rowan):** Blink is now an instant server teleport of 19 studs (`Combatant.hop`; no wind-up, `blinkOffset` walks the path in 1-stud steps, so it stops at walls and ledges and climbs ramps; the anti-cheat baselines move with the hop, which earns no extra allowance; checked at ~300 ms lag: one server jump, no stale snap-back, and a blink onto the bomb keeps it). Shockwave's radius is 20 (was 8) and a K.O. no longer refreshes it (`ResetOnKO = false`); a goal still does.
 
 Bots still use Dash. Not yet measured with two humans or on touch.
+
+## Seven more dash-slot abilities (2026-12-16)
+
+`server/Abilities.luau` (called by Combat), pure maths in `Rules/AbilityRules.luau`, the two that move a body in `shared/AbilityMotion.luau`, visuals and the client half in `client/AbilityFx.luau`, numbers in `Config.Abilities`. Each costs 1,500 coins and has a trial day. Carriers can't use them; bots still only use Dash, but are affected by all of them. Everything placed goes with a goal, the end of play or its owner leaving; one per owner.
+
+| Ability | Cooldown | Refreshed by a K.O. | Does | Counter |
+|---|---|---|---|---|
+| Rewind | 12 s | yes | after 0.3 s, back to where you were 2 s ago | a ghost shows the spot |
+| Barricade | 14 s | no | solid 10 x 4 stud wall for 3 s | jump it; one enemy hammer breaks it; not near a goal |
+| Launch Pad | 14 s | yes | throws anyone ~18 studs up, slam ready | enemies can use it |
+| Tether | 13 s | no | enemy within 20 studs is held to 12 for 2 s; you walk at 60% | parry, dash, or stun the holder |
+| Oil Slick | 12 s | no | enemies steer slowly on it for 5 s | jump it; an enemy skid across it speeds up |
+| Hammer Throw | 14 s | no | 35 studs: 0.3 s stun and 1.5 s at 60% speed, no K.O. | parry; no swing for 1.5 s; a shielded carrier is only slowed |
+| Snare Mine | 16 s | no | arms in 1 s, roots for 0.8 s (30 s life) | any enemy swing in reach destroys it |
+
+Checked in Studio with `tools/playtest/abilities_check.server.luau` (28 checks; bots standing still, the player as user and victim). **Not balanced and not played by two humans:** the numbers are first guesses. Trust model: the chain and oil run on the victim's own client, like knockback and the skid, so a modified client can ignore them (Codex review; accepted for now).
