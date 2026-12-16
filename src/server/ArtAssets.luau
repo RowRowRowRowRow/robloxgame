@@ -47,6 +47,11 @@ local MAP: { [string]: string } = {
 	Hammer_HeadGlow = "glow", Hammer_HeadRings = "Dark", Hammer_HeadShell = "paint", Hammer_Pommel = "Dark",
 	Hammer_PommelGlow = "glow", Hammer_RearCap = "Brushed", Hammer_RearPiston = "Dark", Hammer_ShaftCore = "Steel",
 	Hammer_TopFin = "WarmWhite",
+	-- Core Breaker (art/reports/core-breaker.md)
+	HammerCB_Armour = "WarmWhite", HammerCB_Bumper = "Rubber", HammerCB_Cage = "Dark", HammerCB_Core = "Gold",
+	HammerCB_Cradle = "Steel", HammerCB_FaceGlow = "glow", HammerCB_Grip = "Rubber", HammerCB_Hardware = "Brushed",
+	HammerCB_HeadGlow = "glow", HammerCB_HeadShell = "Dark", HammerCB_Livery = "paint", HammerCB_Pommel = "Dark",
+	HammerCB_ShaftCore = "Steel", HammerCB_Shards = "Dark",
 	Goal_Buttress = "paint", Goal_ButtressGlow = "glow", Goal_GlowLip = "glow", Goal_HoopFrame = "Dark",
 	Goal_Hub = "WarmWhite", Goal_Lugs = "Steel", Goal_PadChevrons = "paint", Goal_PadHub = "WarmWhite",
 	Goal_PadInner = "glow", Goal_PadPlate = "CoreDark", Goal_PadRim = "glow", Goal_Plinth = "Steel",
@@ -395,7 +400,11 @@ function ArtAssets.load()
 			end
 		end)
 	end
-	for name, spec in { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, normalizeBomb }, Goal = { A.GoalId, normalizeGoal } } do
+	local props: { [string]: { any } } = { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, normalizeBomb }, Goal = { A.GoalId, normalizeGoal } }
+	if A.HammerCoreBreakerId ~= 0 then
+		props.HammerCoreBreaker = { A.HammerCoreBreakerId, normalizeHammer }
+	end
+	for name, spec in props do
 		pending += 1
 		task.spawn(function()
 			local ok, err = pcall(function()
@@ -485,6 +494,12 @@ function ArtAssets.decor(set: string, origin: Vector3): Model?
 		m.Parent = decor
 	end
 	return decor
+end
+
+-- The template for a hammer skin: its own model if it loaded, else the standard one.
+function ArtAssets.hammer(skin: string): string
+	local own = (Config.HammerSkins.Models :: any)[skin]
+	return if own and templates[own] then own else "Hammer"
 end
 
 -- A fresh copy of a template ("Hammer", "Bomb" or "Goal"), or nil if it didn't load.

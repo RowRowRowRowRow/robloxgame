@@ -639,6 +639,7 @@ Config.Art = {
 	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
+	HammerCoreBreakerId = 113749389467344, -- art/scripts/hammer_core_breaker.py; 0 uses the standard hammer
 	-- Arena decor (art/scripts/presses.py and foundry_export.py), one Model per Blender
 	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
@@ -1118,6 +1119,7 @@ Config.HammerSkins = {
 	BoltLife = 0.11,
 	BoltWidth = 0.13,
 	BoltPath = { Vector3.new(-1, 4, 0), Vector3.new(0.4, 2, 0), Vector3.new(-0.6, 2, 0), Vector3.zero },
+	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
 	HitSounds = { ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
 	Styles = {
 		classic = {

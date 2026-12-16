@@ -71,6 +71,7 @@ local function part(name: string, size: Vector3, color: Color3, material: Enum.M
 end
 
 local usedArt = false -- the model is the art-sprint hammer (rebuilt once that template arrives)
+local usedTemplate = "" -- which one, "" for the code-built hammer
 local artHands = false -- the hands are the art gauntlets (rebuilt once those templates arrive)
 local buttToPivot = L / 2 -- studs along the shaft from its bottom end to the model's pivot
 
@@ -79,7 +80,8 @@ local function build(skin: string): Model
 	currentSkin = skin
 	-- The art-sprint hammer every character holds (ArtTemplates), else the code-built one
 	-- (HammerModel). Either way the shaft runs along the pivot's Y axis and the face is on -Z.
-	local art = ArtTemplates.clone("Hammer")
+	local template = ArtTemplates.hammer(skin)
+	local art = ArtTemplates.clone(template)
 	local m: Model
 	local upperY, lowerY = L / 2 - 1.1, -L / 2 + 0.75
 	if art and art:FindFirstChild("Head", true) then
@@ -92,12 +94,12 @@ local function build(skin: string): Model
 		local bottom = ArtTemplates.bottomY(art)
 		lowerY = bottom + 0.8
 		buttToPivot = -bottom
-		usedArt = true
+		usedArt, usedTemplate = true, template
 	else
 		local built = HammerModel.build(L, 1, VM.AccentColor)
 		m = built.model
 		buttToPivot = L / 2
-		usedArt = false
+		usedArt, usedTemplate = false, ""
 	end
 	m.Name = "BR_ViewModel"
 	for _, d in m:GetDescendants() do
@@ -448,7 +450,7 @@ local function step(dt: number)
 	end
 	local cam = camera :: Camera
 	local skin = HammerFx.skin(hammer)
-	if model and (skin ~= currentSkin or (not usedArt and ArtTemplates.get("Hammer")) or (not artHands and ArtTemplates.get("GauntletGripR") and ArtTemplates.get("GauntletGripL"))) then
+	if model and (skin ~= currentSkin or (usedTemplate ~= ArtTemplates.hammer(skin) and ArtTemplates.get("Hammer")) or (not artHands and ArtTemplates.get("GauntletGripR") and ArtTemplates.get("GauntletGripL"))) then
 		HammerFx.clear(trail)
 		model:Destroy() -- skin change or late art template
 		model = nil

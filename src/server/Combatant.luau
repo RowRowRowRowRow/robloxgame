@@ -158,16 +158,16 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 	}, Combatant)
 end
 
-local function buildHammer(model: Model, sideColor: Color3, player: Player?)
+local function mountHammer(model: Model, sideColor: Color3, skin: string): Model?
 	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") or model:FindFirstChild("Hammer") then
-		return
+		return nil
 	end
 	-- The art-sprint hammer (ArtAssets) painted in the owner's side colour; without it, the code-built
 	-- one (HammerModel) with matching accent strips. Both: "Handle" is the shaft along +Y,
 	-- "Head" the head, striking face -Z.
 	local hammer: Model, handle: BasePart
-	local art = ArtAssets.clone("Hammer")
+	local art = ArtAssets.clone(ArtAssets.hammer(skin))
 	if art and art.PrimaryPart then
 		ArtAssets.tint(art, sideColor)
 		hammer, handle = art, art.PrimaryPart :: BasePart
@@ -194,9 +194,25 @@ local function buildHammer(model: Model, sideColor: Color3, player: Player?)
 	local w = Instance.new("WeldConstraint")
 	w.Part0, w.Part1 = hand :: BasePart, handle
 	w.Parent = handle
-	hammer:SetAttribute("BR_HammerSkin", Progress.skin(player))
+	hammer:SetAttribute("BR_HammerSkin", skin)
 	hammer:AddTag("Hammer") -- clients pose every hammer holder (SwingAnim)
+	if model:HasTag("BombCarrier") then
+		for _, p in hammer:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Transparency = 1 -- as _styleHammer: the carrier's is hidden
+			end
+		end
+	end
 	hammer.Parent = model
+	return hammer
+end
+
+local function buildHammer(model: Model, sideColor: Color3, player: Player?)
+	local skin = Progress.skin(player)
+	local hammer = mountHammer(model, sideColor, skin)
+	if not hammer then
+		return
+	end
 	-- Progress has no equip signal. Read its in-memory value off the match loop.
 	task.spawn(function()
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -206,8 +222,19 @@ local function buildHammer(model: Model, sideColor: Color3, player: Player?)
 				break
 			end
 			local id = Progress.skin(player)
-			if hammer:GetAttribute("BR_HammerSkin") ~= id then
-				hammer:SetAttribute("BR_HammerSkin", id)
+			if id ~= skin then
+				local swap = ArtAssets.hammer(id) ~= ArtAssets.hammer(skin)
+				skin = id
+				if swap then -- a skin with its own model
+					hammer:Destroy()
+					local new = mountHammer(model, sideColor, id)
+					if not new then
+						break
+					end
+					hammer = new
+				else
+					hammer:SetAttribute("BR_HammerSkin", id)
+				end
 			end
 		end
 	end)

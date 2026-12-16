@@ -4,6 +4,7 @@
 -- server has them, so callers keep their code-built look and switch when one appears.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local ArtTemplates = {}
 
@@ -13,6 +14,12 @@ function ArtTemplates.get(name: string): Model?
 	local folder = ReplicatedStorage:FindFirstChild("ArtAssets")
 	local m = folder and folder:FindFirstChild(name)
 	return if m and m:IsA("Model") and m.PrimaryPart then m else nil
+end
+
+-- The template for a hammer skin: its own model once it has loaded, else the standard one.
+function ArtTemplates.hammer(skin: string): string
+	local own = (Config.HammerSkins.Models :: any)[skin]
+	return if own and ArtTemplates.get(own) then own else "Hammer"
 end
 
 -- A fresh copy, anchored (placed by CFrame), or nil.

@@ -2,6 +2,8 @@
 
 The shop's equipped skin is cosmetic. Combatant sets `BR_HammerSkin` on each world Hammer before parenting it. It checks the in-memory `Progress.skin` again every 0.5 seconds for late profile loads and live equips, writing only changes. The check stops when the body dies, leaves or loses the hammer. No new remote, save field or asset is needed.
 
+A skin can have its own model: `Config.HammerSkins.Models` names its template in `ReplicatedStorage.ArtAssets`, loaded by `ArtAssets` from `Config.Art`. Only Core Breaker does. Equipping it live replaces the world hammer and rebuilds the viewmodel. If the download fails, the standard hammer is repainted with the skin's colours. A new model must keep the standard shaft, the part names ShaftCore, HeadShell and FaceGlow, and HeadShell's lower edge, which places the hands.
+
 SwingAnim dresses the world hammer on first use, on attribute changes and when parts arrive late. ViewModel reads the same attribute and rebuilds on a skin or art change. HammerModel paints the normalized Head and FaceGlow seam. HeadGlow and PommelGlow keep team colour. The fallback paints Head, Blade, BladeHook, FaceRim and BladeEdge, leaving the collar strips, panels and ring for the team.
 
 | Skin | Head and seam | Downstroke and contact |
