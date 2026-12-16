@@ -23,6 +23,7 @@ local Toybox = require(script.Parent.UiToybox)
 local Jumbotron = require(script.Parent.UiJumbotron)
 local CoreKit = require(script.Parent.CoreKit)
 local CombatCues = require(script.Parent.CombatCues)
+local ShieldFx = require(script.Parent.ShieldFx)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
 -- grey-box score chips, fuse bar and cooldown list.
@@ -760,6 +761,7 @@ function Hud.start()
 				for _, action in { "Swing", "Parry", "Dash" } do
 					table.insert(abilities, abilityView(action, carrying, nowServer))
 				end
+				local shield = if not deadAt then ShieldFx.get(player.Character) else nil
 				view = {
 					now = os.clock(),
 					active = active,
@@ -768,6 +770,8 @@ function Hud.start()
 					clock = timer.Text,
 					suddenDeath = m ~= nil and m.suddenDeath == true,
 					carrying = carrying and active,
+					shieldHits = if shield then shield.hits else nil,
+					shieldHitAt = if shield then shield.hitAt else nil,
 					possession = possession,
 					carrierName = carrierName,
 					fuse = fuse,
@@ -775,7 +779,7 @@ function Hud.start()
 					hint = hint.Text,
 					showAbilities = (State.inMatch() or practicing) and State.settings.hints,
 					abilities = abilities,
-					reducedMotion = false,
+					reducedMotion = ShieldFx.reducedMotion(),
 				}
 			end
 			view.touch = Controls.touch()

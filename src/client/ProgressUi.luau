@@ -23,6 +23,7 @@ local Fx = require(script.Parent.Fx)
 local ProgressRules = require(Shared.Rules.ProgressRules)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
+local RewardCues = require(Shared.Rules.RewardCues)
 
 local Palette = Config.Palette
 local C = Config.Progress
@@ -359,8 +360,10 @@ local function showReport(report: any)
 		else
 			elapsed += dt
 			local count, lv, fraction, done = ProgressRules.rewardFrame(C, report, elapsed, pressed)
+			local quest = false
 			while shown < count do
 				shown += 1
+				quest = quest or lines[shown].label == "Quest complete"
 				for _, label in rows[shown] do
 					label.Visible = true
 				end
@@ -368,14 +371,16 @@ local function showReport(report: any)
 				xp += lines[shown].xp
 				totalXp.Text = "+" .. fmt(xp) .. " XP"
 				totalCoins.Text = "+" .. fmt(coins)
-				if not pressed and shown == count then
+				if shown == count and quest then
+					Fx.ui("QuestComplete")
+				elseif not pressed and shown == count then
 					Fx.ui("UIClick", 1.2 + shown * 0.05)
 				end
 			end
 			if level ~= lv then
 				level = lv
 				lvLabel.Text = "LV " .. lv
-				Fx.ui("Streak", 1.1)
+				Fx.ui("LevelUp")
 			end
 			local from = if lv == report.levelBefore then startFrac else 0
 			local to = if lv == report.levelAfter then endFrac else 1
@@ -396,7 +401,7 @@ local function showReport(report: any)
 		end
 	end)
 	if report.firstWin then
-		Fx.ui("MatchStart", 1.15)
+		Fx.ui("FirstWin")
 	end
 end
 
@@ -418,6 +423,10 @@ function ProgressUi.start()
 
 	Net.event("Progress_State").OnClientEvent:Connect(function(snap)
 		if type(snap) == "table" then
+			local cue = RewardCues.next(ProgressUi.state, snap)
+			if cue then
+				Fx.ui(cue)
+			end
 			ProgressUi.state = snap
 			ProgressUi.changed:Fire()
 		end

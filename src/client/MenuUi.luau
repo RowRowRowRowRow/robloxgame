@@ -22,6 +22,7 @@ local UiVisibility = require(script.Parent.UiVisibility)
 local SettingsUi = require(script.Parent.SettingsUi)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
+local Fx = require(script.Parent.Fx)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 
@@ -578,6 +579,7 @@ function MenuUi.start()
 					local btn: TextButton
 					btn = action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
 						if short > 0 then
+							Fx.ui("Denied")
 							btn.Text = ("NEED %s"):format(ProgressUi.format(short))
 							task.delay(1.2, function()
 								if btn.Parent then

@@ -52,6 +52,7 @@ type Session = {
 	dirty: boolean,
 	cursor: number, -- last server timestamp counted, never saved
 	claim: ProgressRules.Reward?, -- reserved until a locked save confirms the balance AND receipt
+	bought: number, -- Robux purchases confirmed this session (the client's purchase sound)
 	purchases: { Purchase }, -- unconfirmed, retained across ambiguous writes
 	saveFailed: boolean, -- close the shop until a locked write succeeds again
 	busy: boolean, -- a save is in flight
@@ -122,6 +123,7 @@ local function snapshot(s: Session): any
 		xpNeed = need,
 		coins = p.coins,
 		coinPass = s.coinPass,
+		bought = s.bought,
 		owned = p.owned,
 		equipped = p.equipped,
 		active = ProgressRules.activeAbility(C, p),
@@ -274,6 +276,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			-- that changed the live balance while the write yielded.
 			s.profile.coins += data.coins - before
 			s.profile.receipts = table.clone(data.receipts)
+			s.bought += count
 			for _ = 1, count do
 				table.remove(s.purchases, 1)
 			end
@@ -281,7 +284,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 		if recovered or claim or count > 0 then
 			send(player)
 			if claim and player.Parent and not s.gone then
-				ClaimResult:FireClient(player, claim.kind, "paid", claim.coins, claim.xp)
+				ClaimResult:FireClient(player, claim.kind, "paid", claim.coins, claim.xp, ProgressRules.bigReward(C, claim))
 			end
 		end
 	until not s.dirty
@@ -821,6 +824,7 @@ function Progress.start()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local s = sessions[player]
 		if s and purchased and passId > 0 and passId == C.CoinPass.passId then
+			s.bought += 1
 			setCoinPass(player, s, true, true)
 		end
 	end)
@@ -849,6 +853,7 @@ function Progress.start()
 			dirty = false,
 			cursor = workspace:GetServerTimeNow(),
 			claim = nil,
+			bought = 0,
 			purchases = {},
 			saveFailed = false,
 			busy = false,

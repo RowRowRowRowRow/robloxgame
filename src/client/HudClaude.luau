@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local ChatClear = require(script.Parent.ChatClear)
 local HudView = require(script.Parent.HudView)
+local ShieldHud = require(script.Parent.ShieldHud)
 local Icons = require(script.Parent.Icons)
 
 local P = Config.Palette
@@ -221,6 +222,8 @@ local fuseBox: Frame
 local fuseScale: UIScale
 local fuseNum: TextLabel
 local fuseWarn: Frame
+local fuseBanner: Frame
+local updateShield: ShieldHud.Update
 local segs: { { back: Frame, fill: Frame } } = {}
 local tilesRow: Frame
 local tilesScale: UIScale
@@ -514,12 +517,23 @@ local function buildFuse(parent: Instance)
 	bt.Position = UDim2.fromOffset(bannerH * SLANT / 2, 0)
 	bt.Size = UDim2.fromOffset(bannerV, bannerH)
 	bt.Text = "YOU HAVE THE BOMB"
+	fuseBanner = banner
+	updateShield = ShieldHud.mount(parent)
 end
 
 local function updateFuse(view: HudView.View)
 	local f = view.fuse
 	local show = view.active and view.carrying and f ~= nil
 	fuseBox.Visible = show
+	local base = baseScale(gui)
+	local screenH = gui.AbsoluteSize.Y
+	local tilesTop = screenH - math.floor(screenH * 0.06) - (if tilesRow.Visible then TILE_H * base else 0)
+	local plateScale = if view.shieldHits then ShieldHud.scale(view, base) else base
+	local plateTop = tilesTop - (if view.shieldHits then ShieldHud.slot else 40) * plateScale
+	local below = (RING_D / 2 + 8) * base
+	local y = math.min(screenH * 0.675, plateTop - below)
+	fuseBanner.Visible = view.shieldHits == nil
+	updateShield(view, if show then y + below else plateTop, plateScale)
 	if not show or not f then
 		return
 	end
@@ -536,12 +550,7 @@ local function updateFuse(view: HudView.View)
 	local critical = f.left <= 2 * f.duration / 12
 	fuseWarn.Visible = critical
 	local pulse = if critical and not view.reducedMotion and not f.paused then 1 + 0.035 * math.abs(math.sin(view.now * 9)) else 1
-	local base = baseScale(gui)
 	fuseScale.Scale = base * pulse
-	-- Near the reference's 67.5 % height, but always clear of the ability tiles (ring + banner).
-	local screenH = gui.AbsoluteSize.Y
-	local tilesTop = screenH - math.floor(screenH * 0.06) - (if tilesRow.Visible then TILE_H * base else 0)
-	local y = math.min(screenH * 0.675, tilesTop - (RING_D / 2 + 6 + 30 + 12) * base)
 	fuseBox.Position = UDim2.new(0.5, 0, 0, y)
 end
 
@@ -785,8 +794,8 @@ function HudClaude.update(view: HudView.View)
 	updateRibbon(view)
 	local top = 8 + (RIB_H + 16) * ribbonScale.Scale
 	updateChip(view, if ribbon.Visible then top else 8)
-	updateFuse(view)
 	updateTiles(view)
+	updateFuse(view)
 	updateMarkers(view)
 end
 

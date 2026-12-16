@@ -972,6 +972,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			if isMe(model) or (typeof(extra) == "table" and extra.byUserId == me.UserId) then
 				playSound("HammerHit", pos, 1, 1.4, true)
 				playSound("KOImpact", pos, 1, 0.75, true)
+				local by = if typeof(extra) == "table" and typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
+				local hammer = by and by.Character and by.Character:FindFirstChild("Hammer")
+				local layer = (Config.HammerSkins.HitSounds :: any)[HammerFx.skin(hammer)]
+				if layer then
+					playSound(layer, pos, nil, nil, true)
+				end
 			end
 		end
 
@@ -1001,7 +1007,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	whiff = function(pos, extra)
 		burst(pos - Vector3.new(0, 2.5, 0), Color3.fromRGB(190, 175, 150), 1.5, 5, 0.35)
-		playMine({ if typeof(extra) == "table" then extra.model else nil }, "Dash", pos, 0.8, 0.35)
+		local info = if typeof(extra) == "table" then extra else {}
+		if info.kind == "bash" then
+			playMine({ info.model }, "Dash", pos, 0.8, 0.35)
+		elseif info.kind ~= "slam" then -- a slam has its landing
+			playMine({ info.model }, "HammerMiss", pos)
+		end
 	end,
 	parryStart = function(pos, extra)
 		burst(pos, GUARD_COLOR, 3, 7, 0.25, Enum.PartType.Ball)
@@ -1064,6 +1075,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local model = info.model
 		local duration = if typeof(info.duration) == "number" then info.duration else Config.Combat.ParryMissSlow
 		local lockout = if typeof(info.lockout) == "number" then info.lockout else Config.Combat.ParryMissLockout
+		if State.inPractice() or (State.match and State.match.state == "Live") then -- not over the final buzzer
+			playMine({ model }, "ParryMiss", pos)
+		end
 		if typeof(model) == "Instance" and model:IsA("Model") then
 			stopTint("guard", model)
 			local rec = startTint("miss", model, Color3.new(1, 1, 1), duration, false, false)
@@ -1103,7 +1117,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			TweenService:Create(p, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(0.05, 0.05, len) }):Play()
 			Debris:AddItem(p, 0.35)
 		end
-		playSound("Dash", to, 1.6)
+		playMine({ info.model }, "Blink", to)
 	end,
 	-- Grapple: a rope from the hand to the hook for the reel-in.
 	grapple = function(pos, extra)
@@ -1118,7 +1132,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		rope.Size = Vector3.new(0.15, 0.15, 1)
 		rope.Parent = folder
 		burst(to, Palette.CoreGold, 0.5, 3, 0.25)
-		playSound("WallKick", to, 1.3, 0.7)
+		playMine({ info.model }, "GrappleHit", to)
 		local t0 = os.clock()
 		local conn: RBXScriptConnection? = nil
 		conn = RunService.RenderStepped:Connect(function()
@@ -1138,7 +1152,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	grappleMiss = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
-		playMine({ info.model }, "Dash", pos, 0.8, 0.6)
+		playMine({ info.model }, "GrappleMiss", pos)
 	end,
 	-- Shockwave: a red floor ring that grows over the wind-up (the tell), then the burst.
 	shockwaveStart = function(pos, extra)
@@ -1146,14 +1160,15 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local radius = if typeof(info.radius) == "number" then info.radius else 8
 		local windup = if typeof(info.windup) == "number" then info.windup else 0.25
 		ring(pos - Vector3.new(0, 2.8, 0), Palette.DangerRed, radius * 2, windup + 0.1)
-		playSound("ParryRaise", pos, 0.8)
+		-- Others hear both halves from where it is: it can push them.
+		playSound("ShockwaveCharge", pos, nil, nil, isMe(info.model))
 	end,
 	shockwave = function(pos, extra)
 		local info = if typeof(extra) == "table" then extra else {}
 		local radius = if typeof(info.radius) == "number" then info.radius else 8
 		ring(pos - Vector3.new(0, 2.6, 0), Palette.WarmWhite, radius * 2, 0.35) -- the real reach
 		burst(pos, Palette.WarmWhite, 2, math.min(radius, 10), 0.25)
-		playSound("SlamImpact", pos, 1.2, 0.8)
+		playSound("Shockwave", pos, nil, nil, isMe(info.model))
 		if isMe(info.model) then
 			CameraController.shake(0.6, 0.15)
 		end
@@ -1490,6 +1505,7 @@ function Fx.start()
 	-- final buzzer the moment a match ends (goals, time or forfeit all go to Results).
 	local lastState: string? = nil
 	local ticking: Sound? = nil -- the countdown click playing now, if any
+	local resultAt: number? = nil -- when Win or Loss is due, until the winner is known
 	State.changed.Event:Connect(function(kind: string)
 		if kind ~= "match" or not State.match then
 			return
@@ -1503,6 +1519,21 @@ function Fx.start()
 			playSound("MatchStart", Vector3.zero)
 		elseif mine and state == "Results" and lastState ~= nil and lastState ~= "Results" then
 			playSound("MatchEnd", Vector3.zero)
+			resultAt = os.clock() + Config.ResultSoundDelay
+		end
+		-- The winner can arrive a snapshot after Results begins. A draw has none, and no sound.
+		local side, stats = State.mySide(), State.match.stats
+		local winner = if stats then stats.winner else nil
+		if state ~= "Results" or not mine then
+			resultAt = nil
+		elseif resultAt and side and winner then
+			local name = if winner == side then "Win" else "Loss"
+			task.delay(math.max(0, resultAt - os.clock()), function()
+				if State.match and State.match.state == "Results" and State.inMatch() then
+					playSound(name, Vector3.zero, nil, nil, true)
+				end
+			end)
+			resultAt = nil
 		end
 		lastState = state
 	end)

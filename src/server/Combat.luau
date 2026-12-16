@@ -510,7 +510,7 @@ local function resolveSwings(match: MatchContext, now: number)
 				elseif attacker.swingKind == "slam" then CC.SlamWhiffRecovery
 				else CC.WhiffRecovery)
 			attacker:sendReadyAt("Recovery", attacker.recoveryUntil)
-			fx("whiff", origin, { model = attacker.model })
+			fx("whiff", origin, { model = attacker.model, kind = attacker.swingKind })
 		elseif result.outcome == "hit" then
 			for _, id in result.hit do
 				table.insert(bashed, { attacker = attacker, target = byId[id] })
@@ -733,6 +733,7 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 		local delta = target - root.Position
 		local dist = delta.Magnitude
 		if dist < 1 then
+			fx("grapple", origin, { model = c.model, to = hit.Position, duration = 0 })
 			return true
 		end
 		local travelDist = if match:arenaModel().Name == "Presses" then travel(match, root.Position, delta.Unit, dist) else dist

@@ -191,6 +191,21 @@ function ProgressRules.depositPurchase(cfg: any, p: Profile, productId: any, pur
 end
 
 -- String keys keep a partially claimed track a dictionary on both Roblox transports.
+-- Is this claim one of the rewards marked `big` (the louder claim sound)?
+function ProgressRules.bigReward(cfg: any, r: Reward): boolean
+	if r.kind == "calendar" then
+		local row = cfg.Calendar[tonumber(r.key)]
+		return row ~= nil and row.big == true
+	elseif r.kind == "playtime" then
+		for _, row in cfg.Playtime do
+			if ProgressRules.milestoneKey(row.seconds) == r.key then
+				return row.big == true
+			end
+		end
+	end
+	return false
+end
+
 function ProgressRules.milestoneKey(seconds: number): string
 	return "t" .. seconds
 end

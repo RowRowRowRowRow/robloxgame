@@ -953,7 +953,7 @@ Config.Sounds = {
 	CountdownClick = { id = "rbxassetid://108709713181658", volume = 0.3, speed = 1, pitchJitter = 0, maxDuration = 0.15, everywhere = true }, -- soft, subtle tick on each countdown second (3, 2, 1) before the whistle (custom, assets/sfx)
 	Streak = { id = "rbxassetid://81013295673004", volume = 0.3, speed = 1, pitchJitter = 0, maxDuration = 1.6, everywhere = true }, -- triumphant kill-streak sting (impact, rising synth-brass stab, shimmer) under the streak callout (custom, assets/sfx)
 	SkidChain = { id = "rbxassetid://79730156205581", volume = 0.15, speed = 1, pitchJitter = 0, maxDuration = 0.7 }, -- bright arcade combo "ding" when you land into a chained slide, higher each link (custom, assets/sfx)
-	UIClick = { id = "rbxassetid://100848323099024", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0.05, maxDuration = 0.2, everywhere = true }, -- soft chunky menu click on every UI button (custom, assets/sfx)
+	UIClick = { id = "rbxassetid://106845285940004", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0.05, maxDuration = 0.2, everywhere = true }, -- short tactile menu click (custom, assets/sfx; retaken 2026-12-15)
 	Explosion = { id = "rbxassetid://132541937054293", volume = 0.9, speed = 1, pitchJitter = 0.05, maxDuration = 2.2, hearDistance = 400 }, -- energy-core bomb blast: bass boom, electric crackle, debris (custom, assets/sfx)
 	KOImpact = { id = "rbxassetid://76237609175114", volume = 0.8, speed = 1, pitchJitter = 0.05, volumeJitter = 0.08, maxDuration = 1.3, hearDistance = 160 }, -- K.O.: armored body slamming a steel floor (custom, assets/sfx), layered under the hammer hit
 	HammerHit = { id = "rbxassetid://93326864474779", volume = 0.75, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.75 }, -- cartoon metal hammer smash: clang + bass thump + short ring (custom, assets/sfx)
@@ -968,10 +968,35 @@ Config.Sounds = {
 	Bash = { id = "rbxassetid://128542777696901", volume = 0.85, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.22 }, -- Bomb Bash hit: shoulder ramming an armored player (custom, assets/sfx)
 	Pickup = { id = "rbxassetid://106028392008233", volume = 1.4, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.4 }, -- grabbing the energy core: bright zap and hum (custom, assets/sfx)
 	FuseTick = { id = "rbxassetid://97427153774113", volume = 0.5, speed = 1, pitchJitter = 0, maxDuration = 0.12 }, -- the carried bomb's fuse: one tick a second, faster and higher under 4 s (custom, assets/sfx)
+	-- 2026-12-15 batch (ElevenLabs takes by Rowan).
+	ShieldBreak = { id = "rbxassetid://133777388935531", volume = 0.9, speed = 1, pitchJitter = 0.03, volumeJitter = 0, maxDuration = 0.55 }, -- your carrier shield is knocked off, or you knocked one off
+	Blink = { id = "rbxassetid://129572147308688", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.45 }, -- Blink lands
+	GrappleHit = { id = "rbxassetid://124067848181645", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.35 }, -- the hook bites
+	GrappleMiss = { id = "rbxassetid://130351958237819", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.35 }, -- the hook comes back empty
+	ShockwaveCharge = { id = "rbxassetid://108445243564873", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.3 }, -- the stamp's wind-up, cut to Config.Abilities.shockwave.Windup
+	Shockwave = { id = "rbxassetid://77386306336057", volume = 0.95, speed = 1, pitchJitter = 0.03, volumeJitter = 0, maxDuration = 1.15 }, -- the stamp lands: bass drop
+	HammerMiss = { id = "rbxassetid://93180928809637", volume = 0.4, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.38 }, -- your swing hit nothing
+	ParryMiss = { id = "rbxassetid://129449256628476", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0, maxDuration = 0.5 }, -- your parry caught nothing
+	CoinClaim = { id = "rbxassetid://102859676896899", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.75 }, -- daily, playtime or code reward
+	BigClaim = { id = "rbxassetid://76428439975989", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.4 }, -- the rewards marked `big` (Progress.Calendar, Playtime)
+	QuestComplete = { id = "rbxassetid://74549411402536", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.65 }, -- its line in the match rewards
+	Purchase = { id = "rbxassetid://88368944154985", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.7 }, -- Robux purchase, once the coins or pass arrive
+	CoinBuy = { id = "rbxassetid://108607315628552", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.65 }, -- a shop item is yours
+	LevelUp = { id = "rbxassetid://87128132363815", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.1 }, -- in the match rewards
+	FirstWin = { id = "rbxassetid://126608838248604", volume = 0.65, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.9 }, -- first win of the day, in the match rewards
+	Win = { id = "rbxassetid://86304716297549", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 2.1 }, -- your side won, after the buzzer
+	Loss = { id = "rbxassetid://113102890572375", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.7 }, -- your side lost, after the buzzer
+	Denied = { id = "rbxassetid://115749402050006", volume = 0.4, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- refused claim, or not enough coins
+	EmberHit = { id = "rbxassetid://98435406279787", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 }, -- skin layers on a K.O. (HammerSkins.HitSounds)
+	FrostHit = { id = "rbxassetid://116363605903502", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.45 },
+	ThunderHit = { id = "rbxassetid://112398881100093", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 },
 }
 
 -- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
 -- the previous play's, so back-to-back repeats never sound the same.
+-- Seconds from the final buzzer to the Win or Loss sound.
+Config.ResultSoundDelay = 1.35
+
 Config.SoundVariation = {
 	MinGap = 0.4,
 }
@@ -1014,20 +1039,51 @@ Config.Palette = {
 	AfkOff = Color3.fromRGB(255, 133, 137),
 }
 
--- The carrier's shield on screen (client/ShieldFx; the rule is Config.Bomb.ShieldHits). Sizes in studs.
+-- Four jaws lock round the core. Their gold rails tear away on the last hit.
 Config.ShieldFx = {
-	Size = 8.5,
-	Transparency = 0.35,
-	Color = Config.Highlight.CarrierOutline, -- the carrier's electric gold
-	BreakColor = Config.Palette.WarmWhite,
-	BreakGrow = 1.5,
-	ShardSize = 0.35,
-	ShardLife = NumberRange.new(0.25, 0.5),
-	ShardSpeed = NumberRange.new(14, 30),
-	BreakTime = 0.25,
-	BreakPitch = 0.75, -- of the Parry sound, until it has its own
-	Shards = 24,
-	ShardsLow = 8,
+	DropWait = 0.06, -- attribute cleared without a cue: allow the carrier tag to follow
+	Radius = 4.5, -- leave room for the carried core even in profile
+	JawSize = Vector3.new(1.28, 2.6, 0.76),
+	Tilt = math.rad(17),
+	Hover = 0.09,
+	HoverRate = 3,
+	RimOff = 0.84, -- outline transparency, leaving the team fill through walls
+	HitTime = 0.18, -- a charge spent with at least one left
+	HitRecoil = 0.24,
+	BreakTime = 0.72,
+	PinchTime = 0.07,
+	ThrowSpeed = 26, -- studs/s sideways
+	Lift = 17, -- studs/s for the upper jaws
+	LowerLift = 4,
+	Gravity = 86,
+	Bounce = 0.36,
+	Floor = -1.75, -- height of a plate's centre relative to the root at the hit
+	Spin = math.rad(410), -- radians/s
+	Drag = 0.45,
+	CableTime = 0.23,
+	CableWidth = 0.22,
+	FadeStart = 0.65, -- fraction of flight
+	-- The split clamp follows the body while the actual plates fly free.
+	BracketSize = Vector2.new(15.2, 5.8), -- open span in studs
+	BracketMin = 0.19, -- minimum width in screen heights
+	BracketSnap = 0.18, -- seconds from impact to fully open
+	BracketFade = 0.4, -- start of the fade, in seconds
+	CatchSize = Vector3.new(0.74, 1.52, 0.4), -- each half of a bare catch
+	CatchRadius = 3.35,
+	CatchDrop = 0.55, -- how far the empty catches sag during the slow
+	EdgeReach = 0.235, -- maximum inward reach on each side, in screen widths
+	ShoulderReach = 0.07, -- keep the world split visible over the shoulder
+	EdgeHeight = 0.32, -- each half, in screen heights
+	EdgeTilt = 11, -- degrees
+	EdgeTurn = 24,
+	EdgeTravel = 0.12,
+	EdgeRelease = 0.14, -- hold the split for a beat before throwing it out
+	EdgeGlow = 0.55, -- fraction of the normal carry glow while locked
+	HudPunch = 1.42, -- peak scale of the SHIELD BROKEN plate
+	HudSettle = 0.31,
+	NearFade = 2, -- hide flying parts close to the camera
+	Kick = Vector3.new(0.12, -0.48, 0.32),
+	KickTime = 0.19,
 }
 
 -- Client cosmetics only. Keep DangerRed exclusive to threats.
@@ -1062,6 +1118,7 @@ Config.HammerSkins = {
 	BoltLife = 0.11,
 	BoltWidth = 0.13,
 	BoltPath = { Vector3.new(-1, 4, 0), Vector3.new(0.4, 2, 0), Vector3.new(-0.6, 2, 0), Vector3.zero },
+	HitSounds = { ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
 	Styles = {
 		classic = {
 			Head = paint.Gunmetal, Seam = paint.WarmWhite, Tail = paint.Gunmetal:Lerp(paint.WarmWhite, 0.55),
@@ -1148,16 +1205,16 @@ Config.Progress = {
 	-- A match pays only if the server accepted at least MinActions things from the player in it (swings,
 	-- parries, dashes, pickups), on top of the AFK system's removal of idle players.
 	MinActions = 3,
-	-- Seven successful claim days, then repeat. Missing days never loses a step.
+	-- Seven successful claim days, then repeat. Missing days never loses a step. big: the louder claim sound.
 	Calendar = {
-		{ coins = 10, xp = 10 }, { coins = 10, xp = 15 }, { coins = 15, xp = 15 },
+		{ coins = 10, xp = 10 }, { coins = 10, xp = 15, big = true }, { coins = 15, xp = 15 },
 		{ coins = 15, xp = 20 }, { coins = 20, xp = 20 }, { coins = 20, xp = 25 },
-		{ coins = 25, xp = 30 },
+		{ coins = 25, xp = 30, big = true },
 	},
 	Playtime = {
 		{ seconds = 5 * 60, coins = 5, xp = 10 },
 		{ seconds = 15 * 60, coins = 10, xp = 15 },
-		{ seconds = 30 * 60, coins = 15, xp = 20 },
+		{ seconds = 30 * 60, coins = 15, xp = 20, big = true },
 	},
 	GiftNoticeSeconds = 3,
 	GiftFadeSeconds = 0.4,

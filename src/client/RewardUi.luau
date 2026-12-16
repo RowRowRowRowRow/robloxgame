@@ -12,6 +12,7 @@ local Net = require(Shared.Net)
 local K = require(script.Parent.CoreKit)
 local Controls = require(script.Parent.Controls)
 local Progress = require(script.Parent.ProgressUi)
+local Fx = require(script.Parent.Fx)
 local Claim = Net.event("Progress_Claim")
 
 local RewardUi = {}
@@ -242,8 +243,10 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 			return
 		end
 		if kind == "code" and #value > C.CodeMaxBytes then
+			Fx.ui("Denied")
 			message = ("Use a shorter code (up to %d characters)."):format(C.CodeMaxBytes)
 		elseif kind == "code" and not value:find("%S") then
+			Fx.ui("Denied")
 			message = STATUS.invalid
 		elseif os.clock() - sentAt < 1 / Config.RateLimit.Progress_Claim then
 			message = STATUS.retry
@@ -254,7 +257,8 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 		end
 		refresh()
 	end
-	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp)
+	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp, big)
+		Fx.ui(if status ~= "paid" then "Denied" elseif big then "BigClaim" else "CoinClaim")
 		if pending == key then
 			pending = nil
 		end

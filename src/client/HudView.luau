@@ -44,6 +44,8 @@ export type View = {
 	clock: string, -- "01:42", "SUDDEN DEATH", the countdown digit, or ""
 	suddenDeath: boolean,
 	carrying: boolean, -- the local player holds the bomb
+	shieldHits: number?, -- also in practice. Zero is exposed, nil hides the plate.
+	shieldHitAt: number?, -- local clock of the last charge spent on this carry
 	-- Who has the bomb: "you", "team" (a teammate), "enemy", "loose" (on the ground, fuse paused),
 	-- "centre" (waiting at the centre spot), or "none".
 	possession: string,

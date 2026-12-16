@@ -4,9 +4,8 @@
 --   your camera. On the ground it sits in a spinning, pulsing gold ring under a beam of light, with a
 --   PICK UP label.
 -- * A drop: the bomb pops out of the carrier's hands and bounces to where the server put it down.
--- * The carrier: electric arcs crackling around their body, and a flickering rim on their
---   see-through-walls glow (the server's SideHighlight, in their side's colour). A carrier knocked
---   out bursts into sparks.
+-- * The carrier: a K.O. bursts into sparks. With shields off, arcs and a flickering rim replace
+--   ShieldFx on the through-wall glow (the server's SideHighlight, in their side's colour).
 -- Tune it in Config.Carry.
 
 local CollectionService = game:GetService("CollectionService")
@@ -452,7 +451,7 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 end
 
 ----------------------------------------------------------------------------
--- Carriers: electric arcs and a flickering highlight rim, and sparks when one is knocked out.
+-- Without shields, carriers keep their old arcs and flickering rim. ShieldFx owns the rim otherwise.
 -- (A head marker was here until 2026-12-12; it sat a little off the carrier and was removed.)
 
 type Glow = { root: BasePart, beams: { Beam }, atts: { Attachment }, nextAt: number }
@@ -462,7 +461,7 @@ local H = Config.Highlight
 local rng = Random.new()
 
 local function addGlow(model: Model)
-	if model == player.Character or glows[model] then
+	if Config.Bomb.ShieldHits > 0 or model == player.Character or glows[model] then
 		return -- not on yourself: the arcs would flash across your own view
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -683,9 +682,11 @@ function BombVisuals.start()
 		for _, r in recs do
 			stepBomb(r, now, cam)
 		end
-		for _, m in CollectionService:GetTagged("BombCarrier") do
-			if m:IsA("Model") and not glows[m] then
-				addGlow(m) -- the tag can arrive before the root part: retry until it's there
+		if Config.Bomb.ShieldHits <= 0 then
+			for _, m in CollectionService:GetTagged("BombCarrier") do
+				if m:IsA("Model") and not glows[m] then
+					addGlow(m) -- the tag can arrive before the root part: retry until it's there
+				end
 			end
 		end
 		for m, g in glows do

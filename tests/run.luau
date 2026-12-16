@@ -2945,6 +2945,40 @@ test("duplicate saved keys break ties alphabetically regardless of insertion ord
 end)
 
 require("./hammer-skins")(suite, test, eq, near)
+require("./shield")(suite, test, eq, near)
+
+suite("RewardCues")
+do
+	local Cues = require("../src/shared/Rules/RewardCues")
+	local function snap(coins: number, bought: number, owned: any?): any
+		return { loaded = true, coins = coins, bought = bought, owned = owned or { dash = true } }
+	end
+	test("the first load is silent", function()
+		eq(Cues.next(nil, snap(5000, 1)), nil)
+		eq(Cues.next({ loaded = false, coins = 0, bought = 0, owned = {} }, snap(5000, 1)), nil)
+	end)
+	test("only a confirmed purchase sounds, not a big payout", function()
+		eq(Cues.next(snap(0, 0), snap(1100, 0)), nil)
+		eq(Cues.next(snap(0, 0), snap(1000, 1)), "Purchase")
+		eq(Cues.next(snap(1000, 1), snap(1000, 1)), nil)
+		eq(Cues.next(snap(1000, 1), snap(2000, 2)), "Purchase")
+	end)
+	test("a new shop item sounds, spending without one does not", function()
+		eq(Cues.next(snap(1500, 0), snap(0, 0, { dash = true, blink = true })), "CoinBuy")
+		eq(Cues.next(snap(1500, 0), snap(0, 0)), nil)
+	end)
+	test("big rewards are the marked calendar and playtime rows", function()
+		local cfg = { Calendar = { { coins = 1 }, { coins = 2, big = true } }, Playtime = { { seconds = 300 }, { seconds = 1800, big = true } } }
+		local function big(kind: string, key: string): boolean
+			return ProgressRules.bigReward(cfg, { kind = kind, key = key, day = 0, coins = 1, xp = 1 })
+		end
+		eq(big("calendar", "1"), false)
+		eq(big("calendar", "2"), true)
+		eq(big("playtime", ProgressRules.milestoneKey(300)), false)
+		eq(big("playtime", ProgressRules.milestoneKey(1800)), true)
+		eq(big("code", "2"), false)
+	end)
+end
 
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))

@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local ChatClear = require(script.Parent.ChatClear)
 local HudView = require(script.Parent.HudView)
+local ShieldHud = require(script.Parent.ShieldHud)
 local K = require(script.Parent.CoreKit)
 
 local NAVY, GUN, WHITE, GOLD, RED, BLUE = K.NAVY, K.GUN, K.WHITE, K.GOLD, K.RED, K.BLUE
@@ -293,6 +294,8 @@ local fuseBox: Frame
 local fuseScale: UIScale
 local fuseNum: TextLabel
 local fuseWarn: Frame
+local fuseBanner: Frame
+local updateShield: ShieldHud.Update
 local segs: { { back: Frame, fill: Frame } } = {}
 
 local function bar(parent: Instance, cx: number, cy: number, w: number, h: number, deg: number, color: Color3): Frame
@@ -348,6 +351,8 @@ local function buildFuse(parent: Instance)
 	local tag, tagText = K.tag(fuseBox, "Banner", (RING_D - tagW) / 2, RING_D + 8, tagW, "YOU HAVE THE BOMB", NAVY, GOLD)
 	tag.root.ZIndex = 2
 	tagText.TextSize = 13
+	fuseBanner = tag.root
+	updateShield = ShieldHud.mount(parent)
 end
 
 local TILE_W, TILE_H, TILE_GAP = 128, 92, 14
@@ -358,28 +363,33 @@ local function updateFuse(view: HudView.View)
 	local f = view.fuse
 	local show = view.active and view.carrying and f ~= nil
 	fuseBox.Visible = show
+	local s = K.scaleFor(gui, 0.6, 1.15)
+	local screenH = gui.AbsoluteSize.Y
+	local tilesTop = screenH - math.floor(screenH * 0.05) - (if tilesRow.Visible then (TILE_H + K.LIP + 12) * s else 0)
+	fuseBanner.Visible = view.shieldHits == nil
+	local plateScale = ShieldHud.scale(view, s)
+	local plateTop = tilesTop - ShieldHud.slot * plateScale - (if tilesRow.Visible then K.PAD * s else 0)
+	updateShield(view, plateTop, plateScale)
 	if not show or not f then
 		return
 	end
 	local color = fuseColor(f.left, f.duration)
 	local frac = math.clamp(f.left / math.max(f.duration, 0.1), 0, 1) * SEGMENTS
-	for i, s in segs do
+	for i, segment in segs do
 		local k = math.clamp(frac - (i - 1), 0, 1)
-		s.fill.Visible = k > 0
-		s.fill.Size = UDim2.fromScale(k, 1)
-		s.fill.BackgroundColor3 = color
+		segment.fill.Visible = k > 0
+		segment.fill.Size = UDim2.fromScale(k, 1)
+		segment.fill.BackgroundColor3 = color
 	end
 	fuseNum.Text = ("%s<font size=\"18\">s</font>"):format(fmtFuse(f.left))
 	fuseNum.TextColor3 = color
 	local critical = f.left <= 2 * f.duration / 12
 	fuseWarn.Visible = critical
 	local pulse = if critical and not view.reducedMotion and not f.paused then 1 + 0.035 * math.abs(math.sin(view.now * 9)) else 1
-	local s = K.scaleFor(gui, 0.6, 1.15)
 	fuseScale.Scale = s * pulse
-	-- Just above the ability tiles, centred.
-	local screenH = gui.AbsoluteSize.Y
-	local tilesTop = screenH - math.floor(screenH * 0.05) - (if tilesRow.Visible then (TILE_H + K.LIP + 12) * s else 0)
-	fuseBox.Position = UDim2.new(0.5, 0, 0, tilesTop - (RING_D + 44) * s)
+	-- Keep the pulsing disc's lip above the stationary shield plate.
+	local y = if view.shieldHits then plateTop - (RING_D + K.LIP + 2) * fuseScale.Scale else tilesTop - (RING_D + 44) * s
+	fuseBox.Position = UDim2.new(0.5, 0, 0, y)
 end
 
 -- Ability tiles -----------------------------------------------------------------------------------
