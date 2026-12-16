@@ -63,4 +63,4 @@ ForgeGUI ran out of credits, so Codex drew the rest of the set locally (WPF vect
 
 ## Ability icons (2026-12-16)
 
-rewind, barricade, pad, tether, slick, throw, mine: `replica/codex/abilities.ps1`, rendered to `final/` with `render.ps1 -Abilities`. Not uploaded yet.
+rewind, barricade, pad, tether, slick, throw, mine: `replica/codex/abilities.ps1`, rendered to `final/` with `render.ps1 -Abilities`. Uploaded 2026-12-16; ids in `client/Icons.luau`.
