@@ -640,6 +640,29 @@ Config.Art = {
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
 	HammerCoreBreakerId = 113749389467344, -- art/scripts/hammer_core_breaker.py; 0 uses the standard hammer
+	-- BR_Hammer_<key>.fbx. Enter uploaded model IDs here. Both new Exclusives stay withheld.
+	HammerIds = {
+		rivet = 0,
+		dogbone = 0,
+		ladle = 0,
+		stopper = 0,
+		hotdog = 0,
+		melon = 0,
+		sucker = 0,
+		topiary = 0,
+		floodlight = 0,
+		piepress = 0,
+		coil = 0,
+		sundial = 0,
+		sprout = 0,
+		sonar = 0,
+		binary = 0,
+		kiln = 0,
+		prism = 0,
+		tempest = 0,
+		skipper = 0,
+		victorylap = 0,
+	},
 	-- Arena decor (art/scripts/presses.py and foundry_export.py), one Model per Blender
 	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
@@ -1310,6 +1333,89 @@ Config.Progress = {
 	DefaultSkin = "classic",
 	TrialRotation = { "blink", "grapple", "shockwave" }, -- one ability free to everyone each day
 }
+
+-- Unreleased art stays out of Items, including the developer unlock and the server buy/equip paths.
+do
+	local skins, shop = Config.HammerSkins, Config.Progress
+	local prices: { [string]: number } = { Common = 500, Rare = 1200, Epic = 3000, Legendary = 5000 }
+	local catalogue: { [string]: any } = {}
+	local ids: { [string]: number } = Config.Art.HammerIds
+	local models: { [string]: string } = skins.Models
+	local styles: { [string]: typeof(skins.Styles.classic) } = skins.Styles
+	local items: { [string]: any } = shop.Items
+	local released = {}
+	local function register(id: string, name: string, rarity: string, blurb: string,
+		head: string, trim: string, seam: string, tail: string)
+		local item = {
+			kind = "skin", name = name, rarity = rarity, price = prices[rarity], blurb = blurb,
+			source = if rarity == "Exclusive" then "UNAVAILABLE" else nil,
+		}
+		catalogue[id] = { item = item, trim = Color3.fromHex(trim) }
+		models[id] = "Hammer_" .. id
+		local style = table.clone(skins.Styles.classic)
+		style.Head, style.Seam, style.Tail = Color3.fromHex(head), Color3.fromHex(seam), Color3.fromHex(tail)
+		styles[id] = style
+		if ids[id] > 0 and item.price and not item.source then
+			items[id] = item
+			table.insert(released, id)
+		end
+	end
+
+	register("rivet", "Rivet Roller", "Common", "Packs the pitch flat.",
+		"576675", "A2ACBB", "8794A8", "F2EBDD")
+	register("dogbone", "Fetch", "Common", "Good luck getting it back.",
+		"DFD3BC", "957C65", "FFF0D4", "ACB4C6")
+	register("ladle", "Soup Service", "Common", "One serving per swing.",
+		"6A798A", "EBC967", "92A2B7", "FFF1BA")
+	register("stopper", "Drain Crew", "Common", "Clears stubborn blockages.",
+		"B68B61", "883665", "A262A4", "FF9FCB")
+	register("hotdog", "Stadium Frank", "Rare", "Mustard comes standard.",
+		"B63F23", "EB9A42", "FFCA08", "FFE3AD")
+	register("melon", "Rind Rebound", "Rare", "Mind the seeds.",
+		"EE5471", "459961", "FF8FA5", "A7FFCA")
+	register("sucker", "Sugar Spin", "Rare", "Dentist on standby.",
+		"F17AC1", "EBB5DA", "FF88D5", "FFF6E8")
+	register("topiary", "Park Patrol", "Rare", "Trimmed for match day.",
+		"895033", "46B47B", "40CD99", "BCFFDC")
+	register("floodlight", "Night Shift", "Rare", "Last one out gets the lights.",
+		"F4AA32", "FFC351", "FFE78B", "FFFDF2")
+	register("piepress", "Crust Crusher", "Epic", "Who took a slice?",
+		"D4752F", "823153", "F6A76A", "FFE4AF")
+	register("coil", "Coil Skip", "Epic", "Static with a kick.",
+		"4431A3", "AC99FF", "9286FF", "EEF2FF")
+	register("sundial", "Overtime", "Epic", "Stopped at sudden death.",
+		"25405B", "8CD2E5", "98DAFE", "C9CFDA")
+	register("sprout", "Full Bloom", "Epic", "Grown under floodlights.",
+		"D44491", "EBA4CF", "C495FF", "FF84C1")
+	register("sonar", "Echo Array", "Epic", "Hear it twice.",
+		"126C7D", "6FF7CA", "41DEDE", "BCEFFF")
+	register("binary", "Split Orbit", "Legendary", "Two moons, one swing.",
+		"392963", "C490FF", "BF95FF", "FFF4CF")
+	register("kiln", "Kiln Crown", "Legendary", "Fresh off the line.",
+		"9A4926", "E89A57", "FFA339", "FFF8EE")
+	register("prism", "Sky Fold", "Legendary", "Catches the last light.",
+		"545BBA", "63EAFD", "60E3FF", "D4B9FF")
+	register("tempest", "Cloud Nine", "Legendary", "Forecast calls for overtime.",
+		"6688B7", "FFBF29", "C9E6FF", "FFEA66")
+	register("skipper", "Rink Captain", "Exclusive", "The crowd taught it to clap.",
+		"81CACA", "F782AB", "76E9CC", "FFA0C9")
+	register("victorylap", "Victory Lap", "Exclusive", "Take the stands with you.",
+		"352972", "F6B946", "FFD996", "FFFBEA")
+	skins.Catalogue = catalogue
+
+	-- Preserve the existing order within each tier, then append its released designs.
+	local ordered = {}
+	for _, tier in skins.Rarities do
+		for _, group in { shop.SkinOrder, released } do
+			for _, id in group do
+				if items[id].rarity == tier.title then
+					table.insert(ordered, id)
+				end
+			end
+		end
+	end
+	shop.SkinOrder = ordered
+end
 
 -- Abilities that replace Dash (server/Combat useAbility; Config.Progress.Items; client Input, Fx). They
 -- share the dash's cooldown slot and its refresh on a goal, and on a K.O. unless ResetOnKO is false.

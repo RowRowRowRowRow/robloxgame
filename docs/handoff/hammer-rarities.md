@@ -71,3 +71,12 @@ In `docs/proposals/hammer-catalogue.md`, list the new hammers to model in stage 
 - Existing prices and IDs are unchanged. Core Breaker remains Exclusive, day 7 only. Review the 20 proposed designs including Stadium Frank, coin prices of 500 / 1,200 / 3,000 / 5,000 from Common through Legendary, and two event-only Exclusives.
 - Updated `tests/hammer-skins.luau` and `tests/run.luau`, added `tests/locker.luau`. Lune passed 293 tests. Selene reported zero errors, warnings or parse errors.
 - Studio verification remains for live art and framing, font fit, touch, gamepad and server transactions. No other open issues or disagreements.
+
+**Stage 2 complete** on `codex/hammer-rarities`. Stage 1 was accepted at `b1af8ab`. No client edits, uploads, commits, build or Studio session in Stage 2.
+
+- Built and critiqued Stadium Frank and Split Orbit first. Raised yellow mustard, a projecting sausage and split sesame bun make the hot dog readable. Opposed crescents frame Split Orbit's illuminated satellite.
+- Added `art/scripts/hammer_catalogue.py` and `hammer_sheets.py`, 20 blends, 20 FBXs and 20 heroes. Reviewed the [line-up](../../art/renders/hammers/lineup.png) and [silhouettes](../../art/renders/hammers/silhouette.png). [Art report](../../art/reports/hammers.md) lists every mesh, role, price and measurement.
+- Updated `Config.luau` and `ArtAssets.luau`. All IDs are zero. Review 500 / 1,200 / 3,000 / 5,000 coins from Common through Legendary. Upload IDs enable only those 18 skins. Rink Captain and Victory Lap stay hidden and unobtainable even with IDs. Core Breaker stays day 7 only.
+- Blender 5.3.1 reimported all 20 FBXs against saved blends. Maximums were 4,752 triangles, 14 meshes and 114.49% of standard in any direction. All idle heads cleared centre.
+- Extended `tests/hammer-skins.luau` for release gates and importer-to-locker colours. Lune passed 295 tests. Selene reported zero errors, warnings or parse errors.
+- `HammerFx.luau:106` and `ViewModel.luau:469` can tint gold Neon cores to team colour in first person. Check this, live import, framing, swings and transactions in Studio. No other open issues or disagreements.

@@ -87,6 +87,79 @@ return function(suite, test, eq, near)
 		end
 	end)
 
+	test("catalogue publishes only uploaded priced skins, even when both exclusives have IDs", function()
+		local rules = require("../src/shared/Rules/ProgressRules")
+		local source = fs.readFile("src/shared/Config.luau")
+		for _, mode in { "none", "hotdog", "all" } do
+			-- Override just the input IDs so this still covers all stages after uploads.
+			local fixture, changes = source:gsub("HammerIds = {.-}", function(block)
+				return block:gsub("(%w+) = %d+", function(key)
+					return key .. " = " .. (if mode == "all" or key == mode then "42" else "0")
+				end)
+			end)
+			eq(changes, 1)
+			local config = luau.load(fixture, { environment = env })()
+			local skins, shop = config.HammerSkins, config.Progress
+			local p = rules.new(shop)
+			p.coins = 1000000
+			local count, heads = 0, {}
+			for id, spec in skins.Catalogue do
+				count += 1
+				local hidden = id == "skipper" or id == "victorylap"
+				local live = not hidden and (mode == "all" or mode == id)
+				eq(skins.Models[id], "Hammer_" .. id)
+				eq(typeof(spec.trim), "Color3")
+				eq(typeof(skins.Styles[id].Head), "Color3")
+				eq(table.find(heads, skins.Styles[id].Head), nil)
+				table.insert(heads, skins.Styles[id].Head)
+				eq(spec.item.price == nil, hidden, id)
+				eq(spec.item.rarity == "Exclusive", hidden, id)
+				eq(shop.Items[id] ~= nil, live, id)
+				eq(table.find(shop.SkinOrder, id) ~= nil, live, id)
+				local before = p.coins
+				eq(rules.buy(shop, p, id), live, id)
+				eq(before - p.coins, if live then spec.item.price else 0, id)
+				eq(rules.equip(shop, p, id), live, id)
+			end
+			eq(count, 20)
+			eq(#shop.SkinOrder, if mode == "all" then 23 elseif mode == "none" then 5 else 6)
+			local rank = 0
+			for _, id in shop.SkinOrder do
+				local nextRank = locker.rank(skins.Rarities, shop.Items[id].rarity)
+				eq(nextRank >= rank, true)
+				rank = nextRank
+			end
+		end
+	end)
+
+	test("Stadium Frank keeps its bun and mustard when team glow changes in the locker", function()
+		-- Exercise the importer's private paint step without InsertService or a published model.
+		local source = fs.readFile("src/server/ArtAssets.luau"):gsub("return ArtAssets%s*$", "return repair")
+		local repair = luau.load(source, { environment = env })()
+		local model = r.Instance.new("Model")
+		for _, role in { "Enamel", "Inlay", "Mustard", "HeadGlow", "FaceGlow" } do
+			local part = r.Instance.new("Part")
+			part.Name, part.Parent = "BR_HammerCB_" .. role, model
+		end
+		repair({
+			GetScale = function() return 1 end,
+			ScaleTo = function() end,
+			GetDescendants = function() return model:GetDescendants() end,
+		}, "hotdog")
+		local shown = preview.model("hotdog", model)
+		eq(shown.BR_HammerCB_Enamel.Color, c.Styles.hotdog.Head)
+		eq(shown.BR_HammerCB_Inlay.Color, c.Catalogue.hotdog.trim)
+		eq(shown.BR_HammerCB_Mustard.Color, c.Styles.hotdog.Seam)
+		eq(shown.BR_HammerCB_Mustard.Material, r.Enum.Material.SmoothPlastic)
+		for _, name in { "BR_HammerCB_HeadGlow", "BR_HammerCB_FaceGlow" } do
+			eq(model[name].Color, cfg.Palette.Orange)
+			eq(shown[name].Color, cfg.Palette.WarmWhite)
+			eq(shown[name].Material, r.Enum.Material.Neon)
+		end
+		model:Destroy()
+		shown:Destroy()
+	end)
+
 	test("locker waits for ownership, reports shortfall and never offers source items for sale", function()
 		local state = { loaded = false }
 		local function action(id)

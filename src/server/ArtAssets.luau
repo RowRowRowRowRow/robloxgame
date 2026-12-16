@@ -52,6 +52,10 @@ local MAP: { [string]: string } = {
 	HammerCB_Cradle = "Steel", HammerCB_FaceGlow = "glow", HammerCB_Grip = "Rubber", HammerCB_Hardware = "Brushed",
 	HammerCB_HeadGlow = "glow", HammerCB_HeadShell = "Dark", HammerCB_Livery = "paint", HammerCB_Pommel = "Dark",
 	HammerCB_ShaftCore = "Steel", HammerCB_Shards = "Dark",
+	-- Shared Crucible Works parts (art/reports/hammers.md). Enamel, inlay and the
+	-- raised condiment use each skin's flat paint, independent of team accents.
+	HammerCB_Frame = "Dark", HammerCB_Steel = "Steel", HammerCB_Ivory = "WarmWhite",
+	HammerCB_Enamel = "shell", HammerCB_Inlay = "trim", HammerCB_Mustard = "seam",
 	Goal_Buttress = "paint", Goal_ButtressGlow = "glow", Goal_GlowLip = "glow", Goal_HoopFrame = "Dark",
 	Goal_Hub = "WarmWhite", Goal_Lugs = "Steel", Goal_PadChevrons = "paint", Goal_PadHub = "WarmWhite",
 	Goal_PadInner = "glow", Goal_PadPlate = "CoreDark", Goal_PadRim = "glow", Goal_Plinth = "Steel",
@@ -102,7 +106,7 @@ local function transform(model: Model, cf: CFrame)
 	end
 end
 
-local function repair(model: Model)
+local function repair(model: Model, skin: string?)
 	model:ScaleTo(model:GetScale() * Config.Art.ImportScale)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -121,6 +125,13 @@ local function repair(model: Model)
 			elseif look == "vortex" then
 				d.Material = M.SmoothPlastic
 				d:SetAttribute("BR_Team", "vortex")
+			elseif look == "shell" or look == "trim" or look == "seam" then
+				assert(skin, "Missing hammer skin for " .. d.Name)
+				local styles: { [string]: typeof(Config.HammerSkins.Styles.classic) } = Config.HammerSkins.Styles
+				local style = styles[skin]
+				d.Color = if look == "shell" then style.Head elseif look == "seam" then style.Seam
+					else Config.HammerSkins.Catalogue[skin].trim
+				d.Material = M.SmoothPlastic
 			elseif look then
 				local l = LOOK[look]
 				d.Color, d.Material = l[1], l[2]
@@ -175,7 +186,7 @@ end
 
 local templates: { [string]: Model } = {}
 
-local function load(name: string, assetId: number, normalize: (Model) -> boolean): Model?
+local function load(name: string, assetId: number, normalize: (Model) -> boolean, skin: string?): Model?
 	local ok, container = pcall(function()
 		return InsertService:LoadAsset(assetId)
 	end)
@@ -185,7 +196,7 @@ local function load(name: string, assetId: number, normalize: (Model) -> boolean
 	end
 	local model = container:FindFirstChildWhichIsA("Model") or container
 	model.Parent = nil
-	repair(model :: Model)
+	repair(model :: Model, skin)
 	if not normalize(model :: Model) then
 		warn(("[BombRush] art asset %s is missing a part it needs; using the code-built look"):format(name))
 		return nil
@@ -372,7 +383,7 @@ local function loadGauntlet(assetId: number): Model?
 	return model
 end
 
--- Load the three templates (yields for the downloads). Safe to call once at server start.
+-- Load the templates (yields for the downloads). Safe to call once at server start.
 function ArtAssets.load()
 	local folder = Instance.new("Folder")
 	folder.Name = "ArtAssets"
@@ -381,7 +392,7 @@ function ArtAssets.load()
 		folder.Parent = ReplicatedStorage
 		return
 	end
-	-- The three downloads at once.
+	-- Start downloads concurrently.
 	local pending = 0
 	local done = Instance.new("BindableEvent")
 	for name, id in A.Gauntlets do
@@ -404,11 +415,20 @@ function ArtAssets.load()
 	if A.HammerCoreBreakerId ~= 0 then
 		props.HammerCoreBreaker = { A.HammerCoreBreakerId, normalizeHammer }
 	end
+	-- Only released skins are listed. Withheld art never replicates, even with an ID.
+	local ids: { [string]: number } = A.HammerIds
+	local models: { [string]: string } = Config.HammerSkins.Models
+	for _, skin in Config.Progress.SkinOrder do
+		local id = ids[skin]
+		if id and id > 0 then
+			props[models[skin]] = { id, normalizeHammer, skin }
+		end
+	end
 	for name, spec in props do
 		pending += 1
 		task.spawn(function()
 			local ok, err = pcall(function()
-				local m = load(name, spec[1], spec[2])
+				local m = load(name, spec[1], spec[2], spec[3])
 				if m then
 					templates[name] = m
 					m:Clone().Parent = folder
