@@ -14,6 +14,14 @@ Icons.ids = {
 	blink = "rbxassetid://83036281286009",
 	grapple = "rbxassetid://110636457442299",
 	shockwave = "rbxassetid://96805846421537",
+	-- Drawn (art/ui/icons/final/<name>.png) but not uploaded yet: the dash icon stands in.
+	rewind = "rbxassetid://140048387448669",
+	barricade = "rbxassetid://140048387448669",
+	pad = "rbxassetid://140048387448669",
+	tether = "rbxassetid://140048387448669",
+	slick = "rbxassetid://140048387448669",
+	throw = "rbxassetid://140048387448669",
+	mine = "rbxassetid://140048387448669",
 	lock = "rbxassetid://104400752087406",
 	-- Match
 	core = "rbxassetid://98981930427092",

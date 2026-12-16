@@ -410,7 +410,8 @@ type Tile = {
 }
 
 local tiles: { [string]: Tile } = {}
-local ICON_FOR = { Swing = "swing", Bash = "bash", Parry = "parry", Dash = "dash", Blink = "blink", Grapple = "grapple", Shockwave = "shockwave" }
+local ICON_FOR = { Swing = "swing", Bash = "bash", Parry = "parry", Dash = "dash", Blink = "blink", Grapple = "grapple", Shockwave = "shockwave",
+	Rewind = "rewind", Barricade = "barricade", Pad = "pad", Tether = "tether", Slick = "slick", Throw = "throw", Mine = "mine" }
 
 local function buildTile(parent: Instance, id: string, x: number): Tile
 	local holder = K.box(parent, id)

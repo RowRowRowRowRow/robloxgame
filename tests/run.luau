@@ -3054,6 +3054,96 @@ do
 end
 
 require("./locker")(suite, test, eq)
+do
+	suite("AbilityRules")
+	local A = require("../src/shared/Rules/AbilityRules")
+	local function walk(seconds: number)
+		local trail = {}
+		for i = 0, seconds * 10 do
+			A.record(trail, i / 10, v(i, 0, 0), 0.1 - 1e-9, 2)
+		end
+		return trail
+	end
+	test("rewind: back to where you were 2 s ago, trail stays short", function()
+		local trail = walk(5)
+		assert(#trail <= 22, #trail)
+		near(A.rewindTo(trail, 5, 2, 0.5).X, 30)
+	end)
+	test("rewind: the oldest spot soon after a spawn, nothing right after it", function()
+		near(A.rewindTo(walk(1), 1, 2, 0.5).X, 0)
+		eq(A.rewindTo(walk(0.3), 0.3, 2, 0.5), nil)
+		eq(A.rewindTo({}, 5, 2, 0.5), nil)
+	end)
+	test("rewind: skips spots something now stands on, never to the last moment", function()
+		near(A.rewindTo(walk(5), 5, 2, 0.5, function(p) return p.X < 35 end).X, 35)
+		eq(A.rewindTo(walk(5), 5, 2, 0.5, function() return true end), nil)
+	end)
+	test("inWall: width across the facing, depth along it, and the side", function()
+		local f = { X = 0, Z = 1 }
+		local hit, side = A.inWall(v(4, 9, 1), v(0, 0, 0), f, 10, 1, 1)
+		eq(hit, true); eq(side, 1)
+		hit, side = A.inWall(v(4, 0, -1), v(0, 0, 0), f, 10, 1, 1)
+		eq(hit, true); eq(side, -1)
+		eq((A.inWall(v(7, 0, 0), v(0, 0, 0), f, 10, 1, 1)), false)
+		eq((A.inWall(v(0, 0, 2), v(0, 0, 0), f, 10, 1, 1)), false)
+	end)
+	test("onDisc: only feet on it, not a jump over it", function()
+		eq(A.onDisc(v(2, 3, 0), 0.2, v(0, 0, 0), 3, 1.5), true)
+		eq(A.onDisc(v(2, 8, 0), 5, v(0, 0, 0), 3, 1.5), false)
+		eq(A.onDisc(v(4, 3, 0), 0.2, v(0, 0, 0), 3, 1.5), false)
+	end)
+	test("sweep: hits between steps, not behind or beyond", function()
+		near(A.sweep(v(0, 3, 0), v(10, 3, 0), v(5, 3, 1), 2, 2) :: number, 0.5)
+		eq(A.sweep(v(0, 3, 0), v(10, 3, 0), v(13, 3, 0), 2, 2), nil)
+		eq(A.sweep(v(0, 3, 0), v(10, 3, 0), v(-3, 3, 0), 2, 2), nil)
+		assert(A.sweep(v(0, 6, 0), v(10, 6, 0), v(5, 3, 0), 2, 2), "the head")
+		eq(A.sweep(v(0, 9, 0), v(10, 9, 0), v(5, 3, 0), 2, 2), nil)
+		eq(A.sweep(v(0, 3, 0), v(0, 3, 0), v(0, 3, 1), 2, 2), 0, "standing still")
+	end)
+	test("angleTo", function()
+		near(A.angleTo(v(1, 0, 0), v(0, 0, 5)), math.pi / 2)
+		near(A.angleTo(v(2, 0, 0), v(9, 0, 0)), 0)
+	end)
+	test("glide: turns slowly, settles on the stick, respects the cap", function()
+		local g = A.glide({ X = 18, Z = 0 }, { X = -18, Z = 0 }, 16, 40, 0.5)
+		near(g.X, 10)
+		near(A.glide({ X = 17, Z = 0 }, { X = 18, Z = 0 }, 16, 40, 1).X, 18)
+		near(A.glide({ X = 60, Z = 0 }, { X = 60, Z = 0 }, 16, 29, 0.1).X, 29)
+	end)
+	test("leash: slack is free, then it eases to a stop; past it they are drawn in; keeps the way round and back", function()
+		near((A.leash({ X = 8, Z = 0 }, { X = 18, Z = 0 }, 12, 6, 26) :: any).X, 18)
+		near((A.leash({ X = 11, Z = 0 }, { X = 18, Z = 0 }, 12, 6, 26) :: any).X, 6, 1e-6)
+		near((A.leash({ X = 12, Z = 0 }, { X = 18, Z = 0 }, 12, 6, 26) :: any).X, 0, 1e-6)
+		local out = A.leash({ X = 13, Z = 0 }, { X = 18, Z = 5 }, 12, 6, 26) :: any
+		near(out.X, -6); near(out.Z, 5)
+		near((A.leash({ X = 13, Z = 0 }, { X = -18, Z = 0 }, 12, 6, 26) :: any).X, -18, 1e-6)
+		near((A.leash({ X = 30, Z = 0 }, { X = 0, Z = 0 }, 12, 6, 26) :: any).X, -26)
+	end)
+	test("every dash-slot item is listed, tunable and on the trial rotation", function()
+		local luau, fs = require("@lune/luau"), require("@lune/fs")
+		local cfg = luau.load(fs.readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) :: any })()
+		local C = cfg.Progress
+		for id, item in C.Items do
+			if item.kind == "ability" then
+				assert(table.find(C.AbilityOrder, id), id .. " not in the shop")
+				if id ~= "dash" then
+					assert(cfg.Abilities[id] and cfg.Abilities[id].Cooldown > 0, id .. " has no tunables")
+					assert(table.find(C.TrialRotation, id), id .. " has no trial day")
+				end
+			end
+		end
+		eq(#C.AbilityOrder, 11)
+		assert(cfg.Abilities.tether.PullMax < cfg.AntiCheat.CarrierMaxSpeed and cfg.Abilities.pad.Up < cfg.Presses.RiseSpeed, "a forced carrier trips the anti-cheat")
+	end)
+	test("a held cooldown never shortens", function()
+		local cd = CombatRules.Cooldowns.new()
+		cd:use("Swing", 0, 2)
+		cd:hold("Swing", 1.5)
+		near(cd:remaining("Swing", 0), 2)
+		cd:hold("Swing", 3)
+		near(cd:remaining("Swing", 0), 3)
+	end)
+end
 
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))

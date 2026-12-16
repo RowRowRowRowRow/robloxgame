@@ -77,7 +77,7 @@ export type Combatant = typeof(setmetatable(
 		skidEndedAt: number, -- when the last skid ended (momentum for a swing just after it)
 		dashEndPos: Vector3?, -- where the last dash ends (a momentum lunge after it starts there)
 		parryBufferedUntil: number, -- a parry pressed just too early is retried until this (Combat.step)
-		pendingAbility: { kind: string, at: number, dir: Vector3 }?, -- a dash-slot ability waiting out its wind-up (Combat)
+		pendingAbility: { kind: string, at: number, dir: Vector3, to: Vector3? }?, -- a dash-slot ability waiting out its wind-up (Combat)
 		skidAir: boolean, -- waiting for a slide-jump landing
 		endedSkidAirUntil: number, -- deadline for checking for ground after an airborne skid ends
 		wallKickAt: number, -- when the last wall kick was accepted
@@ -90,6 +90,14 @@ export type Combatant = typeof(setmetatable(
 		shieldGraceUntil: number, -- safe for a moment after the shield breaks
 		shieldSlowUntil: number, -- staggered (slower) after the shield breaks
 		bashedBy: { by: any, at: number }?, -- the last Bomb Bash that landed on this life (assist credit)
+		-- From other players' abilities (server/Abilities)
+		trail: { { t: number, pos: any } }, -- where they were lately (Rewind)
+		rootedUntil: number, -- caught in a snare: can't move or use the dash slot, can still swing and parry
+		chainedUntil: number, -- on a tether: no skid
+		slowUntil: number, -- slowed to slowTo of walking speed
+		slowTo: number,
+		holdingUntil: number, -- has someone on a tether: walks at its HolderSpeed, no skid
+		hammerBackAt: number, -- thrown hammer: hidden until this (0 = in hand)
 		carrying: boolean, -- drives the carrier highlight; Match keeps it in sync with the bomb
 		afkIdle: number, -- seconds of live play without moving or acting (players only)
 		afkLastPos: Vector3?,
@@ -150,6 +158,13 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		shieldGraceUntil = 0,
 		shieldSlowUntil = 0,
 		bashedBy = nil,
+		trail = {},
+		rootedUntil = 0,
+		chainedUntil = 0,
+		slowUntil = 0,
+		slowTo = 1,
+		holdingUntil = 0,
+		hammerBackAt = 0,
 		carrying = false,
 		afkIdle = 0,
 		afkLastPos = nil,
@@ -243,6 +258,7 @@ end
 -- Bind (or re-bind after respawn) the physical character.
 function Combatant.attach(self: Combatant, model: Model)
 	table.clear(self.motion) -- a new body or a teleport isn't movement (recentSpeed, the slam radius)
+	table.clear(self.trail)
 	self.model = model
 	self.knockedOut = false
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -315,13 +331,14 @@ function Combatant._styleHammer(self: Combatant)
 	else
 		model:RemoveTag("BombCarrier")
 	end
+	model:SetAttribute("BR_HammerThrown", if self.hammerBackAt > 0 then true else nil) -- the owner's first-person hands (client/ViewModel)
 	local hammer = model:FindFirstChild("Hammer")
 	if not hammer then
 		return
 	end
 	for _, part in hammer:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.Transparency = if self.carrying then 1 else 0
+			part.Transparency = if self.carrying or self.hammerBackAt > 0 then 1 else 0
 		end
 	end
 end
@@ -333,6 +350,19 @@ function Combatant.setCarrying(self: Combatant, carrying: boolean)
 		self.shieldGraceUntil = 0 -- the grace and the slow belong to the carry: losing the bomb ends them
 		self.shieldSlowUntil = 0
 		self:_styleHighlight()
+		self:_styleHammer()
+	end
+end
+
+-- The hammer left the hand (Hammer Throw) until `backAt`.
+function Combatant.throwHammer(self: Combatant, backAt: number)
+	self.hammerBackAt = backAt
+	self:_styleHammer()
+end
+
+function Combatant.updateHammer(self: Combatant, now: number)
+	if self.hammerBackAt > 0 and now >= self.hammerBackAt then
+		self.hammerBackAt = 0
 		self:_styleHammer()
 	end
 end
@@ -576,6 +606,55 @@ function Combatant.isShieldSlowed(self: Combatant, now: number): boolean
 	return now < self.shieldSlowUntil
 end
 
+-- Slows from abilities. The stronger one wins while both run; they don't stack with the others either
+-- (abilitySpeed is one more multiplier the lowest of which applies).
+function Combatant.applySlow(self: Combatant, now: number, duration: number, multiplier: number)
+	if now < self.slowUntil and self.slowTo < multiplier then
+		return
+	end
+	self.slowUntil = now + duration
+	self.slowTo = multiplier
+	self:syncSkidBlock(now)
+end
+
+function Combatant.setHolding(self: Combatant, untilT: number)
+	self.holdingUntil = untilT
+end
+
+function Combatant.abilitySpeed(self: Combatant, now: number): number
+	return math.min(if now < self.slowUntil then self.slowTo else 1,
+		if now < self.holdingUntil then Config.Abilities.tether.HolderSpeed else 1)
+end
+
+function Combatant.isRooted(self: Combatant, now: number): boolean
+	return now < self.rootedUntil
+end
+
+function Combatant.setChained(self: Combatant, untilT: number)
+	self.chainedUntil = untilT
+end
+
+-- A skid ignores walking speed, so it would skip a slow, a snare or a chain.
+function Combatant.isSkidBlocked(self: Combatant, now: number): boolean
+	return now < math.max(self.rootedUntil, self.chainedUntil, self.slowUntil, self.holdingUntil)
+end
+
+-- Tell the owning client until when it can't skid ("NoSkid", client/SkidClient).
+function Combatant.syncSkidBlock(self: Combatant, _now: number)
+	self:sendReadyAt("NoSkid", math.max(self.rootedUntil, self.chainedUntil, self.slowUntil, self.holdingUntil))
+end
+
+-- Held to the spot: stopped dead, with no momentum left to lunge out of it.
+function Combatant.rootInPlace(self: Combatant, now: number, duration: number)
+	self.rootedUntil = now + duration
+	self.skidEndedAt = 0
+	self.dashUntil = 0
+	self.dashEndPos = nil
+	self:knockback(now, Vector3.zero, 0, true)
+	self:sendReadyAt("Rooted", self.rootedUntil)
+	self:syncSkidBlock(now)
+end
+
 -- A teleport (fall rescue): no momentum carries over, and a swing in progress is dropped.
 function Combatant.forgetMomentum(self: Combatant)
 	self.skidEndedAt = 0
@@ -607,6 +686,13 @@ function Combatant.resetCombatState(self: Combatant)
 	self.bashedBy = nil
 	self.pendingAbility = nil
 	self.parryBufferedUntil = 0
+	if self:isSkidBlocked(0) then
+		self.rootedUntil, self.chainedUntil, self.slowUntil, self.holdingUntil = 0, 0, 0, 0
+		self:sendReadyAt("Rooted", 0)
+		self:syncSkidBlock(0)
+	end
+	self:updateHammer(math.huge)
+	table.clear(self.trail)
 	self:clearSkid()
 	self.skidEndedAt = 0
 	self.endedSkidAirUntil = 0
@@ -688,7 +774,7 @@ function Combatant.ragdoll(self: Combatant, fling: Vector3)
 	-- Forced velocities (knockback, a bot's skid driver) would fight the fling; drop them.
 	local root = self.root
 	if root then
-		for _, name in { "KnockbackVelocity", "SkidVelocity" } do
+		for _, name in { "KnockbackVelocity", "SkidVelocity", "AbilityVelocity" } do
 			local lv = root:FindFirstChild(name)
 			if lv then
 				lv:Destroy()
@@ -837,6 +923,7 @@ end
 
 function Combatant.teleport(self: Combatant, now: number, position: Vector3, lookAt: Vector3?)
 	table.clear(self.motion) -- a new body or a teleport isn't movement (recentSpeed, the slam radius)
+	table.clear(self.trail)
 	local model = self.model
 	if not model then
 		return

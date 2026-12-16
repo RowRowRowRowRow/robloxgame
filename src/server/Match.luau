@@ -292,6 +292,15 @@ function Match.carrier(self: Match): Combatant?
 	return nil
 end
 
+-- The goal rings, for abilities that must not be built on one.
+function Match.goalPads(self: Match): { World.GoalPad }
+	local pads = {}
+	for _, pad in self.pitch.goals do
+		table.insert(pads, pad)
+	end
+	return pads
+end
+
 function Match.isIdle(self: Match): boolean
 	return self.rules.state == "Idle"
 end
@@ -620,6 +629,7 @@ end
 
 function Match._cleanup(self: Match)
 	Telemetry.finish(now(), false, nil) -- no-op if the match already finished with a result
+	Combat.clearAbilities(self :: any, now())
 	Progress.matchEnd(self.roster, nil, false) -- no-op if it already ended with a result (abandoned: nothing paid)
 	for _, c in self.roster do
 		local player = c.player
@@ -1133,12 +1143,13 @@ end
 
 function Match._desiredSpeed(self: Match, c: Combatant, t: number): number
 	local state = self.rules.state
-	if state ~= "Live" or c:isStunned(t) then
+	if state ~= "Live" or c:isStunned(t) or c:isRooted(t) then
 		return 0
 	end
 	local walk = Config.Movement.WalkSpeed
 	-- Committed-action slows (wind-up, whiff recovery, missed parry): the lowest one applies, no stacking.
 	local penalty = CombatRules.speedPenalty(c:isWindingUp(), c:isRecovering(t), c:isParrySlowed(t), Config.Combat)
+	penalty = math.min(penalty, c:abilitySpeed(t))
 	if self:carrier() == c then
 		return walk * CombatRules.carrierSpeed(Config.Movement.CarrierSpeedMultiplier, penalty,
 			c:isShieldSlowed(t), Config.Bomb.ShieldBreakSpeedMultiplier)
@@ -1483,6 +1494,7 @@ function Match.playerSkid(self: Match, player: Player, active: boolean, phase: s
 		and not c:isRecovering(t)
 		and not c:isParryLocked(t) -- missed-parry lockout
 		and not c:isParrying(t) -- a parry holds your ground
+		and not c:isSkidBlocked(t) -- snared, chained or slowed by an ability
 		and not c:isShieldSlowed(t) -- a slide would skip the broken-shield slow
 		and c.cooldowns:ready("Skid", t)
 		and (S.CarrierCanSkid or not isCarrier)

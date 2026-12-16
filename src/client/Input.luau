@@ -266,7 +266,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	if State.amCarrier() and not Config.Combat.CarrierCanDash then
 		return Enum.ContextActionResult.Sink -- carriers can't dash (their Bomb Bash is the swing button)
 	end
-	if locked() or not inLivePlay() or not cooldownReady("Dash", now)
+	if locked() or not inLivePlay() or not cooldownReady("Dash", now) or not cooldownReady("Rooted", now)
 		or WallKick.isAirborne() -- no dash in the air after a wall kick
 	then
 		return Enum.ContextActionResult.Sink
@@ -276,11 +276,17 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moveDir = humanoid and flat(humanoid.MoveDirection)
 	local ability = ProgressUi.active() -- the dash slot may hold another ability (server/Combat useAbility)
-	if ability == "grapple" then
+	local spec = (Config.Abilities :: any)[ability]
+	local aim = spec and spec.Aim
+	if aim == "look" then
 		DashRemote:FireServer(Workspace.CurrentCamera.CFrame.LookVector) -- hook where you look, up or down
-		return Enum.ContextActionResult.Sink
+	elseif aim == "target" then
+		DashRemote:FireServer(aimDirection3D()) -- at what the crosshair is on
+	elseif aim == "flat" then
+		DashRemote:FireServer(aimDirection())
+	else
+		DashRemote:FireServer(moveDir or aimDirection())
 	end
-	DashRemote:FireServer(moveDir or aimDirection())
 	-- A short FOV push when the dash will be accepted (Dash only: the others move on the server's cue).
 	if ability == "dash" then
 		dashUntil = os.clock() + Config.Combat.DashDuration

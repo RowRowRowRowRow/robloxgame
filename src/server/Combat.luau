@@ -15,6 +15,7 @@ local CombatRules = require(Shared.Rules.CombatRules)
 local PressSurface = require(Shared.PressSurface)
 local Combatant = require(script.Parent.Combatant)
 local Telemetry = require(script.Parent.Telemetry)
+local Abilities = require(script.Parent.Abilities)
 
 type Combatant = Combatant.Combatant
 
@@ -23,7 +24,10 @@ local CueRemote = Net.event("Fx_Cue")
 local KickRefusedRemote = Net.event("Move_WallKickRefused")
 
 -- Effects players react to go over the reliable Fx_Cue; the rest are cosmetic and may drop.
-local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true, blinkStart = true, shockwaveStart = true, shockwave = true, shieldHit = true }
+local CUES = { skid = true, swing = true, swingCancel = true, parryStart = true, parry = true, parryMiss = true, whiff = true, bash = true, parryCancel = true, slamImpact = true, wallKick = true, blinkStart = true, shockwaveStart = true, shockwave = true, shieldHit = true,
+	-- server/Abilities: cues that start or stop something on the client, or that players answer.
+	rewindStart = true, tetherStart = true, tether = true, tetherEnd = true, throwStart = true, throw = true, throwEnd = true, throwHit = true,
+	padLaunch = true, mineSnap = true }
 
 -- The match exposes just what combat needs (avoids a require cycle with Match).
 export type MatchContext = {
@@ -35,6 +39,7 @@ export type MatchContext = {
 	dropBomb: (self: any, now: number) -> (),
 	eliminate: (self: any, c: Combatant, now: number, cause: string, distance: number?, by: Combatant?) -> (),
 	endSkid: (self: any, c: Combatant, now: number, notify: boolean) -> (),
+	goalPads: (self: any) -> { { center: Vector3, radius: number } },
 }
 
 local Combat = {}
@@ -111,7 +116,7 @@ end
 -- Fix the start, middle and end now. The server sees a client-owned
 -- character behind its actual position when the lunge resolves.
 local function startLunge(match: MatchContext, c: Combatant, from: Vector3, aim: Vector3, speed: number, duration: number, now: number): number
-	local reach = speed * duration
+	local reach = if c:isRooted(now) then 0 else speed * duration -- a snare holds the feet, not the arms
 	local lunge = travel(match, from, aim, reach)
 	c.swingFrom = from
 	c.swingOrigin = from + aim * lunge
@@ -127,7 +132,7 @@ end
 local function momentumStart(match: MatchContext, c: Combatant, root: BasePart, now: number): Vector3
 	local here = root.Position
 	if c.dashEndPos and c.dashUntil > 0 and now - c.dashUntil <= CC.MomentumGrace then
-		if match:arenaModel().Name == "Presses" and workspace:Raycast(here, c.dashEndPos - here, arenaRayParams(match)) then
+		if workspace:Raycast(here, c.dashEndPos - here, arenaRayParams(match)) then -- a press, or a barricade raised meanwhile
 			return here
 		end
 		return c.dashEndPos
@@ -246,7 +251,7 @@ function Combat.wallKick(match: MatchContext, c: Combatant, normal: Vector3, now
 		end
 		return false
 	end
-	if not canAct(match, c, now) or c:isDashing(now) or c:isParrying(now) then
+	if not canAct(match, c, now) or c:isDashing(now) or c:isParrying(now) or c:isRooted(now) then
 		return refuse()
 	end
 	local n = Vector3.new(normal.X, 0, normal.Z)
@@ -395,7 +400,7 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 		end
 		if origin then
 			if workspace:Raycast(origin, current - origin, arenaRay)
-				or (lunge and match:arenaModel().Name == "Presses" and workspace:Raycast(here, origin - here, arenaRay)) then
+				or (lunge and workspace:Raycast(here, origin - here, arenaRay)) then
 				continue
 			end
 			if now < target.dashInvulnUntil then
@@ -413,6 +418,34 @@ local function gather(match: MatchContext, attacker: Combatant, now: number, are
 		end
 	end
 	return targets, { attacker = attacker.id, targets = infos, lethal = not bash } -- a slam is lethal
+end
+
+-- `parrier` blocked `attacker`'s swing or ability: the attacker is stunned. The window stays open to
+-- its normal end, so a second attacker resolving inside it is blocked too. Only the first block
+-- refunds the cooldown; any block clears the pending miss.
+local function block(match: MatchContext, parrier: Combatant, attacker: Combatant, now: number, stun: number)
+	attacker:stun(now, stun)
+	attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
+	local first = not parrier.parryRefunded
+	Telemetry.parryBlock(parrier, attacker, now, first)
+	if Combat.onBlock then
+		Combat.onBlock(parrier, attacker, now)
+	end
+	parrier.parryPending = false
+	if first then
+		parrier.parryRefunded = true
+		if CC.ParryRefundOnSuccess then
+			parrier.cooldowns:reset("Parry")
+			parrier:sendCooldown("Parry", now)
+		end
+	end
+	local at = (parrier.root :: BasePart).Position
+	fx("parry", at, { parrier = parrier.model, attacker = attacker.model, stun = stun })
+	-- Bots answer a block with a counter-swing: only worth it within reach (not a throw from afar).
+	local from = attacker:position()
+	if Combat.onParried and from and (from - at).Magnitude <= CC.SwingRange + CC.SlamMaxRadius then
+		Combat.onParried(match, parrier, attacker, now)
+	end
 end
 
 -- Cancel wind-ups that can no longer land, then resolve every due one together.
@@ -471,6 +504,9 @@ local function resolveSwings(match: MatchContext, now: number)
 		local result = outcomes[i]
 		local origin = (attacker.root :: BasePart).Position
 		local isBash = attacker.swingKind == "bash"
+		-- A hammer that comes down breaks the enemy barricades and mines in reach (the hits were
+		-- decided above, so nobody behind a barricade is hit by the swing that breaks it).
+		local broke = not isBash and result.outcome ~= "parried" and Abilities.strike(match, attacker, attacker.swingOrigin or origin)
 		if result.outcome == "parried" then
 			if not isBash then
 				Telemetry.swingOutcome(attacker, "parried", 0)
@@ -479,32 +515,15 @@ local function resolveSwings(match: MatchContext, now: number)
 			local parrier = byId[result.parrier :: string]
 			local current = (parrier.root :: BasePart).Position
 			local isSlam = attacker.swingKind == "slam"
-			attacker:stun(now, if isSlam then CC.SlamParryStun else CC.ParryStun)
-			attacker:sendReadyAt("Recovery", attacker.stunnedUntil)
+			block(match, parrier, attacker, now, if isSlam then CC.SlamParryStun else CC.ParryStun)
 			local x, y, z = CombatRules.knockbackVector(current, origin, CC.ParryKnockback, 12)
 			attacker:knockback(now, Vector3.new(x, y, z), CC.KnockbackDuration)
-			-- The window stays open to its normal end, so a second attacker resolving inside it is
-			-- blocked too. Only the first block refunds the cooldown; any block clears the pending miss.
-			local first = not parrier.parryRefunded
-			Telemetry.parryBlock(parrier, attacker, now, first)
-			if Combat.onBlock then
-				Combat.onBlock(parrier, attacker, now)
-			end
-			parrier.parryPending = false
-			if first then
-				parrier.parryRefunded = true
-				if CC.ParryRefundOnSuccess then
-					parrier.cooldowns:reset("Parry")
-					parrier:sendCooldown("Parry", now)
-				end
-			end
-			fx("parry", current, { parrier = parrier.model, attacker = attacker.model, stun = if isSlam then CC.SlamParryStun else CC.ParryStun })
-			if Combat.onParried then
-				Combat.onParried(match, parrier, attacker, now)
-			end
 		elseif result.outcome == "whiff" then
 			if not isBash then
 				Telemetry.swingOutcome(attacker, "whiff", 0)
+			end
+			if broke then
+				continue -- it hit something: no whiff recovery
 			end
 			attacker.recoveryUntil = now + (if isBash then CB.WhiffRecovery
 				elseif attacker.swingKind == "slam" then CC.SlamWhiffRecovery
@@ -666,6 +685,9 @@ local function resolveAbilities(match: MatchContext, now: number)
 		if not c:isValid() or not root or not match:isLive() or c:isStunned(now) or match:carrier() == c then
 			continue -- knocked out, stunned, picked up the bomb or play stopped during the wind-up: it fizzles
 		end
+		if c:isRooted(now) and AB[pending.kind].Breaks then
+			continue -- snared during the wind-up: no moving out of it
+		end
 		local from = root.Position
 		if pending.kind == "blink" then
 			local B = AB.blink
@@ -694,6 +716,8 @@ local function resolveAbilities(match: MatchContext, now: number)
 				end
 			end
 			fx("shockwave", from, { model = c.model, radius = S.Radius })
+		else
+			Abilities.resolve(match, c, pending, now)
 		end
 	end
 end
@@ -745,6 +769,13 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 		fx("grapple", origin, { model = c.model, to = hit.Position, duration = time })
 		return true
 	end
+	if kind ~= "blink" and kind ~= "shockwave" then
+		if not Abilities.use(match, c, kind, moveDir, now) then
+			return false
+		end
+		Telemetry.dash(c)
+		return true
+	end
 	if not c.cooldowns:use("Dash", now, spec.Cooldown) then
 		return false
 	end
@@ -766,6 +797,13 @@ local function useAbility(match: MatchContext, c: Combatant, kind: string, moveD
 	return false
 end
 
+Abilities.setup({ fx = fx, arenaParams = arenaRayParams, block = block })
+
+-- Take down everything abilities left in this match (it is closing).
+function Combat.clearAbilities(match: MatchContext, now: number)
+	Abilities.clear(match, now)
+end
+
 -- A buffered parry was raised (Match counts it as an action, like a direct one).
 Combat.onBufferedParry = nil :: ((c: Combatant) -> ())?
 
@@ -781,6 +819,7 @@ function Combat.step(match: MatchContext, now: number)
 	end
 	resolveSwings(match, now)
 	resolveAbilities(match, now)
+	Abilities.step(match, now)
 	checkParryMisses(match, now)
 end
 
@@ -801,6 +840,7 @@ function Combat.parry(match: MatchContext, c: Combatant, now: number, buffered: 
 	c.parryBufferedUntil = 0
 	local window = CC.ParryWindow + CombatRules.parryAllowance(c:ping(), CC.ParryLatencyAllowanceMax)
 	match:endSkid(c, now, true) -- a parry plants your feet: it ends the skid
+	Abilities.slip(match, c, now) -- a parry breaks a tether
 	c.parryUntil = now + window
 	c.parryRefunded = false
 	Telemetry.parry(c)
@@ -881,7 +921,7 @@ function Combat.onKO(killer: Combatant, now: number)
 end
 
 function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: number): boolean
-	if not canAct(match, c, now) or c:isKickAirborne(now) then -- no dash in the air after a wall kick
+	if not canAct(match, c, now) or c:isKickAirborne(now) or c:isRooted(now) then -- no dash in the air after a wall kick
 		return false
 	end
 	if match:carrier() == c and not CC.CarrierCanDash then
@@ -889,13 +929,18 @@ function Combat.dash(match: MatchContext, c: Combatant, moveDir: Vector3?, now: 
 	end
 	local kind = Combat.abilityOf(c)
 	if kind ~= "dash" and AB[kind] then
-		return useAbility(match, c, kind, moveDir, now)
+		local used = useAbility(match, c, kind, moveDir, now)
+		if used and AB[kind].Breaks then
+			Abilities.slip(match, c, now)
+		end
+		return used
 	end
 	if not c.cooldowns:use("Dash", now, CC.DashCooldown) then
 		return false
 	end
 	c:sendCooldown("Dash", now)
 	match:endSkid(c, now, true) -- the dash takes over from the skid
+	Abilities.slip(match, c, now) -- a dash breaks a tether
 	c.dashInvulnUntil = now + CC.DashInvulnerability
 	c.dashUntil = CombatRules.dashEnd(now, CC.DashInvulnerability, CC.DashDuration)
 	Telemetry.dash(c)

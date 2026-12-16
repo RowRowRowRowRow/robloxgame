@@ -31,6 +31,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Decided, not built:** the 2x coins pass fills the one normal wallet, so its coins buy abilities too (`docs/proposals/gamepasses.md`).
 - **Scrapped for now:** the AFK world.
 
+## Seven new abilities, 2026-12-16
+
+- Rewind, Barricade, Launch Pad, Tether, Oil Slick, Hammer Throw and Snare Mine, in the dash slot and the shop (`docs/systems/combat.md`). Numbers are first guesses; not playtested by people, nor on touch.
+- **To do:** upload their icons (`art/ui/icons/final/`; the folder isn't approved for uploads, so the Dash icon stands in, `client/Icons.luau`) and patch the published place.
+
 ## Daily and playtime rewards, 2026-12-16
 
 - **Calendar:** 1,500 coins in the first week, Blink for good on day 2, the Core Breaker hammer (never sold) and 500 coins on day 7. Already-owned items pay coins. **Playtime:** 5/15/30/60 min, 265 coins a day, counted only within 60 s of an accepted action in a match or practice. The free ability pick moved from level 5 to 10. Numbers: `docs/PROGRESSION_COMPARISON.md`.

@@ -61,6 +61,13 @@ function WallKick.isAirborne(): boolean
 	return not landedSinceKick and os.clock() - kickedAt < WK.AirTime
 end
 
+-- A launch pad threw us (the server counts it like a kick): a swing is the slam, parry and dash wait
+-- for the landing and there is no wall kick until then. The short lead covers the lift-off.
+function WallKick.launched()
+	carry = nil
+	usedThisAir, kickedAt, landedSinceKick = true, os.clock() + 0.15, false
+end
+
 -- Input decides when a kick is allowed (live play, not mid-swing or recovering).
 function WallKick.setGate(gate: () -> boolean)
 	canKick = gate
@@ -290,9 +297,9 @@ function WallKick.start()
 		if humanoid.FloorMaterial == Enum.Material.Air then
 			airborneSince = airborneSince or os.clock()
 		else
-			airborneSince, usedThisAir, bufferedUntil = nil, false, 0
+			airborneSince, bufferedUntil = nil, 0
 			if os.clock() - kickedAt > 0.1 then
-				landedSinceKick = true
+				usedThisAir, landedSinceKick = false, true
 			end
 		end
 		if bufferedUntil > os.clock() and tryKick() then

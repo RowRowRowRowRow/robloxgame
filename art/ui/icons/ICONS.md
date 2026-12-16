@@ -60,3 +60,7 @@ ForgeGUI ran out of credits, so Codex drew the rest of the set locally (WPF vect
 - The ForgeGUI originals (core, swing, parry) stay in `src/` and `256/`. Together the two folders make up the complete set.
 - Weakest at 40 px: finisher (the flag loses definition) and shockwave (busy). Both are usable.
 - Not in the game yet: they need uploading as Roblox Image assets, then wiring into the HUD and menus.
+
+## Ability icons (2026-12-16)
+
+rewind, barricade, pad, tether, slick, throw, mine: `replica/codex/abilities.ps1`, rendered to `final/` with `render.ps1 -Abilities`. Not uploaded yet.

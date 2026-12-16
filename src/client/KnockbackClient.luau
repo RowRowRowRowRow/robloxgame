@@ -35,7 +35,7 @@ function KnockbackClient.start()
 			SkidClient.stop(false)
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root then
-				for _, name in { "KnockbackVelocity", "SkidVelocity" } do
+				for _, name in { "KnockbackVelocity", "SkidVelocity", "AbilityVelocity" } do
 					local lv = root:FindFirstChild(name)
 					if lv then
 						lv:Destroy()
