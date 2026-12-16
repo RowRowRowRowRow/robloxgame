@@ -15,6 +15,7 @@ local Combatant = require(script.Parent.Combatant)
 local Combat = require(script.Parent.Combat)
 local Bots = require(script.Parent.Bots)
 local Match = require(script.Parent.Match)
+local Progress = require(script.Parent.Progress)
 
 type Combatant = Combatant.Combatant
 
@@ -312,6 +313,7 @@ function Practice._updateBomb(self: Practice, t: number)
 	if best then
 		self.bombState = "Carried"
 		Combat.onPickup(best, t)
+		Progress.active(best.player)
 		self:_attachBomb(best)
 		self:_setCarrier(best)
 		FxRemote:FireAllClients("pickup", bombPos, { color = best.color, model = best.model })
@@ -515,10 +517,11 @@ function Practice.playerSwing(self: Practice, player: Player, lookDir: Vector3?)
 	local c = self.byPlayer[player]
 	if c then
 		-- The carrier's attack is Bomb Bash (it can't swing the hammer).
-		if self.carrierC == c then
-			Combat.bash(self :: any, c, lookDir, now())
-		else
-			Combat.swing(self :: any, c, lookDir, now())
+		local accepted = if self.carrierC == c
+			then Combat.bash(self :: any, c, lookDir, now())
+			else Combat.swing(self :: any, c, lookDir, now())
+		if accepted then
+			Progress.active(player)
 		end
 	end
 end
@@ -533,7 +536,9 @@ end
 function Practice.playerParry(self: Practice, player: Player)
 	local c = self.byPlayer[player]
 	if c then
-		Combat.parry(self :: any, c, now())
+		if Combat.parry(self :: any, c, now()) then
+			Progress.active(player)
+		end
 	end
 end
 
@@ -542,7 +547,9 @@ function Practice.playerDash(self: Practice, player: Player, moveDir: Vector3?)
 	if not c then
 		return
 	end
-	Combat.dash(self :: any, c, moveDir, now()) -- refuses the carrier; its bash is on the swing input
+	if Combat.dash(self :: any, c, moveDir, now()) then -- refuses the carrier; its bash is on the swing input
+		Progress.active(player)
+	end
 end
 
 function Practice.playerSkid(self: Practice, player: Player, active: boolean, phase: string?)

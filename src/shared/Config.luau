@@ -1136,6 +1136,10 @@ Config.HammerSkins = {
 			Head = paint.Gunmetal:Lerp(paint.Violet, 0.38), Seam = paint.Violet, Tail = paint.Blue:Lerp(paint.WarmWhite, 0.7),
 			Speed = NumberRange.new(18, 28), Lift = 0, Size = 0.15, Squash = -2.5, Width = 0.55,
 		},
+		corebreaker = {
+			Head = paint.Gunmetal:Lerp(paint.CoreGold, 0.12), Seam = paint.CoreGold, Tail = paint.CoreGold:Lerp(paint.WarmWhite, 0.4),
+			Speed = NumberRange.new(14, 24), Lift = -10, Size = 0.28, Squash = -1.2, Width = 0.95,
+		},
 	},
 }
 
@@ -1176,7 +1180,7 @@ Config.Progress = {
 	LevelCoinsBase = 50,
 	LevelCoinsStep = 10,
 	LevelCoinsCap = 500,
-	Unlocks = { [5] = "abilityPick" }, -- level 5: one ability free
+	Unlocks = { [10] = "abilityPick" }, -- level 10: one ability free (5 until day 2 began giving Blink)
 	-- The match payout (finished matches only). Action rows are capped per match (cap) and together at
 	-- ActionCoinCap / ActionXpCap, so a lopsided match can't be farmed; bot K.O.s pay BotKoFactor.
 	Pay = {
@@ -1207,15 +1211,21 @@ Config.Progress = {
 	MinActions = 3,
 	-- Seven successful claim days, then repeat. Missing days never loses a step. big: the louder claim sound.
 	Calendar = {
-		{ coins = 10, xp = 10 }, { coins = 10, xp = 15, big = true }, { coins = 15, xp = 15 },
-		{ coins = 15, xp = 20 }, { coins = 20, xp = 20 }, { coins = 20, xp = 25 },
-		{ coins = 25, xp = 30, big = true },
+		-- item: given for good. A player who already owns it gets ifOwned coins on top instead.
+		{ coins = 100, xp = 25 },
+		{ coins = 0, xp = 50, item = "blink", ifOwned = 300, big = true },
+		{ coins = 150, xp = 50 }, { coins = 200, xp = 75 }, { coins = 250, xp = 75 }, { coins = 300, xp = 100 },
+		{ coins = 500, xp = 200, item = "corebreaker", ifOwned = 500, big = true },
 	},
 	Playtime = {
-		{ seconds = 5 * 60, coins = 5, xp = 10 },
-		{ seconds = 15 * 60, coins = 10, xp = 15 },
-		{ seconds = 30 * 60, coins = 15, xp = 20, big = true },
+		{ seconds = 5 * 60, coins = 15, xp = 10 },
+		{ seconds = 15 * 60, coins = 25, xp = 20 },
+		{ seconds = 30 * 60, coins = 75, xp = 40, big = true },
+		{ seconds = 60 * 60, coins = 150, xp = 80, big = true },
 	},
+	-- Playtime only counts this long after an accepted swing, parry, dash or pickup, in a match or in
+	-- practice, so leaving the game open earns nothing.
+	ActiveWindow = 60,
 	GiftNoticeSeconds = 3,
 	GiftFadeSeconds = 0.4,
 	CodeMaxBytes = 32,
@@ -1238,7 +1248,7 @@ Config.Progress = {
 	ShopPriceRetry = 2, -- seconds before the first retry
 	ReceiptLimit = 512, -- most recent developer product purchases per profile
 	AbilityOrder = { "dash", "blink", "grapple", "shockwave" },
-	SkinOrder = { "classic", "ember", "frost", "thunder" },
+	SkinOrder = { "classic", "ember", "frost", "thunder", "corebreaker" },
 	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
 	QuestTiers = { "easy", "medium", "hard" },
 	Quests = {
@@ -1266,6 +1276,8 @@ Config.Progress = {
 		ember = { kind = "skin", name = "Ember", rarity = "Rare", price = 1200, blurb = "Molten seams and a fire trail." },
 		frost = { kind = "skin", name = "Frost", rarity = "Rare", price = 1200, blurb = "Ice-blue head and a frost trail." },
 		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", price = 3000, blurb = "Lightning trail and a thunder K.O." },
+		-- source: how to get an item that is never sold.
+		corebreaker = { kind = "skin", name = "Core Breaker", rarity = "Exclusive", source = "DAY 7", blurb = "Daily reward. A captive bomb core." },
 	},
 	StarterItems = { "dash", "classic" },
 	UnlockAll = { [202186284] = true }, -- user ids that own every item (the developer)

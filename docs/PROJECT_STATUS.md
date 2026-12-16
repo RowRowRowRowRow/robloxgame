@@ -31,6 +31,13 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Decided, not built:** the 2x coins pass fills the one normal wallet, so its coins buy abilities too (`docs/proposals/gamepasses.md`).
 - **Scrapped for now:** the AFK world.
 
+## Daily and playtime rewards, 2026-12-16
+
+- **Calendar:** 1,500 coins in the first week, Blink for good on day 2, the Core Breaker hammer (never sold) and 500 coins on day 7. Already-owned items pay coins. **Playtime:** 5/15/30/60 min, 265 coins a day, counted only within 60 s of an accepted action in a match or practice. The free ability pick moved from level 5 to 10. Numbers: `docs/PROGRESSION_COMPARISON.md`.
+- Checked in Studio: the idle clock (0 in the lobby, stopped at 60.0 s after the last action), both panels as a new player and as an owner. **Not tested:** a real claim against live DataStores (Studio has no access).
+- **When publishing:** restart all servers. An older server drops items and milestones it doesn't know when it saves.
+- Core Breaker uses the standard hammer recoloured until its own model is wired in (brief: `core-breaker-codex.md`).
+
 ## Shield break and sounds, 2026-12-15
 
 - **Shield** (by Codex, two rounds; briefs `shield-break-codex.md` and `-2.md`): four armour clamps frame the carrier, tear off when the shield breaks, and leave an EXPOSED state on the body and HUD. Visual only.

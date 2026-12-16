@@ -11,6 +11,7 @@ local Rules = require(Shared.Rules.ProgressRules)
 local Net = require(Shared.Net)
 local K = require(script.Parent.CoreKit)
 local Controls = require(script.Parent.Controls)
+local Icons = require(script.Parent.Icons)
 local Progress = require(script.Parent.ProgressUi)
 local Fx = require(script.Parent.Fx)
 local Claim = Net.event("Progress_Claim")
@@ -63,13 +64,19 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		local stroke = K.stroke(cell, K.GOLD, 3)
 		local name = label(cell, "DAY " .. i, 0, 5, 62, 18, 12, K.DIM)
 		name.FontFace = K.HEAVY
-		K.icon(cell, "coin", 29, UDim2.fromOffset(17, 25))
-		label(cell, "+" .. pay.coins, 0, 53, 62, 23, 21, K.GOLD).FontFace = K.ROUND
+		local art = K.icon(cell, "coin", 29, UDim2.fromOffset(17, 25))
+		local amount = label(cell, "", 0, 53, 62, 23, 21, K.GOLD)
+		amount.FontFace, amount.TextWrapped = K.ROUND, true
+		local item = if pay.item then C.Items[pay.item] else nil
 		label(cell, "+" .. pay.xp .. " XP", 0, 76, 62, 18, 12, K.GREEN)
 		local state = label(cell, "", 0, 97, 62, 16, 10, K.WHITE)
-		cells[i] = function(step: number, ready: boolean)
+		cells[i] = function(step: number, ready: boolean, owned: { [string]: boolean })
 			local today = i == step
 			local done = i < step or (today and not ready)
+			local give = item ~= nil and (done or not owned[pay.item])
+			art.Image = Icons.ids[if not give then "coin" elseif item.kind == "ability" then pay.item else "skins"]
+			amount.Text = if give then string.upper(item.name) else "+" .. (pay.coins + (if item then pay.ifOwned else 0))
+			amount.TextSize = if give then 11 else 21
 			cell.BackgroundColor3 = if today then K.STEEL else K.NAVY
 			stroke.Enabled = today
 			name.Text = if today then "TODAY" else "DAY " .. i
@@ -85,14 +92,20 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 	local info = label(b, "", 20, 205, 283, 60, 14, K.WHITE)
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.TextWrapped = true
+	info.TextSize = 13
 	return function(view, message: string?, busy: boolean)
 		step, day = view.step, view.day
 		for _, set in cells do
-			set(step, view.ready)
+			set(step, view.ready, view.owned)
 		end
-		info.Text = message or "Missed a day? Keep your place.\nOne claim per UTC day."
+		info.Text = message or "DAY 2: Blink, yours to keep.\nDAY 7: the Core Breaker hammer + 500 coins.\nMissed a day? Keep your place."
 		update(view.canClaim and view.ready and not busy, if busy then "SAVING" elseif view.ready then "CLAIM DAY " .. step else "CLAIMED")
 	end
+end
+
+local ROW_TOP, ROW_PITCH = 66, 63
+function RewardUi.playtimeHeight(): number
+	return ROW_TOP + #C.Playtime * ROW_PITCH + 38
 end
 
 local function playtime(b: Frame, claim: (number, number) -> ())
@@ -100,7 +113,7 @@ local function playtime(b: Frame, claim: (number, number) -> ())
 	local rows = {}
 	for i, pay in C.Playtime do
 		local row = K.box(b, "Milestone" .. i, K.NAVY)
-		K.at(row, 16, 66 + (i - 1) * 63, 472, 59)
+		K.at(row, 16, ROW_TOP + (i - 1) * ROW_PITCH, 472, 59)
 		K.corner(row, 10)
 		local title = label(row, ("%d MIN"):format(pay.seconds / 60), 12, 3, 82, 30, 17, K.WHITE)
 		title.FontFace = K.HEAVY
@@ -124,13 +137,13 @@ local function playtime(b: Frame, claim: (number, number) -> ())
 				if paid then "CLAIMED" elseif left > 0 then clock(left) elseif busy then "SAVING" else "CLAIM")
 		end
 	end
-	local info = label(b, "", 16, 258, 472, 24, 14, K.WHITE)
+	local info = label(b, "", 16, ROW_TOP + #C.Playtime * ROW_PITCH + 3, 472, 24, 14, K.WHITE)
 	return function(view, message: string?, busy: boolean)
 		day = view.day
 		for _, update in rows do
 			update(view, busy)
 		end
-		info.Text = message or ("Played %s today   /   Resets at 00:00 UTC"):format(clock(math.floor(view.played)))
+		info.Text = message or ("%s %s today   /   Counts while you fight or practice"):format(if view.active then "Played" else "PAUSED at", clock(math.floor(view.played)))
 	end
 end
 
@@ -208,7 +221,7 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 		local valid = s and s.loaded and s.day == day
 		local canClaim = valid and s.saving
 		local step, ready = Rules.calendar(C, if valid then s.calendarStep else 0, if valid then s.calendarDay else -1, day)
-		local played = if valid then s.played + math.max(0, now - s.asOf) else 0
+		local played = if valid then s.played + math.max(0, math.min(now, s.countUntil) - s.asOf) else 0
 		local paid = if valid then s.paid else {}
 		local timed = {}
 		if canClaim then
@@ -231,7 +244,8 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 		end
 		if render and body and body.Parent then
 			local note = if not valid then "Loading today's progress..." elseif not canClaim then "Saving unavailable. Try again in a moment." else nil
-			render({ day = day, step = step, ready = ready, canClaim = canClaim, played = played, paid = paid },
+			render({ day = day, step = step, ready = ready, canClaim = canClaim, played = played, paid = paid,
+				active = valid and now < s.countUntil, owned = if s and s.owned then s.owned else {} },
 				message or note, pending ~= nil)
 			if Controls.gamepad() and not GuiService.SelectedObject and not UserInputService:GetFocusedTextBox() then
 				GuiService:Select(body)
@@ -257,13 +271,15 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 		end
 		refresh()
 	end
-	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp, big)
+	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp, big, item)
 		Fx.ui(if status ~= "paid" then "Denied" elseif big then "BigClaim" else "CoinClaim")
 		if pending == key then
 			pending = nil
 		end
 		if key == kind then
-			message = if status == "paid" then ("%s  +%d coins   +%d XP"):format(if key == "code" then "Redeemed!" else "Claimed!", coins, xp)
+			local given = if item then C.Items[item] else nil
+			message = if status == "paid" and given then ("%s is yours! Equip it in %s.%s  +%d XP"):format(given.name, if given.kind == "ability" then "ABILITIES" else "LOCKER", if coins > 0 then ("  +%d coins"):format(coins) else "", xp)
+				elseif status == "paid" then ("%s  +%d coins   +%d XP"):format(if key == "code" then "Redeemed!" else "Claimed!", coins, xp)
 				else STATUS[status] or STATUS.retry
 		end
 		refresh()

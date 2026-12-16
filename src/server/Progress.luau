@@ -51,6 +51,8 @@ type Session = {
 	token: string?, -- this server's lock token
 	dirty: boolean,
 	cursor: number, -- last server timestamp counted, never saved
+	activeUntil: number, -- playtime counts up to here (Config.Progress.ActiveWindow)
+	shownUntil: number, -- the activeUntil the client was last told
 	claim: ProgressRules.Reward?, -- reserved until a locked save confirms the balance AND receipt
 	bought: number, -- Robux purchases confirmed this session (the client's purchase sound)
 	purchases: { Purchase }, -- unconfirmed, retained across ambiguous writes
@@ -97,7 +99,7 @@ local function advance(player: Player, s: Session): boolean
 		return false
 	end
 	local changed
-	s.cursor, changed = ProgressRules.advance(C, s.profile, player.UserId, s.cursor, workspace:GetServerTimeNow())
+	s.cursor, changed = ProgressRules.advance(C, s.profile, player.UserId, s.cursor, workspace:GetServerTimeNow(), s.activeUntil)
 	return changed
 end
 
@@ -132,6 +134,7 @@ local function snapshot(s: Session): any
 		day = p.daily.day,
 		played = p.daily.played,
 		asOf = s.cursor,
+		countUntil = s.activeUntil, -- the playtime clock stops here unless extended
 		paid = p.daily.paid,
 		calendarDay = p.calendarDay,
 		calendarStep = p.calendarStep,
@@ -150,6 +153,7 @@ local function send(player: Player)
 	local s = sessions[player]
 	if s and not s.gone and player.Parent then
 		advance(player, s)
+		s.shownUntil = s.activeUntil
 		StateRemote:FireClient(player, snapshot(s))
 	end
 end
@@ -266,10 +270,11 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			break
 		end
 		local recovered = s.saveFailed
+		local givenCoins, givenItem = 0, nil :: string?
 		s.saveFailed = false
 		if claim then
 			s.claim = nil
-			ProgressRules.deposit(C, s.profile, claim)
+			givenCoins, givenItem = ProgressRules.deposit(C, s.profile, claim)
 		end
 		if count > 0 then
 			-- Only purchases write receipts. Preserve any match pay or spending
@@ -284,7 +289,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 		if recovered or claim or count > 0 then
 			send(player)
 			if claim and player.Parent and not s.gone then
-				ClaimResult:FireClient(player, claim.kind, "paid", claim.coins, claim.xp, ProgressRules.bigReward(C, claim))
+				ClaimResult:FireClient(player, claim.kind, "paid", givenCoins, claim.xp, ProgressRules.bigReward(C, claim), givenItem)
 			end
 		end
 	until not s.dirty
@@ -553,8 +558,26 @@ function Progress.joined(c: any)
 	end
 end
 
+-- The player did something real, in a match or practice: their playtime runs for ActiveWindow more.
+function Progress.active(player: Player?)
+	local s = player and sessions[player]
+	if not player or not s or s.gone then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	if t >= s.activeUntil then
+		advance(player, s) -- settle the old window first, so the idle gap is never counted
+	end
+	s.activeUntil = t + C.ActiveWindow
+	-- The client runs its own clock up to the end it was told, so renew that well before it passes.
+	if s.loaded and s.shownUntil - t < C.ActiveWindow / 2 then
+		send(player)
+	end
+end
+
 -- The server accepted an action from the player (swing, parry, dash): counts toward the activity check.
 function Progress.onAction(c: any)
+	Progress.active(c.player)
 	local tally = live and tallyFor(c)
 	if tally then
 		tally.actions += 1
@@ -562,6 +585,7 @@ function Progress.onAction(c: any)
 end
 
 function Progress.onPickup(c: any, t: number)
+	Progress.active(c.player)
 	if not live then
 		return
 	end
@@ -730,6 +754,7 @@ local REASONS = {
 	level = "You need a higher level for that.",
 	owned = "You already own that.",
 	picked = "You've already used your free pick.",
+	claiming = "Your daily reward is already delivering that.",
 	notsaved = "Your progress isn't being saved right now, so the shop is closed. Try again soon.",
 	loading = "Your progress is still loading.",
 }
@@ -753,6 +778,8 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 		local spends = action == "buy" or action == "pick" or action == "reroll"
 		if spends and not s.saving and not noAccess then
 			why = "notsaved" -- never spend what we can't save
+		elseif (action == "buy" or action == "pick") and s.claim and s.claim.item == id then
+			why = "claiming" -- a daily reward is already delivering it
 		elseif action == "buy" and id then
 			ok, why = ProgressRules.buy(C, s.profile, id)
 		elseif action == "pick" and id then
@@ -852,6 +879,8 @@ function Progress.start()
 			token = nil,
 			dirty = false,
 			cursor = workspace:GetServerTimeNow(),
+			activeUntil = 0,
+			shownUntil = 0,
 			claim = nil,
 			bought = 0,
 			purchases = {},

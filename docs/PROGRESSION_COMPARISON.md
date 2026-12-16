@@ -8,26 +8,27 @@ Brief: [briefs/progression-2026-12-13.md](briefs/progression-2026-12-13.md). Pro
 
 Each UTC day allows one calendar claim. Missing a day pauses the track indefinitely. Day 7 stays marked as claimed until midnight, then the next claim starts a new cycle. There are no catch-up claims or streak losses.
 
-| Calendar day | Coins | XP | With all three playtime claims (coins / XP) |
-|---|---:|---:|---:|
-| 1 | 10 | 10 | 40 / 55 |
-| 2 | 10 | 15 | 40 / 60 |
-| 3 | 15 | 15 | 45 / 60 |
-| 4 | 15 | 20 | 45 / 65 |
-| 5 | 20 | 20 | 50 / 65 |
-| 6 | 20 | 25 | 50 / 70 |
-| 7 | 25 | 30 | 55 / 75 |
+| Calendar day | Coins | XP | Item |
+|---|---:|---:|---|
+| 1 | 100 | 25 | |
+| 2 | 0 | 50 | Blink, for good (already owned: 300 coins) |
+| 3 | 150 | 50 | |
+| 4 | 200 | 75 | |
+| 5 | 250 | 75 | |
+| 6 | 300 | 100 | |
+| 7 | 500 | 200 | Core Breaker hammer, never sold (already owned: 500 more coins) |
 
-| Time today | Coins | XP |
+| Playtime today | Coins | XP |
 |---|---:|---:|
-| 5 min | 5 | 10 |
-| 15 min | 10 | 15 |
-| 30 min | 15 | 20 |
-| Total | 30 | 45 |
+| 5 min | 15 | 10 |
+| 15 min | 25 | 20 |
+| 30 min | 75 | 40 |
+| 60 min | 150 | 80 |
+| Total | 265 | 150 |
 
-The daily maximum is **55 coins and 75 XP** before level bonuses. A full seven-day cycle with all milestones pays 325 coins and 450 XP. For comparison, an easy quest pays 60 coins and 100 XP, and finishing an eligible match pays 20 coins and 60 XP before any actions. Existing quests still pay automatically at match end.
+Set 2026-12-16 (approved by Rowan); until then a week paid 115 coins and a day of playtime 30. The first week pays 1,500 coins and both items, later weeks 2,300 coins. A full day of playtime is about a full day of quests (270 coins). The free ability pick moved from level 5 to level 10, because day 2 now gives an ability.
 
-Time counts while connected with a loaded profile, including the lobby, practice and matches. Each threshold is independent. Rejoining resumes saved time without counting the gap. Midnight UTC clears the time and unclaimed milestones. The server counts only the part of an interval after midnight on the new day. An abrupt server failure can lose time since the last save.
+Playtime counts only for `Config.Progress.ActiveWindow` (60 s) after an accepted swing, parry, dash or pickup, in a match or in practice (`Progress.active`). Standing in the lobby or leaving the game open earns nothing, and the panel reads PAUSED. Each threshold is independent. Rejoining resumes saved time without counting the gap. Midnight UTC clears the time and unclaimed milestones. The server counts only the part of an interval after midnight on the new day. An abrupt server failure can lose time since the last save.
 
 ### Adding a promotion
 

@@ -11,6 +11,9 @@ function RewardCues.next(old: any, new: any): string?
 	if new.bought > old.bought then
 		return "Purchase"
 	end
+	if new.calendarDay ~= old.calendarDay then
+		return nil -- a daily reward's item: the claim has its own sound
+	end
 	for id in new.owned do
 		if not old.owned[id] then
 			return "CoinBuy"

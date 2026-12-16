@@ -9,7 +9,8 @@ local ProgressRules = {}
 export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean }
 export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
 	played: number, paid: { [string]: boolean } }
-export type Reward = { kind: string, key: string, day: number, coins: number, xp: number }
+-- item: given for good, or ifOwned extra coins to a player who already has it.
+export type Reward = { kind: string, key: string, day: number, coins: number, xp: number, item: string?, ifOwned: number? }
 export type CoinPack = { id: string, coins: number, productId: number, label: string }
 export type Profile = {
 	settings: { [string]: any }?, -- validated separately by SettingsRules
@@ -352,15 +353,16 @@ function ProgressRules.rollDay(cfg: any, p: Profile, day: number, userId: number
 	return true
 end
 
--- The cursor belongs to the live session only. Never count time between sessions.
+-- The cursor belongs to the live session only. Never count time between sessions, nor any after
+-- `activeUntil` (the last accepted action plus cfg.ActiveWindow), if given.
 -- Include just the part of the interval after midnight, even if a match rolled the day first.
-function ProgressRules.advance(cfg: any, p: Profile, userId: number, cursor: number, now: number): (number, boolean)
+function ProgressRules.advance(cfg: any, p: Profile, userId: number, cursor: number, now: number, activeUntil: number?): (number, boolean)
 	if now < cursor then
 		return cursor, false
 	end
 	local changed = ProgressRules.rollDay(cfg, p, ProgressRules.day(now), userId)
 	local start = math.max(cursor, p.daily.day * 86400)
-	p.daily.played = math.min(86400, p.daily.played + math.max(0, now - start))
+	p.daily.played = math.min(86400, p.daily.played + math.max(0, math.min(now, activeUntil or now) - start))
 	return now, changed
 end
 
@@ -517,6 +519,9 @@ local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level
 	for lv = before + 1, after do
 		local c, unlock = ProgressRules.levelReward(cfg, lv)
 		p.coins += c
+		if unlock == "abilityPick" and p.picked then
+			unlock = nil -- used at an earlier unlock level
+		end
 		table.insert(rewards, { level = lv, coins = c, unlock = unlock })
 	end
 	return rewards
@@ -564,34 +569,44 @@ function ProgressRules.reward(cfg: any, p: Profile, codes: any, now: number, kin
 			return nil, "invalid"
 		end
 	end
-	return { kind = kind, key = key, day = today, coins = row.coins, xp = row.xp }, "paid"
+	return { kind = kind, key = key, day = today, coins = row.coins, xp = row.xp, item = row.item, ifOwned = row.ifOwned }, "paid"
 end
 
 -- Apply to a private save image, then to the live profile only after the write succeeds.
 -- A match may have paid or midnight may have passed while the write yielded. Grant
 -- against the current balance and never stamp yesterday's milestone on the new day.
-function ProgressRules.deposit(cfg: any, p: Profile, r: Reward)
+-- Returns the coins and the item given (nothing for a repeat).
+function ProgressRules.deposit(cfg: any, p: Profile, r: Reward): (number, string?)
 	if r.kind == "code" then
 		if p.redeemed[r.key] then
-			return
+			return 0, nil
 		end
 		p.redeemed[r.key] = true
 	elseif r.kind == "calendar" then
 		if p.calendarDay >= r.day then
-			return
+			return 0, nil
 		end
 		p.calendarStep, p.calendarDay = tonumber(r.key) :: number, r.day
 	elseif r.kind == "playtime" then
 		if p.daily.day == r.day then
 			if p.daily.paid[r.key] then
-				return
+				return 0, nil
 			end
 			p.daily.paid[r.key] = true
 		end
 	else
-		return
+		return 0, nil
 	end
-	grant(cfg, p, r.coins, r.xp)
+	local coins, item = r.coins, r.item
+	if item and (p.owned[item] or not cfg.Items[item]) then
+		coins += r.ifOwned or 0
+		item = nil
+	end
+	if item then
+		p.owned[item] = true
+	end
+	grant(cfg, p, coins, r.xp)
+	return coins, item
 end
 
 function ProgressRules.friendPercent(cfg: any, friends: number): number

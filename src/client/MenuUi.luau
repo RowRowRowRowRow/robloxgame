@@ -573,6 +573,8 @@ function MenuUi.start()
 					action(f, if current then "KEEP FREE" else "FREE PICK", Palette.Orange, function()
 						ProgressRemote:FireServer("pick", id)
 					end)
+				elseif item.source then
+					action(f, item.source, Palette.WarmWhite, nil)
 				elseif item.price then
 					local short = item.price - st.coins
 					local price = ProgressUi.format(item.price) .. " coins"
@@ -893,9 +895,9 @@ function MenuUi.start()
 			rewards("code", newBody("CODES", 240))
 		elseif key == "calendar" then
 			offerDaily = false -- seen this session
-			rewards(key, newBody("DAILY REWARDS", 280))
+			rewards(key, newBody("DAILY REWARDS", 296))
 		elseif key == "playtime" then
-			rewards(key, newBody("PLAYTIME REWARDS"))
+			rewards(key, newBody("PLAYTIME REWARDS", RewardUi.playtimeHeight()))
 		end
 	end
 

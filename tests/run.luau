@@ -2613,6 +2613,74 @@ test("an in-flight payment crossing midnight does not take tomorrow's slot", fun
 	eq(request(p, "playtime", 2, 101, midnight + 87300).coins, 10)
 end)
 
+test("playtime stops at the end of the active window and idle time is never back-paid", function()
+	local p = profile()
+	local cursor = ProgressRules.advance(PCFG, p, 1, midnight, midnight + 100, midnight + 60)
+	near(p.daily.played, 60)
+	cursor = ProgressRules.advance(PCFG, p, 1, cursor, midnight + 1000, midnight + 60)
+	near(p.daily.played, 60)
+	ProgressRules.advance(PCFG, p, 1, cursor, midnight + 1030, midnight + 1060)
+	near(p.daily.played, 90)
+	ProgressRules.advance(PCFG, p, 1, midnight + 86390, midnight + 86500, midnight + 86420)
+	near(p.daily.played, 20) -- a new day: only the part after midnight, up to the window
+end)
+
+test("an item reward is kept, and pays coins to a player who already owns it", function()
+	local cfg = table.clone(PCFG)
+	cfg.Calendar = { { coins = 5, xp = 10, item = "blink", ifOwned = 300 } }
+	local p = profile()
+	local r = ProgressRules.reward(cfg, p, {}, midnight, "calendar", 1, 100)
+	local coins, item = ProgressRules.deposit(cfg, p, r)
+	eq(coins, 5)
+	eq(item, "blink")
+	eq(p.owned.blink, true)
+	eq(p.coins, 5)
+	coins, item = ProgressRules.deposit(cfg, p, r)
+	eq(coins, 0)
+	eq(item, nil)
+	eq(p.coins, 5)
+	ProgressRules.rollDay(cfg, p, 101, 1)
+	coins, item = ProgressRules.deposit(cfg, p, ProgressRules.reward(cfg, p, {}, midnight + 86400, "calendar", 1, 101))
+	eq(coins, 305)
+	eq(item, nil)
+	eq(p.coins, 310)
+	eq(ProgressRules.normalize(cfg, p).owned.blink, true)
+end)
+
+test("the live calendar and playtime rows are sound", function()
+	local live = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })().Progress
+	eq(#live.Calendar, 7)
+	eq(live.Calendar[2].item, "blink")
+	eq(live.Calendar[7].item, "corebreaker")
+	local week = 0
+	for _, row in live.Calendar do
+		week += row.coins
+		if row.item then
+			eq(live.Items[row.item] ~= nil and row.ifOwned > 0, true)
+		end
+	end
+	eq(week, 1500)
+	eq(ProgressRules.buy(live, ProgressRules.new(live), "corebreaker"), false) -- never for sale
+	local day, last = 0, 0
+	for _, row in live.Playtime do
+		eq(row.seconds > last, true)
+		last = row.seconds
+		day += row.coins
+	end
+	eq(day, 265)
+end)
+
+test("an unlock already used isn't announced again", function()
+	for _, used in { false, true } do
+		local p = ProgressRules.new(PCFG)
+		p.picked = used
+		p.xp = 100 + 150 + 185 + 220 - 1 -- one XP short of level 5
+		local report = ProgressRules.applyMatch(PCFG, p, summary({}), 100, 1)
+		eq(report.levelAfter, 5)
+		eq(report.rewards[1].unlock, if used then nil else "abilityPick")
+	end
+end)
+
 test("codes trim and fold, receipts survive rollover and rejoin", function()
 	local p = profile()
 	local r = request(p, "code", "  aLpHa\t")
@@ -2966,6 +3034,11 @@ do
 	test("a new shop item sounds, spending without one does not", function()
 		eq(Cues.next(snap(1500, 0), snap(0, 0, { dash = true, blink = true })), "CoinBuy")
 		eq(Cues.next(snap(1500, 0), snap(0, 0)), nil)
+	end)
+	test("a daily reward's item leaves the sound to the claim", function()
+		local old, new = snap(0, 0), snap(0, 0, { dash = true, blink = true })
+		old.calendarDay, new.calendarDay = 4, 5
+		eq(Cues.next(old, new), nil)
 	end)
 	test("big rewards are the marked calendar and playtime rows", function()
 		local cfg = { Calendar = { { coins = 1 }, { coins = 2, big = true } }, Playtime = { { seconds = 300 }, { seconds = 1800, big = true } } }

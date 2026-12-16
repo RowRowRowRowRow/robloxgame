@@ -10,6 +10,7 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 | Ember | Burnished dark shell and orange seam | Wide flame-coloured ribbon and rising embers |
 | Frost | Ice blue and white | Blue fade and falling slivers |
 | Thunderclap | Violet steel and violet | Pulsed ribbon, fast streaks and a short zigzag beam on K.O. |
+| Core Breaker | Its own model, dark metal and core gold | Wide gold ribbon and gold chips |
 
 ## What triggers effects
 
