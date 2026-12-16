@@ -34,7 +34,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Seven new abilities, 2026-12-16
 
 - Rewind, Barricade, Launch Pad, Tether, Oil Slick, Hammer Throw and Snare Mine, in the dash slot and the shop (`docs/systems/combat.md`). Numbers are first guesses; not playtested by people, nor on touch.
-- **To do:** upload their icons (`art/ui/icons/final/`; the folder isn't approved for uploads, so the Dash icon stands in, `client/Icons.luau`) and patch the published place.
+- Their icons are uploaded, and the published place's scripts are patched to 850fde3 plus the icon ids (without the new hammers). The place still has to be saved and published.
 
 ## Daily and playtime rewards, 2026-12-16
 
