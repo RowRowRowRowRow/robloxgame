@@ -117,19 +117,11 @@ return function(suite, test, eq, near)
 		end
 	end)
 
-	test("open 5 is all or nothing, and a repeat inside it counts as a duplicate", function()
-		local p = fresh(1249)
+	test("cases open one at a time: no open 5", function()
+		local p = fresh(1e6)
 		eq(open(p, "hammer", "coins", 5, false), nil)
-		eq(p.coins, 1249)
-		p.coins = 1250
-		local got = open(p, "hammer", "coins", 5, false, function() return 0 end)
-		eq(#got, 5)
-		eq(got[1].new, true)
-		for i = 2, 5 do
-			eq(got[i].new, false)
-		end
-		eq(p.coins, 4 * cfg.Cases.hammer.refund.Common)
-		for _, bad in { 0, 2, -1, 0.5, 1e9, 0 / 0, math.huge } do
+		eq(p.coins, 1e6)
+		for _, bad in { 0, 2, 5, -1, 0.5, 1e9, 0 / 0, math.huge } do
 			local rich = fresh(1e6)
 			eq(open(rich, "hammer", "coins", bad, false), nil)
 			eq(rich.coins, 1e6)

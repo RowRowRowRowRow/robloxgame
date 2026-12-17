@@ -51,7 +51,7 @@ end
 -- restricted: true or nil (unknown) blocks every paid roll; earned cases always open.
 function CaseRules.check(cfg: any, p: any, kind: string, pay: string, count: number, restricted: boolean?): (boolean, string?)
 	local case = cfg.Cases[kind]
-	if type(case) ~= "table" or (count ~= 1 and count ~= cfg.Cases.Bulk) then
+	if type(case) ~= "table" or count ~= 1 then
 		return false, "unknown"
 	end
 	if pay == "credit" then

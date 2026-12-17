@@ -117,6 +117,26 @@ function CaseUi.offer(kind: string): (string?, string)
 	return nil, premiumNote
 end
 
+-- The Instant Spin pass (Config.Progress.Cases.InstantPass): the reel stops at once. Cosmetic only.
+local instantId: number = C.Cases.InstantPass.passId
+local instantOwned = false
+local instantPrice: string? = nil
+local function fetchInstant()
+	if instantId <= 0 then
+		return
+	end
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, instantId)
+	end)
+	instantOwned = instantOwned or (ok and owns == true)
+	local got, info = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(instantId, Enum.InfoType.GamePass)
+	end)
+	if got and type(info) == "table" and info.IsForSale == true and type(info.PriceInRobux) == "number" then
+		instantPrice = ProgressUi.format(info.PriceInRobux) .. " Robux"
+	end
+end
+
 local function paidAllowed(): boolean
 	local s = ProgressUi.state
 	return s ~= nil and s.loaded and s.cases.paid
@@ -212,8 +232,8 @@ function CaseUi.act(kind: string, count: number)
 		return
 	end
 	local pay = CaseUi.offer(kind)
-	if count > 1 then
-		pay = if paidAllowed() then "coins" else nil
+	if count ~= 1 then
+		return -- one at a time
 	end
 	if pay == "robux" then
 		pcall(function()
@@ -311,12 +331,8 @@ function CaseUi.show(kind: string, note: string?)
 	local pay, words = CaseUi.offer(kind)
 	local go: TextButton
 	if kind == "hammer" then
-		go = button(p, if pay then "OPEN  ·  " .. words else words, K.GREEN, 18, H - 62, 296, if pay then function()
+		go = button(p, if pay then "OPEN  ·  " .. words else words, K.GREEN, 140, H - 62, 360, if pay then function()
 			CaseUi.act(kind, 1)
-		end else nil)
-		local bulk = C.Cases.Bulk
-		button(p, ("OPEN %d  ·  %s coins"):format(bulk, ProgressUi.format(C.Cases.hammer.price * bulk)), K.GOLD, 326, H - 62, 296, if paidAllowed() then function()
-			CaseUi.act(kind, bulk)
 		end else nil)
 	else
 		go = button(p, if pay then "OPEN  ·  " .. words else words, K.GOLD, 140, H - 62, 360, if pay then function()
@@ -397,12 +413,8 @@ local function finish(kind: string, results: { CaseRules.Result })
 		end else nil)
 		button(p, "DONE", K.WHITE, 504, y, 118, close)
 	else
-		local count = #results
-		local again = if count > 1 then ("OPEN %d MORE  ·  %s coins"):format(count, ProgressUi.format(C.Cases.hammer.price * count))
-			elseif pay then "AGAIN  ·  " .. words
-			else words
-		button(p, again, K.GOLD, 18, y, 434, if pay then function()
-			CaseUi.act(kind, count)
+		button(p, if pay then "AGAIN  ·  " .. words else words, K.GOLD, 18, y, 434, if pay then function()
+			CaseUi.act(kind, 1)
 		end else nil)
 		first = button(p, "DONE", K.WHITE, 464, y, 158, close)
 	end
@@ -420,9 +432,10 @@ local function finish(kind: string, results: { CaseRules.Result })
 end
 
 -- The reel: cards drawn with the case's real odds, stopping dead on the hammer the server rolled.
+-- It can't be skipped; the Instant Spin pass (or reduced motion) goes straight to the result.
 local function play(kind: string, results: { CaseRules.Result })
 	Fx.ui(C.Cases.Sounds.Open)
-	if ShieldFx.reducedMotion() then
+	if ShieldFx.reducedMotion() or instantOwned then
 		finish(kind, results)
 		return
 	end
@@ -432,7 +445,6 @@ local function play(kind: string, results: { CaseRules.Result })
 	local rng = Random.new()
 	label(p, string.upper(cases[kind].name) .. (if #results > 1 then "  x" .. #results else ""), K.HEAVY, 28,
 		if kind == "premium" then K.GOLD else K.WHITE, 40, 60, W - 80, 36)
-	label(p, "Tap to skip", K.BOLD, 14, K.DIM, 40, 330, W - 80, 20)
 	local window = K.box(p, "Window", K.NAVY)
 	window.ClipsDescendants = true
 	local view = W - 36
@@ -465,17 +477,15 @@ local function play(kind: string, results: { CaseRules.Result })
 			finish(kind, results)
 		end
 	end
-	local hit = K.hit(p, "Skip")
-	hit.ZIndex = 20
-	local function skipReel()
-		if not over then
-			Fx.ui(C.Cases.Sounds.Skip)
-		end
-		stop()
+	skip = function() end -- B does nothing while it spins
+	if instantId > 0 and not instantOwned then
+		local offer = button(p, if instantPrice then "INSTANT SPIN  ·  " .. instantPrice else "GET INSTANT SPIN", K.GOLD, 140, 330, 360, function()
+			pcall(function()
+				MarketplaceService:PromptGamePassPurchase(player, instantId)
+			end)
+		end)
+		focus(offer)
 	end
-	hit.Activated:Connect(skipReel)
-	skip = skipReel
-	focus(hit)
 	local started, lastCard, built = os.clock(), 0, 0
 	frameFn = function(now: number)
 		for _ = 1, 2 do -- two pictures a frame, in the order they pass
@@ -560,6 +570,12 @@ function CaseUi.start()
 		end
 	end)
 	task.spawn(fetchPrice)
+	task.spawn(fetchInstant)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, id, bought)
+		if who == player and id == instantId and bought then
+			instantOwned = true
+		end
+	end)
 end
 
 return CaseUi
