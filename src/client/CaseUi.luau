@@ -334,14 +334,13 @@ local function finish(kind: string, results: { CaseRules.Result })
 	local p = newPage()
 	CaseUi.busy = false
 	local started = os.clock()
-	local coins, anyNew = 0, false
+	local coins = 0
 	for _, r in results do
 		coins += r.coins
-		anyNew = anyNew or r.new
 	end
 	local top = results[bestOf(results)]
 	local item = items[top.id]
-	Fx.ui(if rank(top.rarity) >= rank("Legendary") then "Streak" elseif anyNew then "Purchase" else "CoinClaim")
+	Fx.ui(C.Cases.Sounds.Reveal[top.rarity] or C.Cases.Sounds.Reveal.Common)
 	local title = K.text(p, "Rarity", K.HEAVY, 34, colors[top.rarity], 2.5)
 	title.AnchorPoint = Vector2.new(0.5, 0.5)
 	K.at(title, W / 2, 34, 340, 40)
@@ -405,6 +404,7 @@ end
 
 -- The reel: cards drawn with the case's real odds, stopping dead on the hammer the server rolled.
 local function play(kind: string, results: { CaseRules.Result })
+	Fx.ui(C.Cases.Sounds.Open)
 	if ShieldFx.reducedMotion() then
 		finish(kind, results)
 		return
@@ -450,8 +450,14 @@ local function play(kind: string, results: { CaseRules.Result })
 	end
 	local hit = K.hit(p, "Skip")
 	hit.ZIndex = 20
-	hit.Activated:Connect(stop)
-	skip = stop
+	local function skipReel()
+		if not over then
+			Fx.ui(C.Cases.Sounds.Skip)
+		end
+		stop()
+	end
+	hit.Activated:Connect(skipReel)
+	skip = skipReel
 	focus(hit)
 	local started, lastCard, built = os.clock(), 0, 0
 	frameFn = function(now: number)
@@ -468,7 +474,7 @@ local function play(kind: string, results: { CaseRules.Result })
 		local index = math.floor((view / 2 - at) / pitch)
 		if index ~= lastCard then
 			lastCard = index
-			Fx.ui("FuseTick", 1.2)
+			Fx.ui(C.Cases.Sounds.Tick)
 		end
 		if now - started >= reel.Time + reel.Hold then
 			stop()

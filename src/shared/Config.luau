@@ -1015,6 +1015,14 @@ Config.Sounds = {
 	EmberHit = { id = "rbxassetid://98435406279787", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 }, -- skin layers on a K.O. (HammerSkins.HitSounds)
 	FrostHit = { id = "rbxassetid://116363605903502", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.45 },
 	ThunderHit = { id = "rbxassetid://112398881100093", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 },
+	-- Case opening (ElevenLabs takes by Rowan; Config.Cases.Sounds picks them)
+	CaseOpen = { id = "rbxassetid://117630205078232", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.15 }, -- crate unlatching: either case starts its reel
+	CaseTick = { id = "rbxassetid://118241514435291", volume = 0.35, speed = 1, pitchJitter = 0.04, volumeJitter = 0, maxDuration = 0.1 }, -- each card passing the marker
+	CaseSkip = { id = "rbxassetid://123955491551194", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- tapping through the reel
+	RevealCommon = { id = "rbxassetid://73653257314461", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.45 },
+	RevealRare = { id = "rbxassetid://79456052976293", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.85 },
+	RevealEpic = { id = "rbxassetid://114779846841640", volume = 0.65, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.15 },
+	RevealLegendary = { id = "rbxassetid://134916477115660", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 2.2 }, -- Legendary and Exclusive
 }
 
 -- Each play's random pitch and volume offset (-1..1 of the jitter) stays at least MinGap away from
@@ -1338,6 +1346,11 @@ Config.Progress = {
 		},
 		-- The reel: Cards long, stopping on card Stop. Seconds.
 		Reel = { Cards = 22, Stop = 18, Time = 3.2, CardW = 118, Hold = 0.35 },
+		-- Config.Sounds names. Reveal: by the best rarity rolled; both cases share Open.
+		Sounds = {
+			Open = "CaseOpen", Tick = "CaseTick", Skip = "CaseSkip",
+			Reveal = { Common = "RevealCommon", Rare = "RevealRare", Epic = "RevealEpic", Legendary = "RevealLegendary", Exclusive = "RevealLegendary" },
+		},
 		Stand = { -- studs from the lobby origin; the cases face the spawn
 			Prompt = 11, Sign = 30, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
