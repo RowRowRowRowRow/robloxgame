@@ -205,7 +205,7 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 				elseif away == 1 then
 					return ("Come back TOMORROW for %s!"):format(what)
 				end
-				return ("%s in %d days.\nMissed a day? You keep your place."):format(what, away)
+				return ""
 			end
 		end
 		return ""
