@@ -1007,6 +1007,28 @@ Config.Sounds = {
 	Shockwave = { id = "rbxassetid://77386306336057", volume = 0.95, speed = 1, pitchJitter = 0.03, volumeJitter = 0, maxDuration = 1.15 }, -- the stamp lands: bass drop
 	HammerMiss = { id = "rbxassetid://93180928809637", volume = 0.4, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.38 }, -- your swing hit nothing
 	ParryMiss = { id = "rbxassetid://129449256628476", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0, maxDuration = 0.5 }, -- your parry caught nothing
+	-- 2026-12-17: the seven newer abilities (ElevenLabs takes by Rowan, trimmed to each ability's timing;
+	-- sources and IDs in assets/sfx/ability-ids.md). Played from client/AbilityFx.
+	RewindCharge = { id = "rbxassetid://98583737907619", volume = 0.45, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- reversed swell over the 0.3 s wind-up
+	Rewind = { id = "rbxassetid://128975481216781", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.22 }, -- tape snaps back: you arrive
+	BarricadeUp = { id = "rbxassetid://106563807758040", volume = 0.7, speed = 1, pitchJitter = 0.03, volumeJitter = 0.06, maxDuration = 0.8 }, -- scrap wall grinds up out of the floor
+	BarricadeHit = { id = "rbxassetid://93472422703690", volume = 0.6, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.22 }, -- a blow it survived
+	BarricadeBreak = { id = "rbxassetid://94815267757130", volume = 0.75, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.65 }, -- broken by blows (Hits)
+	PadPlace = { id = "rbxassetid://135325496112183", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.3 }, -- launch pad clanks down
+	PadLaunch = { id = "rbxassetid://76588569873073", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.42 }, -- spring and air blast: someone thrown
+	TetherFire = { id = "rbxassetid://103589828990190", volume = 0.5, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.3 }, -- chain shoots out over the wind-up
+	TetherLatch = { id = "rbxassetid://80655135140545", volume = 0.65, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.34 }, -- clamp locks on
+	TetherLoop = { id = "rbxassetid://102178390399877", volume = 0.2, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 2.5 }, -- taut chain hum, looped while it holds (Abilities.tether.Duration + 0.5)
+	TetherSnap = { id = "rbxassetid://76212911443582", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.42 }, -- broken early
+	SlickSplat = { id = "rbxassetid://127962914799267", volume = 0.7, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.45 }, -- the first puddle
+	SlickTrail = { id = "rbxassetid://92323391358760", volume = 0.35, speed = 1, pitchJitter = 0.06, volumeJitter = 0.1, maxDuration = 0.45, length = 1.58 }, -- length s of drips: each trail puddle plays a random maxDuration slice
+	Throw = { id = "rbxassetid://85595074321636", volume = 0.55, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.5 }, -- hammer spins away
+	ThrowHit = { id = "rbxassetid://75894240114731", volume = 0.75, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.5 }, -- thrown hammer hits a body
+	ThrowWall = { id = "rbxassetid://112292495390456", volume = 0.5, speed = 1, pitchJitter = 0.06, volumeJitter = 0.06, maxDuration = 0.5 }, -- thrown hammer hits a wall
+	HammerReturn = { id = "rbxassetid://136023418127504", volume = 0.4, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.12 }, -- back in your hand (only you hear it)
+	MinePlace = { id = "rbxassetid://80985784827405", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.25 }, -- mine set down
+	MineTrigger = { id = "rbxassetid://101568918466921", volume = 0.75, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.62 }, -- jaws snap shut on someone
+	MineBreak = { id = "rbxassetid://128767478738759", volume = 0.6, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.45 }, -- smashed by a swing
 	CoinClaim = { id = "rbxassetid://102859676896899", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.75 }, -- daily, playtime or code reward
 	BigClaim = { id = "rbxassetid://76428439975989", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.4 }, -- the rewards marked `big` (Progress.Calendar, Playtime)
 	QuestComplete = { id = "rbxassetid://74549411402536", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.65 }, -- its line in the match rewards

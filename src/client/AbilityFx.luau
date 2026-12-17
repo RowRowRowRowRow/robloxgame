@@ -28,6 +28,10 @@ local P = Config.Palette
 local kit = Fx.kit
 local player = Players.LocalPlayer
 local UP = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder lying flat
+-- A trail puddle plays maxDuration of SlickTrail's drips, from up to this far in.
+local SLICK_TRAIL_SLICES = math.max(0, Config.Sounds.SlickTrail.length - Config.Sounds.SlickTrail.maxDuration)
+-- Which chain each tether hum belongs to now: a pooled copy may be handed to a newer chain.
+local humOwner: { [Sound]: any } = setmetatable({}, { __mode = "k" }) :: any
 
 local folder = Instance.new("Folder")
 folder.Name = "AbilityFx"
@@ -81,7 +85,7 @@ local function dress(inst: Instance)
 	local at = base.Position
 	if kind == "barricade" and base:GetAttribute("BR_Art") then -- the modelled wall has its own team lights
 		kit.burst(at, P.WarmWhite, 2, 9, 0.2)
-		kit.playSound("WallKick", at, 0.6, 1.2)
+		kit.playSound("BarricadeUp", at)
 	elseif kind == "barricade" then
 		local S = AB.barricade
 		local top = base.CFrame * CFrame.new(0, base.Size.Y / 2, 0)
@@ -90,7 +94,7 @@ local function dress(inst: Instance)
 			table.insert(lights, part(base, Vector3.new(0.3, S.Height, S.Depth + 0.2), top * CFrame.new(side * S.Width / 2, -S.Height / 2, 0), color))
 		end
 		kit.burst(at, P.WarmWhite, 2, 9, 0.2)
-		kit.playSound("WallKick", at, 0.6, 1.2)
+		kit.playSound("BarricadeUp", at)
 	elseif kind == "pad" then
 		local S = AB.pad
 		local dir = base:GetAttribute("BR_Dir")
@@ -107,19 +111,21 @@ local function dress(inst: Instance)
 			end
 		end
 		kit.ring(at, color, S.Radius * 3, 0.3)
-		kit.playSound("WallKick", at, 1.2)
+		kit.playSound("PadPlace", at)
 	elseif kind == "slick" then
 		local d = base.Size.Y + 0.5 -- each puddle its own size (the trail's are smaller)
 		local rim = part(base, Vector3.new(0.06, d, d), base.CFrame * CFrame.new(-0.04, 0, 0), color, nil, Enum.PartType.Cylinder)
 		table.insert(lights, rim)
-		if not base:GetAttribute("BR_Trail") then -- the trail's puddles land quietly
-			kit.playSound("Dash", at, 0.55)
+		if base:GetAttribute("BR_Trail") then -- each trail puddle: a different slice of the drips
+			kit.playSound("SlickTrail", at, nil, nil, nil, math.random() * SLICK_TRAIL_SLICES)
+		else
+			kit.playSound("SlickSplat", at)
 		end
 	elseif kind == "mine" then
 		local dome = part(base, Vector3.one * 0.9, base.CFrame * CFrame.new(0.3, 0, 0), color, nil, Enum.PartType.Ball)
 		table.insert(lights, dome)
 		local armedAt = num(base:GetAttribute("BR_ArmedAt"), 0)
-		kit.playSound("WallKick", at, 1.5, 0.7)
+		kit.playSound("MinePlace", at)
 		task.spawn(function()
 			while base.Parent do -- dull until armed, then a blink and a tick you can hear nearby
 				local armed = Workspace:GetServerTimeNow() >= armedAt
@@ -179,8 +185,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local ghost = part(folder, Vector3.new(2, 5, 1.4), CFrame.new(to), P.Blue, Enum.Material.ForceField)
 		kit.ring(to - Vector3.yAxis * 2.7, P.Blue, 8, windup)
 		kit.burst(pos, P.Blue, 5, 1, windup)
-		kit.playSound("Dash", to, 0.7, 1)
-		kit.playMine({ info.model }, "Blink", pos, 0.7)
+		kit.playSound("RewindCharge", pos, nil, nil, kit.isMe(info.model))
 		task.delay(windup + 0.1, ghost.Destroy, ghost)
 	end,
 	rewind = function(pos, info)
@@ -194,12 +199,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			TweenService:Create(trail, TweenInfo.new(0.35), { Transparency = 1, Size = Vector3.new(0.05, 0.05, len) }):Play()
 			task.delay(0.4, trail.Destroy, trail)
 		end
-		kit.playSound("Blink", to, 0.85, 1, kit.isMe(info.model))
+		kit.playSound("Rewind", to, nil, nil, kit.isMe(info.model))
 	end,
 
 	barricadeHit = function(pos) -- a blow it survived: sparks and a deep clang
 		kit.burst(pos, P.WarmWhite, 3, 8, 0.15)
-		kit.playSound("HammerHit", pos, 0.7, 0.8)
+		kit.playSound("BarricadeHit", pos)
 	end,
 	barricadeBreak = function(pos, info)
 		local color = if typeof(info.color) == "Color3" then info.color else P.WarmWhite
@@ -212,13 +217,13 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			task.delay(0.55, chunk.Destroy, chunk)
 		end
 		kit.burst(pos, P.WarmWhite, 3, 10, 0.2)
-		kit.playSound("HammerHit", pos, 0.85)
+		kit.playSound("BarricadeBreak", pos)
 	end,
 
 	padLaunch = function(pos, info)
 		kit.ring(pos, P.WarmWhite, AB.pad.Radius * 4, 0.3)
 		kit.burst(pos, P.WarmWhite, 2, 7, 0.2)
-		kit.playSound("BashWhoosh", pos, 1.3, 1, kit.isMe(info.model))
+		kit.playSound("PadLaunch", pos, nil, nil, kit.isMe(info.model))
 		if kit.isMe(info.model) then
 			WallKick.launched()
 			CameraController.kick(Vector3.new(0, -0.5, 0.3), 0.25)
@@ -227,7 +232,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 
 	tetherStart = function(pos, info)
 		kit.burst(pos, P.CoreGold, 4, 1, num(info.windup, 0.2))
-		kit.playSound("Dash", pos, 1.3, 0.8)
+		kit.playSound("TetherFire", pos, nil, nil, kit.isMe(info.model))
 	end,
 	tetherMiss = function(pos, info)
 		local to = if typeof(info.to) == "Vector3" then info.to else pos
@@ -243,9 +248,20 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local holder, held = rootOf(info.model), rootOf(info.target)
 		local duration = num(info.duration, AB.tether.Duration)
 		kit.burst(pos, P.CoreGold, 1, 5, 0.25)
-		kit.playSound("GrappleHit", pos, 0.9, 1.2, kit.isMe(info.model) or kit.isMe(info.target))
+		local involved = kit.isMe(info.model) or kit.isMe(info.target)
+		kit.playSound("TetherLatch", pos, nil, nil, involved)
 		if not holder or not held then
 			return
+		end
+		-- The chain hums while it holds: looped, following the holder, stopped with the chain.
+		local hum = kit.playSound("TetherLoop", pos, nil, nil, involved)
+		local humId = {}
+		if hum then
+			hum.Looped = true
+			humOwner[hum] = humId
+			if not involved then
+				hum.Parent = holder
+			end
 		end
 		if kit.isMe(info.target) then
 			leash = { holder = holder, untilT = os.clock() + duration + 0.5 } -- the server's end cue comes first
@@ -284,6 +300,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			for _, l in links do
 				l:Destroy()
 			end
+			if hum and humOwner[hum] == humId then
+				humOwner[hum] = nil
+				hum.Looped = false
+				hum:Stop()
+				if not involved then
+					hum:Destroy() -- ours was moved off its throwaway anchor
+				end
+			end
 			if chains[victim] == stop then
 				chains[victim] = nil
 			end
@@ -300,7 +324,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 		if info.broke then
 			kit.burst(pos, P.CoreGold, 1, 4, 0.2)
-			kit.playSound("GrappleMiss", pos, 1.2, 1, kit.isMe(info.target) or kit.isMe(info.model))
+			kit.playSound("TetherSnap", pos, nil, nil, kit.isMe(info.target) or kit.isMe(info.model))
 		end
 	end,
 
@@ -311,6 +335,8 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	-- A copy of the thrower's own hammer spins out, and comes back to the hand.
 	throw = function(pos, info)
 		local model = info.model
+		local mine = kit.isMe(model)
+		kit.playSound("Throw", pos, nil, nil, mine)
 		local root = rootOf(model)
 		local hammer = if root then model:FindFirstChild("Hammer") else nil
 		if not root or not hammer or not hammer:IsA("Model") or typeof(info.dir) ~= "Vector3" then
@@ -353,6 +379,9 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			return true
 		end, function()
 			copy:Destroy()
+			if mine and root.Parent then
+				kit.playSound("HammerReturn", root.Position, nil, nil, true)
+			end
 			if flying[model] == state then
 				flying[model] = nil
 			end
@@ -364,11 +393,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			state.landed = pos
 		end
 		kit.burst(pos, P.WarmWhite, 1, 4, 0.2)
+		if info.wall then
+			kit.playSound("ThrowWall", pos)
+		end
 	end,
 	throwHit = function(pos, info)
 		kit.burst(pos, P.WarmWhite, 2, 8, 0.2)
 		local mine = kit.isMe(info.model) or kit.isMe(info.attacker)
-		kit.playSound("HammerHit", pos, 1.1, 0.9, mine)
+		kit.playSound("ThrowHit", pos, nil, nil, mine)
 		local stun = num(info.stun, 0)
 		if stun > 0 and rootOf(info.model) then
 			kit.startTint("stun", info.model, P.CoreGold, stun, true, true)
@@ -382,7 +414,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local duration = num(info.duration, AB.mine.Root)
 		kit.burst(pos, P.DangerRed, 1, 7, 0.2)
 		kit.ring(pos, P.DangerRed, 10, 0.3)
-		kit.playSound("Bash", pos, 1.2, 1, kit.isMe(info.model))
+		kit.playSound("MineTrigger", pos, nil, nil, kit.isMe(info.model))
 		if kit.isMe(info.model) then
 			kit.floatingText(pos + Vector3.yAxis * 3, "SNARED!", P.DangerRed)
 			CameraController.kick(Vector3.new(0, -0.5, 0), 0.2)
@@ -404,7 +436,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 	end,
 	mineBreak = function(pos)
 		kit.burst(pos, P.WarmWhite, 1, 5, 0.2)
-		kit.playSound("WallKick", pos, 1.4)
+		kit.playSound("MineBreak", pos)
 	end,
 }
 

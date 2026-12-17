@@ -384,7 +384,7 @@ local function stepThrown(match: any, world: World, now: number, dt: number)
 		h.pos, h.left = to, h.left - go
 		if best or wall or h.left <= 1e-3 then
 			table.remove(world.thrown, i)
-			tools.fx("throwEnd", if best then (best.root :: BasePart).Position else to, { model = h.owner.model })
+			tools.fx("throwEnd", if best then (best.root :: BasePart).Position else to, { model = h.owner.model, wall = wall ~= nil and not best })
 			if best then
 				throwHits(match, h, best, now)
 			elseif wall then

@@ -62,6 +62,12 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **When publishing:** restart all servers. An older server drops items and milestones it doesn't know when it saves.
 - **Core Breaker** has its own model (by Codex in Blender, `art/reports/core-breaker.md`, asset 113749389467344). Checked in Studio: both cameras, live equip swaps, trails, hidden while carrying. The wiring was not reviewed by Codex (usage limit that night).
 
+## Ability sounds, 2026-12-17
+
+- 20 of Rowan's ElevenLabs takes for Rewind, Barricade, Launch pad, Tether, Oil slick, Hammer throw and Snare mine replace the borrowed sounds in `client/AbilityFx` (IDs and volumes: `assets/sfx/ability-ids.md`). Tether hums on a loop while the chain holds; each oil-trail puddle plays a different slice of the drips; `throwEnd` now carries `wall` so a wall hit gets its own clank. Tether miss, throw wind-up and the mine's arming tick keep their old sounds on purpose.
+- Checked in Studio: all 20 load at the right lengths, and every ability cue fired at the local player played with no script errors; the tether loop stops with the chain. Volumes were set without listening; moderation was still reviewing the assets at upload. Codex reviewed the diff (two low findings, both fixed).
+- **Not tested:** the abilities used in a real match, or heard by a second player.
+
 ## Shield break and sounds, 2026-12-15
 
 - **Shield** (by Codex, two rounds; briefs `shield-break-codex.md` and `-2.md`): four armour clamps frame the carrier, tear off when the shield breaks, and leave an EXPOSED state on the body and HUD. Visual only.
