@@ -26,6 +26,7 @@ local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
+local PassArt = require(script.Parent.PassArt)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -783,23 +784,26 @@ function MenuUi.start()
 		pass.Position = UDim2.fromOffset(16, 4)
 		corner(pass, 10)
 		stroke(pass, CoreKit.GOLD, 2)
-		CoreKit.icon(pass, "coin", 52, UDim2.fromOffset(10, 7))
+		local passArt = CoreKit.box(pass, "Art")
+		passArt.ZIndex = 3
+		local stopArt = { PassArt.mount(passArt, pass, "coins") }
 		local title = CoreKit.text(pass, "Title", CoreKit.HEAVY, 26, CoreKit.GOLD, 2)
 		title.Text, title.TextScaled, title.TextWrapped = "2x COINS", true, false
-		title.Position = UDim2.fromOffset(68, 6)
+		title.ZIndex = 4
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		local term = CoreKit.text(pass, "Term", CoreKit.BOLD, 13, CoreKit.WHITE)
 		term.Text, term.TextScaled, term.TextWrapped = "PERMANENT  ·  BUY ONCE", true, false
-		term.Position = UDim2.fromOffset(68, 38)
+		term.ZIndex = 4
 		term.TextXAlignment = Enum.TextXAlignment.Left
 		local description = CoreKit.text(pass, "Benefit", CoreKit.BOLD, 16, CoreKit.WHITE)
 		description.Text = "Doubles the coins you earn in matches."
 		description.TextWrapped = true
-		description.Position = UDim2.fromOffset(10, 62)
+		description.ZIndex = 4
 		local limits = CoreKit.text(pass, "Scope", CoreKit.BOLD, 13, CoreKit.WHITE)
 		limits.Text = "Bonuses, quests and XP stay the same."
 		limits.TextTransparency = 0.18
 		limits.TextWrapped = true
+		limits.ZIndex = 4
 		local passBuy = priceButton(pass, cfg.CoinPass.passId, true, function()
 			local s = ProgressUi.state
 			return if s then s.coinPass else nil
@@ -809,20 +813,23 @@ function MenuUi.start()
 		local spin = CoreKit.box(content, "InstantPass", CoreKit.GUN_HI)
 		corner(spin, 10)
 		stroke(spin, CoreKit.GOLD, 2)
-		CoreKit.icon(spin, "dash", 52, UDim2.fromOffset(10, 7))
+		local spinArt = CoreKit.box(spin, "Art")
+		spinArt.ZIndex = 3
+		table.insert(stopArt, PassArt.mount(spinArt, spin, "spin"))
 		local spinTitle = CoreKit.text(spin, "Title", CoreKit.HEAVY, 26, CoreKit.GOLD, 2)
 		spinTitle.Text, spinTitle.TextScaled, spinTitle.TextWrapped = "INSTANT SPIN", true, false
-		spinTitle.Position = UDim2.fromOffset(68, 6)
+		spinTitle.ZIndex = 4
 		spinTitle.TextXAlignment = Enum.TextXAlignment.Left
 		local spinTerm = CoreKit.text(spin, "Term", CoreKit.BOLD, 13, CoreKit.WHITE)
 		spinTerm.Text, spinTerm.TextScaled, spinTerm.TextWrapped = "PERMANENT  ·  BUY ONCE", true, false
-		spinTerm.Position = UDim2.fromOffset(68, 38)
+		spinTerm.ZIndex = 4
 		spinTerm.TextXAlignment = Enum.TextXAlignment.Left
 		local spinText = CoreKit.text(spin, "Benefit", CoreKit.BOLD, 16, CoreKit.WHITE)
 		spinText.Text = "Hammer cases open instantly: no waiting for the spin."
 		spinText.TextWrapped = true
-		spinText.Position = UDim2.fromOffset(10, 62)
+		spinText.ZIndex = 4
 		local spinBuy = priceButton(spin, CaseUi.instantId, true, CaseUi.instantOwned)
+		passBuy.ZIndex, spinBuy.ZIndex = 4, 4 -- over the shine
 
 		local cards: { Frame } = {}
 		for i, pack in cfg.CoinPacks do
@@ -845,14 +852,23 @@ function MenuUi.start()
 			priceButton(card, pack.productId, false)
 		end
 		local function arrangeCards()
+			-- The art: big beside the text on wide screens, smaller above it on narrow ones.
+			local artSize = if narrow then 60 else 104
+			local textX = artSize + 12
 			local passHeight = if narrow then 204 else 114
-			local inset = if narrow then 80 else 242
+			local inset = if narrow then textX + 12 else textX + 174
+			local bodyX = if narrow then 10 else textX
+			for _, a in { passArt, spinArt } do
+				a.Position, a.Size = UDim2.fromOffset(4, 4), UDim2.fromOffset(artSize, artSize)
+			end
 			pass.Size = UDim2.new(1, -32, 0, passHeight)
+			title.Position, term.Position = UDim2.fromOffset(textX, 6), UDim2.fromOffset(textX, 38)
 			title.Size = UDim2.new(1, -inset, 0, 30)
 			term.Size = UDim2.new(1, -inset, 0, 16)
-			description.Size = UDim2.new(1, -20, 0, if narrow then 40 else 22)
-			limits.Position = UDim2.fromOffset(10, if narrow then 104 else 86)
-			limits.Size = UDim2.new(1, -20, 0, if narrow then 34 else 20)
+			description.Position = UDim2.fromOffset(bodyX, 62)
+			description.Size = UDim2.new(1, -bodyX - 10, 0, if narrow then 40 else 22)
+			limits.Position = UDim2.fromOffset(bodyX, if narrow then 104 else 86)
+			limits.Size = UDim2.new(1, -bodyX - 10, 0, if narrow then 34 else 20)
 			passBuy.Position = if narrow then UDim2.fromOffset(12, 144) else UDim2.new(1, -158, 0, 9)
 			passBuy.Size = if narrow then UDim2.new(1, -24, 0, 46) else UDim2.fromOffset(146, 46)
 			local top = passHeight + 16
@@ -861,12 +877,14 @@ function MenuUi.start()
 				card.Position = UDim2.new(if left then 0 else 0.5, if left then 16 else 6, 0, top + (i - 1) // 2 * 128)
 			end
 			local below = top + math.ceil(#cards / 2) * 128
-			local spinHeight = if narrow then 160 else 96
+			local spinHeight = if narrow then 160 else 114
 			spin.Position = UDim2.fromOffset(16, below)
 			spin.Size = UDim2.new(1, -32, 0, spinHeight)
+			spinTitle.Position, spinTerm.Position = UDim2.fromOffset(textX, 6), UDim2.fromOffset(textX, 38)
 			spinTitle.Size = UDim2.new(1, -inset, 0, 30)
 			spinTerm.Size = UDim2.new(1, -inset, 0, 16)
-			spinText.Size = UDim2.new(1, -20, 0, if narrow then 40 else 22)
+			spinText.Position = UDim2.fromOffset(bodyX, 62)
+			spinText.Size = UDim2.new(1, -bodyX - 10, 0, 40)
 			spinBuy.Position = if narrow then UDim2.fromOffset(12, 104) else UDim2.new(1, -158, 0, 9)
 			spinBuy.Size = if narrow then UDim2.new(1, -24, 0, 46) else UDim2.fromOffset(146, 46)
 			content.CanvasSize = UDim2.fromOffset(0, below + spinHeight + 8)
@@ -892,6 +910,9 @@ function MenuUi.start()
 		b.Destroying:Once(function()
 			conn:Disconnect()
 			spinConn:Disconnect()
+			for _, stop in stopArt do
+				stop()
+			end
 		end)
 	end
 

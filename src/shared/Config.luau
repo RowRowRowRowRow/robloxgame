@@ -1349,7 +1349,7 @@ Config.Progress = {
 		},
 		-- The reel: Cards long, stopping on card Stop. Seconds.
 		Reel = { Cards = 44, Stop = 40, Time = 7, CardW = 118, Hold = 0.6 },
-		-- Game pass "Instant Spin" (149 Robux): the reel stops at once (cosmetic only: the server has already rolled).
+		-- Game pass "Instant Spin" (109 Robux): the reel stops at once (cosmetic only: the server has already rolled).
 		InstantPass = { passId = 2123899609 },
 		-- Config.Sounds names. Reveal: by the best rarity rolled; both cases share Open.
 		Sounds = {
