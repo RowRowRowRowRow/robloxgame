@@ -24,7 +24,6 @@ local UiVisibility = require(script.Parent.UiVisibility)
 local SettingsUi = require(script.Parent.SettingsUi)
 local Controls = require(script.Parent.Controls)
 local ProgressUi = require(script.Parent.ProgressUi)
-local Fx = require(script.Parent.Fx)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 
@@ -587,8 +586,7 @@ function MenuUi.start()
 					local price = ProgressUi.format(item.price) .. " coins"
 					action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
 						if short > 0 then
-							Fx.ui("Denied")
-							activate("coins")
+							CaseUi.needCoins(short, true)
 						else
 							ProgressRemote:FireServer("buy", id)
 						end

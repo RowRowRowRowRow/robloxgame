@@ -9,6 +9,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CaseRules = require(Shared.Rules.CaseRules)
 local CaseUi = require(script.Parent.CaseUi)
+local Controls = require(script.Parent.Controls)
 local HammerPreview = require(script.Parent.HammerPreview)
 local K = require(script.Parent.CoreKit)
 local ShieldFx = require(script.Parent.ShieldFx)
@@ -23,7 +24,7 @@ local Stands = {}
 type Stand = {
 	kind: string, at: Vector3, open: ProximityPrompt, details: ProximityPrompt,
 	sign: BillboardGui, scale: UIScale, price: TextLabel, shown: number, hammer: Model?,
-	title: BillboardGui,
+	title: BillboardGui, hint: TextButton,
 }
 local stands: { Stand } = {}
 
@@ -36,14 +37,14 @@ local function line(parent: Instance, value: string, font: Font, color: Color3, 
 	return t
 end
 
-local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, TextLabel)
+local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, TextLabel, TextButton)
 	local color = if kind == "premium" then K.GOLD else K.WHITE
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "CaseSign"
 	sign.ResetOnSpawn = false
 	sign.Size = UDim2.fromScale(S.SignSize.X, S.SignSize.Y)
 	sign.StudsOffsetWorldSpace = Vector3.new(0, S.SignHeight, 0)
-	sign.LightInfluence, sign.AlwaysOnTop, sign.Enabled = 0, true, false
+	sign.LightInfluence, sign.AlwaysOnTop, sign.Enabled, sign.Active = 0, true, false, true
 	sign.Adornee = base
 	local face = K.box(sign, "Face", K.NAVY, 0.08)
 	face.AnchorPoint, face.Position, face.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.96)
@@ -54,17 +55,24 @@ local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, 
 	scale.Parent = face
 	line(face, string.upper(cases[kind].name), K.HEAVY, color, 0.05, 0.03, 0.9, 0.17)
 	local contents = CaseUi.contents(kind)
-	local h = 0.58 / #contents
+	local h = 0.52 / #contents
 	for i, tier in contents do
-		local y = 0.21 + (i - 1) * h
+		local y = 0.2 + (i - 1) * h
 		local tall = math.min(h, 0.15)
 		local ink = CaseUi.colors[tier.title]
 		line(face, string.upper(tier.title), K.HEAVY, ink, 0.06, y, 0.56, tall).TextXAlignment = Enum.TextXAlignment.Left
 		line(face, CaseRules.percent(tier.chance), K.HEAVY, ink, 0.64, y, 0.3, tall).TextXAlignment = Enum.TextXAlignment.Right
 	end
-	local price = line(face, "", K.ROUND, K.GOLD, 0.05, 0.81, 0.9, 0.16)
+	local price = line(face, "", K.ROUND, K.GOLD, 0.05, 0.73, 0.9, 0.13)
+	-- Stands in for the Details prompt (its own UI is hidden): small, and tappable on touch screens.
+	local hint = K.hit(face, "Details")
+	hint.Position, hint.Size = UDim2.fromScale(0.05, 0.87), UDim2.fromScale(0.9, 0.1)
+	hint.Activated:Connect(function()
+		CaseUi.show(kind)
+	end)
+	line(hint, "", K.BOLD, K.DIM, 0, 0, 1, 1).Name = "Words"
 	sign.Parent = player:WaitForChild("PlayerGui")
-	return sign, scale, price
+	return sign, scale, price, hint
 end
 
 -- What shows from further off: just the case's name, at the height of the odds sign.
@@ -92,6 +100,9 @@ local function relabel()
 		s.open.ObjectText = cases[s.kind].name
 		s.open.ActionText = if pay then "Open  ·  " .. words else words
 		s.details.ObjectText, s.details.ActionText = "All the odds", "Details"
+		local key = if Controls.gamepad() then "R3" elseif Controls.touch() then "TAP" else S.DetailsKey.Name
+		local hintText = s.hint:FindFirstChild("Words") :: TextLabel
+		hintText.Text = ("[%s] ALL THE ODDS"):format(key)
 	end
 end
 
@@ -110,10 +121,11 @@ local function add(model: Instance)
 			return
 		end
 	end
-	local sign, scale, price = buildSign(kind, base)
+	details.Style = Enum.ProximityPromptStyle.Custom -- the sign's own small hint shows it instead
+	local sign, scale, price, hint = buildSign(kind, base)
 	table.insert(stands, {
 		kind = kind, at = base.Position, open = open, details = details,
-		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = buildTitle(kind, base),
+		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = buildTitle(kind, base), hint = hint,
 	})
 	open.Triggered:Connect(function()
 		CaseUi.act(kind, 1)
@@ -149,6 +161,7 @@ function Stands.start()
 	end
 	CollectionService:GetInstanceAddedSignal("BR_CaseStand"):Connect(add)
 	CaseUi.changed.Event:Connect(relabel)
+	Controls.onChanged(relabel)
 	local nextTry = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local character = player.Character
@@ -161,14 +174,9 @@ function Stands.start()
 			nextTry = now + 1
 		end
 		local still = ShieldFx.reducedMotion()
-		local camera = workspace.CurrentCamera
-		-- Screen pixels per stud at one stud away; the odds sign only opens once it is big enough to read.
-		local perStud = if camera then camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2)) else 0
 		for _, s in stands do
 			local far = if here then (here - s.at).Magnitude else math.huge
-			local eye = if camera then (camera.CFrame.Position - (s.at + Vector3.new(0, S.SignHeight, 0))).Magnitude else math.huge
-			local fits = S.SignSize.Y * perStud / math.max(eye, 1) >= S.SignPixels
-			local near = not away and far < S.Sign and fits
+			local near = not away and far < S.Sign
 			s.title.Enabled = not away and not near and s.shown == 0 and far < S.Title
 			s.shown = if still then (if near then 1 else 0) else math.clamp(s.shown + (if near then dt else -dt) / S.PopTime, 0, 1)
 			s.sign.Enabled = s.shown > 0

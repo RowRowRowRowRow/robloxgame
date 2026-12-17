@@ -130,11 +130,13 @@ local page: Frame? = nil
 local frameFn: ((number) -> ())? = nil -- what the current page animates
 local skip: (() -> ())? = nil
 local waitingSince: number? = nil
+local keepMenu = false -- the open page came from the menu: closing it leaves the menu open
 
 local function fit()
 	local s = gui.AbsoluteSize
+	local size = panel.Size
 	local scale = panel:FindFirstChildOfClass("UIScale") :: UIScale
-	scale.Scale = math.clamp(math.min((s.X - 16) / W, (s.Y - 16) / H), 0.3, 1.35)
+	scale.Scale = math.clamp(math.min((s.X - 16) / size.X.Offset, (s.Y - 16) / size.Y.Offset), 0.3, 1.35)
 end
 
 local function hide()
@@ -152,14 +154,18 @@ end
 
 local function close()
 	hide()
-	State.menuOpen = false
+	if not keepMenu then
+		State.menuOpen = false
+	end
+	keepMenu = false
 end
 
-local function newPage(): Frame
+local function newPage(w: number?, h: number?): Frame
 	if page then
 		page:Destroy()
 	end
-	frameFn, skip = nil, nil
+	frameFn, skip, keepMenu = nil, nil, false
+	panel.Size = UDim2.fromOffset(w or W, h or H)
 	local p = K.box(panel, "Page")
 	p.Size = UDim2.fromScale(1, 1)
 	page = p
@@ -221,18 +227,29 @@ function CaseUi.act(kind: string, count: number)
 	end
 	local short = C.Cases.hammer.price * count - ProgressUi.state.coins
 	if pay == "coins" and short > 0 then
-		Fx.ui("Denied")
-		local shop = CaseUi.toCoinShop
-		if shop then
-			close()
-			shop()
-		else
-			CaseUi.show(kind, ("You need %s more coins."):format(ProgressUi.format(short)))
-		end
+		CaseUi.needCoins(short)
 		return
 	end
 	CaseUi.busy, waitingSince = true, os.clock()
 	OpenRemote:FireServer(kind, pay, count)
+end
+
+-- Not enough coins: how many more, and a way to the coin shop. `fromMenu`: closing goes back to the menu.
+function CaseUi.needCoins(short: number, fromMenu: boolean?)
+	Fx.ui("Denied")
+	local pw, ph = 420, 230
+	local p = newPage(pw, ph)
+	keepMenu = fromMenu == true
+	label(p, "NOT ENOUGH COINS", K.HEAVY, 28, K.GOLD, 24, 22, pw - 48, 36)
+	label(p, ("You need %s more coins."):format(ProgressUi.format(short)), K.BOLD, 18, K.WHITE, 24, 72, pw - 48, 26)
+	local shop = CaseUi.toCoinShop
+	local get = button(p, "GET COINS", K.GOLD, 18, ph - 72, 230, if shop then function()
+		keepMenu = true -- the shop opens in the menu
+		close()
+		shop()
+	end else nil)
+	local back = button(p, "CLOSE", K.WHITE, 260, ph - 72, 142, close)
+	focus(if shop then get else back)
 end
 
 -- The odds panel: every hammer with its own chance, as Roblox requires before a paid roll.
