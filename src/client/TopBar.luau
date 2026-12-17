@@ -8,6 +8,7 @@ local C = require(Shared.Config).Progress
 local GiftRules = require(Shared.Rules.GiftRules)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
+local Fx = require(script.Parent.Fx)
 
 local player = game:GetService("Players").LocalPlayer
 
@@ -246,6 +247,10 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 			notice, elapsed = nextItem, 0
 			quest.Visible, timer.Visible = nextItem.key == "quests", nextItem.key == "playtime"
 			title.Text, detail.Text = nextItem.title, nextItem.detail
+			local sound = C.GiftNoticeSounds[nextItem.key]
+			if sound then
+				Fx.ui(sound)
+			end
 		end
 		popup.Visible = true
 		click.Selectable = State.menuOpen

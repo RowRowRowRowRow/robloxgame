@@ -1015,6 +1015,8 @@ Config.Sounds = {
 	EmberHit = { id = "rbxassetid://98435406279787", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 }, -- skin layers on a K.O. (HammerSkins.HitSounds)
 	FrostHit = { id = "rbxassetid://116363605903502", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.45 },
 	ThunderHit = { id = "rbxassetid://112398881100093", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 },
+	QuestNotice = { id = "rbxassetid://128911049869855", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.6 }, -- top-right pop-up: a quest is done
+	PlaytimeNotice = { id = "rbxassetid://87187257122669", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.8 }, -- top-right pop-up: a playtime reward is ready
 	-- Case opening (ElevenLabs takes by Rowan; Config.Cases.Sounds picks them)
 	CaseOpen = { id = "rbxassetid://117630205078232", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.15 }, -- crate unlatching: either case starts its reel
 	CaseTick = { id = "rbxassetid://118241514435291", volume = 0.35, speed = 1, pitchJitter = 0.04, volumeJitter = 0, maxDuration = 0.1 }, -- each card passing the marker
@@ -1285,6 +1287,7 @@ Config.Progress = {
 	ActiveWindow = 60,
 	GiftNoticeSeconds = 3,
 	GiftFadeSeconds = 0.4,
+	GiftNoticeSounds = { quests = "QuestNotice", playtime = "PlaytimeNotice" }, -- Config.Sounds, as each notice appears
 	CodeMaxBytes = 32,
 	ClaimTimeout = 12, -- UI may retry after this long. The server still serializes requests.
 	-- Universe 10783721585. Keep product ids tied to their grants. Zero disables a listing.
@@ -1328,7 +1331,6 @@ Config.Progress = {
 	-- duplicate. Coins are sold for Robux, so Roblox counts both as paid random items: the odds must be on
 	-- show before paying, and players PolicyService restricts can only open earned cases.
 	Cases = {
-		Bulk = 5, -- "open 5", coins only
 		FreeStart = 3, -- once per profile
 		FreePerLevel = 1,
 		FreePerQuests = 1, -- all three daily quests done, once a day
@@ -1345,7 +1347,9 @@ Config.Progress = {
 			refund = { Rare = 200, Epic = 400, Legendary = 800 },
 		},
 		-- The reel: Cards long, stopping on card Stop. Seconds.
-		Reel = { Cards = 22, Stop = 18, Time = 3.2, CardW = 118, Hold = 0.35 },
+		Reel = { Cards = 44, Stop = 40, Time = 7, CardW = 118, Hold = 0.6 },
+		-- Game pass: the reel stops at once (cosmetic only: the server has already rolled). 0: not on sale yet.
+		InstantPass = { passId = 0 },
 		-- Config.Sounds names. Reveal: by the best rarity rolled; both cases share Open.
 		Sounds = {
 			Open = "CaseOpen", Tick = "CaseTick", Skip = "CaseSkip",
