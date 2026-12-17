@@ -108,7 +108,7 @@ local function build(skin: string): Model
 		end
 	end
 	table.clear(gauntletParts)
-	trail = HammerFx.dress(m, skin, gauntletParts)
+	trail = HammerFx.dress(m, skin, gauntletParts, true)
 	-- The art gauntlets (gear v3) when the server has them: the right hand on the upper grip, the
 	-- left on the lower, the shaft through VM.GauntletGrip, forearm toward the camera. Else the
 	-- code-built fists below.

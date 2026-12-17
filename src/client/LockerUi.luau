@@ -9,8 +9,10 @@ local K = require(script.Parent.CoreKit)
 local Controls = require(script.Parent.Controls)
 local ShieldFx = require(script.Parent.ShieldFx)
 local HammerPreview = require(script.Parent.HammerPreview)
+local RarityFx = require(script.Parent.RarityFx)
 local C, S = Config.Progress, Config.HammerSkins.Showcase
 local tiers = Config.HammerSkins.Rarities
+local E = Config.HammerSkins.Equipped
 local Locker = {}
 
 local function caption(parent: Instance, name: string, font: Font, maxSize: number, color: Color3): TextLabel
@@ -75,9 +77,34 @@ local function card(list: ScrollingFrame, id: string, rank: number)
 	name.Text = item.name
 	local status = caption(tile, "Status", K.BOLD, 12, K.WHITE)
 	status.Position, status.Size = UDim2.new(0, 4, 1, -18), UDim2.new(1, -8, 0, 14)
+	RarityFx.apply(tile, border, item.rarity, 8)
+	-- Equipped: a white ring just outside the rarity border and a white pill at the foot, so it
+	-- never fights the rarity colour.
+	local ring = K.box(tile, "EquippedRing")
+	ring.Position, ring.Size = UDim2.fromOffset(-E.RingGap, -E.RingGap), UDim2.new(1, E.RingGap * 2, 1, E.RingGap * 2)
+	K.corner(ring, 8 + E.RingGap)
+	K.stroke(ring, E.Ring, E.RingThickness)
+	ring.Visible = false
+	local pill = K.box(tile, "EquippedPill", E.Pill)
+	pill.AnchorPoint = Vector2.new(0.5, 1)
+	pill.Position, pill.Size = UDim2.new(0.5, 0, 1, -3), UDim2.fromOffset(86, 17)
+	pill.ZIndex = 6
+	K.corner(pill)
+	K.stroke(pill, K.NAVY, 1.5)
+	local tick = K.box(pill, "Check")
+	tick.Position, tick.Size = UDim2.fromOffset(8, 3), UDim2.fromOffset(11, 11)
+	for _, leg in { { 1, 5, 2.5, 5, -45 }, { 4.5, 1, 2.5, 10, 40 } } do
+		local stroke = K.box(tick, "Leg", K.NAVY)
+		K.at(stroke, leg[1], leg[2], leg[3], leg[4])
+		stroke.Rotation, stroke.ZIndex = leg[5], 7
+	end
+	local word = caption(pill, "Word", K.HEAVY, 11, K.NAVY)
+	word.Position, word.Size = UDim2.fromOffset(20, 2), UDim2.new(1, -24, 1, -4)
+	word.Text, word.ZIndex = E.Text, 7
+	pill.Visible = false
 	local hit = K.hit(tile, id)
 	return {
-		tile = tile, border = border, hit = hit, status = status,
+		tile = tile, border = border, hit = hit, status = status, ring = ring, pill = pill,
 		tier = tier, icon = icon, iconScale = iconScale, name = name,
 		view = nil :: ViewportFrame?, watch = nil :: RBXScriptConnection?,
 	}
@@ -262,7 +289,10 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 				elseif status == "loading" then "..."
 				elseif status == "source" then skin.source or "LOCKED"
 				elseif status == "equip" then "OWNED" else "EQUIPPED"
-			entry.status.TextColor3 = if status == "equipped" then K.GREEN elseif status == "case" then K.GOLD else K.WHITE
+			entry.status.TextColor3 = if status == "case" then K.GOLD else K.WHITE
+			local equipped = status == "equipped"
+			entry.status.Visible = not equipped
+			entry.ring.Visible, entry.pill.Visible = equipped, equipped
 		end
 		navigation()
 	end
@@ -279,8 +309,10 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 		for i, entry in cards do
 			local active = i == index
 			entry.hit.Name = if active then "SelectedSkin" else ids[i]
-			entry.border.Thickness = if active then 3 else 1
-			entry.border.Transparency = if active then 0 else 0.5
+			-- Legendary and Exclusive keep a solid border so their travelling light reads.
+			local loud = RarityFx.animated(entry.tier.title)
+			entry.border.Thickness = if active then 3 elseif loud then 2 else 1
+			entry.border.Transparency = if active or loud then 0 else 0.5
 			entry.tile.BackgroundColor3 = K.NAVY:Lerp(entry.tier.color, if active then 0.23 else 0.055)
 		end
 		title.Text, title.TextColor3 = string.upper(tier.title), tier.color

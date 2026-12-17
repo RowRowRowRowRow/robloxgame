@@ -3198,6 +3198,25 @@ do
 	end)
 end
 
+test("skin effects and tile finishes point at real skins and rarities", function()
+	local live = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })()
+	local skins = live.HammerSkins
+	for _, id in { "kiln", "victorylap" } do
+		eq(skins.Fx[id] ~= nil and skins.Styles[id] ~= nil, true)
+	end
+	eq(skins.Catalogue.kiln.item.rarity, "Legendary")
+	eq(skins.Catalogue.victorylap.item.rarity, "Exclusive")
+	local titles = {}
+	for _, tier in skins.Rarities do
+		titles[tier.title] = true
+	end
+	for rarity, spec in skins.TileFx do
+		eq(titles[rarity], true)
+		eq(#spec.Colors >= 2 and spec.Sweep < spec.Period, true)
+	end
+	eq(skins.TileFx.Common == nil and skins.TileFx.Rare == nil and skins.TileFx.Epic == nil, true) -- low tiers stay static
+end)
+
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then

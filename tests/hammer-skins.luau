@@ -33,7 +33,9 @@ return function(suite, test, eq, near)
 	env.game = { GetService = function(_, name) return services[name] end }
 	env.require = function(module) return module end
 	local performance = loadModule("client/Performance")
-	env.script = { Parent = { Performance = performance } }
+	-- SkinFx has its own frame hook, and this stub RunService keeps only one: stub it here (Studio covers it).
+	local skinFx = { dress = function() end, stroke = function() end, contact = function() return false end }
+	env.script = { Parent = { Performance = performance, SkinFx = skinFx } }
 	local pending = {}
 	env.task = { delay = function(_, callback) table.insert(pending, callback) end }
 	local clears, particles = 0, 0

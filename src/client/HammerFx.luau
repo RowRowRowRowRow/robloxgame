@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local Performance = require(script.Parent.Performance)
+local SkinFx = require(script.Parent.SkinFx)
 
 local HammerFx = {}
 local C = Config.HammerSkins
@@ -21,6 +22,9 @@ local viewTrail: Trail? = nil
 local tails: { [Trail]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 function HammerFx.clear(trail: Trail?)
+	if trail then
+		SkinFx.stroke(trail.Parent, false)
+	end
 	if trail and (trail.Enabled or tails[trail]) then
 		tails[trail] = nil
 		if trail == viewTrail then
@@ -32,7 +36,9 @@ function HammerFx.clear(trail: Trail?)
 end
 
 function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
+	-- Skin extras ride along only with a trail that was let in (the cap below).
 	if not enabled then
+		SkinFx.stroke(trail.Parent, false)
 		if trail.Enabled then
 			trail.Enabled = false
 		end
@@ -52,6 +58,7 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 			end
 		end
 		if slots <= 0 then
+			SkinFx.stroke(trail.Parent, false)
 			return
 		end
 	end
@@ -59,6 +66,7 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 	trail.Lifetime = life
 	trail.Enabled = true
 	tails[trail] = now + life
+	SkinFx.stroke(trail.Parent, true)
 end
 
 local function ribbon(head: BasePart, id: string): Trail
@@ -83,8 +91,16 @@ local function ribbon(head: BasePart, id: string): Trail
 	end
 	HammerFx.clear(trail)
 	local style = styles[id]
+	local fx = (C.Fx :: any)[id]
+	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)
-	if id == "thunder" then
+	if fx and fx.TrailWave then
+		-- A streamer that ripples along its length.
+		local key = NumberSequenceKeypoint.new
+		trail.WidthScale = NumberSequence.new({
+			key(0, width), key(0.25, width * 0.62), key(0.5, width), key(0.75, width * 0.55), key(1, 0),
+		})
+	elseif id == "thunder" then
 		-- Broken, bright pulses along the lightning ribbon.
 		local key = NumberSequenceKeypoint.new
 		trail.WidthScale = NumberSequence.new({
@@ -92,7 +108,7 @@ local function ribbon(head: BasePart, id: string): Trail
 			key(0.55, C.PulseWidth), key(0.58, style.Width), key(1, 0),
 		})
 	else
-		trail.WidthScale = NumberSequence.new(style.Width, 0)
+		trail.WidthScale = NumberSequence.new(width, 0)
 	end
 	return trail
 end
@@ -102,7 +118,7 @@ end
 local fallbackGlow: { [string]: boolean } = { PanelL = true, PanelR = true, HeadRing = true, CollarGlow = true }
 
 -- Called on build or skin change, before mounting the first-person gauntlets.
-function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?): Trail?
+function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?, firstPerson: boolean?): Trail?
 	local trail: Trail? = nil
 	for _, part in hammer:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -115,6 +131,7 @@ function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?):
 			end
 			if part.Name == "Head" then
 				trail = ribbon(part, id)
+				SkinFx.dress(part, id, firstPerson == true)
 			end
 		end
 	end
@@ -155,6 +172,9 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
 		return
 	end
 	local id = HammerFx.skin(if attacker then attacker:FindFirstChild("Hammer") else nil)
+	if SkinFx.contact(pos, id, ko) then
+		return -- Legendary and Exclusive skins bring their own burst
+	end
 	local style = styles[id]
 	local point = Instance.new("Attachment")
 	point.Name = "HammerContact"

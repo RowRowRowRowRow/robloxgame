@@ -29,6 +29,13 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - Checked in Studio: E, the reel, results, OPEN 5, the odds panel, refused cheats. Purchases are tested against a failing data store, not with real Robux.
 - **Rowan, before publishing:** put the product on sale, and declare paid random items in the maturity questionnaire.
 
+## Skin effects and rarity tiles, 2026-12-17 (Codex prototypes, Claude integrating)
+
+- **Kiln Crown and Victory Lap have their own effects in game** (`client/SkinFx`, `Config.HammerSkins.Fx`), ported from Codex's prototype (`prototypes/skin_fx/`). Kiln: embers and a pulsing forge glow, sparks on the swing, an ember burst and flash ring on a hit (Legendaries have no K.O. finisher). Victory Lap: orbiting gold stars and glow, a second wavy ribbon and confetti on the swing, a star pop on a slam hit, and confetti cannons, a firework ring and streamers on a K.O. Client only. Skipped when hidden, far away or over budget; scaled down in first person; still under reduced motion.
+- **Rarity tiles:** Legendary and Exclusive tiles sweep a sheen and run a light round the border; the equipped card has a white ring and an EQUIPPED pill (`docs/systems/ui.md`).
+- **Codex prototypes waiting for review:** Split Orbit, Sky Fold, Cloud Nine and Rink Captain (`prototypes/skin_fx/SkinFxLegendaries.client.luau`, `SkinFxRinkCaptain.client.luau`).
+- Checked in Studio: the rigs build on world and first-person hammers, the dummy's swings and hits, the locker tiles. Not checked: a full match with many skinned players, phones, low-spec devices, the case reel.
+
 ## Hammer rarities, 2026-12-16 (Codex building, Claude reviewing)
 
 - **Rarities:** Common, Rare, Epic, Legendary, Exclusive, each with a colour, a title and 1-5 marks (`Config.HammerSkins.Rarities`). The locker shows a turning 3D model, a rarity title that pops, and each hammer's own model on its card (`docs/systems/ui.md`). From Rowan's reference clip: `docs/references/hammer-rarity-reference.md`.

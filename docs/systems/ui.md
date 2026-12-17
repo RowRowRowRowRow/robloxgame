@@ -115,6 +115,12 @@ Only the showcase turns. On selection the title grows from 66% to 110% in 0.13 s
 
 `Rules/LockerRules` calculates layout and the displayed action. Case hammers show FROM CASES and their button opens the odds panel ([cases](cases.md)). Source labels cover the rest, including DAY 7 for Core Breaker. Only Equip sends `Progress_Request`. Updated snapshots refresh the controls without rebuilding the cards, resetting the turntable or changing the chosen skin.
 
+### Rarity finish and equipped badge (2026-12-17)
+
+`RarityFx` dresses Legendary and Exclusive tiles in the locker, the case reel and the case results: a sheen band sweeps across every few seconds and a gradient light travels round the border (Exclusive: two bands, faster, orchid to gold). Common to Epic stay static. In the locker the two animated tiers keep a solid 2 px border so the light reads. Reduced motion and low spec hold the finish still, and tiles in hidden panels are skipped. Tunables: `Config.HammerSkins.TileFx`.
+
+The equipped card gets a white ring just outside its rarity border and a white EQUIPPED pill with a tick at its foot (in place of the status text), so it never fights the rarity colour (`Config.HammerSkins.Equipped`).
+
 ## Top bar and rewards
 
 - `TopBar` mounts calendar, gift, session stats, hide and settings at the right edge of Roblox's [available top bar area](https://devforum.roblox.com/t/notched-screen-support-full-release/2074324/167). Steel marks the open button. The calendar count signals a daily claim. Faces are 32×20 with 19 px icons. Hit targets are 44×44 on touch and 41×44 otherwise.

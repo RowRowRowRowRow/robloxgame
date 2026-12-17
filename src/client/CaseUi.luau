@@ -15,6 +15,7 @@ local LockerRules = require(Shared.Rules.LockerRules)
 local Controls = require(script.Parent.Controls)
 local Fx = require(script.Parent.Fx)
 local HammerPreview = require(script.Parent.HammerPreview)
+local RarityFx = require(script.Parent.RarityFx)
 local K = require(script.Parent.CoreKit)
 local ProgressUi = require(script.Parent.ProgressUi)
 local ShieldFx = require(script.Parent.ShieldFx)
@@ -366,7 +367,7 @@ local function hammerCard(parent: Instance, id: string, w: number, h: number): F
 	local card = K.box(parent, id, K.NAVY:Lerp(color, 0.22))
 	card.Size = UDim2.fromOffset(w, h)
 	K.corner(card, 8)
-	K.stroke(card, color, 2)
+	RarityFx.apply(card, K.stroke(card, color, 2), items[id].rarity, 8)
 	local name = label(card, items[id].name, K.ROUND, 15, K.WHITE, 4, h - 26, w - 8, 20)
 	name.TextWrapped = false
 	return card

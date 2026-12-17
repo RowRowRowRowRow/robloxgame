@@ -68,6 +68,7 @@ return function(suite, test, eq)
 		local client = {
 			Icons = {}, Controls = { gamepad = function() return true end },
 			ShieldFx = { reducedMotion = function() return ui.reduced end },
+			RarityFx = { apply = function() end, animated = function(r) return r == "Legendary" or r == "Exclusive" end }, -- its own frame hook would take the stub's only slot
 			ProgressUi = { changed = { Event = progress }, format = tostring },
 		}
 		env.game = { GetService = function(_, name) return services[name] end }

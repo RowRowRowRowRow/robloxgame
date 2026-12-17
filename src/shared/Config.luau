@@ -1181,6 +1181,61 @@ Config.HammerSkins = {
 	BoltLife = 0.11,
 	BoltWidth = 0.13,
 	BoltPath = { Vector3.new(-1, 4, 0), Vector3.new(0.4, 2, 0), Vector3.new(-0.6, 2, 0), Vector3.zero },
+	-- Hammer tiles (client/RarityFx: locker, case reel and results). Common to Epic stay static; these two
+	-- get a sheen sweeping across (Sheen: its strongest opacity; one pass of Sweep seconds every Period)
+	-- and a light travelling round the border (Spin: degrees a second, Breathe: brightness pulses a second).
+	TileFx = {
+		Legendary = {
+			Sheen = 0.5, Period = 3.2, Sweep = 0.9, Bands = 1, Spin = 80, Breathe = 0.7, Dim = 0.45,
+			Colors = { paint.CoreGold, paint.WarmWhite, paint.CoreGold, paint.CoreGold },
+		},
+		Exclusive = {
+			Sheen = 0.36, Period = 2.2, Sweep = 0.8, Bands = 2, Spin = 140, Breathe = 1.1, Dim = 0.3,
+			Colors = { paint.Orchid, paint.WarmWhite, paint.CoreGold, paint.Orchid },
+		},
+	},
+	Equipped = { Ring = paint.WarmWhite, RingThickness = 2, RingGap = 3, Pill = paint.WarmWhite, Text = "EQUIPPED" },
+	-- Legendary and Exclusive skin effects (client/SkinFx, ported from prototypes/skin_fx). Legendaries:
+	-- an idle aura, extras on the swing trail and a hit burst (a K.O. plays the hit). Exclusives also get
+	-- a K.O. finisher. Particle specs: { size, lifetime, speed, spread angle, vertical acceleration }.
+	Fx = {
+		Textures = {
+			Square = "rbxasset://textures/particles/SquareParticle.png",
+			Star = "rbxasset://textures/particles/sparkles_main.dds",
+			Fire = "rbxasset://textures/particles/fire_main.dds",
+			Smoke = "rbxasset://textures/particles/smoke_main.dds",
+		},
+		Brightness = 3.5,
+		WorldScale = 0.8, -- the world hammer (5.6 studs) next to the 7-stud prototype
+		ViewScale = 0.4, -- the first-person viewmodel sits right at the camera
+		ViewRate = 0.35, -- idle and swing emitters in first person
+		IdleDistance = 90, -- idle auras switch off past this (studs from the camera)
+		MaxActive = 4, -- contact effects alive at once
+		ContactCap = 140, -- particles one contact may emit (a Victory Lap K.O. is the biggest); low spec skips fireworks
+		LowContactCap = 48,
+		Linger = 0.1, -- seconds a finished contact effect is kept before cleanup
+		LowMaxActive = 2,
+		kiln = {
+			TrailWidth = 1.15,
+			Light = { Range = 5, Brightness = 3.2, Pulse = 0.45, Hz = 0.85 },
+			Embers = { Spec = { 0.42, 1.15, 1.55, 65, 0.35 }, Rate = 26 },
+			Sparks = { Spec = { 0.58, 0.47, 3.8, 120, -8 }, Rate = 40 },
+			Hit = { Spec = { 0.65, 0.96, 10, 115, -21 }, Count = 48 },
+			Ring = { Steps = 24, Radius = 3.1, Time = 0.42, Width = 0.16 },
+		},
+		victorylap = {
+			TrailWave = true,
+			Ribbon = { Offset = 0.44, Width = 0.52, Life = 1.6 }, -- Life: times the normal trail lifetime
+			Stars = { Count = 6, Radius = 1.85, Period = 4, Spec = { 1.05, 0.48, 0, 0, 0 }, Rate = 5 },
+			Aura = { Spec = { 4.2, 0.75, 0, 0, 0 }, Rate = 7, Alpha = 0.83 },
+			Flecks = { Spec = { 0.24, 0.6, 3, 150, -9 }, Rate = 40 },
+			Pop = { Spec = { 1.38, 0.77, 8, 145, -13 }, Count = 19 },
+			Puff = { Spec = { 0.26, 1.05, 7, 100, -15 }, Count = 10 },
+			Cannon = { Spec = { 0.29, 1.65, 12.5, 24, -15 }, Count = 14, Tilt = 19 },
+			Firework = { Spec = { 1.14, 0.92, 1.7, 10, -4 }, Count = 24, Radius = 2.95, Delay = 0.23 },
+			Streamers = { Count = 8, Time = 1.85, Width = 0.19, Life = 0.46, Span = 4.6, Rise = 18 },
+		},
+	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
 	HitSounds = { ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
 	Styles = {
