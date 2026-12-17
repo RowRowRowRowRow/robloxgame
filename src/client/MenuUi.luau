@@ -610,8 +610,15 @@ function MenuUi.start()
 				return
 			end
 			for i, q in st.quests do
-				local f = row((i - 1) * pitch, q.label, (if q.done then "Paid" else ("%d / %d"):format(q.progress, q.target)) .. ("    +%d XP"):format(q.xp), if q.done then Palette.Green else nil, "quest")
-				action(f, ("+%d coins"):format(q.coins), if q.done then Palette.Green else Palette.CoreGold, nil)
+				local status = if q.claimed then "Claimed" elseif q.done then "Complete!" else ("%d / %d"):format(q.progress, q.target)
+				local f = row((i - 1) * pitch, q.label, status .. ("    +%d XP"):format(q.xp), if q.done then Palette.Green else nil, "quest")
+				if q.done and not q.claimed then
+					action(f, ("CLAIM +%d"):format(q.coins), Palette.Orange, function()
+						ProgressRemote:FireServer("claimquest", tostring(i))
+					end)
+				else
+					action(f, ("+%d coins"):format(q.coins), if q.claimed then Palette.Green else Palette.CoreGold, nil)
+				end
 			end
 			local y = #st.quests * pitch
 			local fw = text(content, if st.firstWinUsed then "First win claimed. Back tomorrow!" else "First win today doubles coins and XP!",

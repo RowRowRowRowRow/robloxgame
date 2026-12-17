@@ -187,16 +187,18 @@ return function(suite, test, eq, near)
 		local p = fresh()
 		Progress.rollDay(cfg, p, 10, 1)
 		p.cases.free = 0
-		for i, q in p.daily.quests do
-			q.progress, q.target, q.done = 1, 1, i < #p.daily.quests
+		for _, q in p.daily.quests do
+			q.progress, q.target, q.done, q.coins, q.xp = 1, 1, true, 0, 0
 		end
-		local last = p.daily.quests[#p.daily.quests]
-		last.done = true
-		local report = Progress.applyMatch(cfg, p, summary(), 10, 1)
-		eq(report.cases, #report.rewards + 1)
-		eq(p.cases.free, report.cases)
+		for i = 1, #p.daily.quests - 1 do
+			eq((Progress.claimQuest(cfg, p, i)), true)
+		end
+		eq(p.daily.casePaid, false)
+		eq(p.cases.free, 0)
+		eq((Progress.claimQuest(cfg, p, #p.daily.quests)), true)
+		eq(p.cases.free, cfg.Cases.FreePerQuests)
 		eq(p.daily.casePaid, true)
-		report = Progress.applyMatch(cfg, p, summary(), 10, 1)
+		local report = Progress.applyMatch(cfg, p, summary(), 10, 1)
 		eq(report.cases, #report.rewards)
 		eq(Progress.normalize(cfg, p).daily.casePaid, true)
 		Progress.rollDay(cfg, p, 11, 1)

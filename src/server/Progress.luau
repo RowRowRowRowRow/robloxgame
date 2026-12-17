@@ -133,7 +133,7 @@ local function snapshot(s: Session): any
 	local quests = {}
 	for _, q in p.daily.quests do
 		local def = C.Quests[q.kind]
-		table.insert(quests, { label = def and def.label or q.kind, progress = q.progress, target = q.target, coins = q.coins, xp = q.xp, done = q.done })
+		table.insert(quests, { label = def and def.label or q.kind, progress = q.progress, target = q.target, coins = q.coins, xp = q.xp, done = q.done, claimed = q.claimed })
 	end
 	local pickLevel = 0
 	for lv, unlock in C.Unlocks do
@@ -833,7 +833,7 @@ function Progress.skin(player: Player?): string
 end
 
 -- Requests from the client (validated in init.server.luau): "buy" / "pick" / "equip" an item id,
--- "reroll" today's quests, or "sync" (send the snapshot).
+-- "reroll" today's quests, "claimquest" a finished quest (id = its index), or "sync" (send the snapshot).
 function Progress.request(player: Player, action: string, id: string?): (boolean, string?)
 	local s = sessions[player]
 	if not s then
@@ -848,7 +848,7 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 		why = "loading"
 	else
 		advance(player, s)
-		local spends = action == "buy" or action == "pick" or action == "reroll"
+		local spends = action == "buy" or action == "pick" or action == "reroll" or action == "claimquest"
 		if spends and not s.saving and not noAccess then
 			why = "notsaved" -- never spend what we can't save
 		elseif (action == "buy" or action == "pick") and s.claim and s.claim.item == id then
@@ -861,6 +861,11 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 			ok = ProgressRules.equip(C, s.profile, id)
 		elseif action == "reroll" then
 			ok = ProgressRules.reroll(C, s.profile, player.UserId)
+		elseif action == "claimquest" and id then
+			local index = tonumber(id)
+			if index and index % 1 == 0 then
+				ok = ProgressRules.claimQuest(C, s.profile, index)
+			end
 		end
 	end
 	if ok then

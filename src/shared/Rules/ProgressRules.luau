@@ -6,7 +6,8 @@
 
 local ProgressRules = {}
 
-export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean }
+-- done: target reached; claimed: its coins and XP were collected (the player presses CLAIM).
+export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean, claimed: boolean }
 export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
 	played: number, paid: { [string]: boolean }, casePaid: boolean }
 -- item: given for good, or ifOwned extra coins to a player who already has it.
@@ -320,6 +321,8 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 						coins = num(q.coins),
 						xp = num(q.xp),
 						done = q.done == true,
+						-- Saves from before claiming paid done quests at once.
+						claimed = q.done == true and q.claimed ~= false,
 					})
 				end
 			end
@@ -369,7 +372,7 @@ function ProgressRules.rollQuests(cfg: any, day: number, userId: number, salt: n
 		if #pool > 0 then
 			local kind = pool[math.floor(r() * #pool) + 1]
 			local q = cfg.Quests[kind]
-			table.insert(quests, { kind = kind, target = q.target, progress = 0, coins = q.coins, xp = q.xp, done = false })
+			table.insert(quests, { kind = kind, target = q.target, progress = 0, coins = q.coins, xp = q.xp, done = false, claimed = false })
 		end
 	end
 	return quests
@@ -695,22 +698,13 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 				q.progress = math.min(q.target, q.progress + count(s))
 				if q.progress >= q.target then
 					q.done = true
-					table.insert(quests, { kind = q.kind, coins = q.coins, xp = q.xp })
-					table.insert(lines, { label = "Quest complete", coins = q.coins, xp = q.xp })
+					table.insert(quests, { kind = q.kind, coins = q.coins, xp = q.xp }) -- paid on claim
 				end
 			end
 		end
 	end
 	p.relays += s.relays
 	local casesBefore = p.cases.free
-	local left = 0
-	for _, q in p.daily.quests do
-		left += if q.done then 0 else 1
-	end
-	if s.finished and #p.daily.quests > 0 and left == 0 and not p.daily.casePaid then
-		p.daily.casePaid = true
-		p.cases.free += freeCases(cfg, "FreePerQuests")
-	end
 	local coins, xp = total(lines)
 	local before = ProgressRules.level(cfg, p.xp)
 	local xpBefore = p.xp
@@ -735,6 +729,26 @@ function ProgressRules.applyMatch(cfg: any, p: Profile, s: Summary, day: number,
 		ProgressRules.resolveCoinPass(p, report, s.coinPass)
 	end
 	return report
+end
+
+-- Collect a finished quest's coins and XP (quest `index` in today's list). Claiming the last of
+-- today's quests also gives the once-a-day free case. Returns ok and the level rewards.
+function ProgressRules.claimQuest(cfg: any, p: Profile, index: number): (boolean, { { level: number, coins: number, unlock: string? } }?)
+	local q = p.daily.quests[index]
+	if not q or not q.done or q.claimed then
+		return false, nil
+	end
+	q.claimed = true
+	local rewards = grant(cfg, p, q.coins, q.xp)
+	local left = 0
+	for _, other in p.daily.quests do
+		left += if other.claimed then 0 else 1
+	end
+	if left == 0 and not p.daily.casePaid then
+		p.daily.casePaid = true
+		p.cases.free += freeCases(cfg, "FreePerQuests")
+	end
+	return true, rewards
 end
 
 -- The shop -----------------------------------------------------------------------------------------

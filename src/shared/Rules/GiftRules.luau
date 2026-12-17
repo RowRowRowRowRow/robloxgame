@@ -5,7 +5,7 @@ local GiftRules = {}
 
 export type Notice = { key: string, title: string, detail: string, seconds: number? }
 function GiftRules.new()
-	return { day = -1, seen = {} :: { [string]: boolean }, unread = 0, ready = 0, queue = {} :: { Notice } }
+	return { day = -1, seen = {} :: { [string]: boolean }, unread = 0, ready = 0, queue = {} :: { Notice }, unclaimed = 0 }
 end
 
 type Inbox = typeof(GiftRules.new())
@@ -13,7 +13,9 @@ type Inbox = typeof(GiftRules.new())
 export type Counts = { [string]: number }
 function GiftRules.counts(box: Inbox, daily: boolean): Counts
 	local calendar = if daily then 1 else 0
-	return { calendar = calendar, quests = box.unread, playtime = box.ready, gift = box.unread + box.ready + calendar }
+	-- Finished quests stay badged until claimed, even after a rejoin.
+	local quests = math.max(box.unread, box.unclaimed)
+	return { calendar = calendar, quests = quests, playtime = box.ready, gift = quests + box.ready + calendar }
 end
 
 function GiftRules.read(box: Inbox)
@@ -32,12 +34,16 @@ function GiftRules.update(box: Inbox, day: number, quests: { any }, ready: { num
 		table.clear(box.seen)
 		table.clear(box.queue)
 	end
+	box.unclaimed = 0
 	for _, q in quests do
+		if q.done and q.claimed == false then
+			box.unclaimed += 1
+		end
 		if q.done and not box.seen[q.label] then
 			box.seen[q.label] = true
 			if not baseline then
 				box.unread += 1
-				table.insert(box.queue, { key = "quests", title = "QUEST COMPLETE   +" .. q.coins .. " coins", detail = q.label })
+				table.insert(box.queue, { key = "quests", title = "QUEST COMPLETE   CLAIM +" .. q.coins .. " coins", detail = q.label })
 			end
 		end
 	end

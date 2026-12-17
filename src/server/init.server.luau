@@ -163,7 +163,7 @@ Net.event("Progress_Settings").OnServerEvent:Connect(function(player, values)
 end)
 
 -- Abilities, hammer skins, quests and sync. No Robux product requests here.
-local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, sync = true }
+local PROGRESS_ACTIONS = { buy = true, pick = true, equip = true, reroll = true, claimquest = true, sync = true }
 Net.event("Progress_Request").OnServerEvent:Connect(function(player, action, id)
 	if typeof(action) ~= "string" or not PROGRESS_ACTIONS[action] then
 		return

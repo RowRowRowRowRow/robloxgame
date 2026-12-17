@@ -2282,9 +2282,16 @@ do
 		local r = ProgressRules.applyMatch(PCFG, p, s, 12, 1)
 		eq(r.baseCoins, 20 + 60 + 30)
 		eq(r.lines[#r.lines].coins, 110)
-		eq(r.coins, 110 + 110 + 66 + 120 + 110)
-		eq(r.xp, 220 * 2 + 200)
-		eq(p.coins, r.coins + 70 + 80 + 90)
+		eq(r.coins, 110 + 110 + 66 + 110) -- the finished quest waits to be claimed
+		eq(r.xp, 220 * 2)
+		local levelCoins = 0
+		for _, reward in r.rewards do
+			levelCoins += reward.coins
+		end
+		eq(p.coins, r.coins + levelCoins)
+		local claimed = p.coins
+		eq((ProgressRules.claimQuest(PCFG, p, 1)), true)
+		eq(p.coins >= claimed + 120, true) -- no 2x on the quest itself
 		local before = p.coins
 		ProgressRules.deposit(PCFG, p, { kind = "calendar", key = "1", day = 12, coins = 10, xp = 0 })
 		ProgressRules.deposit(PCFG, p, { kind = "code", key = "A", day = 12, coins = 25, xp = 0 })
@@ -2404,6 +2411,35 @@ test("quests progress across matches and pay once", function()
 	eq(p.daily.quests[1].done, true)
 	local r3 = ProgressRules.applyMatch(PCFG, p, summary({ kos = 5 }), 9, 3)
 	eq(#r3.quests, 0)
+end)
+
+test("finished quests pay only when claimed, once", function()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 9, 3)
+	p.daily.quests = { { kind = "kos3", target = 3, progress = 0, coins = 60, xp = 1, done = false, claimed = false } }
+	eq((ProgressRules.claimQuest(PCFG, p, 1)), false)
+	ProgressRules.applyMatch(PCFG, p, summary({ kos = 3 }), 9, 3)
+	eq(p.daily.quests[1].done, true)
+	eq(p.daily.quests[1].claimed, false)
+	local coins, xp = p.coins, p.xp
+	eq((ProgressRules.claimQuest(PCFG, p, 1)), true)
+	eq(p.coins, coins + 60)
+	eq(p.xp, xp + 1)
+	eq((ProgressRules.claimQuest(PCFG, p, 1)), false)
+	eq((ProgressRules.claimQuest(PCFG, p, 2)), false)
+	eq(p.coins, coins + 60)
+end)
+
+test("old saves count done quests as already claimed", function()
+	local p = ProgressRules.new(PCFG)
+	ProgressRules.rollDay(PCFG, p, 9, 3)
+	local old = ProgressRules.normalize(PCFG, p)
+	old.daily.quests[1].done, old.daily.quests[1].claimed = true, nil
+	old.daily.quests[2].done, old.daily.quests[2].claimed = true, false
+	local n = ProgressRules.normalize(PCFG, old)
+	eq(n.daily.quests[1].claimed, true)
+	eq(n.daily.quests[2].claimed, false)
+	eq(n.daily.quests[3].claimed, false)
 end)
 
 test("reroll replaces unfinished quests once a day", function()
@@ -2880,6 +2916,21 @@ test("daily appears in two places and counts once in the total", function()
 	eq(Gifts.counts(box, false).gift, 2)
 	Gifts.update(box, 4, {}, {})
 	eq(Gifts.counts(box, true).gift, 1)
+end)
+
+test("finished quests stay badged until claimed, even after a rejoin", function()
+	local box = Gifts.new()
+	local quests = { { done = true, claimed = false, label = "Goal", coins = 5 }, { done = false, claimed = false, label = "Play", coins = 5 } }
+	Gifts.update(box, 3, quests, {}) -- the first snapshot after joining
+	eq(box.unread, 0)
+	eq(Gifts.counts(box, false).quests, 1)
+	Gifts.read(box)
+	eq(Gifts.counts(box, false).quests, 1)
+	quests[1].claimed = true
+	Gifts.update(box, 3, quests, {})
+	eq(Gifts.counts(box, false).quests, 0)
+	Gifts.update(box, 4, { { done = true, claimed = false, label = "Win", coins = 5 } }, {})
+	eq(Gifts.counts(box, false).gift, 1)
 end)
 
 suite("SettingsRules")

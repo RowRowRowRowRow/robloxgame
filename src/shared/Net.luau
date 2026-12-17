@@ -19,7 +19,7 @@ Net.ClientToServer = {
 	"Progress_Settings", -- (settings table, SettingsRules.validate)
 	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)
 	"Case_Open", -- (kind: "hammer" | "premium", pay: "free" | "coins" | "credit", count: number) what the sign said it would use
-	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll" | "sync", id: string?) the locker and shop
+	"Progress_Request", -- (action: "buy" | "pick" | "equip" | "reroll" | "claimquest" | "sync", id: string?) the locker and shop
 }
 
 -- Server -> Client

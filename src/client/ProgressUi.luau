@@ -364,10 +364,9 @@ local function showReport(report: any)
 		else
 			elapsed += dt
 			local count, lv, fraction, done = ProgressRules.rewardFrame(C, report, elapsed, pressed)
-			local quest = false
+			local quest = report.quests ~= nil and #report.quests > 0 -- finished this match, claimed in Quests
 			while shown < count do
 				shown += 1
-				quest = quest or lines[shown].label == "Quest complete"
 				for _, label in rows[shown] do
 					label.Visible = true
 				end
