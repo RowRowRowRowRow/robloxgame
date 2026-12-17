@@ -1206,12 +1206,27 @@ Config.HammerSkins = {
 	-- Hammer tiles (client/RarityFx: locker, case reel and results). Common to Epic stay static; these two
 	-- get a sheen sweeping across (Sheen: its strongest opacity; one pass of Sweep seconds every Period)
 	-- and a light travelling round the border (Spin: degrees a second, Breathe: brightness pulses a second).
+	-- Shared card face. Strength mixes the centre towards its paint, with dark caption bands.
+	TileFill = {
+		Base = paint.Gunmetal, Normal = paint.PlateShade, Selected = paint.PlateLight,
+		Header = 0.13, Foot = 0.18, EdgeShade = 0.42, Outline = 1.5, StillGlow = 0.3,
+		Tiers = {
+			Common = { Color = paint.WarmWhite, Strength = 0.38 },
+			Rare = { Color = paint.Mint, Strength = 0.66 },
+			Epic = { Color = paint.Periwinkle, Strength = 0.81 },
+			Legendary = { Color = paint.CoreGold, Strength = 0.91 },
+			Exclusive = { Color = paint.Orchid, Strength = 1 },
+		},
+	},
+	-- Only these tiers animate. GlowRate is cycles per second, GlowPeak is the overlay opacity.
 	TileFx = {
 		Legendary = {
+			Glow = paint.WarmWhite, GlowPeak = 0.36, GlowRate = 0.34,
 			Sheen = 0.5, Period = 3.2, Sweep = 0.9, Bands = 1, Spin = 80, Breathe = 0.7, Dim = 0.45,
 			Colors = { paint.CoreGold, paint.WarmWhite, paint.CoreGold, paint.CoreGold },
 		},
 		Exclusive = {
+			Glow = paint.CoreGold, GlowPeak = 0.76, GlowRate = 0.23,
 			Sheen = 0.36, Period = 2.2, Sweep = 0.8, Bands = 2, Spin = 140, Breathe = 1.1, Dim = 0.3,
 			Colors = { paint.Orchid, paint.WarmWhite, paint.CoreGold, paint.Orchid },
 		},

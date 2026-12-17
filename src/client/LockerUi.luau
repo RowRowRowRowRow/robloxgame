@@ -13,10 +13,11 @@ local RarityFx = require(script.Parent.RarityFx)
 local C, S = Config.Progress, Config.HammerSkins.Showcase
 local tiers = Config.HammerSkins.Rarities
 local E = Config.HammerSkins.Equipped
+local fill = Config.HammerSkins.TileFill
 local Locker = {}
 
-local function caption(parent: Instance, name: string, font: Font, maxSize: number, color: Color3): TextLabel
-	local label = K.text(parent, name, font, maxSize, color)
+local function caption(parent: Instance, name: string, font: Font, maxSize: number, color: Color3, outline: number?): TextLabel
+	local label = K.text(parent, name, font, maxSize, color, outline)
 	label.TextScaled = true
 	label.TextWrapped = false
 	local limit = Instance.new("UITextSizeConstraint")
@@ -55,9 +56,10 @@ end
 
 local function card(list: ScrollingFrame, id: string, rank: number)
 	local item, tier = C.Items[id], tiers[rank]
-	local tile = K.box(list, id, K.NAVY)
+	local tile = K.box(list, id, fill.Normal)
 	K.corner(tile, 8)
 	local border = K.stroke(tile, tier.color, 1)
+	RarityFx.apply(tile, border, item.rarity, 8)
 	local marks = K.box(tile, "Rank")
 	marks.AnchorPoint = Vector2.new(0.5, 0)
 	marks.Position = UDim2.new(0.5, 0, 0, 5)
@@ -67,17 +69,16 @@ local function card(list: ScrollingFrame, id: string, rank: number)
 		K.at(mark, (i - 1) * 10, 0, 6, 5)
 		mark.Rotation = 14
 	end
-	local rarity = caption(tile, "Rarity", K.HEAVY, 13, tier.color)
+	local rarity = caption(tile, "Rarity", K.HEAVY, 13, tier.color, fill.Outline)
 	rarity.Position, rarity.Size = UDim2.fromOffset(5, 12), UDim2.new(1, -10, 0, 14)
 	rarity.Text = string.upper(tier.title)
-	local name = caption(tile, "Name", K.ROUND, 19, K.WHITE)
+	local name = caption(tile, "Name", K.ROUND, 19, K.WHITE, fill.Outline)
 	local icon = swatch(tile, id)
 	local iconScale = Instance.new("UIScale")
 	iconScale.Parent = icon
 	name.Text = item.name
-	local status = caption(tile, "Status", K.BOLD, 12, K.WHITE)
+	local status = caption(tile, "Status", K.BOLD, 12, K.WHITE, fill.Outline)
 	status.Position, status.Size = UDim2.new(0, 4, 1, -18), UDim2.new(1, -8, 0, 14)
-	RarityFx.apply(tile, border, item.rarity, 8)
 	-- Equipped: a white ring just outside the rarity border and a white pill at the foot, so it
 	-- never fights the rarity colour.
 	local ring = K.box(tile, "EquippedRing")
@@ -313,7 +314,7 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 			local loud = RarityFx.animated(entry.tier.title)
 			entry.border.Thickness = if active then 3 elseif loud then 2 else 1
 			entry.border.Transparency = if active or loud then 0 else 0.5
-			entry.tile.BackgroundColor3 = K.NAVY:Lerp(entry.tier.color, if active then 0.23 else 0.055)
+			entry.tile.BackgroundColor3 = if active then fill.Selected else fill.Normal
 		end
 		title.Text, title.TextColor3 = string.upper(tier.title), tier.color
 		name.Text, blurb.Text = item.name, item.blurb

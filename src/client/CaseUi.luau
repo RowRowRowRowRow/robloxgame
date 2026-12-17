@@ -364,11 +364,17 @@ end
 
 local function hammerCard(parent: Instance, id: string, w: number, h: number): Frame
 	local color = colors[items[id].rarity]
-	local card = K.box(parent, id, K.NAVY:Lerp(color, 0.22))
+	local card = K.box(parent, id, Config.HammerSkins.TileFill.Selected)
 	card.Size = UDim2.fromOffset(w, h)
 	K.corner(card, 8)
 	RarityFx.apply(card, K.stroke(card, color, 2), items[id].rarity, 8)
-	local name = label(card, items[id].name, K.ROUND, 15, K.WHITE, 4, h - 26, w - 8, 20)
+	local name = K.text(card, "Text", K.ROUND, 15, K.WHITE, Config.HammerSkins.TileFill.Outline)
+	K.at(name, 4, h - 26, w - 8, 20)
+	name.Text = items[id].name
+	name.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 15
+	limit.Parent = name
 	name.TextWrapped = false
 	return card
 end

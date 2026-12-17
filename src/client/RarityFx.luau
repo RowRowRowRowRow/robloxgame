@@ -1,8 +1,5 @@
 --!strict
--- The finish on hammer tiles (locker cards, case reel and result cards). Common to Epic stay static;
--- Legendary and Exclusive tiles get a sheen sweeping across and a light travelling round the border,
--- so a high-rarity drop reads at a glance. Reduced motion keeps them still. Tunables:
--- Config.HammerSkins.TileFx.
+-- Shared locker and case card finish. Only TileFx tiers enter the animation loop.
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -11,12 +8,49 @@ local Performance = require(script.Parent.Performance)
 
 local RarityFx = {}
 local tiles: { [string]: any } = Config.HammerSkins.TileFx
+local fill = Config.HammerSkins.TileFill
 local key = NumberSequenceKeypoint.new
+local point = ColorSequenceKeypoint.new
+
+-- Vertical light behind the thumbnail, shaded across the sides by a second gradient.
+local faces: { [string]: ColorSequence } = {}
+for rarity, tier in fill.Tiers do
+	local function tint(amount: number): Color3
+		return fill.Base:Lerp(tier.Color, tier.Strength * amount)
+	end
+	faces[rarity] = ColorSequence.new({
+		point(0, tint(fill.Header)), point(0.19, tint(fill.Header)),
+		point(0.34, tint(0.82)), point(0.46, tint(1)), point(0.59, tint(0.68)),
+		point(0.66, tint(fill.Foot)), point(1, fill.Base),
+	})
+end
+local shade = NumberSequence.new({
+	key(0, 1 - fill.EdgeShade), key(0.42, 1), key(0.58, 1), key(1, 1 - fill.EdgeShade),
+})
+local halo = NumberSequence.new({
+	key(0, 1), key(0.2, 1), key(0.39, 0.12), key(0.46, 0), key(0.65, 1), key(1, 1),
+})
+
+local function layer(tile: GuiObject, radius: number, name: string, color: Color3): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.ZIndex = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = frame
+	frame.Parent = tile
+	return frame
+end
 
 type Entry = {
 	tile: GuiObject,
 	sweep: UIGradient,
 	glint: Frame,
+	glow: Frame,
+	stroke: UIStroke?,
 	ring: UIGradient?,
 	spec: any,
 	phase: number,
@@ -27,24 +61,32 @@ function RarityFx.animated(rarity: string?): boolean
 	return rarity ~= nil and tiles[rarity] ~= nil
 end
 
--- Dress a tile. `stroke` is its rarity border (left to the caller for thickness and selection);
--- `radius` matches the tile's corner. Does nothing for static rarities.
+-- Apply before the content so the sheen passes beneath the captions.
 function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, radius: number)
-	local spec = if rarity then tiles[rarity] else nil
-	if not spec then
+	if not rarity or not faces[rarity] then
 		return
 	end
-	local glint = Instance.new("Frame")
-	glint.Name = "RaritySheen"
-	glint.BackgroundColor3 = Color3.new(1, 1, 1)
-	glint.BorderSizePixel = 0
-	glint.Size = UDim2.fromScale(1, 1)
-	glint.ZIndex = tile.ZIndex + 3 -- over the thumbnail and captions, under the hit button
-	glint.Active = false
-	glint.Parent = tile
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = glint
+	local face = Instance.new("UIGradient")
+	face.Rotation = 90
+	face.Color = faces[rarity]
+	face.Parent = tile
+	local spec = tiles[rarity]
+	local glow: Frame? = nil
+	if spec then
+		glow = layer(tile, radius, "RarityGlow", spec.Glow)
+		glow.BackgroundTransparency = 1
+		local light = Instance.new("UIGradient")
+		light.Rotation = 90
+		light.Transparency = halo
+		light.Parent = glow
+	end
+	local vignette = Instance.new("UIGradient")
+	vignette.Transparency = shade
+	vignette.Parent = layer(tile, radius, "EdgeShade", fill.Base)
+	if not glow then
+		return
+	end
+	local glint = layer(tile, radius, "RaritySheen", fill.Selected)
 	local sweep = Instance.new("UIGradient")
 	sweep.Rotation = 25
 	local band: { NumberSequenceKeypoint } = { key(0, 1) }
@@ -68,10 +110,13 @@ function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, rad
 		local g = Instance.new("UIGradient")
 		g.Color = ColorSequence.new(colours)
 		g.Parent = stroke
-		stroke.Color = Color3.new(1, 1, 1) -- the gradient colours it
+		stroke.Color = fill.Selected -- the gradient colours it
 		ring = g
 	end
-	table.insert(entries, { tile = tile, sweep = sweep, glint = glint, ring = ring, spec = spec, phase = math.random() * spec.Period })
+	table.insert(entries, {
+		tile = tile, sweep = sweep, glint = glint, glow = glow, ring = ring, stroke = stroke,
+		spec = spec, phase = math.random() * spec.Period,
+	})
 end
 
 -- On screen: every ancestor shown, up to an enabled ScreenGui.
@@ -107,15 +152,17 @@ RunService.RenderStepped:Connect(function()
 		end
 		local spec = e.spec
 		e.glint.Visible = not still
+		local pulse = if still then fill.StillGlow else 0.5 + 0.5 * math.sin((now + e.phase) * math.pi * 2 * spec.GlowRate)
+		e.glow.BackgroundTransparency = 1 - spec.GlowPeak * pulse
 		if not still then
 			local t = (now + e.phase) % spec.Period
 			e.sweep.Offset = Vector2.new(math.min(t / spec.Sweep, 1) * 3 - 1.5, 0) -- one pass, then a rest
 		end
-		local ring = e.ring
-		if ring then
+		local ring, stroke = e.ring, e.stroke
+		if ring and stroke then
 			ring.Rotation = if still then 45 else (now * spec.Spin) % 360
 			local dim = if still then 0 else spec.Dim * (0.5 + 0.5 * math.sin(now * math.pi * 2 * spec.Breathe + e.phase))
-			ring.Transparency = NumberSequence.new(dim)
+			stroke.Transparency = dim
 		end
 	end
 end)

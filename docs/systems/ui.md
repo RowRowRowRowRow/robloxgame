@@ -117,7 +117,7 @@ Only the showcase turns. On selection the title grows from 66% to 110% in 0.13 s
 
 ### Rarity finish and equipped badge (2026-12-17)
 
-`RarityFx` dresses Legendary and Exclusive tiles in the locker, the case reel and the case results: a sheen band sweeps across every few seconds and a gradient light travels round the border (Exclusive: two bands, faster, orchid to gold). Common to Epic stay static. In the locker the two animated tiers keep a solid 2 px border so the light reads. Reduced motion and low spec hold the finish still, and tiles in hidden panels are skipped. Tunables: `Config.HammerSkins.TileFx`.
+Every hammer tile is filled with its rarity colour (Codex, 2026-12-17): a vertical gradient that is richest behind the hammer, dark caption bands at the top and foot, an edge vignette and outlined text (`Config.HammerSkins.TileFill`; Common is a muted steel so white text still reads). On top of that, `RarityFx` dresses Legendary and Exclusive tiles in the locker, the case reel and the case results: a sheen band sweeps across every few seconds and a gradient light travels round the border, and a glow breathes behind the hammer (Exclusive: two bands, faster, a gold glow over orchid). Common to Epic stay static. In the locker the two animated tiers keep a solid 2 px border so the light reads. Reduced motion and low spec hold the finish still, and tiles in hidden panels are skipped. Tunables: `Config.HammerSkins.TileFx`.
 
 The equipped card gets a white ring just outside its rarity border and a white EQUIPPED pill with a tick at its foot (in place of the status text), so it never fights the rarity colour (`Config.HammerSkins.Equipped`).
 
