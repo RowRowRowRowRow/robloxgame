@@ -49,6 +49,9 @@ Config.Modes = {
 }
 
 Config.Vote = {
+	-- Off for now: the lobby shows an intermission countdown (client IntermissionUi) and the server
+	-- ignores Lobby_Vote, so the countdown always runs its full Duration and VoteRules.winner picks.
+	Enabled = false,
 	Duration = 15, -- seconds everyone in the lobby gets to vote for the next match's mode
 	-- Once no remaining voter can change the result, the vote locks and the match starts this soon.
 	LockedDelay = 1.5,
@@ -687,7 +690,8 @@ Config.Art = {
 	-- origin (0, 0, 250) or the practice origin (-250, 0, 250). Display only: World.dressVenues lays it
 	-- over the code-built rooms, whose floors, walls, spawn, triggers and prompts stay as they are.
 	Lobby = {
-		{ name = "Plaza", id = 72962027931146, size = Vector3.new(80, 1.016, 60), centre = Vector3.new(0, 0.508, 0) },
+		{ name = "Plaza", id = 130625383106328, -- v2 (2026-12-17): without the RUSH word on the spawn pad
+			size = Vector3.new(80, 0.155, 60), centre = Vector3.new(0, 0.078, 0) },
 		{ name = "Crown", id = 133953290230779, size = Vector3.new(70.59, 8.777, 52.826), centre = Vector3.new(0, 24.331, 0.01) },
 		{ name = "Arena", id = 119609679560643, -- v2 (2026-12-15): without the sample scoreboard; the vote stands are gone too
 			size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
@@ -695,7 +699,7 @@ Config.Art = {
 		-- The leaderboard: Codex's "Split Wing" kit (art/leaderboard, docs/LEADERBOARD_CODEX.md; picked 2026-12-13)
 		-- at 0.85 scale, in place of the old RUSH LEGENDS piece (103603410891737). Its screen is the live board.
 		{ name = "Leaderboard", id = 94082818021619, size = Vector3.new(11.356, 22.083, 35.13), centre = Vector3.new(36.937, 11.042, 0) },
-		{ name = "Club", id = 73015034898771, size = Vector3.new(47.557, 16, 9.95), centre = Vector3.new(0.021, 8, -28.525) },
+		-- The Club (RUSH TERMINAL sign, 73015034898771) was taken out on 2026-12-17.
 		{ name = "Stadium", id = 88349714176074, size = Vector3.new(94.135, 31.15, 74.135), centre = Vector3.new(0, 15.575, 0) },
 		{ name = "Gallery", id = 104406776842215, size = Vector3.new(94, 22.4, 74), centre = Vector3.new(0, 10.4, 0) },
 	},

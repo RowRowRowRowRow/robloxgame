@@ -23,7 +23,7 @@ local function syncWorld(item: Instance)
 		item.KeyboardKeyCode = Controls.input("Prompt")
 	elseif item:IsA("TextLabel") then
 		item.Text = ("Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
-			.. "Swing: %s   Parry: %s   Dash: %s\nVote for the next match at the top of the screen.")
+			.. "Swing: %s   Parry: %s   Dash: %s")
 			:format(Controls.label("Swing"), Controls.label("Parry"), Controls.label("Dash"))
 	end
 end

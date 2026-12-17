@@ -38,6 +38,12 @@ for o in list(bpy.data.collections["Arena"].all_objects):
         print("TRIM removed scoreboard piece", o.name)
         bpy.data.objects.remove(o, do_unlink=True)
 
+# trim (2026-12-17, Rowan): the RUSH word on the spawn pad. The Club (RUSH TERMINAL sign) is no longer used in game.
+o = bpy.data.objects.get("RUSH")
+if o:
+    bpy.data.objects.remove(o, do_unlink=True)
+    print("TRIM removed spawn word RUSH")
+
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else PIECES
 for name in only:
     origin = Vector((-250, 0, 0)) if name == "Training" else Vector((0, 0, 0))

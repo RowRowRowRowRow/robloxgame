@@ -4,6 +4,8 @@ Player-facing rules: README "Lobby vote" and "AFK". This file covers the impleme
 
 **Files:** `Rules/VoteRules.luau` (pure, tested), `server/Vote.luau`, `server/Match.luau` (`_trackAfk`, `sendToLobby`), client `VoteUi.luau`. **Config:** `ModeOrder`, `Modes`, `Vote`, `Afk`.
 
+**Voting is off for now (2026-12-17):** the client shows `IntermissionUi` (an "Intermission" plate and a timer) instead of `VoteUi`. The server loop below is unchanged: nobody votes, so the countdown runs the full `Vote.Duration` and `VoteRules.winner` picks the mode (never last game's mode twice in a row while others are tied). Practising players never vote, so they are never pulled in. To bring voting back, start `VoteUi` again in `init.client.luau`.
+
 ## Vote loop (`Vote.start`)
 
 - Polls every `Vote.PollInterval`. When the match is idle and at least one lobby or practice player has manual AFK off, it opens a `Vote.Duration` vote and broadcasts `Vote_State`.

@@ -9,7 +9,8 @@
 ## Layout
 
 - **Top centre** (only one is visible at a time):
-  - The default vote panel (`BombRushVote`, DisplayOrder 9) shows a countdown, mode cards, vote dots, the local pick and D-pad hints. Including the lip, one mode takes 324 x 211 design pixels and three take 492 x 211. Each hit area is 148 x 117 before scaling. At half scale the panel can shift right to clear chat.
+  - Intermission (`BombRushIntermission`, `IntermissionUi.luau`, DisplayOrder 5): a cream "Intermission" plate (300 x 72) with tan corner brackets over a dark timer chip with a stopwatch, `m:ss`. Shown while the lobby countdown runs; replaces the vote panel while voting is off.
+  - The vote panel, not started while voting is off (`BombRushVote`, DisplayOrder 9) shows a countdown, mode cards, vote dots, the local pick and D-pad hints. Including the lip, one mode takes 324 x 211 design pixels and three take 492 x 211. Each hit area is 148 x 117 before scaling. At half scale the panel can shift right to clear chat.
   - HUD top block (`BombRushHud.TopBlock`): score chips (colour stripe, name sized to fit, score; your side outlined), timer pill, objective hint. Width follows the content.
 - **Top right:** kill feed (`KillFeed`): up to 4 lines, newest on top, `<attacker> KO <victim>` in side colours (or `<victim> blew up`), fading after 4 s; your own lines highlighted; cleared when the match goes idle. Fed by the reliable `Fx_Cue` "eliminate" (`by`, `byColor`, `victim`, `victimColor`). Practice-room K.O.s (`practice = true`) appear only for players who are in practice.
 - **Centre:** big match messages ("GET READY", "GO!", results), toasts, AFK warning, respawn countdown (with "Knocked out by <name>" / "Blown up").

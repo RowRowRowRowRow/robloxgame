@@ -217,7 +217,7 @@ Net.event("Lobby_Afk").OnServerEvent:Connect(function(player, enabled)
 end)
 
 Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
-	if typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
+	if Config.Vote.Enabled and typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)
 	end
 end)

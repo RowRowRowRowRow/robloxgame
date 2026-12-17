@@ -580,6 +580,10 @@ function World.buildLobby(): Lobby
 	spawn.Color = WARM
 	spawn.Material = Enum.Material.Metal
 	spawn.Duration = 0 -- no spawn forcefield
+	-- No visible pad: players drop onto the plaza floor inside its gold ring.
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.CastShadow = false
 	spawn.Parent = model
 
 	local sign = part(model, "HowTo", Vector3.new(30, 10, 1), CFrame.new(origin + Vector3.new(0, 6, 29)), GUNMETAL, { Material = Enum.Material.Metal })
@@ -603,7 +607,7 @@ function World.buildLobby(): Lobby
 	t.TextColor3 = WARM
 	t.Font = Enum.Font.GothamBold
 	t.Text = "Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
-		.. "See Settings for controls.\nVote for the next match at the top of the screen."
+		.. "See Settings for controls."
 	t.Parent = sg
 	t:AddTag("BR_ControlSign")
 	sg.Parent = sign -- Front face (-Z) points back toward the spawn

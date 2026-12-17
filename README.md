@@ -187,7 +187,8 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   SwingAnim.luau       two-handed hammer stance (left hand on the handle by IK), procedural swing, and the bomb carry pose (no animation assets)
   SkidClient.luau      predicted skid driver for your own character (lowers your body)
   SkidPose.luau        slide pose for skidding characters
-  VoteUi.luau          lobby vote panel at the top of the screen
+  IntermissionUi.luau  lobby intermission plate and countdown (in place of the vote panel for now)
+  VoteUi.luau          lobby vote panel (not started while voting is off)
 tests/run.luau         Lune test runner
 ```
 
