@@ -1,13 +1,7 @@
 --!strict
--- Lobby intermission at the top of the screen, in place of the vote panel (VoteUi, unused for now).
--- A broadcast-style "between rounds" bar in the scrap-tech look (docs/art-direction.md):
---   [core badge]  INTERMISSION              (orange stripes left, blue stripes right)
---      12         NEXT UP  ·  2 TEAMS  ·  RECT
---                 [=========fuse burning down======*        ]
--- The badge is an energy core with the seconds left; it gives a kick each second. The fuse bar
--- burns from right to left with a spark at its tip and turns danger red for the last seconds.
--- Shown while the server's lobby countdown runs (State.vote.active) and you're not in a match or
--- AFK; the server picks the mode when it ends. Stays top-centre and clears the chat (ChatClear).
+-- Top-centre lobby countdown. A slanted timer tile ticks beside the title and optional
+-- map name. The fuse drains on server time and turns red with the tile at three seconds.
+-- ChatClear positions the root independently of the ribbon's entrance animation.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,92 +9,77 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local ChatClear = require(script.Parent.ChatClear)
 local State = require(script.Parent.State)
 local ProgressUi = require(script.Parent.ProgressUi)
 
-local P = Config.Palette
-local player = Players.LocalPlayer
-
 local IntermissionUi = {}
+local player = Players.LocalPlayer
+local P = Config.Palette
 
-local TOP = 8
-local BADGE = 78 -- core badge diameter
-local PLATE_W, PLATE_H = 360, 70
-local OVERLAP = 22 -- how far the badge sits over the plate's left end
-local WIDTH = BADGE + PLATE_W - OVERLAP
-local FUSE_H = 6
-local RED_AT = 3 -- seconds left when the fuse and badge turn danger red
+local TOP, WIDTH, HEIGHT = 8, 404, 88
+local SLANT = 0.34
+local RED_AT = 3
+local STEEL = P.Gunmetal:Lerp(P.WarmWhite, 0.18)
+local HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+local BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 
-local DARK = P.Gunmetal:Lerp(Color3.new(0, 0, 0), 0.35)
-local MUTED = P.WarmWhite:Lerp(P.Gunmetal, 0.4)
-local TITLE = Font.fromEnum(Enum.Font.FredokaOne)
-local SMALL = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
-
-local function frame(parent: Instance, name: string, color: Color3, transparency: number?): Frame
+local function box(parent: Instance, name: string, color: Color3, x: number, y: number, w: number, h: number): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
-	f.BackgroundColor3 = color
-	f.BackgroundTransparency = transparency or 0
 	f.BorderSizePixel = 0
+	f.BackgroundColor3 = color
+	f.Position = UDim2.fromOffset(x, y)
+	f.Size = UDim2.fromOffset(w, h)
 	f.Parent = parent
 	return f
 end
 
-local function round(f: GuiObject, radius: UDim)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = radius
-	c.Parent = f
-end
-
-local function label(parent: Instance, name: string, font: Font, size: number, color: Color3): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = name
-	t.BackgroundTransparency = 1
-	t.FontFace = font
-	t.TextSize = size
-	t.TextColor3 = color
-	t.Parent = parent
-	return t
-end
-
--- A parallelogram leaning right, `v` px wide at mid-height and `h` tall: one frame cut on both edges
--- by one gradient (UIGradient rotates through the frame's centre; same method as HudClaude's slivers).
-local SLANT = 0.34 -- the HUD's slant: horizontal run per unit of height
-local function sliver(parent: Instance, color: Color3, transparency: number, v: number, h: number): Frame
-	local s = h * SLANT
-	local w = v + s
-	local f = frame(parent, "Stripe", color, transparency)
-	f.Size = UDim2.fromOffset(w, h)
-	local r = math.atan(s / h)
-	local c = math.cos(r)
-	local length = math.min(w / c, h / math.sin(r))
-	local t1 = 0.5 - (v / 2) * c / length
-	local t2 = 1 - t1
+-- x and v describe the visible span at mid-height. As in HudClaude, the gradient
+-- spans the centre line clipped to the box. Keep both cuts inside that span.
+local function sliver(parent: Instance, name: string, color: Color3, x: number, y: number, v: number, h: number): Frame
+	local run = h * SLANT
+	local w = v + run
+	local f = box(parent, name, color, x - run / 2, y, w, h)
+	local r = math.atan(SLANT)
+	local length = math.min(w / math.cos(r), h / math.sin(r))
+	local a = 0.5 - v * math.cos(r) / (2 * length)
+	local edge = 0.4 / length
 	local g = Instance.new("UIGradient")
 	g.Rotation = math.deg(r)
 	g.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(t1 - 0.004, 1),
-		NumberSequenceKeypoint.new(t1 + 0.004, 0),
-		NumberSequenceKeypoint.new(t2 - 0.004, 0),
-		NumberSequenceKeypoint.new(t2 + 0.004, 1),
+		NumberSequenceKeypoint.new(a - edge, 1),
+		NumberSequenceKeypoint.new(a + edge, 0),
+		NumberSequenceKeypoint.new(1 - a - edge, 0),
+		NumberSequenceKeypoint.new(1 - a + edge, 1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	g.Parent = f
 	return f
 end
 
--- Two slanted team stripes at one end of the plate, full height.
-local function stripes(plate: Instance, color: Color3, right: boolean)
-	for i = 0, 1 do
-		local s = sliver(plate, color, i * 0.45, 9, PLATE_H)
-		local x = 10 + i * 14
-		s.AnchorPoint = Vector2.new(if right then 1 else 0, 0)
-		s.Position = if right then UDim2.new(1, -x, 0, 0) else UDim2.fromOffset(x + OVERLAP, 0)
-	end
+-- Two opaque, overlapping cuts give a continuous face wider than one gradient can span.
+local function plate(parent: Instance, name: string, color: Color3, x: number, y: number, w: number, h: number)
+	local half = w / 2
+	sliver(parent, name, color, x, y, half + 1, h)
+	sliver(parent, name, color, x + half - 1, y, half + 1, h)
+end
+
+local function label(parent: Instance, name: string, font: Font, size: number, color: Color3, x: number, y: number, w: number): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.BackgroundTransparency = 1
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.Position = UDim2.fromOffset(x, y)
+	t.Size = UDim2.fromOffset(w, size + 6)
+	t.FontFace = font
+	t.TextSize = size
+	t.TextColor3 = color
+	t.Text = ""
+	t.Parent = parent
+	return t
 end
 
 function IntermissionUi.start()
@@ -111,93 +90,82 @@ function IntermissionUi.start()
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local root = frame(gui, "Root", DARK, 1)
+	local root = box(gui, "Root", P.Gunmetal, 0, 0, WIDTH, HEIGHT)
+	root.BackgroundTransparency = 1
 	root.AnchorPoint = Vector2.new(0.5, 0)
-	root.Size = UDim2.fromOffset(WIDTH, BADGE)
 	local rootScale = Instance.new("UIScale")
 	rootScale.Parent = root
 
-	-- The plate: gunmetal, a core-gold trim line along the top, team stripes at both ends.
-	local plate = Instance.new("CanvasGroup")
-	plate.Name = "Plate"
-	plate.BackgroundColor3 = P.Gunmetal
-	plate.BorderSizePixel = 0
-	plate.AnchorPoint = Vector2.new(0, 0.5)
-	plate.Position = UDim2.new(0, BADGE - OVERLAP, 0.5, 0)
-	plate.Size = UDim2.fromOffset(PLATE_W, PLATE_H)
-	plate.Parent = root
-	round(plate, UDim.new(0, 8))
-	local trim = frame(plate, "Trim", P.CoreGold)
-	trim.Size = UDim2.new(1, 0, 0, 3)
-	stripes(plate, P.Orange, false)
-	stripes(plate, P.Blue, true)
+	local ribbon = Instance.new("CanvasGroup")
+	ribbon.Name = "Ribbon"
+	ribbon.BackgroundTransparency = 1
+	ribbon.Size = UDim2.fromScale(1, 1)
+	ribbon.Parent = root
 
-	local textLeft = OVERLAP + 44
-	local textW = PLATE_W - textLeft - 44
-	local title = label(plate, "Title", TITLE, 32, P.WarmWhite)
+	-- Stepped metal chassis with a narrow machined bevel and a soft upper highlight.
+	plate(ribbon, "Backplate", P.Gunmetal, 15, 9, 375, 72)
+	plate(ribbon, "Bevel", STEEL, 17, 6, 371, 69)
+	plate(ribbon, "Face", P.Gunmetal, 19, 8, 367, 65)
+
+	local sheen = box(ribbon, "Highlight", P.WarmWhite, 111, 8, 254, 45)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Transparency = NumberSequence.new(0.88, 1)
+	gradient.Parent = sheen
+
+	-- Team colours bookend the broadcast ribbon.
+	sliver(ribbon, "Orange", P.Orange, 19, 8, 8, 65)
+	sliver(ribbon, "Blue", P.Blue, 378, 8, 8, 65)
+	sliver(ribbon, "BlueInset", P.Blue:Lerp(P.Gunmetal, 0.48), 369, 8, 5, 65)
+
+	-- Optical centres follow the slant of the surrounding chassis.
+	local title = label(ribbon, "Title", HEAVY, 29, P.WarmWhite, 245, 26, 240)
 	title.Text = "INTERMISSION"
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Position = UDim2.fromOffset(textLeft, 5)
-	title.Size = UDim2.fromOffset(textW, 34)
-	local sub = label(plate, "Next", SMALL, 13, MUTED)
-	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.Position = UDim2.fromOffset(textLeft + 2, 37)
-	sub.Size = UDim2.fromOffset(textW, 14)
+	local outline = Instance.new("UIStroke")
+	outline.Color = P.Gunmetal
+	outline.Thickness = 1.5
+	outline.Parent = title
 
-	-- The fuse: a dark track, a gold fill that burns down to the left, a spark at its tip.
-	local track = frame(plate, "Fuse", DARK)
-	track.Position = UDim2.fromOffset(textLeft + 2, PLATE_H - FUSE_H - 9)
-	track.Size = UDim2.fromOffset(textW - 20, FUSE_H) -- stops short of the blue stripes
-	round(track, UDim.new(0.5, 0))
-	local fill = frame(track, "Fill", P.CoreGold)
-	fill.Size = UDim2.fromScale(1, 1)
-	round(fill, UDim.new(0.5, 0))
-	local spark = frame(track, "Spark", P.WarmWhite)
-	spark.AnchorPoint = Vector2.new(0.5, 0.5)
-	spark.Size = UDim2.fromOffset(12, 12)
-	spark.Position = UDim2.fromScale(1, 0.5)
-	spark.ZIndex = 2
-	round(spark, UDim.new(0.5, 0))
-	local glow = Instance.new("UIStroke")
-	glow.Color = P.CoreGold
-	glow.Thickness = 3
-	glow.Transparency = 0.35
-	glow.Parent = spark
+	local map = label(ribbon, "Map", BOLD, 15, P.WarmWhite:Lerp(P.Gunmetal, 0.18), 238, 49, 234)
 
-	-- The core badge: a gold ring round a dark core, the seconds in the middle.
-	local badge = frame(root, "Core", DARK)
-	badge.Size = UDim2.fromOffset(BADGE, BADGE)
-	badge.ZIndex = 3
-	round(badge, UDim.new(0.5, 0))
-	local ring = Instance.new("UIStroke")
-	ring.Color = P.CoreGold
-	ring.Thickness = 5
-	ring.Parent = badge
-	local inner = frame(badge, "Inner", P.Gunmetal)
-	inner.AnchorPoint = Vector2.new(0.5, 0.5)
-	inner.Position = UDim2.fromScale(0.5, 0.5)
-	inner.Size = UDim2.fromOffset(BADGE - 16, BADGE - 16)
-	inner.ZIndex = 3
-	round(inner, UDim.new(0.5, 0))
-	local innerRing = Instance.new("UIStroke")
-	innerRing.Color = P.CoreGold
-	innerRing.Thickness = 1.5
-	innerRing.Transparency = 0.6
-	innerRing.Parent = inner
-	local seconds = label(badge, "Seconds", TITLE, 38, P.CoreGold)
-	seconds.Size = UDim2.fromScale(1, 1)
-	seconds.ZIndex = 4
-	local badgeScale = Instance.new("UIScale")
-	badgeScale.Parent = badge
+	-- The moving tip stays continuous under the fixed divisions.
+	local track = box(ribbon, "Fuse", STEEL, 121, 62, 228, 5)
+	local fill = box(track, "Charge", P.CoreGold, 0, 0, 228, 5)
+	for i = 1, 11 do
+		sliver(track, "Divider", P.Gunmetal, i * 19 - 1, 0, 2, 5)
+	end
 
-	local kick = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local glow = sliver(track, "Glow", P.CoreGold, 0, 0, 12, 9)
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	local tip = sliver(track, "Tip", P.WarmWhite, 0, 0, 3, 7)
+	tip.AnchorPoint = Vector2.new(0.5, 0.5)
+
+	-- The timer projects above and below the ribbon. Only the digits move on a tick.
+	sliver(ribbon, "Socket", P.Gunmetal, 30, 0, 88, 86)
+	sliver(ribbon, "Lip", STEEL, 32, 0, 84, 80)
+	local tile = sliver(ribbon, "Timer", P.CoreGold, 35, 3, 78, 74)
+	local glint = sliver(ribbon, "Glint", P.WarmWhite, 44, 4, 74, 26)
+	glint.BackgroundTransparency = 0.84
+
+	local seconds = label(ribbon, "Seconds", HEAVY, 46, P.Gunmetal, 73, 40, 82)
+	local scale = Instance.new("UIScale")
+	scale.Parent = seconds
+
+	-- Reuse both tweens across countdowns, including overlay interruptions.
+	local enter = TweenService:Create(ribbon, TweenInfo.new(0.24, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+		Position = UDim2.fromOffset(0, 0),
+		GroupTransparency = 0,
+	})
+	local tickTween = TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Scale = 1,
+	})
 	local shown = -1
 
 	RunService.RenderStepped:Connect(function()
 		local live = State.vote
 		local open = not player:GetAttribute("BR_Afk") and live ~= nil and live.active == true and not State.inMatch()
 		gui.Enabled = open and not State.overlayOpen
-		-- One writer for the camera's lobby cursor flag: nothing here needs the cursor, only rewards.
+		-- Only the rewards screen needs the lobby cursor.
 		State.voteOpen = ProgressUi.rewardsVisible()
 		if not gui.Enabled or not live then
 			shown = -1
@@ -205,36 +173,40 @@ function IntermissionUi.start()
 		end
 		ChatClear.place(gui, root, rootScale, WIDTH, TOP)
 
-		local remaining = math.max(0, (live.endsAt or 0) - Workspace:GetServerTimeNow())
-		local left = math.ceil(remaining)
-		local danger = left <= RED_AT
-		local hot = if danger then P.DangerRed else P.CoreGold
-		local frac = math.clamp(remaining / Config.Vote.Duration, 0, 1)
-		fill.Size = UDim2.fromScale(frac, 1)
-		fill.BackgroundColor3 = hot
-		spark.Position = UDim2.fromScale(frac, 0.5)
-		spark.Visible = frac > 0
-		glow.Color = hot
-		ring.Color = hot
-		innerRing.Color = hot
-		seconds.TextColor3 = hot
-		if left ~= shown then
-			shown = left
-			seconds.Text = tostring(left)
-			badgeScale.Scale = if danger then 1.22 else 1.1
-			TweenService:Create(badgeScale, kick, { Scale = 1 }):Play()
+		if shown == -1 then
+			enter:Cancel()
+			ribbon.Position = UDim2.fromOffset(0, -14)
+			ribbon.GroupTransparency = 1
+			enter:Play()
 		end
 
-		local mode = (Config.Modes :: any)[Config.ModeOrder[1]]
 		local mapName = live.nextMap and (Config.MapNames :: any)[live.nextMap]
-		local parts = { "NEXT UP" }
-		if #Config.ModeOrder == 1 and mode then
-			table.insert(parts, string.upper(mode.label))
+		map.Visible = type(mapName) == "string" and mapName ~= ""
+		map.Text = if map.Visible then string.upper(mapName) else ""
+		title.Position = if map.Visible then UDim2.fromOffset(245, 26) else UDim2.fromOffset(242, 35)
+
+		local remaining = math.max(0, (live.endsAt or 0) - Workspace:GetServerTimeNow())
+		local left = math.ceil(remaining)
+		local frac = math.clamp(remaining / Config.Vote.Duration, 0, 1)
+		fill.Size = UDim2.fromScale(frac, 1)
+		tip.Position = UDim2.fromScale(frac, 0.5)
+		glow.Position = tip.Position
+		tip.Visible = frac > 0
+		glow.Visible = tip.Visible
+		glow.BackgroundTransparency = 0.65 + 0.15 * math.cos(remaining * math.pi * 2)
+
+		if left ~= shown then
+			shown = left
+			local danger = left <= RED_AT
+			local hot = if danger then P.DangerRed else P.CoreGold
+			tile.BackgroundColor3 = hot
+			fill.BackgroundColor3 = hot
+			glow.BackgroundColor3 = hot
+			seconds.Text = tostring(left)
+			tickTween:Cancel()
+			scale.Scale = if danger then 1.12 else 1.07
+			tickTween:Play()
 		end
-		if mapName then
-			table.insert(parts, string.upper(mapName))
-		end
-		sub.Text = table.concat(parts, "  ·  ")
 	end)
 end
 
