@@ -24,10 +24,12 @@ export type Tools = {
 	block: (match: any, parrier: Combatant, attacker: Combatant, now: number, stun: number) -> (),
 }
 
-type Placed = { kind: string, owner: Combatant, side: string, part: BasePart, dir: Vector3, armedAt: number, endsAt: number, last: { [Combatant]: number } }
+type Placed = { kind: string, owner: Combatant, side: string, part: BasePart, dir: Vector3, armedAt: number, endsAt: number, last: { [Combatant]: number }, hp: number }
+-- An oil slick still spilling: a puddle every TrailSpacing studs its owner moves until `untilT`.
+type Spill = { owner: Combatant, model: Model?, untilT: number, last: Vector3, count: number }
 type Thrown = { owner: Combatant, side: string, pos: Vector3, dir: Vector3, left: number }
 type Chain = { owner: Combatant, target: Combatant, ownerModel: Model?, targetModel: Model?, endsAt: number }
-type World = { placed: { Placed }, thrown: { Thrown }, chains: { Chain }, steppedAt: number }
+type World = { placed: { Placed }, thrown: { Thrown }, chains: { Chain }, spills: { Spill }, steppedAt: number }
 
 local AB = Config.Abilities
 
@@ -43,7 +45,7 @@ end
 local function worldOf(match: any): World
 	local w = worlds[match]
 	if not w then
-		w = { placed = {}, thrown = {}, chains = {}, steppedAt = 0 }
+		w = { placed = {}, thrown = {}, chains = {}, spills = {}, steppedAt = 0 }
 		worlds[match] = w
 	end
 	return w
@@ -115,11 +117,13 @@ local function spot(match: any, c: Combatant, dir: Vector3, ahead: number, gap: 
 	return floor
 end
 
-local function put(match: any, c: Combatant, kind: string, part: BasePart, dir: Vector3, now: number)
+-- `keep`: leave the owner's earlier ones of this kind (an oil trail); else one at a time (a K.O. can
+-- make the next one ready early).
+local function put(match: any, c: Combatant, kind: string, part: BasePart, dir: Vector3, now: number, keep: boolean?)
 	local world = worldOf(match)
 	for i = #world.placed, 1, -1 do
-		if world.placed[i].kind == kind and world.placed[i].owner == c then
-			removeAt(world, i) -- one at a time (a K.O. can make the next one ready early)
+		if not keep and world.placed[i].kind == kind and world.placed[i].owner == c then
+			removeAt(world, i)
 		end
 	end
 	local spec = AB[kind]
@@ -134,7 +138,7 @@ local function put(match: any, c: Combatant, kind: string, part: BasePart, dir: 
 	part:AddTag("BR_Placed") -- clients dress it (client/AbilityFx)
 	table.insert(world.placed, {
 		kind = kind, owner = c, side = c.side, part = part, dir = dir,
-		armedAt = now + (spec.Arm or 0), endsAt = now + spec.Duration, last = {},
+		armedAt = now + (spec.Arm or 0), endsAt = now + spec.Duration, last = {}, hp = spec.Hits or 1,
 	})
 end
 
@@ -149,6 +153,45 @@ local function disc(floor: RaycastResult, radius: number, thickness: number, nam
 	local side = up:Cross(Vector3.zAxis).Unit
 	p.CFrame = CFrame.fromMatrix(floor.Position + up * (thickness / 2), up, side)
 	return p
+end
+
+-- One oil puddle on `floor`. `trail`: a puddle of the trail behind the first (no splash on the client).
+local function puddle(match: any, c: Combatant, floor: RaycastResult, radius: number, now: number, trail: boolean)
+	local p = disc(floor, radius, 0.1, "OilSlick")
+	p.Material, p.Color, p.Reflectance = Enum.Material.SmoothPlastic, AB.slick.Color, 0.12
+	if trail then
+		p:SetAttribute("BR_Trail", true)
+	end
+	put(match, c, "slick", p, Vector3.zero, now, true)
+	p:AddTag(AbilityMotion.SLICK_TAG)
+end
+
+-- A spill drops a puddle every TrailSpacing studs its owner moves along the floor, until it runs out.
+local function stepSpills(match: any, world: World, now: number)
+	local S = AB.slick
+	for i = #world.spills, 1, -1 do
+		local s = world.spills[i]
+		local c = s.owner
+		if now >= s.untilT or s.count >= S.TrailMax or c.model ~= s.model or not c:isValid() or not c.root
+			or not table.find(match:combatants(), c)
+		then
+			table.remove(world.spills, i)
+			continue
+		end
+		local pos = (c.root :: BasePart).Position
+		local moved = Vector3.new(pos.X - s.last.X, 0, pos.Z - s.last.Z).Magnitude
+		if moved > S.TrailJump then
+			s.last = pos -- teleported (a rescue, a rewind, a blink): no oil along the way or at the far end yet
+		elseif moved >= S.TrailSpacing then
+			local floor = spot(match, c, facing(c), 0, nil)
+			-- Only from the feet: in the air (a jump, a launch) nothing lands; try again next frame.
+			if floor and math.abs(feetY(c) - floor.Position.Y) < S.TrailReach then
+				s.last = floor.Position
+				s.count += 1
+				puddle(match, c, floor, S.TrailRadius, now, true)
+			end
+		end
+	end
 end
 
 local function placeBarricade(match: any, c: Combatant, dir: Vector3, now: number): boolean
@@ -266,15 +309,29 @@ end
 
 -- Hammer throw ------------------------------------------------------------------------------------
 
+-- One enemy hammer blow on a placed thing: it loses a hit, and breaks on its last.
+local function damage(world: World, d: Placed)
+	local i = table.find(world.placed, d)
+	if not i then
+		return
+	end
+	d.hp -= 1
+	if d.hp <= 0 then
+		tools.fx(if d.kind == "mine" then "mineBreak" else "barricadeBreak", d.part.Position, { color = d.owner.color })
+		removeAt(world, i)
+	else
+		d.part:SetAttribute("BR_Hp", d.hp) -- clients show the damage
+		tools.fx("barricadeHit", d.part.Position, { color = d.owner.color, left = d.hp })
+	end
+end
+
 local function breakWall(world: World, part: Instance, side: string): boolean
-	for i = #world.placed, 1, -1 do
-		local d = world.placed[i]
+	for _, d in world.placed do
 		if d.part == part then
 			if d.side == side then
 				return false
 			end
-			tools.fx("barricadeBreak", d.part.Position, { color = d.owner.color })
-			removeAt(world, i)
+			damage(world, d)
 			return true
 		end
 	end
@@ -379,10 +436,19 @@ function Abilities.use(match: any, c: Combatant, kind: string, dir: Vector3?, no
 		local floor = spot(match, c, heading, 0, nil)
 		if floor then
 			ok = true
-			local p = disc(floor, spec.Radius, 0.1, "OilSlick")
-			p.Material, p.Color, p.Reflectance = Enum.Material.SmoothPlastic, spec.Color, 0.12
-			put(match, c, kind, p, heading, now)
-			p:AddTag(AbilityMotion.SLICK_TAG)
+			local world = worldOf(match)
+			for i = #world.placed, 1, -1 do -- one spill at a time: the last one's puddles go
+				if world.placed[i].kind == "slick" and world.placed[i].owner == c then
+					removeAt(world, i)
+				end
+			end
+			for i = #world.spills, 1, -1 do
+				if world.spills[i].owner == c then
+					table.remove(world.spills, i)
+				end
+			end
+			puddle(match, c, floor, spec.Radius, now, false)
+			table.insert(world.spills, { owner = c, model = c.model, untilT = now + spec.TrailTime, last = floor.Position, count = 0 })
 		end
 	elseif kind == "mine" then
 		local floor = spot(match, c, heading, 0, nil)
@@ -443,8 +509,9 @@ function Abilities.resolve(match: any, c: Combatant, pending: any, now: number)
 	end
 end
 
--- A hammer swing by `attacker` came down (not parried): break the enemy barricades and mines it
--- reached. `from`: where it was swung from, or a slam's landing point. Returns whether it broke any.
+-- A hammer swing by `attacker` came down (not parried): hit the enemy barricades and mines it
+-- reached (a mine breaks; a barricade takes Hits blows). `from`: where it was swung from, or a slam's
+-- landing point. Returns whether it hit any.
 function Abilities.strike(match: any, attacker: Combatant, from: Vector3): boolean
 	local world = worldOf(match)
 	local CC = Config.Combat
@@ -480,11 +547,7 @@ function Abilities.strike(match: any, attacker: Combatant, from: Vector3): boole
 		end
 	end
 	for _, d in broke do
-		local i = table.find(world.placed, d)
-		if i then
-			tools.fx(if d.kind == "mine" then "mineBreak" else "barricadeBreak", d.part.Position, { color = d.owner.color })
-			removeAt(world, i)
-		end
+		damage(world, d)
 	end
 	return #broke > 0
 end
@@ -590,6 +653,7 @@ function Abilities.clear(match: any, now: number)
 	for i = #world.placed, 1, -1 do
 		removeAt(world, i)
 	end
+	table.clear(world.spills)
 	for _, h in world.thrown do
 		tools.fx("throwEnd", h.pos, { model = h.owner.model })
 	end
@@ -621,6 +685,7 @@ function Abilities.step(match: any, now: number)
 		end
 	end
 	stepPlaced(match, world, now)
+	stepSpills(match, world, now)
 	stepThrown(match, world, now, dt)
 	stepChains(match, world, now)
 	stepBots(match, world, dt)

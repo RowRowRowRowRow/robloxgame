@@ -1,6 +1,6 @@
 """The Barricade: a deployable steel blast wall (Config.Abilities.barricade). Local frame: centre of the
-wall on the floor at the origin, width along X (Width = 14), thin along Y (the collision is Depth = 1),
-up Z. It stands Height = 6 above the floor and runs Sunk = 2 below it, so it shows no gap on a ramp.
+wall on the floor at the origin, width along X (Width = 22), thin along Y (the collision is Depth = 1),
+up Z. It stands Height = 8 above the floor and runs Sunk = 2 below it, so it shows no gap on a ramp.
 The server's invisible Part is the collision; this is display only (server/ArtAssets, Abilities).
 Team colour: BR_Barricade_Hazard (paint) and *Glow parts (glow). Symmetric front and back.
 Usage: blender -b -P barricade.py"""
@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from brlib import *
 import bmesh
 
-W, H, SUNK = 14.0, 6.0, 2.0
+W, H, SUNK = 22.0, 8.0, 2.0   # Config.Abilities.barricade Width, Height, Sunk
 POST_X = W / 2 - 0.7          # end-post centres
 PANEL_W = 2 * POST_X - 1.2    # between the posts
 FACE = 0.35                   # panel half-depth
@@ -37,24 +37,27 @@ def build(team="orange"):
     # ---- main panel: riveted plate, sunk below the floor, with a dark skirt line at the floor
     P.append(finish(box((PANEL_W, 2 * FACE, H - 0.6 + SUNK), loc=(0, 0, (H - 0.6 - SUNK) / 2), bevel=0.05, seg=1),
                     "BR_Barricade_Plate", plate, D))
+    band0 = H - 1.95                                    # the hazard band's bottom
+    rib_z = [0.35 + k * (band0 - 0.6) / 3 for k in range(4)]   # horizontal ribs; the top one under the band
+    bays = max(2, round(PANEL_W / 3.2))
+    stiff_x = [-PANEL_W / 2 + PANEL_W * k / bays for k in range(1, bays)]
     ribs = []
     for s in (-1, 1):
         y = s * (FACE + 0.08)
-        for z in (0.35, 2.2, 3.75):   # horizontal ribs; the top one sits under the hazard band
+        for z in rib_z:
             ribs.append(box((PANEL_W, 0.18, 0.32), loc=(0, y, z), bevel=0.05, seg=1))
-        for x in (-PANEL_W / 4, 0, PANEL_W / 4):   # vertical stiffeners
-            ribs.append(box((0.4, 0.2, 3.4), loc=(x, y, 2.0), bevel=0.06, seg=1))
+        for x in stiff_x:   # vertical stiffeners
+            ribs.append(box((0.4, 0.2, rib_z[-1] - rib_z[0]), loc=(x, y, (rib_z[0] + rib_z[-1]) / 2), bevel=0.06, seg=1))
     P.append(finish(merge(*ribs), "BR_Barricade_Ribs", M["dark"], D))
-    # rivets at rib/stiffener crossings
+    # rivets beside each rib/stiffener crossing and at the panel ends
     riv = []
     for s in (-1, 1):
-        for x in (-PANEL_W / 2 + 0.4, -PANEL_W / 4, 0, PANEL_W / 4, PANEL_W / 2 - 0.4):
-            for z in (0.35, 2.2, 3.75):
-                riv.append(cyl(0.12, 0.12, loc=(x + (0.32 if x in (-PANEL_W / 4, 0, PANEL_W / 4) else 0), s * (FACE + 0.22), z),
-                               rot=(math.pi / 2, 0, 0), verts=8))
+        for x in [-PANEL_W / 2 + 0.4] + [x + 0.32 for x in stiff_x] + [PANEL_W / 2 - 0.4]:
+            for z in rib_z:
+                riv.append(cyl(0.12, 0.12, loc=(x, s * (FACE + 0.22), z), rot=(math.pi / 2, 0, 0), verts=8))
     P.append(finish(merge(*riv), "BR_Barricade_Rivets", M["brushed"], D))
     # ---- hazard band near the top: dark backing with slanted team-colour stripes, both faces
-    z0, z1 = 4.05, 4.95
+    z0, z1 = band0, band0 + 0.9
     back = [box((PANEL_W, 0.14, z1 - z0), loc=(0, s * (FACE + 0.05), (z0 + z1) / 2)) for s in (-1, 1)]
     P.append(finish(merge(*back), "BR_Barricade_HazardBack", M["dark"], D))
     stripes = []
@@ -106,8 +109,8 @@ def run():
     save(os.path.join(ROOT, "blender", "barricade.blend"))
     export_fbx(os.path.join(ROOT, "exports", "barricade", "BR_Barricade.fbx"), dec)
     shots = []
-    for name, loc in (("front", (9, -16, 5)), ("side", (-14, -9, 3.5))):
-        cam = camera(loc, (0, 0, 2.6), 45, "Cam_" + name)
+    for name, loc in (("front", (13, -24, 6.5)), ("side", (-20, -13, 4.5))):
+        cam = camera(loc, (0, 0, 3.5), 45, "Cam_" + name)
         p = os.path.join(out, f"barricade_{name}.png"); render(p, cam, (960, 600), 32); shots.append(p)
     print("RENDERS", shots)
 

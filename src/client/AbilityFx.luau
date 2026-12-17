@@ -109,10 +109,12 @@ local function dress(inst: Instance)
 		kit.ring(at, color, S.Radius * 3, 0.3)
 		kit.playSound("WallKick", at, 1.2)
 	elseif kind == "slick" then
-		local S = AB.slick
-		local rim = part(base, Vector3.new(0.06, S.Radius * 2 + 0.5, S.Radius * 2 + 0.5), base.CFrame * CFrame.new(-0.04, 0, 0), color, nil, Enum.PartType.Cylinder)
+		local d = base.Size.Y + 0.5 -- each puddle its own size (the trail's are smaller)
+		local rim = part(base, Vector3.new(0.06, d, d), base.CFrame * CFrame.new(-0.04, 0, 0), color, nil, Enum.PartType.Cylinder)
 		table.insert(lights, rim)
-		kit.playSound("Dash", at, 0.55)
+		if not base:GetAttribute("BR_Trail") then -- the trail's puddles land quietly
+			kit.playSound("Dash", at, 0.55)
+		end
 	elseif kind == "mine" then
 		local dome = part(base, Vector3.one * 0.9, base.CFrame * CFrame.new(0.3, 0, 0), color, nil, Enum.PartType.Ball)
 		table.insert(lights, dome)
@@ -195,6 +197,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		kit.playSound("Blink", to, 0.85, 1, kit.isMe(info.model))
 	end,
 
+	barricadeHit = function(pos) -- a blow it survived: sparks and a deep clang
+		kit.burst(pos, P.WarmWhite, 3, 8, 0.15)
+		kit.playSound("HammerHit", pos, 0.7, 0.8)
+	end,
 	barricadeBreak = function(pos, info)
 		local color = if typeof(info.color) == "Color3" then info.color else P.WarmWhite
 		for i = 1, 8 do

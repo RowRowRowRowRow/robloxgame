@@ -22,7 +22,7 @@ function AbilityMotion.slickUnder(root: BasePart, humanoid: Humanoid, side: stri
 	local feet = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 	for _, part in CollectionService:GetTagged(AbilityMotion.SLICK_TAG) do
 		if part:IsA("BasePart") and part:IsDescendantOf(workspace) and part:GetAttribute("BR_Side") ~= side
-			and AbilityRules.onDisc(root.Position, feet, part.Position, S.Radius, S.Height)
+			and AbilityRules.onDisc(root.Position, feet, part.Position, part.Size.Y / 2, S.Height) -- each puddle its own size
 		then
 			return part
 		end

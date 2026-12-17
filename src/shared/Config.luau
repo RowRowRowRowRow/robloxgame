@@ -640,7 +640,7 @@ Config.Art = {
 	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
-	BarricadeId = 90320826105258, -- art/scripts/barricade.py, built for Abilities.barricade Width 14, Height 6, Sunk 2; 0 keeps the plain block
+	BarricadeId = 84182550719866, -- art/scripts/barricade.py, built for Abilities.barricade Width 22, Height 8, Sunk 2 (14x6 was 90320826105258); 0 keeps the plain block
 	HammerCoreBreakerId = 113749389467344, -- art/scripts/hammer_core_breaker.py; 0 uses the standard hammer
 	-- BR_Hammer_<key>.fbx. Enter uploaded model IDs here. Both new Exclusives stay withheld.
 	HammerIds = {
@@ -1375,10 +1375,10 @@ Config.Progress = {
 		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
 		-- tile: a shorter name for the HUD tile and the touch button.
 		rewind = { kind = "ability", name = "Rewind", price = 1500, blurb = "Snap back to where you were 2 s ago." },
-		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a steel wall for 4 s." },
+		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a big steel wall: 12 s or 3 hammer hits." },
 		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air." },
 		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s." },
-		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill oil: enemies slide and can't turn." },
+		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill a trail of oil: enemies slide and can't turn." },
 		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range." },
 		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
@@ -1491,7 +1491,7 @@ Config.Abilities = {
 	grapple = { Cooldown = 10, Aim = "look", Breaks = true, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
 	-- no stun, and a carrier keeps the bomb. A K.O. doesn't refresh it (Radius was 8 until 2026-12-15).
-	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 20, Height = 7, PushSpeed = 48, PushTime = 0.25, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aimed at ~12. Buffed 2026-12-16 (Codex): 42/0.2/5 -> 48/0.25/7
+	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 22, Height = 8, PushSpeed = 60, PushTime = 0.3, Lift = 18 }, -- ~18 studs of push. 2026-12-16: 42/0.2/5 (~8 studs) -> 48/0.25/7 (Codex) -> this (still too weak)
 	-- 2026-12-16: seven more (server/Abilities, Rules/AbilityRules). First numbers, not balanced yet.
 	-- Aim: what the client sends (client/Input): "look" the camera's look, "target" what the crosshair
 	-- points at, "flat" the camera's heading; none: the move direction. Breaks: using it slips a tether.
@@ -1501,8 +1501,10 @@ Config.Abilities = {
 	-- soon after a spawn there is nowhere to go.
 	rewind = { Cooldown = 12, Windup = 0.3, Age = 2, MinAge = 0.5, SampleEvery = 0.1, Breaks = true },
 	-- Barricade: a solid wall Ahead studs in front. Blocks everyone; jumpable (a jump clears ~9 studs).
-	-- An enemy hammer that reaches it breaks it. Bodies within PushPad of it are nudged off as it rises.
-	barricade = { Cooldown = 14, ResetOnKO = false, Aim = "flat", Duration = 4, Ahead = 6, Width = 14, Height = 6, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 7, -- buffed 2026-12-16 (Codex): was 3 s, 10 wide, 4 high, gap 5
+	-- Hits enemy hammer blows (a swing or a thrown hammer that reaches it) break it. Bodies within
+	-- PushPad of it are nudged off as it rises. The model (Config.Art.BarricadeId) is built at this
+	-- Width and Height. 2026-12-16: 10x4 for 3 s, one hit -> 14x6 for 4 s (Codex) -> this.
+	barricade = { Cooldown = 18, ResetOnKO = false, Aim = "flat", Duration = 12, Hits = 3, Ahead = 7, Width = 22, Height = 8, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 12, -- GoalGap > Width / 2, so even side-on it misses the ring
 		Sunk = 2, -- studs of it below the floor, so there is no gap on a ramp
 		BotHop = 3, -- a bot walking at it jumps from this close
 	},
@@ -1514,7 +1516,12 @@ Config.Abilities = {
 	tether = { Cooldown = 13, ResetOnKO = false, Aim = "target", Windup = 0.2, Range = 20, HalfAngle = math.rad(14), Duration = 2, Leash = 12, PullGain = 6, PullMax = 26, HolderSpeed = 0.6, MissCooldown = 4, Snap = 40 },
 	-- Oil slick: enemies on it steer at Grip studs/s per second (walking normally turns at once). An
 	-- enemy skid across it gains SkidGain studs/s per second, up to the skid's own cap.
-	slick = { Cooldown = 12, ResetOnKO = false, Duration = 5, Radius = 8, Height = 2, Grip = 16, MaxSpeed = 40, CarrierMaxSpeed = 29, SkidGain = 22, Color = Color3.fromRGB(16, 14, 22) },
+	slick = { Cooldown = 12, ResetOnKO = false, Duration = 6, Radius = 7, Height = 2,
+		-- then a trail: for TrailTime s a TrailRadius puddle every TrailSpacing studs you move (each lasts Duration)
+		TrailTime = 4, TrailRadius = 4, TrailSpacing = 3, TrailMax = 30,
+		TrailReach = 1.5, -- feet at most this far above the floor (no oil from the air)
+		TrailJump = 12, -- moved further than this in a frame: a teleport, the trail restarts there
+		Grip = 16, MaxSpeed = 40, CarrierMaxSpeed = 29, SkidGain = 22, Color = Color3.fromRGB(16, 14, 22) },
 	-- Hammer throw: straight, stopped by walls. Staggers (Stun) and slows the first enemy; a shielded
 	-- carrier is only slowed. Parryable. You have no hammer for Disarm seconds.
 	throw = { Cooldown = 14, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 35, Speed = 85, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.3, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5 },
