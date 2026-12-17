@@ -11,6 +11,7 @@
 --           "Head" is the head shell (SwingAnim's trail).
 --   Bomb:   pivot at the ball's centre (PrimaryPart "Core").
 --   Goal:   pivot at the pad's centre on the floor, the hoop toward -X (the end wall).
+--   Barricade: pivot on the floor under the wall's centre, width along X (server/Abilities).
 -- Team-coloured parts carry the attribute "BR_Team" ("paint" or "glow"): paint them with
 -- ArtAssets.tint.
 
@@ -36,6 +37,7 @@ local LOOK: { [string]: { any } } = {
 	Rubber = { rgb(20, 23, 30), M.Rubber },
 	CoreDark = { rgb(11, 14, 22), M.SmoothPlastic },
 	Gold = { rgb(255, 210, 63), M.Neon },
+	Plate = { rgb(65, 75, 91), M.DiamondPlate },
 }
 -- Part name (after the "BR_" prefix) -> look. "paint"/"glow": the team colour; "hidden": a collision
 -- proxy (removed); "vortex": dark with a hint of the team colour.
@@ -61,6 +63,10 @@ local MAP: { [string]: string } = {
 	Goal_Hub = "WarmWhite", Goal_Lugs = "Steel", Goal_PadChevrons = "paint", Goal_PadHub = "WarmWhite",
 	Goal_PadInner = "glow", Goal_PadPlate = "CoreDark", Goal_PadRim = "glow", Goal_Plinth = "Steel",
 	Goal_ReactorRings = "glow", Goal_SpinBand = "paint", Goal_Vortex = "vortex",
+	-- The Barricade (art/scripts/barricade.py)
+	Barricade_Plate = "Plate", Barricade_Ribs = "Dark", Barricade_Rivets = "Brushed", Barricade_HazardBack = "Dark",
+	Barricade_Hazard = "paint", Barricade_TopRail = "WarmWhite", Barricade_TopGlow = "glow", Barricade_Posts = "Dark",
+	Barricade_PostCaps = "Steel", Barricade_PostGlow = "glow", Barricade_Feet = "Dark", Barricade_Rams = "Brushed",
 }
 local VORTEX_BASE = rgb(11, 14, 22)
 
@@ -182,6 +188,19 @@ local function normalizeGoal(model: Model): boolean
 	local yaw = math.atan2(-off.Z, -off.X) -- rotating by this about +Y takes `off` onto -X
 	local floor = pad.Position - Vector3.new(0, pad.Size.Y / 2, 0)
 	frame(model, floor, CFrame.Angles(0, yaw, 0), pad)
+	return true
+end
+
+-- Pivot on the floor under the wall's centre, its width along X. The plate runs Sunk studs below the floor.
+local function normalizeBarricade(model: Model): boolean
+	local plate = find(model, "Barricade_Plate")
+	if not plate then
+		return false
+	end
+	local along = plate.CFrame.RightVector * plate.Size.X
+	local turn = if math.abs(along.Z) > math.abs(along.X) then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity
+	local floor = plate.Position - Vector3.new(0, plate.Size.Y / 2 - Config.Abilities.barricade.Sunk, 0)
+	frame(model, floor, turn, plate)
 	return true
 end
 
@@ -413,6 +432,9 @@ function ArtAssets.load()
 		end)
 	end
 	local props: { [string]: { any } } = { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, normalizeBomb }, Goal = { A.GoalId, normalizeGoal } }
+	if A.BarricadeId ~= 0 then
+		props.Barricade = { A.BarricadeId, normalizeBarricade }
+	end
 	if A.HammerCoreBreakerId ~= 0 then
 		props.HammerCoreBreaker = { A.HammerCoreBreakerId, normalizeHammer }
 	end

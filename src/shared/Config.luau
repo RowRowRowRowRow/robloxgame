@@ -640,6 +640,7 @@ Config.Art = {
 	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
+	BarricadeId = 90320826105258, -- art/scripts/barricade.py, built for Abilities.barricade Width 14, Height 6, Sunk 2; 0 keeps the plain block
 	HammerCoreBreakerId = 113749389467344, -- art/scripts/hammer_core_breaker.py; 0 uses the standard hammer
 	-- BR_Hammer_<key>.fbx. Enter uploaded model IDs here. Both new Exclusives stay withheld.
 	HammerIds = {
@@ -1374,7 +1375,7 @@ Config.Progress = {
 		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
 		-- tile: a shorter name for the HUD tile and the touch button.
 		rewind = { kind = "ability", name = "Rewind", price = 1500, blurb = "Snap back to where you were 2 s ago." },
-		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a low steel wall for 3 s." },
+		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a steel wall for 4 s." },
 		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air." },
 		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s." },
 		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill oil: enemies slide and can't turn." },
@@ -1490,7 +1491,7 @@ Config.Abilities = {
 	grapple = { Cooldown = 10, Aim = "look", Breaks = true, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
 	-- no stun, and a carrier keeps the bomb. A K.O. doesn't refresh it (Radius was 8 until 2026-12-15).
-	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 20, Height = 5, PushSpeed = 42, PushTime = 0.2, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aims at ~12
+	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 20, Height = 7, PushSpeed = 48, PushTime = 0.25, Lift = 14 }, -- 55 pushed a bot ~17 studs in playtest; 42 aimed at ~12. Buffed 2026-12-16 (Codex): 42/0.2/5 -> 48/0.25/7
 	-- 2026-12-16: seven more (server/Abilities, Rules/AbilityRules). First numbers, not balanced yet.
 	-- Aim: what the client sends (client/Input): "look" the camera's look, "target" what the crosshair
 	-- points at, "flat" the camera's heading; none: the move direction. Breaks: using it slips a tether.
@@ -1501,7 +1502,7 @@ Config.Abilities = {
 	rewind = { Cooldown = 12, Windup = 0.3, Age = 2, MinAge = 0.5, SampleEvery = 0.1, Breaks = true },
 	-- Barricade: a solid wall Ahead studs in front. Blocks everyone; jumpable (a jump clears ~9 studs).
 	-- An enemy hammer that reaches it breaks it. Bodies within PushPad of it are nudged off as it rises.
-	barricade = { Cooldown = 14, ResetOnKO = false, Aim = "flat", Duration = 3, Ahead = 6, Width = 10, Height = 4, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 5,
+	barricade = { Cooldown = 14, ResetOnKO = false, Aim = "flat", Duration = 4, Ahead = 6, Width = 14, Height = 6, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 7, -- buffed 2026-12-16 (Codex): was 3 s, 10 wide, 4 high, gap 5
 		Sunk = 2, -- studs of it below the floor, so there is no gap on a ramp
 		BotHop = 3, -- a bot walking at it jumps from this close
 	},

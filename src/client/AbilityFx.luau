@@ -79,7 +79,10 @@ local function dress(inst: Instance)
 	local ends = num(base:GetAttribute("BR_EndsAt"), math.huge)
 	local lights: { Part } = {}
 	local at = base.Position
-	if kind == "barricade" then
+	if kind == "barricade" and base:GetAttribute("BR_Art") then -- the modelled wall has its own team lights
+		kit.burst(at, P.WarmWhite, 2, 9, 0.2)
+		kit.playSound("WallKick", at, 0.6, 1.2)
+	elseif kind == "barricade" then
 		local S = AB.barricade
 		local top = base.CFrame * CFrame.new(0, base.Size.Y / 2, 0)
 		table.insert(lights, part(base, Vector3.new(S.Width, 0.2, S.Depth + 0.1), top, color))
@@ -136,6 +139,14 @@ local function dress(inst: Instance)
 	end
 	-- Blink through the last second, so nobody is surprised when it goes.
 	task.delay(math.max(0, ends - Workspace:GetServerTimeNow() - 1), function()
+		local art = base:GetAttribute("BR_Art") and base:FindFirstChild("Art")
+		if art then -- the model's glow strips blink too (gathered now: they may replicate after the tag)
+			for _, d in art:GetDescendants() do
+				if d:IsA("BasePart") and d:GetAttribute("BR_Team") == "glow" then
+					table.insert(lights, d :: any)
+				end
+			end
+		end
 		for i = 1, 10 do
 			for _, l in lights do
 				l.Transparency = if i % 2 == 1 then 0.8 else 0

@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local AbilityMotion = require(Shared.AbilityMotion)
 local AbilityRules = require(Shared.Rules.AbilityRules)
 local CombatRules = require(Shared.Rules.CombatRules)
+local ArtAssets = require(script.Parent.ArtAssets)
 local Combatant = require(script.Parent.Combatant)
 
 type Combatant = Combatant.Combatant
@@ -164,6 +165,16 @@ local function placeBarricade(match: any, c: Combatant, dir: Vector3, now: numbe
 	wall.Color = Config.Palette.Gunmetal
 	local centre = floor.Position + Vector3.new(0, (S.Height - sunk) / 2, 0)
 	wall.CFrame = CFrame.lookAt(centre, centre + dir)
+	-- The modelled wall (Config.Art.BarricadeId), if it loaded: the Part stays as the invisible collision.
+	local art = ArtAssets.clone("Barricade")
+	if art then
+		ArtAssets.tint(art, c.color)
+		art:PivotTo(CFrame.lookAt(floor.Position, floor.Position + dir))
+		art.Name = "Art"
+		art.Parent = wall
+		wall.Transparency = 1
+		wall:SetAttribute("BR_Art", true) -- clients: the model brings its own lights
+	end
 	put(match, c, "barricade", wall, dir, now)
 	-- Nobody ends up inside it: bodies in the way are nudged off the side they're on.
 	for _, other in match:combatants() do
@@ -450,6 +461,10 @@ function Abilities.strike(match: any, attacker: Combatant, from: Vector3): boole
 			local across = d.part.CFrame.RightVector * (AB.barricade.Width * 0.4)
 			table.insert(points, at + across)
 			table.insert(points, at - across)
+			-- and the spot on it nearest the swing, so no gap between the samples is safe
+			local right = d.part.CFrame.RightVector
+			local half = AB.barricade.Width / 2
+			table.insert(points, at + Vector3.yAxis + right * math.clamp((from - at):Dot(right), -half, half))
 		end
 		for _, p in points do
 			local reach = if slam
