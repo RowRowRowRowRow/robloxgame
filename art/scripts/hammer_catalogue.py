@@ -84,6 +84,98 @@ def capsule(role, pos, radii, straight, n=16):
     add(role, cb.loft(rows))
 
 
+def lathe(role, profile, n=12):
+    # A turned solid around the shaft from (height above butt, radius) rows.
+    bm = cb.loft([[(r*cos(2*pi*i/n), r*sin(2*pi*i/n), H+zb-hammer.L) for i in range(n)]
+                  for zb, r in profile])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    add(role, bm)
+
+
+def helix(role, r, z0, z1, turns, radius, phase=0, n=6):
+    steps = max(2, round(turns*14))
+    tube(role, [(r*cos(phase+2*pi*turns*t/steps), r*sin(phase+2*pi*turns*t/steps),
+                 z0+(z1-z0)*t/steps-hammer.L) for t in range(steps+1)], radius, n)
+
+
+def band(role, r, depth, zb, n=12, bevel=.02):
+    cyl(role, r, depth, (0, 0, zb-hammer.L), cb.UP, n, bevel)
+
+
+# Grip and pommel per skin (heights in studs above the butt; the hands sit near 1.2 and 2.6).
+# grip, pommel, grip paint, accent paint, pommel paint
+HANDLES = {
+    "rivet": ("ribs","oct","Grip","Steel","Frame"),
+    "dogbone": ("bone","ball","Ivory","Ivory","Ivory"),
+    "ladle": ("turned","ball","Inlay","Frame","Inlay"),
+    "stopper": ("stripes","cap","Grip","Inlay","Frame"),
+    "hotdog": ("tape","flare","Grip","Mustard","Frame"),
+    "melon": ("stripes","ball","Ivory","Inlay","Inlay"),
+    "sucker": ("tape","ball","Ivory","Enamel","Enamel"),
+    "topiary": ("tape","flare","Frame","Inlay","Frame"),
+    "floodlight": ("taper","cap","Frame","Core","Frame"),
+    "piepress": ("turned","ball","Ivory","Inlay","Ivory"),
+    "coil": ("coil","flare","Grip","Inlay","Frame"),
+    "sundial": ("taper","spike","Frame","Core","Steel"),
+    "sprout": ("tape","ball","Grip","Enamel","Enamel"),
+    "sonar": ("ribs","cap","Grip","HeadGlow","Frame"),
+    "binary": ("twin","oct","Grip","Enamel","Frame"),
+    "kiln": ("turned","flare","Inlay","Frame","Frame"),
+    "prism": ("taper","spike","Enamel","Inlay","Frame"),
+    "tempest": ("tape","ball","Grip","Inlay","Frame"),
+    "skipper": ("tape","cap","Grip","Ivory","Frame"),
+    "victorylap": ("ribs","oct","Grip","Inlay","Frame"),
+}
+
+
+def handle(grip, pommel, paint, accent, cap):
+    if grip == "ribs":
+        band(paint,.22,2.2,1.55,12,.05)
+        for i in range(5):
+            band(accent,.265,.1,.6+i*.45)
+    elif grip == "tape":
+        band(paint,.2,2.3,1.55,12,.04)
+        helix(accent,.2,.45,2.65,4.5,.05)
+    elif grip == "twin":
+        band(paint,.2,2.3,1.55,12,.04)
+        helix(accent,.2,.45,2.65,3,.05)
+        helix("Inlay",.2,.45,2.65,3,.05,pi)
+    elif grip == "coil":
+        band(paint,.18,2.3,1.55,12,.04)
+        helix(accent,.215,.45,2.65,7,.06)
+    elif grip == "stripes":
+        for i in range(7):
+            band(paint if i % 2 else accent,.225,.32,.5+i*.32,12,.015)
+    elif grip == "taper":
+        cyl(paint,.27,2.3,(0,0,1.55-hammer.L),cb.UP,8,.04,.18)
+        band(accent,.29,.09,.48,8)
+        band(accent,.21,.09,2.62,8)
+    elif grip == "turned":
+        lathe(paint,[(.35,.15),(.4,.25),(.55,.27),(.68,.2),(.8,.23),(1.2,.25),(2.0,.23),
+                     (2.35,.2),(2.48,.26),(2.62,.26),(2.7,.17)])
+        band(accent,.262,.06,2.2)
+        band(accent,.262,.06,.95)
+    elif grip == "bone":
+        band(paint,.19,2.0,1.55,12,.04)
+        for zb in (.55,2.55):
+            for s in SIDES:
+                ball(paint,(.17,.17,.17),(s*.11,0,zb-hammer.L),10,6)
+    if pommel == "oct":
+        cyl(cap,.34,.34,(0,0,.08-hammer.L),cb.UP,8,.07)
+        band("HeadGlow",.33,.09,.32,16,0)
+    elif pommel == "ball":
+        ball(cap,(.3,.3,.28),(0,0,.12-hammer.L),12,7)
+    elif pommel == "flare":
+        cyl(cap,.36,.4,(0,0,.1-hammer.L),cb.UP,8,.05,.2)
+        band("HeadGlow",.23,.07,.34,16,0)
+    elif pommel == "cap":
+        band(cap,.32,.16,.08,12,.05)
+        band("HeadGlow",.3,.07,.2,16,0)
+    elif pommel == "spike":
+        cyl(cap,.08,.5,(0,0,.05-hammer.L),cb.UP,8,.02,.25)
+        band("HeadGlow",.25,.07,.32,8,0)
+
+
 def hotdog():
     # Two toasted rolls, a projecting frank and a real raised mustard wave.
     capsule("Enamel", (0,.045,.5), (.47,.41,.47), 1.27, 20)
@@ -551,35 +643,32 @@ def build(key):
     c = std[0].users_collection[0]
     c.name = title
     parts.clear()
-    result = std[:3]
+    # Only the steel core is shared. Each skin builds its own grip and pommel
+    # (handle), and there are no shared collars or neck block: in first person
+    # they covered most of what little of the head is on screen.
+    result = std[:1]
     for ob in result:
         ob.name = ob.data.name = ob.name.replace("BR_Hammer_",P)
-    for role, ob in zip(("HeadGlow","Hardware"),std[3:5]):
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        add(role,bm)
-    for ob in std[3:]+[proxy]:
+    for ob in std[1:]+[proxy]:
         bpy.data.objects.remove(ob,do_unlink=True)
-    # A coloured mounting shoe is the part that drives grip position. Its lower
+    # A slim mounting shoe is the part that drives grip position. Its lower
     # edge matches HeadShell exactly. Other painted masses may overhang the shoe.
     lip = H-ref[2][2][0]
-    cyl("HeadShell",.475,.24,(0,0,-lip+.12),cb.UP,8,.04)
+    cyl("HeadShell",.235,.24,(0,0,-lip+.12),cb.UP,8,.04)
     # Paired locating pins on the inner liner keep the ribbon centred on the head.
     for s in SIDES:
         x = -.32 if key=="ladle" else 0
         z = {"hotdog":lip-.12,"binary":s*(lip-.12),"coil":-.42 if s>0 else .24,
              "sundial":-.51,"prism":.43,"victorylap":-.24}.get(key,0)
         box("HeadShell",(.17,.12,.24),(x,.05+s*.79,z),.03)
-    cyl("Frame",.325,.59,(0,0,-1.014),cb.UP,8,.034,.46)
-    cyl("Hardware",.363,.11,(0,0,-1.25),cb.UP,8,.017)
-    cyl("HeadGlow",.411,.134,(0,0,-1.103),cb.UP,8)
+    handle(*HANDLES[key])
     globals()[key]()
     for role, meshes in parts.items():
         ob = br.finish(br.merge(*meshes),P+role,mats[ROLES[role]],c,weld=False,sharp_deg=38)
         result.append(ob)
     bpy.context.view_layer.update()
     count = br.stats(result)
-    head = [v.co for o in result[3:] for v in o.data.vertices if v.co.z>1]
+    head = [v.co for o in result[1:] for v in o.data.vertices if v.co.z>1]
     dims = [(min(v[i] for v in head),max(v[i] for v in head)) for i in range(3)]
     for ob in result:
         m = ob.data

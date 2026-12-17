@@ -44,6 +44,8 @@ Head extents in studs are distances from the shaft top along the six Blender dir
 
 ## Mesh names and roles
 
+**Update 2026-12-16 (Claude):** only the steel core is shared now. The shared shaft collars and neck block (frame, silver ring, glow ring) are gone, the mounting shoe is half as wide, and each skin has its own grip and pommel (`HANDLES` in `hammer_catalogue.py`). Triangle counts in the tables below are from before this change; run the script with `check` for current ones. The 18 released models were updated in place: their asset IDs are unchanged.
+
 Every mesh has the prefix `BR_HammerCB_` followed by the exact suffix in these tables. Each has one material. The server restores these roles in `ArtAssets.luau`. The locker uses warm white in the two team slots. Blender renders use blue.
 
 | Suffix | Material and function |
