@@ -3219,6 +3219,6 @@ end)
 
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))
-if failed > 0 then
-	error("tests failed")
-end
+-- Exit now: the suites that boot the real server/Progress leave its autosave loop (`while true`)
+-- running, which would keep Lune alive after the last test.
+require("@lune/process").exit(if failed > 0 then 1 else 0)
