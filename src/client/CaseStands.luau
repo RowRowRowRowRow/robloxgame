@@ -23,6 +23,7 @@ local Stands = {}
 type Stand = {
 	kind: string, at: Vector3, open: ProximityPrompt, details: ProximityPrompt,
 	sign: BillboardGui, scale: UIScale, price: TextLabel, shown: number, hammer: Model?,
+	title: BillboardGui,
 }
 local stands: { Stand } = {}
 
@@ -66,6 +67,23 @@ local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, 
 	return sign, scale, price
 end
 
+-- What shows from further off: just the case's name, at the height of the odds sign.
+local function buildTitle(kind: string, base: BasePart): BillboardGui
+	local title = Instance.new("BillboardGui")
+	title.Name = "CaseTitle"
+	title.ResetOnSpawn = false
+	title.Size = UDim2.fromScale(S.TitleSize.X, S.TitleSize.Y)
+	title.StudsOffsetWorldSpace = Vector3.new(0, S.SignHeight, 0)
+	title.LightInfluence, title.Enabled = 0, false
+	title.Adornee = base
+	local t = K.text(title, "Name", K.HEAVY, 20, if kind == "premium" then K.GOLD else K.WHITE, 2)
+	t.TextScaled, t.TextWrapped = true, false
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = string.upper(cases[kind].name)
+	title.Parent = player:WaitForChild("PlayerGui")
+	return title
+end
+
 local function relabel()
 	for _, s in stands do
 		local pay, words = CaseUi.offer(s.kind)
@@ -95,7 +113,7 @@ local function add(model: Instance)
 	local sign, scale, price = buildSign(kind, base)
 	table.insert(stands, {
 		kind = kind, at = base.Position, open = open, details = details,
-		sign = sign, scale = scale, price = price, shown = 0, hammer = nil,
+		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = buildTitle(kind, base),
 	})
 	open.Triggered:Connect(function()
 		CaseUi.act(kind, 1)
@@ -143,9 +161,15 @@ function Stands.start()
 			nextTry = now + 1
 		end
 		local still = ShieldFx.reducedMotion()
+		local camera = workspace.CurrentCamera
+		-- Screen pixels per stud at one stud away; the odds sign only opens once it is big enough to read.
+		local perStud = if camera then camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2)) else 0
 		for _, s in stands do
 			local far = if here then (here - s.at).Magnitude else math.huge
-			local near = not away and far < S.Sign
+			local eye = if camera then (camera.CFrame.Position - (s.at + Vector3.new(0, S.SignHeight, 0))).Magnitude else math.huge
+			local fits = S.SignSize.Y * perStud / math.max(eye, 1) >= S.SignPixels
+			local near = not away and far < S.Sign and fits
+			s.title.Enabled = not away and not near and s.shown == 0 and far < S.Title
 			s.shown = if still then (if near then 1 else 0) else math.clamp(s.shown + (if near then dt else -dt) / S.PopTime, 0, 1)
 			s.sign.Enabled = s.shown > 0
 			local k = s.shown - 1

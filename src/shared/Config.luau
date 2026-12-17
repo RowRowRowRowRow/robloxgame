@@ -1339,8 +1339,10 @@ Config.Progress = {
 		-- The reel: Cards long, stopping on card Stop. Seconds.
 		Reel = { Cards = 22, Stop = 18, Time = 3.2, CardW = 118, Hold = 0.35 },
 		Stand = { -- studs from the lobby origin; the cases face the spawn
-			Prompt = 11, Sign = 22, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
+			Prompt = 11, Sign = 30, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
+			-- Far off only the name shows; the odds sign takes over once it is this tall on screen (px) and within Sign.
+			SignPixels = 190, Title = 90, TitleSize = Vector2.new(6.4, 1.3), -- Title: studs it shows within
 			At = { hammer = Vector3.new(-8, 0, 6), premium = Vector3.new(8, 0, 6) },
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each
 			DetailsKey = Enum.KeyCode.R, DetailsPad = Enum.KeyCode.ButtonR3,

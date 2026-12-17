@@ -33,6 +33,7 @@ local W, H = 640, 470
 local CaseUi = {}
 CaseUi.changed = Instance.new("BindableEvent") -- prices and labels
 CaseUi.busy = false -- a case is being opened
+CaseUi.toCoinShop = nil :: (() -> ())? -- set by MenuUi: opens the coin shop
 
 local titles: { string } = {}
 local colors: { [string]: Color3 } = {}
@@ -221,7 +222,13 @@ function CaseUi.act(kind: string, count: number)
 	local short = C.Cases.hammer.price * count - ProgressUi.state.coins
 	if pay == "coins" and short > 0 then
 		Fx.ui("Denied")
-		CaseUi.show(kind, ("You need %s more coins."):format(ProgressUi.format(short)))
+		local shop = CaseUi.toCoinShop
+		if shop then
+			close()
+			shop()
+		else
+			CaseUi.show(kind, ("You need %s more coins."):format(ProgressUi.format(short)))
+		end
 		return
 	end
 	CaseUi.busy, waitingSince = true, os.clock()

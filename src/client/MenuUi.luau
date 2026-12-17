@@ -585,16 +585,10 @@ function MenuUi.start()
 				elseif item.price then
 					local short = item.price - st.coins
 					local price = ProgressUi.format(item.price) .. " coins"
-					local btn: TextButton
-					btn = action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
+					action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
 						if short > 0 then
 							Fx.ui("Denied")
-							btn.Text = ("NEED %s"):format(ProgressUi.format(short))
-							task.delay(1.2, function()
-								if btn.Parent then
-									btn.Text = price
-								end
-							end)
+							activate("coins")
 						else
 							ProgressRemote:FireServer("buy", id)
 						end
@@ -911,6 +905,10 @@ function MenuUi.start()
 		elseif key == "playtime" then
 			rewards(key, newBody("PLAYTIME REWARDS", RewardUi.playtimeHeight()))
 		end
+	end
+
+	CaseUi.toCoinShop = function()
+		activate("coins")
 	end
 
 	for _, key in { "abilities", "locker", "quests", "coins" } do
