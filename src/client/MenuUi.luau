@@ -674,7 +674,11 @@ function MenuUi.start()
 		end
 		local refreshers: { () -> () } = {}
 
-		local function priceButton(card: Frame, id: number, isPass: boolean): TextButton
+		-- owns (passes): true, false, or nil while still checking.
+		local function priceButton(card: Frame, id: number, isPass: boolean, owns: (() -> boolean?)?): TextButton
+			local function passOwned(): boolean?
+				return if owns then owns() else nil
+			end
 			local listed = if isPass then id > 0 else ProgressRules.coinPack(cfg, id) ~= nil
 			local infoType = if isPass then Enum.InfoType.GamePass else Enum.InfoType.Product
 			local buy = button(card, "", UDim2.new(1, -20, 0, 46), UDim2.fromOffset(10, 60), CoreKit.STEEL)
@@ -694,11 +698,10 @@ function MenuUi.start()
 			local message = "LOADING..."
 			local function canBuy(): boolean
 				return listed and forSale and price ~= nil and shopOpen()
-					and (not isPass or ProgressUi.state.coinPass == false)
+					and (not isPass or passOwned() == false)
 			end
 			local function paint()
-				local s = ProgressUi.state
-				local owned = isPass and s and s.coinPass == true
+				local owned = isPass and passOwned() == true
 				local enabled = canBuy()
 				buy.Selectable, buy.Interactable = enabled, enabled
 				buy.Active, buy.AutoButtonColor = enabled, enabled
@@ -706,7 +709,7 @@ function MenuUi.start()
 				label.TextColor3 = if owned then CoreKit.GREEN elseif enabled then CoreKit.NAVY else CoreKit.WHITE
 				label.Text = if owned then "OWNED" elseif not listed then "COMING SOON"
 					elseif not shopOpen() then "CLOSED" elseif not forSale then message
-					elseif isPass and s.coinPass == nil then "CHECKING..." else price or message
+					elseif isPass and passOwned() == nil then "CHECKING..." else price or message
 				offPrice.Visible = label.Text == "OFF SALE" and price ~= nil
 				offPrice.Text = price or ""
 				label.Position = UDim2.fromOffset(4, if offPrice.Visible then 4 else 13)
@@ -716,7 +719,7 @@ function MenuUi.start()
 			end
 			local function fetch()
 				for attempt = 1, cfg.ShopPriceTries do
-					if not shopOpen() or (isPass and ProgressUi.state.coinPass == true) then
+					if not shopOpen() or (isPass and passOwned() == true) then
 						requested = false
 						return
 					end
@@ -751,7 +754,7 @@ function MenuUi.start()
 			end
 			table.insert(refreshers, function()
 				paint()
-				if not requested and listed and shopOpen() and not (isPass and ProgressUi.state.coinPass == true) then
+				if not requested and listed and shopOpen() and not (isPass and passOwned() == true) then
 					requested = true
 					task.spawn(fetch)
 				end
@@ -797,7 +800,29 @@ function MenuUi.start()
 		limits.Text = "Bonuses, quests and XP stay the same."
 		limits.TextTransparency = 0.18
 		limits.TextWrapped = true
-		local passBuy = priceButton(pass, cfg.CoinPass.passId, true)
+		local passBuy = priceButton(pass, cfg.CoinPass.passId, true, function()
+			local s = ProgressUi.state
+			return if s then s.coinPass else nil
+		end)
+
+		-- Instant Spin, below the packs: case reels stop at once.
+		local spin = CoreKit.box(content, "InstantPass", CoreKit.GUN_HI)
+		corner(spin, 10)
+		stroke(spin, CoreKit.GOLD, 2)
+		CoreKit.icon(spin, "dash", 52, UDim2.fromOffset(10, 7))
+		local spinTitle = CoreKit.text(spin, "Title", CoreKit.HEAVY, 26, CoreKit.GOLD, 2)
+		spinTitle.Text, spinTitle.TextScaled, spinTitle.TextWrapped = "INSTANT SPIN", true, false
+		spinTitle.Position = UDim2.fromOffset(68, 6)
+		spinTitle.TextXAlignment = Enum.TextXAlignment.Left
+		local spinTerm = CoreKit.text(spin, "Term", CoreKit.BOLD, 13, CoreKit.WHITE)
+		spinTerm.Text, spinTerm.TextScaled, spinTerm.TextWrapped = "PERMANENT  ·  BUY ONCE", true, false
+		spinTerm.Position = UDim2.fromOffset(68, 38)
+		spinTerm.TextXAlignment = Enum.TextXAlignment.Left
+		local spinText = CoreKit.text(spin, "Benefit", CoreKit.BOLD, 16, CoreKit.WHITE)
+		spinText.Text = "Hammer cases open instantly: no waiting for the spin."
+		spinText.TextWrapped = true
+		spinText.Position = UDim2.fromOffset(10, 62)
+		local spinBuy = priceButton(spin, CaseUi.instantId, true, CaseUi.instantOwned)
 
 		local cards: { Frame } = {}
 		for i, pack in cfg.CoinPacks do
@@ -835,7 +860,16 @@ function MenuUi.start()
 				local left = i % 2 == 1
 				card.Position = UDim2.new(if left then 0 else 0.5, if left then 16 else 6, 0, top + (i - 1) // 2 * 128)
 			end
-			content.CanvasSize = UDim2.fromOffset(0, top + math.ceil(#cards / 2) * 128)
+			local below = top + math.ceil(#cards / 2) * 128
+			local spinHeight = if narrow then 160 else 96
+			spin.Position = UDim2.fromOffset(16, below)
+			spin.Size = UDim2.new(1, -32, 0, spinHeight)
+			spinTitle.Size = UDim2.new(1, -inset, 0, 30)
+			spinTerm.Size = UDim2.new(1, -inset, 0, 16)
+			spinText.Size = UDim2.new(1, -20, 0, if narrow then 40 else 22)
+			spinBuy.Position = if narrow then UDim2.fromOffset(12, 104) else UDim2.new(1, -158, 0, 9)
+			spinBuy.Size = if narrow then UDim2.new(1, -24, 0, 46) else UDim2.fromOffset(146, 46)
+			content.CanvasSize = UDim2.fromOffset(0, below + spinHeight + 8)
 		end
 		reflow = arrangeCards
 		arrangeCards()
@@ -854,8 +888,10 @@ function MenuUi.start()
 		end
 		refresh()
 		local conn = ProgressUi.changed.Event:Connect(refresh)
+		local spinConn = CaseUi.changed.Event:Connect(refresh)
 		b.Destroying:Once(function()
 			conn:Disconnect()
+			spinConn:Disconnect()
 		end)
 	end
 

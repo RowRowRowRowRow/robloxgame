@@ -120,6 +120,7 @@ end
 -- The Instant Spin pass (Config.Progress.Cases.InstantPass): the reel stops at once. Cosmetic only.
 local instantId: number = C.Cases.InstantPass.passId
 local instantOwned = false
+local instantKnown = false -- ownership looked up (or bought)
 local instantPrice: string? = nil
 local function fetchInstant()
 	if instantId <= 0 then
@@ -129,6 +130,8 @@ local function fetchInstant()
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, instantId)
 	end)
 	instantOwned = instantOwned or (ok and owns == true)
+	instantKnown = instantKnown or ok or instantOwned
+	CaseUi.changed:Fire()
 	local got, info = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(instantId, Enum.InfoType.GamePass)
 	end)
@@ -136,6 +139,12 @@ local function fetchInstant()
 		instantPrice = ProgressUi.format(info.PriceInRobux) .. " Robux"
 	end
 end
+
+-- Owns Instant Spin: true, false, or nil while it's still being checked.
+function CaseUi.instantOwned(): boolean?
+	return if instantKnown then instantOwned else nil
+end
+CaseUi.instantId = instantId
 
 local function paidAllowed(): boolean
 	local s = ProgressUi.state
@@ -573,7 +582,8 @@ function CaseUi.start()
 	task.spawn(fetchInstant)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, id, bought)
 		if who == player and id == instantId and bought then
-			instantOwned = true
+			instantOwned, instantKnown = true, true
+			CaseUi.changed:Fire()
 		end
 	end)
 end
