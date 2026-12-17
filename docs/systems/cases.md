@@ -27,5 +27,6 @@ Coins are sold for Robux, so both cases count as paid random items ([policy](htt
 - **Premium purchases:** the receipt adds one saved credit (`profile.cases.premium`), then the server opens it at once. If it can't (match, disconnect), the credit waits and E opens it without paying again. `tests/case-server.luau` runs the real module against a data store that stalls, fails and times out.
 - `World.buildCases` builds the stands in the lobby, at ±8 studs beside the walk from spawn to the arena gate. `client/CaseStands` adds the odds sign, the prompt words (E to open, R for Details) and the hammer floating above.
 - `client/CaseUi`: the odds panel, the reel and the result. The reel is decoration: its cards are drawn with the real odds and it stops on what the server already rolled. Tap to skip; reduced motion skips it.
+- **Sounds** (`Config.Cases.Sounds`, ElevenLabs takes by Rowan in `assets/sfx/`): `CaseOpen` as either case starts, `CaseTick` per card, `CaseSkip` on a tap, then a reveal by the best rarity rolled (Legendary and Exclusive share `RevealLegendary`). Volumes were set without listening.
 
 Not checked: a live Robux purchase (the product is off sale), phones and gamepad.
