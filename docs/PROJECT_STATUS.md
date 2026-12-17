@@ -25,7 +25,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 ## Hammer cases, 2026-12-16 (Claude)
 
-- **Hammers now come from cases** in the lobby instead of direct sale (`docs/systems/cases.md`): a Hammer Case (250 coins or earned) and a Premium Case (Robux only, 79 for now, off sale until published). Odds signs, E to open, a 7-second reel that can't be skipped (Instant Spin pass skips it; pass not created yet), one case at a time, duplicates pay coins, no pity.
+- **Hammers now come from cases** in the lobby instead of direct sale (`docs/systems/cases.md`): a Hammer Case (250 coins or earned) and a Premium Case (Robux only, 79 for now, off sale until published). Odds signs, E to open, a 7-second reel that can't be skipped (the Instant Spin pass, 149 Robux, skips it), one case at a time, duplicates pay coins, no pity.
 - Checked in Studio: E, the reel, results, OPEN 5, the odds panel, refused cheats. Purchases are tested against a failing data store, not with real Robux.
 - **Rowan, before publishing:** put the product on sale, and declare paid random items in the maturity questionnaire.
 
