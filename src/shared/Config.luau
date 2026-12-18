@@ -1491,6 +1491,14 @@ Config.Progress = {
 			Panel = { Width = 380, Height = 470 },
 			TemplateWait = 6, -- seconds to wait for the uploaded model before the code-built hammer
 		},
+		-- Codex's build (client/FeaturedCodex, FeaturedCodexAvatar, FeaturedCodexPage).
+		Codex = {
+			Range = 74, CheckSeconds = 0.35,
+			Deck = 1.05, BoardX = -5, TitleHeight = 8.35,
+			Shoulder = CFrame.Angles(math.rad(48), 0, math.rad(15)),
+			Hold = CFrame.Angles(0, 0, math.rad(-19)) * CFrame.Angles(0, math.rad(62), 0),
+			DragTurns = 1, BannerTop = 100, LowFps = 20,
+		},
 	},
 	ShopPriceTries = 3,
 	ShopPriceRetry = 2, -- seconds before the first retry
