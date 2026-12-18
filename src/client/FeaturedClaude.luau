@@ -168,6 +168,7 @@ local function buildPedestal()
 	local top = part("PedestalTop", Vector3.new(pd.Size.X - 0.3, 0.5, pd.Size.Z - 0.3), cf * CFrame.new(0, pd.Size.Y / 2 + 0.25, 0), P.Green, Enum.Material.SmoothPlastic)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.LightInfluence, gui.PixelsPerStud = Enum.NormalId.Front, 0, 60
+	gui.ResetOnSpawn = false
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.Adornee = body
 	local t = K.text(gui, "Price", K.HEAVY, 60, P.WarmWhite, 4)
@@ -198,6 +199,7 @@ local function buildSign()
 	part("SignCap", Vector3.new(sg.Size.X + 0.8, 0.3, sg.Size.Z + 0.3), cf * CFrame.new(0, sg.Size.Y / 2 + 0.15, 0), MINT, Enum.Material.Neon)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.LightInfluence, gui.PixelsPerStud = Enum.NormalId.Front, 0, 50
+	gui.ResetOnSpawn = false
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.Adornee = board
 	local head = K.text(gui, "Head", K.HEAVY, 60, TRIM, 4)
@@ -684,7 +686,7 @@ function M.start()
 
 	-- The avatar copy follows your current look; wait for the hammer art a moment before falling back.
 	local function rebuild()
-		task.delay(1, function()
+		task.delay(2, function()
 			local waited = 0
 			while not HammerPreview.cardTemplate(ID) and waited < F.TemplateWait do
 				task.wait(0.5)
@@ -696,7 +698,7 @@ function M.start()
 			end
 		end)
 	end
-	player.CharacterAppearanceLoaded:Connect(rebuild)
+	player.CharacterAdded:Connect(rebuild) -- rebuild waits a moment for the appearance to arrive
 	if player.Character then
 		rebuild()
 	end
@@ -728,7 +730,7 @@ function M.start()
 	local start = os.clock()
 	RunService.RenderStepped:Connect(function(dt)
 		local away = State.inMatch() or State.inPractice()
-		if pageOpen and (away or not player.Character) then
+		if pageOpen and (away or not player.Character or not State.menuOpen) then -- the menu took over
 			close()
 		end
 		if prompt then
