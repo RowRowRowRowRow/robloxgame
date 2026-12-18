@@ -18,23 +18,53 @@ local origin = Config.Halls.Lobby.origin
 local base = CFrame.lookAt(origin + F.At, origin + F.Face)
 local Stand = {}
 
-local function words(parent: Instance, value: string, color: Color3, outline: number?): TextLabel
-	local t = K.text(parent, "Caption", K.HEAVY, 20, color, outline)
+-- A line of text that fills its box: TextScaled, with a TextSize that fits on its own too.
+local function fit(parent: Instance, name: string, value: string, color: Color3, px: number, outline: number?): TextLabel
+	local t = K.text(parent, name, K.HEAVY, px, color, outline)
 	t.TextScaled, t.TextWrapped, t.Text = true, false, value
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = px
+	cap.Parent = t
 	return t
 end
 
-local function sign(part: Part, value: string, color: Color3): TextLabel
-	local face = Instance.new("SurfaceGui")
-	face.Face = Enum.NormalId.Front
-	face.LightInfluence = 0
-	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	face.PixelsPerStud = 70
-	face.Parent = part
-	local t = words(face, value, color)
-	t.Position, t.Size = UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88)
-	t.TextSize = math.floor(part.Size.Y * face.PixelsPerStud * 0.5) -- if TextScaled is ever off, still readable
-	return t
+-- The scoreboard across the crossbar (Config.Progress.Featured.Codex.Banner): a navy panel with a glowing
+-- pink edge, the item's name big on the left over an EXCLUSIVE tag, and the price (or OWNED) in a pill.
+-- Returns the price label (the stand's check() sets its text and the pill's colour).
+local function banner(part: Part): TextLabel
+	local B = S.Banner
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Front, 0, B.Brightness
+	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, B.Pixels
+	gui.MaxDistance = B.Range
+	gui.Parent = part
+	local w, h = part.Size.X * B.Pixels, part.Size.Y * B.Pixels
+	local panel = K.box(gui, "Panel", K.NAVY, 0)
+	panel.Size = UDim2.fromScale(1, 1)
+	K.corner(panel, math.floor(h * 0.22))
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode, edge.Color, edge.Thickness = Enum.ApplyStrokeMode.Border, pink, math.floor(h * 0.05)
+	edge.Parent = panel
+	-- (No UIGradient: on a SurfaceGui it hid the panel's text.) A lighter top band instead.
+	local band = K.box(panel, "Band", K.NAVY:Lerp(pink, 0.16), 0)
+	band.Size = UDim2.fromScale(1, 0.5)
+	K.corner(band, math.floor(h * 0.22))
+	local name = fit(panel, "Name", string.upper(item.name), K.WHITE, math.floor(h * 0.5), 4)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.Position, name.Size = UDim2.fromScale(0.045, 0.1), UDim2.fromScale(0.58, 0.56)
+	local tag = fit(panel, "Tag", "EXCLUSIVE HAMMER", pink, math.floor(h * 0.2))
+	tag.TextXAlignment = Enum.TextXAlignment.Left
+	tag.Position, tag.Size = UDim2.fromScale(0.048, 0.66), UDim2.fromScale(0.4, 0.22)
+	local pill = K.box(panel, "Pill", pink, 0)
+	pill.AnchorPoint = Vector2.new(1, 0.5)
+	pill.Position, pill.Size = UDim2.fromScale(0.965, 0.5), UDim2.fromOffset(math.floor(w * 0.3), math.floor(h * 0.62))
+	K.corner(pill, math.floor(h * 0.31))
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode, ring.Color, ring.Thickness = Enum.ApplyStrokeMode.Border, K.WHITE, math.floor(h * 0.025)
+	ring.Parent = pill
+	local price = fit(pill, "Price", "", K.NAVY, math.floor(h * 0.4))
+	price.Position, price.Size = UDim2.fromScale(0.08, 0.12), UDim2.fromScale(0.84, 0.76)
+	return price
 end
 
 -- loadDecor clears PrimaryPart, which normally gates Art.get for handheld art.
@@ -95,8 +125,13 @@ local function build(source: Model?)
 		p.Transparency = 1
 		return p
 	end
-	sign(mount("Title", v(2.25, 8.95, -1.16), 6.5), string.upper(item.name), K.WHITE)
-	local label = sign(mount("Price", v(-3.4, 8.95, -1.16), 4.1), "", pink)
+	local title = mount("Title", v(2.25, 8.95, -1.16), 0.1)
+	local price = mount("Price", v(-3.4, 8.95, -1.16), 0.1)
+	local B = S.Banner
+	local face = part("Banner", v(B.Size.X, B.Size.Y, 0.04),
+		CFrame.new((title.Position + price.Position) / 2) * base.Rotation * cf(0, B.Lift, -B.Out), K.NAVY)
+	face.Transparency = 1
+	local label = banner(face)
 	local at = mount("Avatar", v(0, S.Deck, -1.45), 0.1).CFrame
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "View & try", item.name
@@ -180,7 +215,12 @@ function Stand.start()
 		end
 		prompt.Enabled = not State.menuOpen and not State.overlayOpen
 		local snap = Progress.state
-		label.Text = if snap and snap.owned[F.Item] then "OWNED" else offer()
+		local own = snap ~= nil and snap.owned[F.Item] == true
+		label.Text = if own then "OWNED" else offer()
+		local pill = label.Parent
+		if pill and pill:IsA("Frame") then
+			pill.BackgroundColor3 = if own then Config.Palette.Mint else pink
+		end
 		local source = Art.get(Art.hammer(F.Item))
 		if source and not source:FindFirstChild("Head", true) then
 			source = nil

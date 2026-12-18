@@ -1486,7 +1486,7 @@ Config.Progress = {
 	-- Version "claude" (client/FeaturedClaude) or "codex" (client/FeaturedCodex). Each keeps its own extra
 	-- tunables under its own key below. At/Face: studs from the lobby origin; the stand faces Face.
 	Featured = {
-		Version = "claude",
+		Version = "codex", -- Rowan picked Codex's stand (2026-12-18)
 		Item = "skipper",
 		At = Vector3.new(-20, 0, -12),
 		Face = Vector3.new(0, 0, -6),
@@ -1510,8 +1510,12 @@ Config.Progress = {
 		Codex = {
 			Range = 74, CheckSeconds = 0.35,
 			Deck = 1.05, BoardX = -5, TitleHeight = 8.35,
-			Shoulder = CFrame.Angles(math.rad(48), 0, math.rad(15)),
-			Hold = CFrame.Angles(0, 0, math.rad(-19)) * CFrame.Angles(0, math.rad(62), 0),
+			-- The arm hangs a little out and the hammer is held tipped well outward, its head beside the avatar
+			-- and below the crossbar's banner.
+			Shoulder = CFrame.Angles(math.rad(12), 0, math.rad(14)),
+			Hold = CFrame.Angles(0, 0, math.rad(-50)) * CFrame.Angles(0, math.rad(62), 0),
+			-- The scoreboard banner on the crossbar's face (studs; Pixels per stud; Out: in front of the face).
+			Banner = { Size = Vector2.new(11.2, 2.05), Lift = 0, Out = 0.06, Pixels = 80, Brightness = 1.4, Range = 140 },
 			DragTurns = 1, BannerTop = 100, LowFps = 20,
 		},
 	},
