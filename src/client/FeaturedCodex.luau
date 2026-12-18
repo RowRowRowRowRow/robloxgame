@@ -12,7 +12,7 @@ local F = Config.Progress.Featured
 local S = F.Codex
 local item = (Config.Progress.Items :: any)[F.Item]
 local pink = Config.HammerSkins.TileFx.Exclusive.Colors[1]
-local mint = Config.Palette.Mint
+local replicated = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local origin = Config.Halls.Lobby.origin
 local base = CFrame.lookAt(origin + F.At, origin + F.Face)
@@ -33,82 +33,93 @@ local function sign(part: Part, value: string, color: Color3): TextLabel
 	face.Parent = part
 	local t = words(face, value, color)
 	t.Position, t.Size = UDim2.fromScale(0.04, 0.06), UDim2.fromScale(0.92, 0.88)
+	t.TextSize = math.floor(part.Size.Y * face.PixelsPerStud * 0.5) -- if TextScaled is ever off, still readable
 	return t
 end
 
-local function build()
-	local stand = Instance.new("Model")
-	stand.Name = "RinkShowcase"
-	local function part(name: string, size: Vector3, pose: CFrame, color: Color3, lit: boolean?): Part
-		local p = Instance.new("Part")
-		p.Name, p.Size, p.CFrame = name, size, base * pose
-		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-		p.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		p.Color, p.Parent = color, stand
-		return p
+-- loadDecor clears PrimaryPart, which normally gates Art.get for handheld art.
+local function template(): Model?
+	local model = Art.get("FeaturedCodex")
+	if not model then
+		local folder = replicated:FindFirstChild("ArtAssets")
+		local decor = folder and folder:FindFirstChild("FeaturedCodex")
+		if not decor or not decor:IsA("Model") then
+			return nil
+		end
+		model = decor
 	end
-	local v, cf = Vector3.new, CFrame.new
-	local function disc(diameter: number, y: number, h: number, color: Color3, lit: boolean?): Part
-		local p = part("Puck", v(h, diameter, diameter), cf(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2), color, lit)
-		p.Shape = Enum.PartType.Cylinder
-		return p
+	for _, name in { "Avatar", "Prompt", "Title", "Price" } do
+		local anchor = model:FindFirstChild("Anchor" .. name .. "__void", true)
+		if not anchor or not anchor:IsA("BasePart") then
+			return nil
+		end
 	end
-	disc(6.4, 0.16, 0.32, K.NAVY)
-	disc(6.1, 0.36, 0.08, mint, true)
-	disc(6, 0.6, 0.4, K.GUN)
-	disc(6.2, 0.85, 0.1, pink, true)
-	local deck = disc(5.9, (S.Deck + 0.9) / 2, S.Deck - 0.9, K.STEEL)
-	for i = 0, 11 do
-		part("Index", v(0.32, 0.03, 0.45), CFrame.Angles(0, i * math.pi / 6, 0) * cf(0, S.Deck, 2.56), K.WHITE)
-	end
-	local title = Instance.new("BillboardGui")
-	title.Size = UDim2.fromScale(8.4, 2.25)
-	title.StudsOffsetWorldSpace = v(0, S.TitleHeight - deck.Size.X / 2 - 0.9, 0)
-	title.LightInfluence, title.Parent = 0, deck
-	local name = words(title, string.upper(item.name), K.WHITE, 3)
-	name.Size = UDim2.fromScale(1, 0.58)
-	local badge = K.box(title, "New", pink)
-	badge.Position, badge.Size, badge.Rotation = UDim2.fromScale(0.34, 0.61), UDim2.fromScale(0.32, 0.35), -6
-	K.corner(badge, 4)
-	K.stroke(badge, K.NAVY, 2)
-	words(badge, "NEW!", K.NAVY)
+	return model
+end
 
-	-- A physical hammer sits proud of the backboard, inside a double illuminated bezel.
-	local x = S.BoardX
-	part("Foot", v(4, 0.28, 2), cf(x, 0.14, 0), K.NAVY)
-	for _, side in { -1, 1 } do
-		part("Post", v(0.32, 2, 0.36), cf(x + side, 1, 0), K.STEEL)
-		part("Strip", v(0.09, 1.4, 0.04), cf(x + side, 1, -0.2), mint, true)
+local function build(source: Model?)
+	local stand = if source then source:Clone() else Instance.new("Model")
+	stand.Name = "RinkShowcase"
+	local v, cf = Vector3.new, CFrame.new
+	local function part(name: string, size: Vector3, pose: CFrame, color: Color3): Part
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame = name, size, pose
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Material, p.Color, p.Parent = Enum.Material.SmoothPlastic, color, stand
+		return p
 	end
-	part("Frame", v(4.5, 5.4, 0.5), cf(x, 4.2, 0), K.NAVY)
-	part("Edge", v(4.25, 5.15, 0.09), cf(x, 4.2, -0.28), pink, true)
-	part("Ice", v(4.08, 5, 0.1), cf(x, 4.2, -0.36), K.CARD)
-	sign(part("Header", v(3.8, 0.8, 0.25), cf(x, 6.52, -0.5), pink), "NEW ITEM", K.NAVY)
-	sign(part("Tier", v(3.9, 0.66, 0.14), cf(x, 2.16, -0.48), K.NAVY), string.upper(item.rarity), pink)
-	local angle = cf(0, 1.18, -3) * CFrame.Angles(math.rad(26), 0, 0)
-	part("Console", v(3.68, 1.25, 1.35), cf(0, 0.63, -2.95), K.NAVY)
-	part("Rim", v(3.86, 1.3, 0.33), angle, K.GUN)
-	local buy = part("Buy", v(3.56, 1.02, 0.12), angle * cf(0, 0, -0.22), K.GREEN)
-	local label = sign(buy, "BUY", K.NAVY)
+	if source then
+		-- Decor vertices are already relative to the floor origin.
+		if not stand.PrimaryPart then
+			stand.WorldPivot = CFrame.identity
+		end
+		stand:PivotTo(base * CFrame.Angles(0, Config.Art.Featured.Codex.turn, 0))
+	else
+		-- Code-built goal while the asset is missing or still replicating.
+		part("Ice", v(13, S.Deck, 8), base * cf(0, S.Deck / 2, 0), K.STEEL)
+		for _, side in { -1, 1 } do
+			part("Post", v(0.7, 8, 0.7), base * cf(side * 5, 4, 0), pink)
+			part("Tape", v(0.74, 0.4, 0.74), base * cf(side * 5, 3, 0), K.WHITE)
+		end
+		part("Score", v(12, 2, 2), base * cf(0, 8.95, 0), K.NAVY)
+	end
+	local function mount(name: string, fallback: Vector3, width: number): Part
+		local anchor = stand:FindFirstChild("Anchor" .. name .. "__void", true)
+		local position = base:PointToWorldSpace(fallback)
+		if anchor and anchor:IsA("BasePart") then
+			position = anchor.Position
+			anchor.Transparency, anchor.CastShadow = 1, false
+		end
+		-- Mesh axes depend on import. Align the SurfaceGui face with spawn.
+		local p = part(name, v(width, 1.36, 0.04), CFrame.new(position) * base.Rotation, K.NAVY)
+		p.Transparency = 1
+		return p
+	end
+	sign(mount("Title", v(2.25, 8.95, -1.16), 6.5), string.upper(item.name), K.WHITE)
+	local label = sign(mount("Price", v(-3.4, 8.95, -1.16), 4.1), "", pink)
+	local at = mount("Avatar", v(0, S.Deck, -1.45), 0.1).CFrame
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "View & try", item.name
 	prompt.MaxActivationDistance, prompt.RequiresLineOfSight = F.Prompt, false
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
-	prompt.Parent = buy
-	return stand, prompt, label
+	prompt.Parent = mount("Prompt", v(0, 2.3, -3.65), 0.1)
+	return stand, prompt, label, at
 end
 
 function Stand.start()
-	local stand, prompt, label = build()
-	local open = Page.start()
-	prompt.Triggered:Connect(function()
-		if prompt.Enabled then
-			prompt.Enabled = false
-			open()
-		end
-	end)
+	local current = template()
+	local stand, prompt, label, at = build(current)
+	local open, offer = Page.start()
+	local function bind()
+		prompt.Triggered:Connect(function()
+			if prompt.Enabled then
+				prompt.Enabled = false
+				open()
+			end
+		end)
+	end
+	bind()
 	local copy: Model? = nil
-	local display: Model? = nil
 	local last: Model? = nil
 	local artWatch: RBXScriptConnection? = nil
 	local artDirty = false
@@ -156,17 +167,25 @@ function Stand.start()
 			end
 			return
 		end
+		local model = template()
+		if model ~= current then
+			clear()
+			stand:Destroy()
+			current = model
+			stand, prompt, label, at = build(model)
+			bind()
+		end
 		if not stand.Parent then
 			stand.Parent = workspace
 		end
 		prompt.Enabled = not State.menuOpen and not State.overlayOpen
 		local snap = Progress.state
-		label.Text = if snap and snap.owned[F.Item] then "OWNED" else "BUY"
+		label.Text = if snap and snap.owned[F.Item] then "OWNED" else offer()
 		local source = Art.get(Art.hammer(F.Item))
 		if source and not source:FindFirstChild("Head", true) then
 			source = nil
 		end
-		if not display or source ~= last or artDirty then
+		if source ~= last or artDirty then
 			if artWatch then
 				artWatch:Disconnect()
 				artWatch = nil
@@ -176,17 +195,11 @@ function Stand.start()
 					artDirty = true
 				end)
 			end
-			if display then
-				display:Destroy()
-			end
-			display = Avatar.hammer(source, 3.45)
-			display:PivotTo(base * CFrame.new(S.BoardX, 4.25, -1.1) * CFrame.Angles(0, 0, -0.73) * CFrame.Angles(0, 1.15, 0))
-			display.Parent = stand
 			last, artDirty, dirty = source, false, true
 		end
 		if dirty or not copy then
 			clear()
-			copy = Avatar.build(character, stand, base * CFrame.new(0, S.Deck, 0), source)
+			copy = Avatar.build(character, stand, at, source)
 			if copy then
 				watch(character)
 			end

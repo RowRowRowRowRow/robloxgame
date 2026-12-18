@@ -246,6 +246,17 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	concrete = { rgb(58, 64, 78), M.Concrete }, -- the halls (art/scripts/halls.py)
 	panel = { rgb(74, 82, 98), M.Metal },
 	roof = { rgb(35, 41, 55), M.Metal },
+	-- The featured stands (Config.Art.Featured)
+	paint_violet = { Config.Palette.Violet, M.SmoothPlastic },
+	paint_mint = { Config.Palette.Mint, M.SmoothPlastic },
+	paint_pink = { Config.Palette.Orchid, M.SmoothPlastic },
+	paint_gold = { Config.Palette.CoreGold, M.SmoothPlastic },
+	glow_pink = { Config.Palette.Orchid, M.Neon },
+	glow_mint = { Config.Palette.Mint, M.Neon },
+	ice = { rgb(202, 225, 232), M.Glacier },
+	glass = { rgb(160, 215, 235), M.Glass }, -- drawn see-through (loadDecor)
+	chrome = { rgb(200, 208, 220), M.Metal },
+	vinyl = { rgb(28, 32, 44), M.Fabric },
 }
 local FOUNDRY_FALLBACK = LOOK.Steel
 -- The lobby set's materials (art/lobby/codex/palette.csv): parts are named "<Piece>_<Material>".
@@ -332,6 +343,9 @@ local function loadDecor(spec: { name: string, id: number, size: Vector3, centre
 			local l, glow = decorLook(d.Name)
 			d.Color, d.Material = l[1], l[2]
 			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, not glow
+			if d.Name:match("__glass$") then
+				d.Transparency, d.CastShadow = 0.55, false
+			end
 		end
 	end
 	if set == "Presses" then
@@ -519,6 +533,21 @@ function ArtAssets.load()
 		end
 	end
 	done:Destroy()
+	-- The featured stands (Config.Art.Featured), about the stand's base, for client/FeaturedClaude and FeaturedCodex.
+	for _, spec in A.Featured or {} do
+		if spec.id > 0 then
+			local ok, res = pcall(loadDecor, spec, "Featured")
+			local primary = ok and res and res:FindFirstChildWhichIsA("BasePart", true)
+			if ok and res and primary then
+				-- ArtTemplates.get needs a PrimaryPart; keep the pivot on the stand's base (the origin).
+				res.PrimaryPart = primary
+				primary.PivotOffset = primary.CFrame:Inverse()
+				res.Parent = folder
+			else
+				warn(("[BombRush] featured stand %s failed: %s"):format(spec.name, tostring(res)))
+			end
+		end
+	end
 	folder.Parent = ReplicatedStorage
 end
 

@@ -721,6 +721,16 @@ Config.Art = {
 	Gauntlets = { GripL = 98617470004537, GripR = 117468054866387, Cradle = 110601518391824 },
 	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
 	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
+	-- The lobby's featured stand, one Blender model per build (Config.Progress.Featured.Version): Claude's
+	-- art/scripts/featured_claude.py, Codex's art/scripts/featured_codex.py. Parts are named "<Piece>__<look>"
+	-- (ArtAssets FOUNDRY_LOOK keys). size/centre: the model's bounds about the stand's base (the floor under
+	-- it, front toward Featured.Face), as for the decor sets. turn: radians about Y (math.pi for a model whose
+	-- front faced Blender -Y: the import turns it away).
+	-- id 0: the build draws its code-built stand. Loaded into ReplicatedStorage.ArtAssets as `name`.
+	Featured = {
+		Claude = { name = "FeaturedClaude", id = 127928061958812, size = Vector3.new(21.625, 14.481, 15.5), centre = Vector3.new(0.0625, 7.2219, 0.5), turn = math.pi }, -- 1.25x the Blender size
+		Codex = { name = "FeaturedCodex", id = 114832970692129, size = Vector3.new(15.85072, 13.98387, 8.105), centre = Vector3.new(0, 6.991935, -0.0525), turn = math.pi },
+	},
 }
 
 -- The indoor halls (2026-12-12 evening sprint, server/Hall.luau): every venue is enclosed by walls and a
@@ -1477,19 +1487,20 @@ Config.Progress = {
 		At = Vector3.new(-20, 0, -12),
 		Face = Vector3.new(0, 0, -6),
 		Prompt = 10, -- E prompt distance (studs)
-		-- Claude's build: the avatar turns slowly on a lit dais, presenting the hammer upright in its right fist.
-		-- Its page flies the camera to the stand (the skin's particles show; a ViewportFrame can't draw them).
+		-- Claude's build, "The Resurfacer" (Config.Art.Featured.Claude): your avatar rides a toy ice-resurfacing
+		-- machine holding the hammer up like a trophy, under a scoreboard visor with the name and price. Its page
+		-- flies the camera to the stand (the skin's particles show; a ViewportFrame can't draw them).
 		Claude = {
-			Dais = { Radius = 4.2, Height = 1.1, Rim = 0.28, Turn = 0.32 }, -- Turn: radians a second
-			Pose = { Shoulder = 28, Elbow = 74, Out = 10, Hold = 0.36 }, -- degrees; Hold: grip from the shaft's bottom (fraction)
-			Sign = { Offset = Vector3.new(7.2, 0, 1.4), Size = Vector3.new(5.6, 7.4, 0.5), Lift = 1.1 },
-			Pedestal = { Offset = Vector3.new(0, 0, -6.2), Size = Vector3.new(3.6, 2.6, 2.2) },
-			Title = { Height = 10.6, Size = Vector2.new(9, 2.6), Range = 110, Bob = 0.18 },
-			Badge = { Pulse = 0.08, Hz = 1.4 },
-			Light = { Range = 14, Brightness = 2.4 },
-			Camera = { Distance = 12, Height = 4.4, Aim = 3.6, Side = 2.6, Fov = 46, Ease = 0.5, Orbit = 0.18, Drag = 0.008 },
+			Pose = { Shoulder = 150, Elbow = 15, Out = 12, Hold = 0.25 }, -- degrees; Hold: grip from the shaft's bottom (fraction)
+			Board = { Size = Vector2.new(5.75, 2.25), Out = 0.06 }, -- the scoreboard text face, at the model's AnchorBoard
+			PromptAt = Vector3.new(0, 2.5, -4), -- the E prompt, from the stand's base (front: -Z)
+			Beacon = { Hz = 0.8 },
+			Range = 110, -- studs: beyond this the beacons stop
+			Light = { Range = 12, Brightness = 2 },
+			Camera = { Distance = 16, Height = 8, Aim = 6.5, Side = 3, Fov = 46, Ease = 0.5, Orbit = 0.18, Drag = 0.008 },
 			Panel = { Width = 380, Height = 470 },
-			TemplateWait = 6, -- seconds to wait for the uploaded model before the code-built hammer
+			ModelWait = 30, -- seconds to wait for the stand model before the plain deck
+			TemplateWait = 6, -- seconds to wait for the hammer model before the code-built one
 		},
 		-- Codex's build (client/FeaturedCodex, FeaturedCodexAvatar, FeaturedCodexPage).
 		Codex = {

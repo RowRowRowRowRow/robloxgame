@@ -97,14 +97,14 @@ local function turntable(cell: Frame)
 	end
 end
 
-function Page.start(): () -> ()
+function Page.start(): (() -> (), () -> string)
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "FeaturedCaptain", false, 71
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local shade = K.box(gui, "Backdrop", K.NAVY, 0.18)
 	shade.Visible, shade.Active, shade.Size = false, true, UDim2.fromScale(1, 1)
-	local card = K.panel(shade, "Showcase", 0, 0, 800, 440, K.GUN, 18)
+	local card = K.panel(shade, "Showcase", 0, 0, 800, 440, K.NAVY, 18)
 	card.root.AnchorPoint, card.root.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	local scale = Instance.new("UIScale")
 	scale.Parent = card.root
@@ -114,7 +114,7 @@ function Page.start(): () -> ()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	local face = card.face
-	local cell = K.box(face, "Ice", K.NAVY)
+	local cell = K.box(face, "Crease", K.GUN)
 	K.at(cell, 20, 20, 384, 400)
 	K.corner(cell, 13)
 	local rim = K.stroke(cell, K.WHITE, 3)
@@ -124,16 +124,26 @@ function Page.start(): () -> ()
 		ColorSequenceKeypoint.new(0.7, tier.Colors[3]), ColorSequenceKeypoint.new(1, pink),
 	})
 	gradient.Parent = rim
-	for i, diameter in { 290, 216 } do
-		local ring = K.box(cell, "Orbit")
-		K.at(ring, 192 - diameter / 2, 200 - diameter / 2, diameter, diameter)
-		K.corner(ring)
-		K.stroke(ring, if i == 1 then pink else frost.Accent, 2, 0.7)
+	-- Match the goal net and the three swept feathers on the crossbar.
+	for _, direction in { -1, 1 } do
+		for i = -5, 5 do
+			local cord = K.box(cell, "Net", K.WHITE, 0.91)
+			cord.AnchorPoint = Vector2.new(0.5, 0.5)
+			K.at(cord, 192 + i * 32, 194, 2, (175 - math.abs(i) * 32) * 2)
+			cord.Position = UDim2.fromOffset(192 + i * 32, 194 + direction * i * 32)
+			cord.Rotation = direction * 45
+		end
+	end
+	for i, color in { K.WHITE, pink, frost.Accent } do
+		local stripe = K.box(face, "Wing", color)
+		K.at(stripe, 607, 35 + i * 7, 94 - i * 12, 4)
+		stripe.Rotation = -6
 	end
 	local dragHint = label(cell, "DRAG TO ROTATE", K.DIM, 14, 86, 368, 212, 24)
 	dragHint.Visible = not Controls.gamepad()
-	local badge = K.plate(face, "Rarity", 426, 36, 178, 26, pink)
-	label(badge.face, string.upper(item.rarity), K.NAVY, 17, 0, 0, 178, 26)
+	local badge = K.box(face, "Rarity", pink)
+	K.at(badge, 426, 36, 178, 26)
+	label(badge, string.upper(item.rarity), K.NAVY, 17, 0, 0, 178, 26)
 	local name = label(face, string.upper(item.name), K.WHITE, 45, 432, 76, 342, 56)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local blurb = label(face, item.blurb, K.WHITE, 20, 434, 138, 336, 52)
@@ -170,7 +180,7 @@ function Page.start(): () -> ()
 			elseif price then "BUY  •  " .. price else message
 		status.Text = if owned then "OWNED" else "HAMMER SKIN"
 		for _, button in { buy, quick } do
-			K.paint(button.plate, if enabled then K.GREEN else K.STEEL)
+			K.paint(button.plate, if enabled then pink else K.STEEL)
 			button.text.TextColor3 = if enabled then K.NAVY else K.WHITE
 			button.text.Text = text
 			button.hit.Active, button.hit.Selectable = enabled, enabled
@@ -349,13 +359,16 @@ function Page.start(): () -> ()
 			drag = nil
 		end
 	end)
-	return function()
+	fetch()
+	local function open()
 		if State.inMatch() or State.inPractice() or State.menuOpen then
 			return
 		end
 		fit()
 		shade.Visible, State.menuOpen, t = true, true, 0
-		fetch()
+		if not price then
+			fetch()
+		end
 		local spin = turntable(cell)
 		local elapsed = 0
 		if Controls.gamepad() then
@@ -377,6 +390,9 @@ function Page.start(): () -> ()
 			spin(t)
 			gradient.Rotation = t * tier.Spin
 		end)
+	end
+	return open, function()
+		return price or message
 	end
 end
 

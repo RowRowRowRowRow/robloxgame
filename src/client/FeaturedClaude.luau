@@ -14,12 +14,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local ArtTemplates = require(script.Parent.ArtTemplates)
 local ChatClear = require(script.Parent.ChatClear)
 local Controls = require(script.Parent.Controls)
 local HammerFx = require(script.Parent.HammerFx)
 local HammerPreview = require(script.Parent.HammerPreview)
 local K = require(script.Parent.CoreKit)
-local Performance = require(script.Parent.Performance)
 local ProgressUi = require(script.Parent.ProgressUi)
 local ShieldFx = require(script.Parent.ShieldFx)
 local SkinFx = require(script.Parent.SkinFx)
@@ -115,15 +115,13 @@ local at = origin + FE.At
 local face = origin + Vector3.new(FE.Face.X, FE.At.Y, FE.Face.Z)
 local base = CFrame.lookAt(at, face) -- -Z faces the spawn side
 local folder: Folder? = nil
-local turntable: BasePart? = nil -- the dais top the avatar stands on (turned each frame)
+local feet: Vector3? = nil -- where the avatar stands: the Resurfacer's driver deck (AnchorAvatar)
+local beacons: { PointLight } = {}
 local avatar: Model? = nil
-local avatarRoot: BasePart? = nil
 local hammer: Model? = nil
-local signHammer: Model? = nil
 local prompt: ProximityPrompt? = nil
-local titleGui: BillboardGui? = nil
-local badgeScale: UIScale? = nil
-local pedestalText: TextLabel? = nil
+local pedestalText: TextLabel? = nil -- the scoreboard's price line
+local relabel: () -> ()
 
 local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -137,114 +135,99 @@ local function part(name: string, size: Vector3, cf: CFrame, color: Color3, mate
 	return p
 end
 
--- A flat disc (a cylinder lying on its side).
-local function disc(name: string, radius: number, height: number, y: number, color: Color3, material: Enum.Material?): Part
-	return part(name, Vector3.new(height, radius * 2, radius * 2), base * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), color, material, Enum.PartType.Cylinder)
+-- "The Resurfacer" (art/scripts/featured_claude.py, Config.Art.Featured.Claude): a toy ice-resurfacing
+-- machine on a patch of fresh ice. Your avatar rides its driver deck holding the hammer up like a trophy;
+-- the scoreboard visor on its roll cage carries the name and the price. Without the model, a plain deck.
+local function anchor(model: Model, name: string): BasePart?
+	local a = model:FindFirstChild(name .. "__void", true)
+	if a and a:IsA("BasePart") then
+		a.Transparency = 1
+		return a
+	end
+	return nil
 end
 
-local function buildDais()
-	local d = F.Dais
-	part("DaisFloor", Vector3.new(d.Radius * 2 + 3, 0.2, d.Radius * 2 + 3), base * CFrame.new(0, 0.1, 0), K.NAVY, Enum.Material.Metal)
-	disc("Dais", d.Radius, d.Height, d.Height / 2, P.Gunmetal, Enum.Material.Metal)
-	disc("DaisRim", d.Radius + d.Rim, d.Rim, d.Height - d.Rim * 0.5, MINT, Enum.Material.Neon)
-	disc("DaisRimLow", d.Radius + d.Rim * 0.6, d.Rim * 0.6, d.Rim * 0.4, TRIM, Enum.Material.Neon)
-	turntable = disc("DaisTop", d.Radius - 0.5, 0.12, d.Height + 0.06, K.GUN_HI, Enum.Material.Metal)
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = MINT, F.Light.Range, F.Light.Brightness, false
-	light.Parent = turntable
-	local key = part("KeyLight", Vector3.one * 0.2, base * CFrame.new(0, 14, -4) * CFrame.Angles(math.rad(-70), 0, 0), P.WarmWhite)
-	key.Transparency = 1
-	local spot = Instance.new("SpotLight")
-	spot.Face, spot.Angle, spot.Range, spot.Brightness, spot.Color = Enum.NormalId.Front, 40, 22, 3, P.WarmWhite
-	spot.Parent = key
-end
-
--- The BUY pedestal in front of the dais (the reference's green box), with the price on its face.
-local function buildPedestal()
-	local pd = F.Pedestal
-	local cf = base * CFrame.new(pd.Offset) * CFrame.new(0, pd.Size.Y / 2, 0)
-	local body = part("Pedestal", pd.Size, cf, P.Gunmetal, Enum.Material.Metal)
-	part("PedestalBand", Vector3.new(pd.Size.X + 0.06, 0.18, pd.Size.Z + 0.06), cf * CFrame.new(0, pd.Size.Y / 2 - 0.3, 0), MINT, Enum.Material.Neon)
-	local top = part("PedestalTop", Vector3.new(pd.Size.X - 0.3, 0.5, pd.Size.Z - 0.3), cf * CFrame.new(0, pd.Size.Y / 2 + 0.25, 0), P.Green, Enum.Material.SmoothPlastic)
+local function buildScoreboard(spotAt: Vector3)
+	local b = F.Board
+	local board = part("Scoreboard", Vector3.new(b.Size.X, b.Size.Y, 0.05), CFrame.new(spotAt) * base.Rotation * CFrame.new(0, 0, -b.Out), K.NAVY)
+	board.Transparency = 1
 	local gui = Instance.new("SurfaceGui")
-	gui.Face, gui.LightInfluence, gui.PixelsPerStud = Enum.NormalId.Front, 0, 60
+	gui.Face, gui.LightInfluence, gui.PixelsPerStud = Enum.NormalId.Front, 0, 70
 	gui.ResetOnSpawn = false
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.Adornee = body
-	local t = K.text(gui, "Price", K.HEAVY, 60, P.WarmWhite, 4)
-	t.TextScaled, t.Size, t.Position = true, UDim2.fromScale(0.86, 0.36), UDim2.fromScale(0.07, 0.42)
-	pedestalText = t
-	local word = K.text(gui, "Buy", K.HEAVY, 80, P.Green, 4)
-	word.TextScaled, word.Size, word.Position = true, UDim2.fromScale(0.8, 0.32), UDim2.fromScale(0.1, 0.06)
-	word.Text = "BUY"
+	gui.Adornee = board
+	local name = K.text(gui, "Name", K.HEAVY, 80, rarityColor, 4)
+	name.TextScaled, name.Size, name.Position = true, UDim2.fromScale(0.9, 0.42), UDim2.fromScale(0.05, 0.08)
+	name.Text = string.upper(if item then item.name else ID)
+	local rule = K.box(gui, "Rule", MINT, 0)
+	rule.Position, rule.Size = UDim2.fromScale(0.08, 0.53), UDim2.fromScale(0.84, 0.025)
+	local price = K.text(gui, "Price", K.HEAVY, 80, P.WarmWhite, 4)
+	price.TextScaled, price.Size, price.Position = true, UDim2.fromScale(0.8, 0.34), UDim2.fromScale(0.1, 0.6)
+	pedestalText = price
 	gui.Parent = player:WaitForChild("PlayerGui")
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = rarityColor, F.Light.Range, F.Light.Brightness, false
+	glow.Parent = board
+end
+
+local function buildPrompt()
+	local spot = part("PromptSpot", Vector3.one * 0.4, base * CFrame.new(F.PromptAt), P.WarmWhite)
+	spot.Transparency = 1
 	local p = Instance.new("ProximityPrompt")
 	p.Name = "FeaturedPrompt"
 	p.ActionText, p.ObjectText = "View", if item then item.name else ID
 	p.KeyboardKeyCode, p.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
 	p.HoldDuration, p.MaxActivationDistance, p.RequiresLineOfSight = 0, FE.Prompt, false
-	p.Parent = top
+	p.Parent = spot
 	prompt = p
 end
 
--- The framed NEW ITEM sign beside the dais, with the hammer turning inside it.
-local function buildSign()
-	local sg = F.Sign
-	local cf = base * CFrame.new(sg.Offset) * CFrame.new(0, sg.Lift + sg.Size.Y / 2, 0)
-	local board = part("Sign", sg.Size, cf, K.NAVY, Enum.Material.SmoothPlastic)
-	for _, x in { -1, 1 } do
-		part("SignPost", Vector3.new(0.4, sg.Size.Y + sg.Lift, 0.4), base * CFrame.new(sg.Offset + Vector3.new(x * (sg.Size.X / 2 + 0.2), (sg.Size.Y + sg.Lift) / 2, 0)), P.Gunmetal, Enum.Material.Metal)
-		part("SignEdge", Vector3.new(0.14, sg.Size.Y, sg.Size.Z + 0.1), cf * CFrame.new(x * (sg.Size.X / 2 - 0.07), 0, 0), TRIM, Enum.Material.Neon)
+-- Yields up to F.ModelWait for the uploaded model (the server replicates its art all at once).
+local function buildStand()
+	local art = (Config.Art.Featured :: any).Claude
+	local waited = 0
+	while art.id > 0 and not ArtTemplates.get(art.name) and waited < F.ModelWait do
+		task.wait(0.5)
+		waited += 0.5
 	end
-	part("SignCap", Vector3.new(sg.Size.X + 0.8, 0.3, sg.Size.Z + 0.3), cf * CFrame.new(0, sg.Size.Y / 2 + 0.15, 0), MINT, Enum.Material.Neon)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face, gui.LightInfluence, gui.PixelsPerStud = Enum.NormalId.Front, 0, 50
-	gui.ResetOnSpawn = false
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.Adornee = board
-	local head = K.text(gui, "Head", K.HEAVY, 60, TRIM, 4)
-	head.TextScaled, head.Size, head.Position = true, UDim2.fromScale(0.86, 0.1), UDim2.fromScale(0.07, 0.04)
-	head.Text = "NEW ITEM"
-	local frame = K.box(gui, "Frame", K.GUN, 0)
-	frame.Position, frame.Size = UDim2.fromScale(0.08, 0.17), UDim2.fromScale(0.84, 0.6)
-	K.corner(frame, 18)
-	K.stroke(frame, rarityColor, 5)
-	local name = K.text(gui, "Name", K.HEAVY, 60, P.WarmWhite, 4)
-	name.TextScaled, name.Size, name.Position = true, UDim2.fromScale(0.86, 0.08), UDim2.fromScale(0.07, 0.8)
-	name.Text = string.upper(if item then item.name else ID)
-	local tag = K.text(gui, "Rarity", K.HEAVY, 40, rarityColor, 3)
-	tag.TextScaled, tag.Size, tag.Position = true, UDim2.fromScale(0.6, 0.06), UDim2.fromScale(0.2, 0.89)
-	tag.Text = string.upper(if item then item.rarity else "")
-	gui.Parent = player:WaitForChild("PlayerGui")
-end
-
-local function buildTitle()
-	local tl = F.Title
-	local anchor = part("TitleAnchor", Vector3.one * 0.2, base * CFrame.new(0, tl.Height, 0), P.WarmWhite)
-	anchor.Transparency = 1
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "FeaturedTitle"
-	gui.ResetOnSpawn, gui.LightInfluence = false, 0
-	gui.Size = UDim2.fromScale(tl.Size.X, tl.Size.Y)
-	gui.MaxDistance = tl.Range
-	gui.Adornee = anchor
-	local name = K.text(gui, "Name", K.HEAVY, 40, MINT, 4)
-	name.TextScaled, name.Size, name.Position = true, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0)
-	name.Text = string.upper(if item then item.name else ID)
-	local badge = K.box(gui, "New", TRIM, 0)
-	badge.AnchorPoint = Vector2.new(0.5, 0)
-	badge.Position, badge.Size = UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.36, 0.38)
-	badge.Rotation = -4
-	K.corner(badge, 8)
-	K.stroke(badge, P.WarmWhite, 3)
-	local scale = Instance.new("UIScale")
-	scale.Parent = badge
-	badgeScale = scale
-	local word = K.text(badge, "Word", K.HEAVY, 40, P.WarmWhite, 3)
-	word.TextScaled, word.Size, word.Position = true, UDim2.fromScale(0.86, 0.8), UDim2.fromScale(0.07, 0.1)
-	word.Text = "NEW!"
-	gui.Parent = player:WaitForChild("PlayerGui")
-	titleGui = gui
+	local template = ArtTemplates.get(art.name)
+	local boardAt = (base * CFrame.new(0, 9.75, 0)).Position
+	if template then
+		local m = template:Clone()
+		m:PivotTo(base * CFrame.Angles(0, art.turn, 0))
+		m.Parent = folder
+		local a = anchor(m, "AnchorAvatar")
+		local b = anchor(m, "AnchorBoard")
+		feet = if a then a.Position else base.Position + Vector3.new(0, 3, 0)
+		if b then
+			boardAt = b.Position
+		end
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:match("^Beacons__") then
+				-- Both domes are one mesh: a light at each end of its long axis.
+				local along = if d.Size.X >= d.Size.Z then Vector3.xAxis * (d.Size.X / 2 - 0.4) else Vector3.zAxis * (d.Size.Z / 2 - 0.4)
+				for _, side in { -1, 1 } do
+					local spot = Instance.new("Attachment")
+					spot.Position = along * side
+					spot.Parent = d
+					local l = Instance.new("PointLight")
+					l.Color, l.Range, l.Brightness, l.Shadows = P.CoreGold, 8, 0, false
+					l.Parent = spot
+					table.insert(beacons, l)
+				end
+			end
+		end
+	else
+		part("Deck", Vector3.new(6, 1, 6), base * CFrame.new(0, 0.5, 0), P.Gunmetal, Enum.Material.Metal)
+		feet = base.Position + Vector3.new(0, 1, 0)
+	end
+	buildScoreboard(boardAt)
+	local key = part("KeyLight", Vector3.one * 0.2, base * CFrame.new(0, 16, -6) * CFrame.Angles(math.rad(-65), 0, 0), P.WarmWhite)
+	key.Transparency = 1
+	local spot = Instance.new("SpotLight")
+	spot.Face, spot.Angle, spot.Range, spot.Brightness, spot.Color = Enum.NormalId.Front, 45, 26, 2.5, P.WarmWhite
+	spot.Parent = key
+	relabel()
 end
 
 local function findJoint(model: Model, partName: string, jointName: string): Instance?
@@ -283,11 +266,11 @@ end
 local function buildAvatar()
 	if avatar then
 		avatar:Destroy()
-		avatar, avatarRoot, hammer = nil, nil, nil
+		avatar, hammer = nil, nil
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not character or not humanoid or not turntable then
+	if not character or not humanoid or not feet then
 		return
 	end
 	local was = character.Archivable
@@ -332,15 +315,15 @@ local function buildAvatar()
 			(d :: any).Transform = CFrame.identity
 		end
 	end
-	-- Stand on the dais: the root sits HipHeight + half its height above the top.
-	local top = turntable.Position.Y + turntable.Size.X / 2
-	root.CFrame = CFrame.new(turntable.Position.X, top + hum.HipHeight + root.Size.Y / 2, turntable.Position.Z) * base.Rotation
+	-- Stand on the deck: the root sits HipHeight + half its height above the feet.
+	local stand = feet :: Vector3
+	root.CFrame = CFrame.new(stand.X, stand.Y + hum.HipHeight + root.Size.Y / 2, stand.Z) * base.Rotation
 	local pose = F.Pose
 	setTransform(findJoint(model, "RightUpperArm", "RightShoulder"), CFrame.Angles(math.rad(pose.Shoulder), 0, math.rad(pose.Out)))
 	setTransform(findJoint(model, "RightLowerArm", "RightElbow"), CFrame.Angles(math.rad(pose.Elbow), 0, 0))
 	setTransform(findJoint(model, "LeftUpperArm", "LeftShoulder"), CFrame.Angles(0, 0, math.rad(-6)))
 	model.Parent = folder
-	avatar, avatarRoot = model, root
+	avatar = model
 	-- Hold the hammer once the joints have moved the hand (a frame or two).
 	task.delay(0.15, function()
 		if avatar ~= model then
@@ -377,19 +360,7 @@ local function buildAvatar()
 	end)
 end
 
--- The small hammer turning inside the sign's frame.
-local function buildSignHammer()
-	local m = displayHammer()
-	if not m then
-		return
-	end
-	m:ScaleTo(m:GetScale() * 0.62)
-	m.Name = "FeaturedSignHammer"
-	m.Parent = folder
-	signHammer = m
-end
-
-local function relabel()
+function relabel()
 	if pedestalText then
 		pedestalText.Text = if owned() then (if equipped() then "EQUIPPED" else "OWNED") else priceText
 	end
@@ -672,11 +643,9 @@ function M.start()
 	f.Name = "BR_FeaturedStand"
 	f.Parent = Workspace
 	folder = f
-	buildDais()
-	buildPedestal()
-	buildSign()
-	buildTitle()
+	buildPrompt()
 	buildBanner()
+	task.spawn(buildStand)
 	task.spawn(fetchPrice)
 	table.insert(listeners, relabel)
 	table.insert(listeners, refreshPage)
@@ -688,14 +657,16 @@ function M.start()
 	local function rebuild()
 		task.delay(2, function()
 			local waited = 0
+			while not feet and waited < F.ModelWait + 1 do
+				task.wait(0.5)
+				waited += 0.5
+			end
+			waited = 0
 			while not HammerPreview.cardTemplate(ID) and waited < F.TemplateWait do
 				task.wait(0.5)
 				waited += 0.5
 			end
 			buildAvatar()
-			if not signHammer then
-				buildSignHammer()
-			end
 		end)
 	end
 	player.CharacterAdded:Connect(rebuild) -- rebuild waits a moment for the appearance to arrive
@@ -738,39 +709,17 @@ function M.start()
 		end
 		local camera = Workspace.CurrentCamera
 		local far = if camera then (camera.CFrame.Position - at).Magnitude else 0
-		if titleGui then
-			titleGui.Enabled = not away and not pageOpen
-		end
-		if far > F.Title.Range and not pageOpen then
+		if far > F.Range and not pageOpen then
 			return -- nothing moves while you're away from it
 		end
 		local now = os.clock() - start
 		local still = ShieldFx.reducedMotion()
 		local t = if still then 0 else now
-		if badgeScale then
-			badgeScale.Scale = 1 + math.sin(t * tau * F.Badge.Hz) * F.Badge.Pulse
-		end
-		if avatarRoot and turntable then
-			local top = avatarRoot.CFrame.Position
-			avatarRoot.CFrame = CFrame.new(top) * base.Rotation * CFrame.Angles(0, t * F.Dais.Turn, 0)
-		end
-		if signHammer then
-			local sg = F.Sign
-			local centre = base * CFrame.new(sg.Offset) * CFrame.new(0, sg.Lift + sg.Size.Y * 0.56, -sg.Size.Z / 2 - 1.1)
-			signHammer:PivotTo(centre * CFrame.Angles(0, t * 0.9, 0) * CFrame.Angles(0, 0, math.rad(30)))
+		for i, l in beacons do
+			l.Brightness = if still then 1.2 else 1.2 + 1.2 * math.sin(t * tau * F.Beacon.Hz + i * math.pi)
 		end
 		if pageOpen then
 			stepCamera(dt)
-		end
-	end)
-	-- Low spec: no sign hammer (its skin effects double the stand's cost).
-	task.spawn(function()
-		while true do
-			task.wait(2)
-			if signHammer and Performance.low() then
-				signHammer:Destroy()
-				signHammer = nil
-			end
 		end
 	end)
 end
