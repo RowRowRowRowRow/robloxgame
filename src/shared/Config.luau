@@ -1477,6 +1477,20 @@ Config.Progress = {
 		At = Vector3.new(-20, 0, -12),
 		Face = Vector3.new(0, 0, -6),
 		Prompt = 10, -- E prompt distance (studs)
+		-- Claude's build: the avatar turns slowly on a lit dais, presenting the hammer upright in its right fist.
+		-- Its page flies the camera to the stand (the skin's particles show; a ViewportFrame can't draw them).
+		Claude = {
+			Dais = { Radius = 4.2, Height = 1.1, Rim = 0.28, Turn = 0.32 }, -- Turn: radians a second
+			Pose = { Shoulder = 28, Elbow = 74, Out = 10, Hold = 0.36 }, -- degrees; Hold: grip from the shaft's bottom (fraction)
+			Sign = { Offset = Vector3.new(7.2, 0, 1.4), Size = Vector3.new(5.6, 7.4, 0.5), Lift = 1.1 },
+			Pedestal = { Offset = Vector3.new(0, 0, -6.2), Size = Vector3.new(3.6, 2.6, 2.2) },
+			Title = { Height = 10.6, Size = Vector2.new(9, 2.6), Range = 110, Bob = 0.18 },
+			Badge = { Pulse = 0.08, Hz = 1.4 },
+			Light = { Range = 14, Brightness = 2.4 },
+			Camera = { Distance = 12, Height = 4.4, Aim = 3.6, Side = 2.6, Fov = 46, Ease = 0.5, Orbit = 0.18, Drag = 0.008 },
+			Panel = { Width = 380, Height = 470 },
+			TemplateWait = 6, -- seconds to wait for the uploaded model before the code-built hammer
+		},
 	},
 	ShopPriceTries = 3,
 	ShopPriceRetry = 2, -- seconds before the first retry
