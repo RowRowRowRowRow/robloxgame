@@ -27,6 +27,7 @@ local ProgressUi = require(script.Parent.ProgressUi)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local PassArt = require(script.Parent.PassArt)
+local AbilityShop = require(script.Parent.AbilityShop)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -515,7 +516,7 @@ function MenuUi.start()
 	end
 
 	local function openProgress(key: string)
-		local b = newBody(string.upper(key), 332, nil, true)
+		local b = newBody(string.upper(key), if key == "abilities" then 452 else 332, nil, true)
 		local content = scrolling(b, 66)
 		local pitch = 60
 		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string, trial: boolean?): Frame
@@ -546,61 +547,6 @@ function MenuUi.start()
 				btn.BackgroundTransparency = 0.25
 			end
 			return btn
-		end
-		local function itemRows(ids: { string }, kind: string)
-			local st = ProgressUi.state
-			for i, id in ids do
-				local item = Config.Progress.Items[id]
-				local owned = st and st.owned and st.owned[id]
-				local trial = st and st.loaded and st.trial == id and not owned
-				local current = st and st.loaded and (if kind == "ability" then st.active == id else st.equipped.skin == id)
-				local blurb = if trial then (if current then "On trial today" else "Free to try today") else item.blurb
-				local title = item.name .. (if item.rarity then "  · " .. string.upper(item.rarity) else "")
-				local f = row((i - 1) * pitch, title, blurb, if trial then Palette.Green else nil,
-					if kind == "ability" then id else "skins", trial and not current)
-				if not st or not st.loaded then
-					action(f, "...", Palette.WarmWhite, nil)
-					continue
-				end
-				-- A trial can be kept with a free pick or bought even after pressing TRY.
-				if trial and not current then
-					local tryBtn = button(f, "TRY", UDim2.fromOffset(56, 48), UDim2.new(1, -195, 0, if narrow then 52 else 1), Palette.Green)
-					tryBtn.TextSize = 15
-					tryBtn.Activated:Connect(function()
-						ProgressRemote:FireServer("equip", id)
-					end)
-				end
-				if current and owned then
-					action(f, "EQUIPPED", Palette.Green, nil)
-				elseif owned then
-					action(f, "EQUIP", Palette.Blue, function()
-						ProgressRemote:FireServer("equip", id)
-					end)
-				elseif kind == "ability" and st.canPick then
-					action(f, if current then "KEEP FREE" else "FREE PICK", Palette.Orange, function()
-						ProgressRemote:FireServer("pick", id)
-					end)
-				elseif item.source then
-					action(f, item.source, Palette.WarmWhite, nil)
-				elseif item.price then
-					local short = item.price - st.coins
-					local price = ProgressUi.format(item.price) .. " coins"
-					action(f, price, if short > 0 then Palette.WarmWhite else Palette.CoreGold, function()
-						if short > 0 then
-							CaseUi.needCoins(short, true)
-						else
-							ProgressRemote:FireServer("buy", id)
-						end
-					end)
-				end
-			end
-			local h = #ids * pitch
-			if kind == "ability" and st and st.canPick then
-				local n = text(content, "Pick one free ability at level " .. st.pickLevel .. "!", UDim2.new(1, -32, 0, 18), UDim2.fromOffset(16, h), Enum.Font.GothamBold, Palette.Orange, 13)
-				n.TextXAlignment = Enum.TextXAlignment.Left
-				h += 20
-			end
-			content.CanvasSize = UDim2.fromOffset(0, h)
 		end
 		local function questRows()
 			bar.readQuests()
@@ -654,7 +600,11 @@ function MenuUi.start()
 			if key == "quests" then
 				questRows()
 			else
-				itemRows(Config.Progress.AbilityOrder, "ability")
+				local cards, info = AbilityShop.cards()
+				content.CanvasSize = UDim2.fromOffset(0, AbilityShop.skin().build(content, cards, {
+					narrow = narrow, width = (if panel.Size.X.Offset > 0 then panel.Size.X.Offset else panelW) - 6,
+					coins = info.coins, pickLevel = info.pickLevel,
+				}))
 			end
 			if selected then
 				selectIn(b)
