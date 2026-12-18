@@ -1,5 +1,5 @@
 --!strict
--- Over-the-shoulder camera, always on: the mouse is locked to the screen centre, the character
+-- Over-the-shoulder camera, on in matches and practice (the lobby keeps the default camera): the mouse is locked to the screen centre, the character
 -- always faces where the camera looks (so swings go where you aim), and the camera sits over the
 -- right shoulder at a fixed zoom and field of view. There is no toggle. Touch-only devices keep the
 -- default camera (still at the fixed zoom), because there the character's facing is the aim
@@ -54,6 +54,16 @@ local function supported(): boolean
 	return not Controls.touch()
 end
 
+-- In the lobby (not playing a match or practice, or the match is on its results screen) the camera
+-- is Roblox's default third-person one with the mouse free; the shoulder lock and first person are
+-- for play only.
+local function inLobby(): boolean
+	if State.inPractice() then
+		return false
+	end
+	return not State.inMatch() or (State.match :: any).state == "Results"
+end
+
 local function release(humanoid: Humanoid?)
 	if applied then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -104,6 +114,7 @@ local function update(dt: number)
 		and root ~= nil
 		and camera ~= nil
 		and humanoid.Health > 0
+		and not inLobby()
 		and not GuiService.MenuIsOpen
 		and not (player:GetAttribute("BR_Afk") and not State.inMatch() and not State.inPractice())
 		-- Free the mouse so you can click a vote button. In practice the camera stays locked so you can
@@ -273,7 +284,7 @@ end
 -- First person (Settings > View, Config.Camera.FirstPerson): the camera in the head, the
 -- viewmodel hammer drawn instead of your body. Not on touch-only devices (they keep the default camera).
 function CameraController.isFirstPerson(): boolean
-	return State.settings.firstPerson == true and supported()
+	return State.settings.firstPerson == true and supported() and not inLobby()
 end
 
 -- First person and the camera lock is applied right now (not in a menu, a vote or dead).
