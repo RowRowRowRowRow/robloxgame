@@ -903,6 +903,31 @@ function World.setupLighting()
 	end
 end
 
+-- Darken every Neon part under `root` (Config.Lighting.NeonDim), so the lobby and practice room glow
+-- instead of washing out white at high graphics quality. Goals (parts or models named "...Goal...")
+-- keep full brightness: the scoring ring must stay easy to see.
+local function inGoal(d: Instance, root: Instance): boolean
+	local node: Instance? = d
+	while node and node ~= root do
+		if node.Name:find("Goal", 1, true) then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+function World.dimNeon(root: Instance)
+	local dim = Config.Lighting.NeonDim
+	local black = Color3.new(0, 0, 0)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Material == Enum.Material.Neon and not inGoal(d, root) then
+			local _, saturation = d.Color:ToHSV()
+			d.Color = d.Color:Lerp(black, if saturation < dim.NeutralSaturation then dim.Neutral else dim.Colour)
+		end
+	end
+end
+
 -- Is `c` standing on the goal ring? (BombRules.onGoalPad: on it horizontally, feet on the floor.)
 function World.onGoal(pad: GoalPad, root: BasePart, humanoid: Humanoid?): boolean
 	local standing = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2

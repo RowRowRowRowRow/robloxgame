@@ -405,7 +405,10 @@ return function(suite, test, eq, near)
 	test("low FPS shortens ribbons and reduces bursts", function()
 		now += 1
 		performance.start()
-		for _ = 1, cfg.Performance.SamplesToSwitch do heartbeat(cfg.Performance.SampleSeconds) end
+		heartbeat(cfg.Performance.WarmupSeconds) -- loading time is not judged
+		for _ = 1, cfg.Performance.SamplesToSwitch - 1 do heartbeat(cfg.Performance.SampleSeconds) end
+		eq(performance.low(), false) -- the loading sample did not count toward the streak
+		heartbeat(cfg.Performance.SampleSeconds)
 		eq(performance.low(), true)
 		local trail = r.Instance.new("Trail")
 		fx.stroke(trail, true, false)

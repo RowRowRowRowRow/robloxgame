@@ -187,15 +187,20 @@ function Performance.start()
 	local frames, elapsed = 0, 0
 	local lowStreak = 0
 	local fpsLow = false -- sticky: low spec raises the frame rate, so switching back would flip-flop
+	local sessionTime = 0
 	RunService.Heartbeat:Connect(function(dt)
 		frames += 1
 		elapsed += dt
+		sessionTime += dt
 		if elapsed < C.SampleSeconds then
 			return
 		end
 		local fps = frames / elapsed
+		local sampleStart = sessionTime - elapsed
 		frames, elapsed = 0, 0
-		if not fpsLow then
+		-- Loading stalls aren't the device's real frame rate: latching low spec on them dimmed the lobby for
+		-- good. Only samples that start after the warmup count.
+		if not fpsLow and sampleStart >= C.WarmupSeconds then
 			lowStreak = if fps < C.LowFps then lowStreak + 1 else 0
 			fpsLow = lowStreak >= C.SamplesToSwitch
 		end
