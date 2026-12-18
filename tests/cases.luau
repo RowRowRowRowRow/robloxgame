@@ -222,9 +222,18 @@ return function(suite, test, eq, near)
 		end
 		shop.ItemProducts = { { item = "nothing", productId = 502 } }
 		eq(Progress.itemPack(shop, 502), nil)
+		-- One id in two catalogues grants nothing at all.
 		shop.ItemProducts = { { item = "skipper", productId = 77 } } -- the premium case's id
 		eq(Progress.itemPack(shop, 77), nil)
-		eq(Progress.depositPurchase(shop, fresh(), 77, "case-1"), true)
+		eq(Progress.casePack(shop, 77), false)
+		eq(Progress.depositPurchase(shop, fresh(), 77, "case-1"), false)
+		local coinId = cfg.CoinPacks[1].productId
+		shop.ItemProducts = { { item = "skipper", productId = coinId } }
+		eq(Progress.itemPack(shop, coinId), nil)
+		eq(Progress.coinPack(shop, coinId), nil)
+		eq(Progress.depositPurchase(shop, fresh(), coinId, "coin-1"), false)
+		shop.ItemProducts = { { item = "skipper", productId = 501 }, { item = "skipper", productId = 501 } }
+		eq(Progress.itemPack(shop, 501), nil)
 	end)
 
 	test("a premium purchase saves one credit, once, and the two catalogues never mix", function()

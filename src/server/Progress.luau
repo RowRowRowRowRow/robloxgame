@@ -308,6 +308,12 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			s.profile.cases.premium += data.cases.premium - casesBefore
 			s.profile.receipts = table.clone(data.receipts)
 			s.bought += count
+			for i = 1, count do
+				local listing = ProgressRules.itemPack(C, s.purchases[i].productId)
+				if listing then
+					s.profile.owned[listing.item] = true -- the saved copy has it; keep the live one in step
+				end
+			end
 			for _ = 1, count do
 				table.remove(s.purchases, 1)
 			end

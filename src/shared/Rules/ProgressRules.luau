@@ -159,6 +159,18 @@ local function num(v: any): number
 end
 
 -- Is this developer product one Premium Case? Never also a coin pack (a duplicated id sells nothing).
+-- Is this product id also a Robux item listing (cfg.ItemProducts)? Then no other catalogue may claim it.
+local function listedItem(cfg: any, productId: number): boolean
+	if type(cfg.ItemProducts) == "table" then
+		for _, row in cfg.ItemProducts do
+			if type(row) == "table" and row.productId == productId then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function ProgressRules.casePack(cfg: any, productId: any): boolean
 	local id = cfg.Cases and cfg.Cases.premium.productId
 	if type(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0 or productId ~= id then
@@ -169,7 +181,7 @@ function ProgressRules.casePack(cfg: any, productId: any): boolean
 			return false
 		end
 	end
-	return true
+	return not listedItem(cfg, productId)
 end
 
 -- Only developer product ids from the configured catalog can fund a deposit.
@@ -187,7 +199,7 @@ function ProgressRules.coinPack(cfg: any, productId: any): CoinPack?
 			match = pack
 		end
 	end
-	if cfg.Cases and cfg.Cases.premium.productId == productId then
+	if (cfg.Cases and cfg.Cases.premium.productId == productId) or listedItem(cfg, productId) then
 		return nil
 	end
 	return match
@@ -207,8 +219,15 @@ function ProgressRules.itemPack(cfg: any, productId: any): { item: string, produ
 			match = row
 		end
 	end
-	if match and (ProgressRules.coinPack(cfg, productId) or ProgressRules.casePack(cfg, productId)) then
+	if match and cfg.Cases and cfg.Cases.premium.productId == productId then
 		return nil
+	end
+	if match and type(cfg.CoinPacks) == "table" then
+		for _, pack in cfg.CoinPacks do
+			if type(pack) == "table" and pack.productId == productId then
+				return nil -- one id, two grants: sell neither
+			end
+		end
 	end
 	return match
 end
