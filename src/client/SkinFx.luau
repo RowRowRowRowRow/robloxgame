@@ -129,9 +129,6 @@ local builders: { [string]: (BasePart, Style, Color3, number, number) -> Rig } =
 builders.kiln = function(head, s, trim, k, rate)
 	local c = F.kiln
 	local source = point(head, Vector3.new(0, 0, -head.Size.Z / 2))
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = s.Seam, c.Light.Range * k / F.WorldScale, c.Light.Brightness
-	light.Parent = source
 	local embers = emitter(source, c.Embers.Spec, s.Seam, trim, TX.Fire, k)
 	embers.Orientation, embers.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.25)
 	embers.Rate, embers.Enabled = c.Embers.Rate * rate, true
@@ -140,9 +137,8 @@ builders.kiln = function(head, s, trim, k, rate)
 	sparks.Rate = c.Sparks.Rate * rate
 	return {
 		head = head, parts = { source },
-		step = function(now, show, still)
-			embers.Enabled, light.Enabled = show, show
-			light.Brightness = c.Light.Brightness * (if still then 1 else 1 + c.Light.Pulse * math.sin(now * tau * c.Light.Hz))
+		step = function(_, show, _still)
+			embers.Enabled = show
 		end,
 		stroke = function(on)
 			sparks.Enabled = on
@@ -215,12 +211,28 @@ builders.binary = function(head, s, trim, k, rate)
 	local m = c.Moons
 	local parts: { Instance } = {}
 	local moons: { Part } = {}
+	local wakes: { { Beam } } = {}
 	local halos: { ParticleEmitter } = {}
 	local ribbons: { Trail } = {}
 	for i, colour in { trim, s.Tail } do
 		local side = i * 2 - 3
 		local moon = block("BR_SkinFxMoon", Vector3.one * m.Size * k, colour)
 		moon.Shape = Enum.PartType.Ball
+		-- A tapered arc traces the actual orbit, even when motion is paused.
+		local wake: { Beam } = {}
+		wakes[i] = wake
+		local last = point(moon, Vector3.zero)
+		for j = 1, c.Wake.Segments do
+			local nextNode = point(moon, Vector3.zero)
+			local line = Instance.new("Beam")
+			line.Attachment0, line.Attachment1 = last, nextNode
+			line.Width0 = c.Wake.Width * k * (1 - (j - 1) / c.Wake.Segments)
+			line.Width1 = c.Wake.Width * k * (1 - j / c.Wake.Segments)
+			line.Color = ColorSequence.new(if i == 1 then c.Accent else Config.Palette.CoreGold)
+			line.FaceCamera, line.LightInfluence, line.Enabled = true, 0, false
+			line.Parent = last
+			wake[j], last = line, nextNode
+		end
 		local halo = emitter(point(moon, Vector3.zero), m.Halo, colour, colour, TX.Star, k)
 		halo.LockedToPart, halo.Rate, halo.Enabled = true, m.HaloRate * rate, true
 		ribbons[i] = band(head, side * m.Lane * k, c.Band * k, colour, s.Seam)
@@ -236,7 +248,16 @@ builders.binary = function(head, s, trim, k, rate)
 			for i, moon in moons do
 				local side = i * 2 - 3
 				local angle = side * tau * t / m.Period + (i - 1) * tau / 2
-				moon.CFrame = head.CFrame * CFrame.new(orbit(angle, m.Radius, m.Depth, side * m.Lane + math.sin(2 * angle) * m.Bob) * k)
+				local function position(theta: number)
+					return orbit(theta, m.Radius, m.Depth, side * m.Lane + math.sin(2 * theta) * m.Bob) * k
+				end
+				local centre = position(angle)
+				moon.CFrame = head.CFrame * CFrame.new(centre)
+				for j, line in wakes[i] do
+					line.Enabled = show
+					local node = line.Attachment1 :: Attachment
+					node.Position = position(angle - side * c.Wake.Length * j / c.Wake.Segments) - centre
+				end
 				moon.LocalTransparencyModifier = if show then 0 else 1
 				halos[i].Enabled = show
 			end
@@ -259,6 +280,7 @@ builders.prism = function(head, s, trim, k, rate)
 	local glints: { ParticleEmitter } = {}
 	for i = 1, f.Count do
 		local p = block("BR_SkinFxFacet", f.Size * k, colours[i % 3 + 1])
+		p.Shape = Enum.PartType.Wedge
 		local glint = emitter(point(p, Vector3.zero), f.Glint, s.Seam, s.Seam, TX.Star, k)
 		glint.LockedToPart, glint.Rate, glint.Enabled = true, f.GlintRate * rate, true
 		facets[i], glints[i] = p, glint
@@ -281,7 +303,7 @@ builders.prism = function(head, s, trim, k, rate)
 				local angle = tau * (i / #facets + t / f.Turn)
 				p.CFrame = head.CFrame * CFrame.new(orbit(angle, f.Radius, f.Depth, f.Lane * math.sin(2 * angle)) * k)
 					* CFrame.Angles(angle, angle * 3, angle)
-				p.Transparency = 0.44 + 0.36 * math.sin(5 * angle)
+				p.Transparency = f.Alpha * (1 + math.sin(5 * angle))
 				p.LocalTransparencyModifier = if show then 0 else 1
 				glints[i].Enabled = show
 			end
@@ -301,6 +323,8 @@ builders.tempest = function(head, s, _trim, k, rate)
 	for i = 1, c.Clouds.Count do
 		local a = point(head, Vector3.zero)
 		local cloud = emitter(a, c.Clouds.Spec, s.Seam, s.Seam, TX.Smoke, k)
+		cloud.LightEmission, cloud.Brightness = 0, 1
+		cloud.Color = ColorSequence.new(Config.Palette.Periwinkle, Config.Palette.WarmWhite)
 		cloud.LockedToPart, cloud.Rate, cloud.Enabled = true, c.Clouds.Rate * rate, true
 		cloud.Transparency = NumberSequence.new(c.Clouds.Alpha, 1)
 		local rain = emitter(a, c.Rain.Spec, s.Seam, s.Seam, TX.Square, k)
@@ -394,6 +418,90 @@ builders.skipper = function(head, s, trim, k, rate)
 	}
 end
 
+-- Draw in the camera plane so the outline stays legible even with the shaft edge-on.
+-- Nested attachments and beams are owned by the source, including during a skin swap.
+local function crest(source: Attachment, id: string, colour: Color3, width: number)
+	local path: { Vector3 } = {}
+	local v = Vector3.new
+	if id == "kiln" then
+		path = { v(-0.8,-0.5,0), v(-1,0.55,0), v(-0.45,0,0), v(0,0.96,0),
+			v(0.45,0,0), v(1,0.55,0), v(0.8,-0.5,0) }
+	elseif id == "tempest" then
+		path = { v(0.48,1,0), v(-0.6,-0.12,0), v(0,-0.12,0), v(-0.48,-1,0), v(0.6,0.12,0), v(0,0.12,0) }
+	else
+		-- Five-point trophy star or six-point ice crystal.
+		local tips = if id == "skipper" then 6 else 5
+		for i = 0, tips * 2 - 1 do
+			local angle = math.pi * i / tips
+			path[i + 1] = v(math.sin(angle), math.cos(angle), 0) * (if i % 2 == 0 then 1 else F.Crest.Inner)
+		end
+	end
+	local nodes: { Attachment } = {}
+	local lines: { Beam } = {}
+	for i in path do
+		nodes[i] = point(source, Vector3.zero)
+	end
+	for i, node in nodes do
+		local line = Instance.new("Beam")
+		line.Attachment0, line.Attachment1 = node, nodes[i % #nodes + 1]
+		line.FaceCamera, line.Enabled = true, false
+		line.LightInfluence, line.LightEmission = 0, 0
+		line.Color = ColorSequence.new(colour, if id == "skipper" then Config.Palette.Orchid else Config.Palette.WarmWhite)
+		line.Width0, line.Width1 = width, width
+		line.Parent = node
+		lines[i] = line
+	end
+	return function(frame: CFrame, size: number, fade: number)
+		local alpha = NumberSequence.new(fade)
+		for i, node in nodes do
+			node.Position = frame * (path[i] * size)
+			lines[i].Enabled = fade < 1
+			lines[i].Transparency = alpha
+		end
+	end
+end
+
+local function enhance(rig: Rig, id: string, k: number, rate: number, view: boolean)
+	local head = rig.head
+	local c = (F :: any)[id]
+	local source = point(head, Vector3.zero)
+	table.insert(rig.parts, source)
+	local glow = c.Light or F.Glow
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Enabled = c.Accent, glow.Range * k / F.WorldScale, false
+	light.Parent = source
+	local draw = if c.CrestSize and not view then crest(source, id, c.Accent, F.Crest.Width * k) else nil
+	local arc = F.Arc
+	local depth = head.Size.Z
+	local a = point(source, Vector3.zAxis * depth * (0.2 - arc.Core * k))
+	local b = point(source, Vector3.zAxis * depth * (0.2 + arc.Core * k))
+	local core = strip(a, b, Config.Palette.PlateLight, c.Accent, S.TrailLife * F.ExtraTrailLife)
+	local sparks = emitter(a, arc.Spec, Config.Palette.WarmWhite, c.Accent, TX.Star, k)
+	local step, stroke = rig.step, rig.stroke
+	local swinging = false
+	rig.stroke = function(on)
+		stroke(on)
+		swinging = on
+		local low = Performance.low()
+		core.Lifetime = (if view then S.ViewTrailLife else S.TrailLife) * (if low then S.LowTrailScale else F.ExtraTrailLife)
+		core.Enabled = on
+		sparks.Rate = arc.Rate * rate
+		sparks.Enabled = on and not low
+	end
+	rig.step = function(now, show, still)
+		step(now, show, still)
+		local pulse = if still then 0 else math.sin(now * tau * glow.Hz)
+		light.Enabled = show and not Performance.low()
+		-- Zero brightness while hidden: leaving low spec can switch Enabled back on for a rig that no longer steps.
+		light.Brightness = if show then glow.Brightness * k / F.WorldScale * (1 + pulse * glow.Pulse) * (if swinging then F.Glow.Swing else 1) else 0
+		local camera = Workspace.CurrentCamera
+		if draw then
+			local rotation = if camera then head.CFrame:ToObjectSpace(camera.CFrame).Rotation else CFrame.identity
+			draw(CFrame.new(0, F.Crest.Height * k, 0) * rotation, c.CrestSize * k * (1 + pulse * F.Crest.Pulse), if show then 0 else 1)
+		end
+	end
+end
+
 function SkinFx.has(id: string): boolean
 	return builders[id] ~= nil
 end
@@ -417,14 +525,19 @@ function SkinFx.dress(head: BasePart, id: string, firstPerson: boolean)
 		return
 	end
 	local k = if firstPerson then F.ViewScale else F.WorldScale
-	rigs[head] = build(head, style, trimOf(id, style), k, if firstPerson then F.ViewRate else 1)
+	local rate = if firstPerson then F.ViewRate else 1
+	local rig = build(head, style, trimOf(id, style), k, rate)
+	enhance(rig, id, k, rate, firstPerson)
+	rigs[head] = rig
 end
 
-function SkinFx.stroke(head: Instance?, on: boolean)
+-- Returns true if a skin rig owns this head (its ribbons outlast the normal trail).
+function SkinFx.stroke(head: Instance?, on: boolean): boolean
 	local rig = if head and head:IsA("BasePart") then rigs[head] else nil
 	if rig then
-		rig.stroke(on)
+		rig.stroke(on and rig.shown ~= false)
 	end
+	return rig ~= nil
 end
 
 -- Contact bursts ----------------------------------------------------------------------------------
@@ -440,17 +553,65 @@ local function ring(origin: Attachment, colour: Color3, steps: number, radius: n
 		local b = Instance.new("Beam")
 		b.Attachment0, b.Attachment1 = a, nodes[i % steps + 1]
 		b.Width0, b.Width1 = width, width
-		b.LightInfluence, b.LightEmission, b.Brightness = 0, 1, F.Brightness
+		b.LightInfluence, b.LightEmission, b.Brightness = 0, 0, 1
 		b.Color, b.FaceCamera = ColorSequence.new(colour), true
 		b.Parent = a
 		lines[i] = b
 	end
 	return function(u: number)
-		local r = radius * (1 - (1 - u) ^ 2)
+		local r = radius * (1 - (1 - u) ^ 3)
+		local alpha = NumberSequence.new(u ^ 2)
 		for i, a in nodes do
 			local angle = tau * i / steps
 			a.Position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * r
-			lines[i].Transparency = NumberSequence.new(u)
+			lines[i].Transparency = alpha
+		end
+	end
+end
+
+-- One initial hit for both slams and hammer contacts. Only the Exclusive K.O. gets
+-- the delayed rising emblem. All its attachments share the contact's lifetime.
+local function impact(origin: Attachment, id: string, ko: boolean, b: Budget, parts: { Instance })
+	local c = (F :: any)[id]
+	local hit, finale = F.Impact, F.Finale
+	local finish = ko and c.Exclusive
+	local low = Performance.low()
+	local k = F.WorldScale * (if finish then finale.Scale else 1)
+	local flash = block("BR_SkinFxFlash", Vector3.one * hit.Diameter * k, Config.Palette.PlateLight)
+	flash.Shape, flash.Position = Enum.PartType.Ball, origin.WorldPosition
+	table.insert(parts, flash)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = c.Accent, hit.Range * k, hit.Light
+	light.Parent = origin
+	local wave = ring(origin, c.Accent:Lerp(Config.Palette.Gunmetal, F.Arc.Shade),
+		if low then hit.LowSteps else hit.Steps, hit.Radius * k, hit.Width * k)
+	local debris = paper(origin, hit.Spec, c.Accent, k)
+	debris.Color = ColorSequence.new(Config.Palette.WarmWhite, c.Accent)
+	emit(b, debris, hit.Count)
+	local draw = if finish then crest(origin, id, c.Accent, F.Crest.Width * k * finale.Radius) else nil
+	local waving = true
+	return math.max(hit.Time, hit.Spec[2], hit.Decay, hit.Flash, if finish then finale.Time else 0), function(t: number)
+		if flash.Transparency == 0 and t >= hit.Flash then
+			flash.Transparency = 1
+		end
+		if light.Enabled then
+			light.Brightness = hit.Light * math.max(0, 1 - t / hit.Decay)^2
+			light.Enabled = t < hit.Decay
+		end
+		if waving then
+			wave(math.min(1, t / hit.Time))
+			waving = t < hit.Time
+		end
+		local camera = Workspace.CurrentCamera
+		if draw and camera and t >= finale.Delay then
+			local u = math.min(1, (t - finale.Delay) / finale.Rise)
+			local rise = if ShieldFx.reducedMotion() then 1 else 1 - (1 - u)^3
+			local fade = math.clamp((t - finale.Fade) / (finale.Time - finale.Fade), 0, 1)
+			local frame = CFrame.new(0, finale.Height * k * rise, 0) * camera.CFrame.Rotation
+			draw(frame, finale.Radius * k * rise, fade)
+			if fade >= 1 then
+				draw = nil
+			end
 		end
 	end
 end
@@ -460,7 +621,7 @@ local function kilnContact(origin: Attachment, s: Style, trim: Color3, k: number
 	local burst = emitter(origin, c.Hit.Spec, s.Seam, trim, TX.Fire, k)
 	burst.Orientation, burst.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.75)
 	emit(b, burst, c.Hit.Count)
-	local open = ring(origin, s.Seam, c.Ring.Steps, c.Ring.Radius * k, c.Ring.Width)
+	local open = ring(origin, Config.Palette.CoreGold, if Performance.low() then F.Impact.LowSteps else c.Ring.Steps, c.Ring.Radius * k, c.Ring.Width)
 	open(0)
 	local done = false
 	return c.Hit.Spec[2], function(t: number)
@@ -471,11 +632,6 @@ local function kilnContact(origin: Attachment, s: Style, trim: Color3, k: number
 		open(u)
 		if u >= 1 then
 			done = true -- fully faded: stop moving the beams
-			for _, child in origin:GetChildren() do
-				if child:IsA("Attachment") then
-					child:Destroy()
-				end
-			end
 		end
 	end
 end
@@ -506,7 +662,7 @@ local function victoryContact(origin: Attachment, s: Style, gold: Color3, k: num
 		local angle = tau * i / c.Firework.Count
 		local dir = right * math.cos(angle) + up * math.sin(angle)
 		local a = point(origin, centre + dir * c.Firework.Radius * k)
-		a.WorldCFrame = CFrame.lookAt(a.WorldPosition, a.WorldPosition + dir) * CFrame.Angles(-math.pi / 2, 0, 0)
+		a.WorldCFrame = CFrame.fromMatrix(a.WorldPosition, right * math.sin(angle) - up * math.cos(angle), dir)
 		fireworks[i] = emitter(a, c.Firework.Spec, if i % 2 == 0 then gold else s.Tail, gold, TX.Star, k)
 	end
 	-- Streamers: paper strips thrown up and out, fluttering down.
@@ -563,7 +719,7 @@ local function binaryContact(origin: Attachment, s: Style, trim: Color3, k: numb
 			local line = Instance.new("Beam")
 			line.Attachment0, line.Attachment1 = a, nodes[j % r.Steps + 1]
 			line.Width0, line.Width1 = r.Width, r.Width
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 1, F.Brightness
+			line.LightInfluence, line.LightEmission, line.Brightness = 0, 0, 1
 			line.Color, line.FaceCamera = ColorSequence.new(colour), true
 			line.Parent = a
 			lines[j] = line
@@ -593,11 +749,11 @@ local function binaryContact(origin: Attachment, s: Style, trim: Color3, k: numb
 		local alpha = NumberSequence.new(fade)
 		for i, hoop in rings do
 			local side = i * 2 - 3
-			local centre = Vector3.new(side * radius * approach, r.Lift * k, 0)
+			local centre = _camera.CFrame.RightVector * side * radius * approach + Vector3.yAxis * r.Lift * k
 			local size = radius * (0.68 + fade * (0.6 + i * 0.15))
 			for j, node in hoop.nodes do
 				local theta = tau * j / r.Steps
-				node.Position = centre + Vector3.new(math.cos(theta), side * approach * 0.36 * math.sin(theta), math.sin(theta)) * size
+				node.Position = centre + (_camera.CFrame.RightVector * math.cos(theta) + (Vector3.yAxis + _camera.CFrame.LookVector * side) * math.sin(theta)) * size
 				hoop.lines[j].Transparency = alpha
 			end
 		end
@@ -635,7 +791,7 @@ local function prismContact(origin: Attachment, s: Style, trim: Color3, k: numbe
 			local angle = tau * i / #folds
 			local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			local tangent = radial:Cross(Vector3.yAxis) * fo.Width * k
-			local hinge = radial * (fo.Start + u * fo.Travel) * k
+			local hinge = radial * (fo.Start + (1 - (1 - u)^2) * fo.Travel) * k
 			local tilt = tau / 4 * u ^ (1 + i % 2)
 			corners[1].Position, corners[2].Position = hinge - tangent, hinge + tangent
 			corners[3].Position = hinge + (Vector3.yAxis * math.cos(tilt) + radial * math.sin(tilt)) * fo.Tip * k
@@ -654,7 +810,7 @@ local function prismContact(origin: Attachment, s: Style, trim: Color3, k: numbe
 end
 
 -- Cloud Nine: a cloud puff and a forked lightning crack that blinks once.
-local function tempestContact(origin: Attachment, s: Style, trim: Color3, k: number, _ko: boolean, camera: Camera, b: Budget)
+local function tempestContact(origin: Attachment, s: Style, _trim: Color3, k: number, _ko: boolean, camera: Camera, b: Budget)
 	local c = F.tempest
 	local puff = emitter(origin, c.Puff.Spec, s.Seam, s.Seam, TX.Smoke, k)
 	puff.Transparency = NumberSequence.new(c.Puff.Alpha, 1)
@@ -664,12 +820,12 @@ local function tempestContact(origin: Attachment, s: Style, trim: Color3, k: num
 	for _, side in { -1, 1 } do
 		local last = point(origin, Vector3.zero)
 		for i, offset in c.Bolt.Path do
-			local nextPoint = point(origin, (right * offset.X * side + Vector3.yAxis * offset.Y + depth * offset.Z * side) * k)
+			local nextPoint = point(origin, (right * offset.X * side + Vector3.yAxis * offset.Y + depth * offset.Z * side) * k * c.Bolt.Scale)
 			local line = Instance.new("Beam")
 			line.Attachment0, line.Attachment1 = last, nextPoint
 			line.Width0, line.Width1 = c.Bolt.Width, c.Bolt.Width * (1 - i / #c.Bolt.Path)
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 1, F.Brightness
-			line.Color, line.FaceCamera = ColorSequence.new(if i % 2 == 0 then trim else s.Tail), true
+			line.LightInfluence, line.LightEmission, line.Brightness = 0, 0, 1
+			line.Color, line.FaceCamera = ColorSequence.new(c.Accent, Config.Palette.WarmWhite), true
 			line.Parent = last
 			table.insert(bolts, line)
 			last = nextPoint
@@ -811,8 +967,16 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean): boolean
 	origin.WorldPosition = pos
 	local trim, k = trimOf(id, style), F.WorldScale
 	local b = budget()
-	local life, step, extra = contacts[id](origin, style, trim, k, ko, camera, b)
 	local parts: { Instance } = { origin }
+	local hitLife, hitStep = impact(origin, id, ko, b, parts)
+	local life, themed, extra = contacts[id](origin, style, trim, k, ko, camera, b)
+	life = math.max(life, hitLife)
+	local function step(t: number)
+		hitStep(t)
+		if themed then
+			themed(t)
+		end
+	end
 	for _, part in extra or {} do
 		table.insert(parts, part)
 	end

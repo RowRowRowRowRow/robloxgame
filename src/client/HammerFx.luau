@@ -65,11 +65,11 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 	local life = (if firstPerson then C.ViewTrailLife else C.TrailLife) * (if low then C.LowTrailScale else 1)
 	trail.Lifetime = life
 	trail.Enabled = true
-	tails[trail] = now + life
-	SkinFx.stroke(trail.Parent, true)
+	local skinned = SkinFx.stroke(trail.Parent, true)
+	tails[trail] = now + life * (if skinned and not low then C.Fx.ExtraTrailLife else 1)
 end
 
-local function ribbon(head: BasePart, id: string): Trail
+local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	local trail = head:FindFirstChild("SwingTrail") :: Trail?
 	if not trail then
 		local face = Instance.new("Attachment")
@@ -93,7 +93,20 @@ local function ribbon(head: BasePart, id: string): Trail
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
 	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
+	-- Restore the defaults too, since changing skins reuses the same Trail.
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)
+	trail.LightEmission = C.TrailEmission
+	trail.Transparency = NumberSequence.new(C.TrailAlpha, 1)
+	if fx and fx.Accent then
+		local arc = C.Fx.Arc
+		width = if fx.Exclusive then arc.ExclusiveWidth else arc.Width
+		if firstPerson then
+			width *= C.Fx.ViewScale / C.Fx.WorldScale
+		end
+		trail.Color = ColorSequence.new(fx.Accent, fx.Accent:Lerp(Config.Palette.Gunmetal, arc.Shade))
+		trail.LightEmission = 0
+		trail.Transparency = NumberSequence.new(arc.Alpha, 1)
+	end
 	if fx and fx.TrailWave then
 		-- A streamer that ripples along its length.
 		local key = NumberSequenceKeypoint.new
@@ -130,7 +143,7 @@ function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?, 
 				end
 			end
 			if part.Name == "Head" then
-				trail = ribbon(part, id)
+				trail = ribbon(part, id, firstPerson == true)
 				SkinFx.dress(part, id, firstPerson == true)
 			end
 		end

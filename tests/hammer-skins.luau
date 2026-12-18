@@ -12,6 +12,26 @@ return function(suite, test, eq, near)
 	local cfg = loadModule("shared/Config")
 	local hammer = loadModule("shared/HammerModel")
 	local c = cfg.HammerSkins
+	test("signature effects reserve finishers for Exclusives and fit their particle budgets", function()
+		local f = c.Fx
+		for _, id in { "binary", "kiln", "prism", "tempest", "skipper", "victorylap" } do
+			eq(f[id].Exclusive == true, c.Catalogue[id].item.rarity == "Exclusive")
+			eq(f[id].Accent ~= nil and f[id].Accent ~= cfg.Palette.DangerRed, true)
+		end
+		local rink, lap = f.skipper, f.victorylap
+		local wave = rink.Wave
+		local rinkStart = f.Impact.Count + 2 * rink.Puff.Count + 6 * rink.Cannon.Count
+		local lapStart = f.Impact.Count + 6 * lap.Cannon.Count
+		eq(rinkStart + wave.Fans * (wave.Count + wave.Stars) <= f.ContactCap, true)
+		eq(lapStart + lap.Firework.Count <= f.ContactCap, true)
+		local function low(n)
+			return math.floor(n * cfg.Performance.ParticleScale + 0.5)
+		end
+		eq(low(f.Impact.Count) + 2 * low(rink.Puff.Count) + 6 * low(rink.Cannon.Count) <= f.LowContactCap, true)
+		eq(low(f.Impact.Count) + 6 * low(lap.Cannon.Count) <= f.LowContactCap, true)
+		eq(f.Finale.Delay + f.Finale.Rise < f.Finale.Fade and f.Finale.Fade < f.Finale.Time, true)
+	end)
+
 	local now = 0
 	env.os = { clock = function() return now end }
 	local frame = {}
