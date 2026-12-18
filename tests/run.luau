@@ -3201,7 +3201,7 @@ end
 test("skin effects and tile finishes point at real skins and rarities", function()
 	local live = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })()
 	local skins = live.HammerSkins
-	for _, id in { "kiln", "victorylap" } do
+	for _, id in { "kiln", "victorylap", "binary", "prism", "tempest", "skipper" } do
 		eq(skins.Fx[id] ~= nil and skins.Styles[id] ~= nil, true)
 	end
 	eq(skins.Catalogue.kiln.item.rarity, "Legendary")

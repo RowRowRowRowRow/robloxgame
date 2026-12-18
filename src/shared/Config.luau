@@ -1248,9 +1248,10 @@ Config.HammerSkins = {
 		ViewRate = 0.35, -- idle and swing emitters in first person
 		IdleDistance = 90, -- idle auras switch off past this (studs from the camera)
 		MaxActive = 4, -- contact effects alive at once
-		ContactCap = 140, -- particles one contact may emit (a Victory Lap K.O. is the biggest); low spec skips fireworks
+		ContactCap = 160, -- particles one contact may emit (Exclusive K.O.s are the biggest); low spec skips fireworks and the crowd wave
 		LowContactCap = 48,
 		Linger = 0.1, -- seconds a finished contact effect is kept before cleanup
+		ExtraTrailLife = 1.6, -- a skin's own swing ribbons last this many times the normal trail
 		LowMaxActive = 2,
 		kiln = {
 			TrailWidth = 1.15,
@@ -1271,6 +1272,45 @@ Config.HammerSkins = {
 			Cannon = { Spec = { 0.29, 1.65, 12.5, 24, -15 }, Count = 14, Tilt = 19 },
 			Firework = { Spec = { 1.14, 0.92, 1.7, 10, -4 }, Count = 24, Radius = 2.95, Delay = 0.23 },
 			Streamers = { Count = 8, Time = 1.85, Width = 0.19, Life = 0.46, Span = 4.6, Rise = 18 },
+		},
+		-- Split Orbit: two moons circling the head in opposite directions; two rings meet and flash on a hit.
+		binary = {
+			Moons = { Size = 0.34, Radius = 1.58, Depth = 0.92, Lane = 0.57, Bob = 0.23, Period = 2.15, Halo = { 0.87, 0.38, 0, 0, 0 }, HaloRate = 8 },
+			Band = 0.36, -- each moon's swing ribbon
+			Rings = { Steps = 24, Width = 0.09, Time = 0.52, Meet = 0.17, Lift = 0.42 },
+			Flash = { Spec = { 1.45, 0.34, 6, 155, -7 }, Count = 16 },
+		},
+		-- Sky Fold: light shards turning round the head; a spectrum ribbon; paper triangles fold out on a hit.
+		prism = {
+			Facets = { Count = 6, Size = Vector3.new(0.08, 0.52, 0.19), Turn = 4.2, Radius = 1.58, Depth = 0.92, Lane = 0.57, Glint = { 0.87, 0.38, 0, 0, 0 }, GlintRate = 3 },
+			Spectrum = { Width = 1.18, Edge = 0.075 },
+			Folds = { Count = 8, Time = 0.54, Start = 0.58, Travel = 0.75, Width = 0.32, Tip = 1.48, Edge = 0.075 },
+			Scatter = { Spec = { 0.17, 0.53, 5, 95, -14 }, Count = 14 },
+		},
+		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a cloud puff and a lightning crack.
+		tempest = {
+			TrailWave = true,
+			Clouds = { Count = 6, Spec = { 1.65, 0.62, 0, 0, 0 }, Rate = 7, Alpha = 0.57, Turn = 4.2, Radius = 1.58, Depth = 0.92, Bob = 0.23 },
+			Rain = { Spec = { 0.105, 0.48, 0, 0, -14 }, Rate = 6 },
+			Mist = { Spec = { 1.95, 0.41, 0.75, 90, 1 }, Rate = 49, Alpha = 0.62 },
+			Puff = { Spec = { 2.1, 0.57, 5, 125, 0.6 }, Count = 14, Alpha = 0.63 },
+			Bolt = {
+				Width = 0.16, Time = 0.26, Gap = { 0.42, 0.54 }, -- the crack blinks off between these fractions
+				Path = { Vector3.new(0.86, 0.68, 0.42), Vector3.new(0.72, 0.31, 0.64), Vector3.new(1.87, 1.24, 0.51), Vector3.new(1.69, 0.69, 0.63), Vector3.new(2.71, 1.61, 0.27) },
+			},
+		},
+		-- Rink Captain (Exclusive): frost mist and ice glints; skate-blade trails; ice shards and confetti on a
+		-- hit; a K.O. adds a shattering ice ring, confetti cannons and a crowd wave of confetti.
+		skipper = {
+			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Rate = 11, Alpha = 0.79 },
+			Glints = { Count = 7, Turn = 3.8, Radius = 1.43, Depth = 0.75, Bob = 0.54, Spec = { 0.87, 0.38, 0, 0, 0 }, Rate = 4 },
+			Blades = { Lane = 0.38, Width = 0.075, FrostAlpha = 0.52 },
+			Scratch = { Spec = { 0.16, 0.29, 3, 135, -8 }, Rate = 54 },
+			Puff = { Spec = { 0.24, 0.78, 5.6, 83, -14 }, Count = 9 },
+			Shards = { Count = 15, Size = Vector3.new(0.14, 0.63, 0.09), Flight = 0.65, Spread = 2.55 },
+			Rim = { Segments = 24, Time = 0.72, Shatter = 0.32, Radius = 4.1, Width = 0.19 },
+			Cannon = { Spec = { 0.32, 1.47, 12, 21, -16 }, Count = 12, Tilt = 22 },
+			Wave = { Fans = 11, Delay = 0.04, Start = 0.19, Span = 4.2, Salute = { 0.23, 1.16, 8.6, 16, -14 }, Count = 4, Flurry = { 1.2, 0.82, 6, 28, -8 }, Stars = 2 },
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
