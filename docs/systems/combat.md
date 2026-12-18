@@ -107,7 +107,7 @@ Directions are client-chosen but type/NaN-checked; all remotes are rate-limited;
 
 ## Dash-slot abilities (playtest 2026-12-13)
 
-Blink, Grapple and Shockwave replace Dash for players who own or trial one (`Config.Abilities`, `Combat.lua` useAbility). Measured in Studio, practice room and live 2 Teams vs bots, with a temporary server hook forcing the ability:
+Blink, Grapple and Shockwave replace Dash for players who own one (`Config.Abilities`, `Combat.lua` useAbility). Measured in Studio, practice room and live 2 Teams vs bots, with a temporary server hook forcing the ability:
 
 | Ability | Measured | Change |
 |---|---|---|
@@ -122,7 +122,7 @@ Bots still use Dash. Not yet measured with two humans or on touch.
 
 ## Seven more dash-slot abilities (2026-12-16)
 
-`server/Abilities.luau` (called by Combat), pure maths in `Rules/AbilityRules.luau`, the two that move a body in `shared/AbilityMotion.luau`, visuals and the client half in `client/AbilityFx.luau`, numbers in `Config.Abilities`. Each costs 1,500 coins and has a trial day. Carriers can't use them; bots still only use Dash, but are affected by all of them. Everything placed goes with a goal, the end of play or its owner leaving; one per owner.
+`server/Abilities.luau` (called by Combat), pure maths in `Rules/AbilityRules.luau`, the two that move a body in `shared/AbilityMotion.luau`, visuals and the client half in `client/AbilityFx.luau`, numbers in `Config.Abilities`. Each costs 1,500 coins (the daily free trial was removed 2026-12-18). Carriers can't use them; bots still only use Dash, but are affected by all of them. Everything placed goes with a goal, the end of play or its owner leaving; one per owner.
 
 | Ability | Cooldown | Refreshed by a K.O. | Does | Counter |
 |---|---|---|---|---|

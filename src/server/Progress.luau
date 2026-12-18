@@ -126,7 +126,7 @@ local function advance(player: Player, s: Session): boolean
 	return changed
 end
 
--- The state the client shows: level, coins, items, quests, today's trial, save health.
+-- The state the client shows: level, coins, items, quests, save health.
 local function snapshot(s: Session): any
 	local p = s.profile
 	local level, into, need = ProgressRules.level(C, p.xp)
@@ -153,7 +153,6 @@ local function snapshot(s: Session): any
 		owned = p.owned,
 		equipped = p.equipped,
 		active = ProgressRules.activeAbility(C, p),
-		trial = ProgressRules.trialAbility(C, p.daily.day),
 		quests = quests,
 		day = p.daily.day,
 		played = p.daily.played,

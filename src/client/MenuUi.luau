@@ -519,13 +519,13 @@ function MenuUi.start()
 		local b = newBody(string.upper(key), if key == "abilities" then 452 else 332, nil, true)
 		local content = scrolling(b, 66)
 		local pitch = 60
-		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string, trial: boolean?): Frame
+		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string): Frame
 			local f = CoreKit.box(content, "Row", CoreKit.NAVY)
 			f.Size = UDim2.new(1, -32, 0, pitch - 10)
 			f.Position = UDim2.fromOffset(16, y + 3)
 			corner(f, 8)
 			Icons.image(f, icon, 42, UDim2.fromOffset(6, 4))
-			local reserve = if narrow then 10 elseif trial then 204 else 138
+			local reserve = if narrow then 10 else 138
 			local n = text(f, name, UDim2.new(1, -54 - reserve, 0, 21), UDim2.fromOffset(54, 4), Enum.Font.GothamBlack, nameColor, 17)
 			n.TextWrapped = false
 			n.TextXAlignment = Enum.TextXAlignment.Left

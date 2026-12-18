@@ -2005,7 +2005,6 @@ local PCFG = {
 	StarterItems = { "dash", "classic" },
 	DefaultAbility = "dash",
 	DefaultSkin = "classic",
-	TrialRotation = { "blink", "grapple" },
 }
 
 local function summary(over: { [string]: any }): any
@@ -2472,15 +2471,14 @@ test("shop: buy needs coins, can't buy twice; the level-5 pick is free once", fu
 	eq(ok, false); eq(why, "unknown")
 end)
 
-test("equip: owned items or today's trial ability; trials expire", function()
+test("equip: owned items only", function()
 	local p = ProgressRules.new(PCFG)
 	ProgressRules.rollDay(PCFG, p, 0, 1)
-	eq(ProgressRules.trialAbility(PCFG, 0), "blink")
-	eq(ProgressRules.equip(PCFG, p, "grapple"), false)
+	eq(ProgressRules.equip(PCFG, p, "blink"), false, "no free trials")
+	eq(ProgressRules.activeAbility(PCFG, p), "dash")
+	p.owned.blink = true
 	eq(ProgressRules.equip(PCFG, p, "blink"), true)
 	eq(ProgressRules.activeAbility(PCFG, p), "blink")
-	ProgressRules.rollDay(PCFG, p, 1, 1) -- grapple's day
-	eq(ProgressRules.activeAbility(PCFG, p), "dash", "yesterday's trial has expired")
 	eq(ProgressRules.equip(PCFG, p, "ember"), false)
 end)
 
@@ -2504,8 +2502,8 @@ test("normalize cleans a bad record", function()
 	})
 	eq(p.xp, 0); eq(p.coins, 0)
 	eq(p.owned.ember, true); eq(p.owned.nope, nil); eq(p.owned.dash, true)
-	eq(p.equipped.ability, "blink", "kept as a preference")
-	eq(ProgressRules.activeAbility(PCFG, p), "dash", "but blink isn't owned or today's trial")
+	eq(p.equipped.ability, "dash", "an unowned ability isn't kept equipped")
+	eq(ProgressRules.activeAbility(PCFG, p), "dash")
 	eq(p.equipped.skin, "ember")
 	eq(#p.daily.quests, 1)
 	eq(ProgressRules.normalize(PCFG, nil).equipped.skin, "classic")
@@ -3172,7 +3170,7 @@ do
 		near((A.leash({ X = 13, Z = 0 }, { X = -18, Z = 0 }, 12, 6, 26) :: any).X, -18, 1e-6)
 		near((A.leash({ X = 30, Z = 0 }, { X = 0, Z = 0 }, 12, 6, 26) :: any).X, -26)
 	end)
-	test("every dash-slot item is listed, tunable and on the trial rotation", function()
+	test("every dash-slot item is listed and tunable", function()
 		local luau, fs = require("@lune/luau"), require("@lune/fs")
 		local cfg = luau.load(fs.readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) :: any })()
 		local C = cfg.Progress
@@ -3181,7 +3179,6 @@ do
 				assert(table.find(C.AbilityOrder, id), id .. " not in the shop")
 				if id ~= "dash" then
 					assert(cfg.Abilities[id] and cfg.Abilities[id].Cooldown > 0, id .. " has no tunables")
-					assert(table.find(C.TrialRotation, id), id .. " has no trial day")
 				end
 			end
 		end

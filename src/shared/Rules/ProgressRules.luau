@@ -1,6 +1,6 @@
 --!strict
 -- Progression (docs/PROGRESSION_COMPARISON.md, the merged MVP): XP and levels, coins, the match
--- payout, first win of the day, daily quests, the daily free ability trial, buying and equipping.
+-- payout, first win of the day, daily quests, buying and equipping.
 -- Pure: no Roblox APIs. The tunables come in as `cfg` (Config.Progress on the server; the tests pass
 -- their own). The server (server/Progress.luau) owns the saved profile and calls these.
 
@@ -259,9 +259,8 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 	end
 	if type(raw.equipped) == "table" then
 		local a, s = raw.equipped.ability, raw.equipped.skin
-		-- An unowned ability can stay equipped: it's a preference, used on days it's the free trial
-		-- (activeAbility falls back to the default otherwise).
-		if type(a) == "string" and cfg.Items[a] and cfg.Items[a].kind == "ability" then
+		-- Only an owned ability stays equipped (old records may hold an unowned former trial).
+		if type(a) == "string" and p.owned[a] and cfg.Items[a] and cfg.Items[a].kind == "ability" then
 			p.equipped.ability = a
 		end
 		if type(s) == "string" and p.owned[s] and cfg.Items[s].kind == "skin" then
@@ -429,22 +428,13 @@ function ProgressRules.reroll(cfg: any, p: Profile, userId: number): boolean
 	return true
 end
 
--- The ability anyone may use free today (the daily trial), rotating through cfg.TrialRotation.
-function ProgressRules.trialAbility(cfg: any, day: number): string?
-	local list = cfg.TrialRotation
-	if #list == 0 then
-		return nil
-	end
-	return list[(day % #list) + 1]
-end
-
--- Can `p` use ability `id` today (owned, or today's trial)?
+-- Can `p` use ability `id` (owned)?
 function ProgressRules.canUseAbility(cfg: any, p: Profile, id: string): boolean
 	local item = cfg.Items[id]
 	if not item or item.kind ~= "ability" then
 		return false
 	end
-	return p.owned[id] == true or ProgressRules.trialAbility(cfg, p.daily.day) == id
+	return p.owned[id] == true
 end
 
 -- The match payout ---------------------------------------------------------------------------------
@@ -808,7 +798,7 @@ function ProgressRules.pick(cfg: any, p: Profile, id: string): (boolean, string?
 	return true, nil
 end
 
--- Equip an owned skin, or an owned (or today's trial) ability.
+-- Equip an owned skin or ability.
 function ProgressRules.equip(cfg: any, p: Profile, id: string): boolean
 	local item = cfg.Items[id]
 	if not item then
@@ -830,8 +820,7 @@ function ProgressRules.equip(cfg: any, p: Profile, id: string): boolean
 	return false
 end
 
--- The ability a player actually uses this match: the equipped one if still allowed (a trial expires
--- with its day), else the default.
+-- The ability a player actually uses this match: the equipped one if owned, else the default.
 function ProgressRules.activeAbility(cfg: any, p: Profile): string
 	local a = p.equipped.ability
 	if ProgressRules.canUseAbility(cfg, p, a) then

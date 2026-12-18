@@ -625,7 +625,7 @@ end
 
 -- Per-frame (Heartbeat, via Match.update).
 -- Abilities in the dash slot (Config.Abilities; docs/PROGRESSION_COMPARISON.md). Dash is the default;
--- the others replace it for players who own or are trialling one (Combat.abilityOf, set by the server
+-- the others replace it for players who own one (Combat.abilityOf, set by the server
 -- entry from server/Progress). They share the "Dash" cooldown slot, so the HUD, the K.O. refresh and
 -- the goal refresh work the same for all of them. Bots use Dash.
 Combat.abilityOf = function(_c: Combatant): string

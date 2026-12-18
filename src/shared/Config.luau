@@ -1381,8 +1381,7 @@ Config.Telemetry = {
 }
 
 -- Progression (docs/PROGRESSION_COMPARISON.md; Rules/ProgressRules, Rules/RelayRules, server/Progress):
--- XP and levels, coins, the match payout, first win of the day (x2), daily quests, the daily free ability
--- trial, the shop. Real players only, saved in their own DataStore record (Store, keyed u_<userId>).
+-- XP and levels, coins, the match payout, first win of the day (x2), daily quests, the shop. Real players only, saved in their own DataStore record (Store, keyed u_<userId>).
 Config.Progress = {
 	Enabled = true,
 	Store = "BR_Progress_v1",
@@ -1549,7 +1548,6 @@ Config.Progress = {
 	UnlockAll = { [202186284] = true }, -- user ids that own every item (the developer)
 	DefaultAbility = "dash",
 	DefaultSkin = "classic",
-	TrialRotation = { "blink", "grapple", "shockwave", "rewind", "barricade", "pad", "tether", "slick", "throw", "mine" }, -- one ability free to everyone each day
 }
 
 -- Unreleased art stays out of Items, including the developer unlock and the server buy/equip paths.

@@ -67,7 +67,7 @@ local function colors(card: Shop.Card): (Color3, Color3)
 end
 
 local function tile(content: ScrollingFrame, card: Shop.Card, x: number, y: number, w: number, h: number)
-	local active = card.status == "equipped" or card.onTrial
+	local active = card.status == "equipped"
 	local panel = K.panel(content, card.id, x, y, w, h, K.CARD, 13, 7)
 	local face = panel.face
 	if active then
@@ -76,7 +76,7 @@ local function tile(content: ScrollingFrame, card: Shop.Card, x: number, y: numb
 	end
 
 	-- A recessed circular socket with a pair of diagonal charge marks.
-	local top = if card.trial then 22 else 6
+	local top = 6
 	local size = h - ACTION - 22 - top
 	local socket = K.box(face, "Socket", K.NAVY)
 	K.at(socket, (w - size) / 2, top, size, size)
@@ -107,17 +107,6 @@ local function tile(content: ScrollingFrame, card: Shop.Card, x: number, y: numb
 	label(ticket.face, text, K.HEAVY, if price then 16 else 14, ink, left, 2, w - left - 10, 22)
 
 	local main = K.hit(panel.root, "Main")
-	if card.trial then
-		K.at(main, 0, h - ACTION, w, ACTION)
-		local trialTint = if card.onTrial then K.GREEN else K.VIOLET
-		local tag = K.plate(face, "Trial", 0, -4, w, 26, trialTint)
-		local action = if card.onTrial then "EQUIPPED" else "TRY"
-		label(tag.face, action, K.HEAVY, 13, K.NAVY, 10, 0, w - 20, 14)
-		label(tag.face, "FREE TODAY", K.BOLD, 10, K.NAVY, 8, 14, w - 16, 11)
-		local trial = K.hit(panel.root, "Try")
-		K.at(trial, 0, 0, w, h - ACTION)
-		bind(trial, card.try, tag, trialTint)
-	end
 	bind(main, card.run, ticket, tint)
 end
 

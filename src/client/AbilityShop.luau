@@ -6,7 +6,7 @@
 -- The skin is a module with one function:
 --   build(content: ScrollingFrame, cards: { Card }, opts: Opts) -> number
 -- It fills `content` (already cleared, full panel width, scrolls on Y) and returns the canvas height.
--- It must not touch remotes: every button calls card.run (nil = not pressable) or card.try.
+-- It must not touch remotes: every button calls card.run (nil = not pressable).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,11 +29,8 @@ export type Card = {
 	price: number, -- 0 = free / starter
 	status: Status,
 	label: string, -- what the main button says: "EQUIPPED", "EQUIP", "FREE PICK", "1,500", "DAY 7"...
-	trial: boolean, -- free to try today (not owned)
-	onTrial: boolean, -- trial and currently equipped
 	coinsShort: number, -- coins still needed (status "short")
 	run: (() -> ())?, -- main button; nil = not pressable
-	try: (() -> ())?, -- TRY button for a trial; nil when none
 }
 
 export type Opts = {
@@ -70,27 +67,19 @@ function AbilityShop.cards(): ({ Card }, { coins: number, pickLevel: number? })
 	for _, id in AbilityShop.order() do
 		local item = Config.Progress.Items[id]
 		local owned = loaded and st.owned and st.owned[id] == true
-		local trial = loaded and st.trial == id and not owned
 		local current = loaded and st.active == id
 		local card: Card = {
 			id = id,
 			name = item.name,
 			short = item.tile or item.name,
-			blurb = if trial then (if current then "On trial today" else "Free to try today") else item.blurb,
+			blurb = item.blurb,
 			icon = Icons.ids[id] or Icons.ids.dash,
 			price = item.price or 0,
 			status = "loading",
 			label = "...",
-			trial = trial,
-			onTrial = trial and current,
 			coinsShort = 0,
 		}
 		if loaded then
-			if trial and not current then
-				card.try = function()
-					ProgressRemote:FireServer("equip", id)
-				end
-			end
 			if current and owned then
 				card.status, card.label = "equipped", "EQUIPPED"
 			elseif owned then
@@ -99,7 +88,7 @@ function AbilityShop.cards(): ({ Card }, { coins: number, pickLevel: number? })
 					ProgressRemote:FireServer("equip", id)
 				end
 			elseif st.canPick then
-				card.status, card.label = "pick", if current then "KEEP FREE" else "FREE PICK"
+				card.status, card.label = "pick", "FREE PICK"
 				card.run = function()
 					ProgressRemote:FireServer("pick", id)
 				end
