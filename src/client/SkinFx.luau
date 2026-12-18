@@ -223,11 +223,15 @@ builders.binary = function(head, s, trim, k, rate)
 	local duration = Config.Swing.StrikeTime - Config.Swing.WindupTime
 	local glint: Part? = nil
 	local reflectAt = math.huge
-	local function place(u: number)
+	local function place(u: number, view: boolean?)
+		-- Match the accelerating view chop, closing across the grip onto the striking face.
+		local axis = if view then Vector3.xAxis else Vector3.yAxis
+		local lane = if view then rails.ViewLane else rails.Lane * k
+		local half = axis * (if view then rails.ViewWidth else rails.Width * k) / 2
+		local gap = 1 - (if view then u ^ rails.ViewPower else u)
+		local base = Vector3.new(0, if view then -rails.ViewDrop * gap else 0, head.Size.Z * rails.Face)
 		for i, rail in ribbons do
-			local y = (i * 2 - 3) * rails.Lane * (1 - u) * k
-			local centre = Vector3.new(0, y, head.Size.Z * rails.Face)
-			local half = Vector3.yAxis * rails.Width * k / 2
+			local centre = base + axis * ((i * 2 - 3) * lane * gap)
 			local a, b = rail.Attachment0 :: Attachment, rail.Attachment1 :: Attachment
 			a.Position, b.Position = centre - half, centre + half
 		end
@@ -335,7 +339,7 @@ builders.binary = function(head, s, trim, k, rate)
 			if on then
 				local now = os.clock()
 				started = started or now
-				place(progress or math.min(1, (now - started) / duration))
+				place(progress or math.min(1, (now - started) / duration), progress ~= nil)
 			elseif started then
 				place(1)
 				started = nil
@@ -613,7 +617,7 @@ end
 function SkinFx.reflect(head: Instance?, delay: number)
 	local rig = if head and head:IsA("BasePart") then rigs[head] else nil
 	if rig and rig.reflect and rig.shown then
-		rig.reflect(os.clock() + delay)
+		rig.reflect(os.clock() + math.max(delay, F.binary.Reflection.Delay))
 	end
 end
 
@@ -793,18 +797,24 @@ type Contact = (Attachment, Style, Color3, number, boolean, Camera, Budget) -> (
 
 -- The face points down local -Z. Two short tracks end at the same point,
 -- then the same two parts break away across the face as chips.
-local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number)
+local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number, ko: boolean)
 	local c = F.binary.Mark
+	local delay = if ko then c.KoDelay else 0
 	local flash = block("BR_OrbitPoint", Vector3.one * c.Point * k, Config.Palette.WarmWhite)
 	flash.Shape, flash.Position = Enum.PartType.Ball, frame.Position
 	local tracks = {
-		block("BR_OrbitTrack", Vector3.one, trim),
-		block("BR_OrbitTrack", Vector3.one, s.Tail),
+		block("BR_OrbitTrack", Vector3.one, trim:Lerp(Config.Palette.WarmWhite, c.WhiteMix)),
+		block("BR_OrbitTrack", Vector3.one, s.Tail:Lerp(Config.Palette.WarmWhite, c.WhiteMix)),
 	}
+	flash.Transparency, tracks[1].Transparency, tracks[2].Transparency = 1, 1, 1
 	local function step(t: number)
+		t -= delay
+		if t < 0 then
+			return
+		end
 		local still = ShieldFx.reducedMotion()
 		local u = math.clamp((t - c.Meet) / (c.Time - c.Meet), 0, 1)
-		flash.Transparency = if still then math.min(t / c.Time, 1) else math.min(t / c.Meet, 1)
+		flash.Transparency = if still then math.min(t / c.Time, 1) else u
 		for i, track in tracks do
 			local side = i * 2 - 3
 			if still or t < c.Meet then
@@ -819,7 +829,7 @@ local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number)
 		end
 	end
 	step(0)
-	return c.Time, step, { flash, tracks[1], tracks[2] }
+	return delay + c.Time, step, { flash, tracks[1], tracks[2] }
 end
 
 -- Sky Fold: paper triangles slide out along the floor while their tips fold down; a scatter of paper.
@@ -1025,7 +1035,7 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	local trim, k = trimOf(id, style), F.WorldScale
 	if id == "binary" then
 		local frame = CFrame.new(pos) * (if face then face.CFrame.Rotation else camera.CFrame.Rotation)
-		local duration, update, pieces = binaryContact(frame, style, trim, k)
+		local duration, update, pieces = binaryContact(frame, style, trim, k, ko)
 		local start = os.clock()
 		table.insert(live, { started = start, finish = start + duration, step = update, parts = pieces })
 		return true

@@ -1302,15 +1302,18 @@ Config.HammerSkins = {
 			Firework = { Spec = { 1.65, 0.92, 2.8, 10, -4 }, Count = 24, Radius = 3.8, Delay = 0.38 },
 			Streamers = { Count = 8, Time = 1.13, Width = 0.32, Life = 0.29, Span = 6, Rise = 24 },
 		},
-		-- Split Orbit: two moons circling the head in opposite directions; two rings meet and flash on a hit.
+		-- Split Orbit: two moons circling the head in opposite directions; two tracks meet and split into chips.
 		binary = {
 			Accent = paint.Violet,
 			Moons = { Size = 0.63, Radius = 2.1, Depth = 1.48, Lane = 0.76, Bob = 0.23, Period = 2.15, Halo = { 0.87, 0.38, 0, 0, 0 }, HaloRate = 8 },
 			Wake = { Length = 1.28, Width = 0.38, Segments = 2 },
 			ViewBurst = { Sparks = 6, Streaks = 6 }, -- scaled once by Performance
-			Rails = { Width = 0.21, Lane = 0.78, Face = -0.55, Texture = nil },
-			Mark = { Lane = 0.68, Length = 1.15, Width = 0.13, Point = 0.36, Meet = 0.055, Time = 0.21, Travel = 1.3, Chip = 0.32 },
-			Reflection = { Time = 0.2, Face = -0.66, Collar = -0.72, Width = 1.38, Thickness = 0.1 },
+			Rails = { Width = 0.21, Lane = 0.78, Face = -0.55, Texture = nil,
+				ViewDrop = 2.1, ViewLane = 0.58, ViewWidth = 0.16, ViewPower = 3 },
+			-- Wait out the white ring, then reflect after the red K.O. ring.
+			Mark = { KoDelay = 0.32, Lane = 2.25, Length = 3.5, Width = 0.44, Point = 1.35,
+				Meet = 0.14, Time = 0.34, Travel = 2.8, Chip = 0.8, WhiteMix = 0.35 },
+			Reflection = { Delay = 0.42, Time = 0.24, Face = -0.66, Collar = -0.72, Width = 1.6, Thickness = 0.22 },
 			Ticks = { Delay = 0.07, Gap = 0.041, Pitch = 1.22, Duck = 0.3 },
 		},
 		-- Sky Fold: light shards turning round the head; a spectrum ribbon; paper triangles fold out on a hit.
