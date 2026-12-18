@@ -158,11 +158,11 @@ return function(suite, test, eq)
 		panel:Destroy()
 	end)
 
-	test("23 cards build static views near the scroll window, refresh late art and release distant rows", function()
+	test("25 cards build static views near the scroll window, refresh late art and release distant rows", function()
 		local ui = mount()
 		local grid, panel, skins = ui.grid, ui.panel, ui.cfg.HammerSkins
 		local ids = ui.cfg.Progress.SkinOrder
-		eq(#ids, 23)
+		eq(#ids, 25)
 		local function count()
 			local n = 0
 			for _, obj in grid:GetDescendants() do
@@ -221,7 +221,7 @@ return function(suite, test, eq)
 		eq(grid.corebreaker.Model.HammerCoreBreaker.Head.Color, skins.Styles.corebreaker.Head)
 		eq(grid.hotdog:FindFirstChild("Model"), nil)
 		eq(dog.DescendantAdded.fire, nil)
-		eq(count(), 11)
+		eq(count(), 10) -- the middle scroll window over 25 cards
 		panel.Size = r.UDim2.fromOffset(320, 410)
 		ui.resize.fire()
 		tickFrames(3)

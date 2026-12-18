@@ -109,7 +109,7 @@ return function(suite, test, eq, near)
 		end
 	end)
 
-	test("catalogue publishes only uploaded skins, none for direct sale, even when both exclusives have IDs", function()
+	test("catalogue publishes uploaded case skins and every Exclusive, none for direct sale", function()
 		local rules = require("../src/shared/Rules/ProgressRules")
 		local source = fs.readFile("src/shared/Config.luau")
 		for _, mode in { "none", "hotdog", "all" } do
@@ -128,7 +128,7 @@ return function(suite, test, eq, near)
 			for id, spec in skins.Catalogue do
 				count += 1
 				local hidden = id == "skipper" or id == "victorylap"
-				local live = not hidden and (mode == "all" or mode == id)
+				local live = hidden or mode == "all" or mode == id -- Exclusives are listed (never sold) before upload
 				eq(skins.Models[id], "Hammer_" .. id)
 				eq(typeof(spec.trim), "Color3")
 				eq(typeof(skins.Styles[id].Head), "Color3")
@@ -146,7 +146,7 @@ return function(suite, test, eq, near)
 				eq(rules.equip(shop, p, id), live, id)
 			end
 			eq(count, 20)
-			eq(#shop.SkinOrder, if mode == "all" then 23 elseif mode == "none" then 5 else 6)
+			eq(#shop.SkinOrder, if mode == "all" then 25 elseif mode == "none" then 7 else 8)
 			local rank = 0
 			for _, id in shop.SkinOrder do
 				local nextRank = locker.rank(skins.Rarities, shop.Items[id].rarity)

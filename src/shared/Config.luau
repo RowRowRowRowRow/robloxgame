@@ -1550,7 +1550,7 @@ Config.Progress = {
 	DefaultSkin = "classic",
 }
 
--- Unreleased art stays out of Items, including the developer unlock and the server buy/equip paths.
+-- Unreleased case art stays out of Items, including the developer unlock and the server buy/equip paths.
 do
 	local skins, shop = Config.HammerSkins, Config.Progress
 	local catalogue: { [string]: any } = {}
@@ -1570,7 +1570,9 @@ do
 		local style = table.clone(skins.Styles.classic)
 		style.Head, style.Seam, style.Tail = Color3.fromHex(head), Color3.fromHex(seam), Color3.fromHex(tail)
 		styles[id] = style
-		if ids[id] > 0 and item.case then
+		-- Exclusives are never sold or rolled, so they join Items (and the developer unlock) even before
+		-- their model is uploaded; until then they repaint the standard hammer.
+		if (ids[id] > 0 and item.case) or rarity == "Exclusive" then
 			items[id] = item
 			table.insert(released, id)
 		end
