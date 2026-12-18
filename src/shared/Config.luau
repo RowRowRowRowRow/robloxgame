@@ -1465,7 +1465,7 @@ Config.Progress = {
 	-- Exclusive hammers sold for Robux, one developer product each (owned for good once bought).
 	-- productId 0: not on sale yet; the lobby stand says COMING SOON.
 	ItemProducts = {
-		{ item = "skipper", productId = 0 },
+		{ item = "skipper", productId = 3747690414 }, -- "Rink Captain", 499 Robux, on sale since 2026-12-18
 	},
 	-- The featured Exclusive in the lobby: the player's own avatar holding it, a BUY pedestal, and an E prompt
 	-- that opens its page (a closer look, buy, or TRY IT in practice). Two builds to compare:

@@ -423,8 +423,8 @@ local function label(parent: Instance, text: string, font: Font, size: number, c
 end
 
 local function button(parent: Instance, text: string, color: Color3, x: number, y: number, w: number, run: () -> ()): (TextButton, TextLabel, any)
-	local plate = K.plate(parent, "Button", x, y, w, 46, color)
-	local t = label(plate.face, text, K.HEAVY, 18, K.NAVY, 16, 5, w - 32, 36)
+	local plate = K.plate(parent, "Button", x, y, w, 44, color)
+	local t = label(plate.face, text, K.HEAVY, 18, K.NAVY, 16, 4, w - 32, 36)
 	t.TextStrokeTransparency = 1
 	local hit = K.hit(plate.face, "Hit")
 	hit.Activated:Connect(run)
@@ -640,7 +640,7 @@ local function buildBanner()
 	words.TextXAlignment = Enum.TextXAlignment.Left
 	local sub = label(block, "Leave practice to give it back", K.BOLD, 12, K.DIM, 16, 31, 250, 18)
 	sub.TextXAlignment = Enum.TextXAlignment.Left
-	local plate = K.plate(block, "Buy", 276, 8, 132, 42, P.Green)
+	local plate = K.plate(block, "Buy", 276, 7, 132, 44, P.Green)
 	local t = label(plate.face, "BUY", K.HEAVY, 17, K.NAVY, 12, 4, 108, 34)
 	t.TextStrokeTransparency = 1
 	K.hit(plate.face, "Hit").Activated:Connect(function()
