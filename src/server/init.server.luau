@@ -54,11 +54,11 @@ World.buildCases(lobby)
 for _, venue in { "Rect", "Presses", "Plus", "Lobby", "Practice" } do
 	local hall = Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
 	if venue == "Lobby" or venue == "Practice" then
-		World.dimNeon(hall.model)
+		World.toneDown(hall.model)
 	end
 end
-World.dimNeon(lobby.model) -- after dressVenues and buildCases: the art and case stands are in it
-World.dimNeon(practiceRoom.model)
+World.toneDown(lobby.model) -- after dressVenues and buildCases: the art and case stands are in it
+World.toneDown(practiceRoom.model)
 local practice = Practice.new(practiceRoom)
 PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
 PlayerStats.start() -- lifetime K.O.s, wins, goals and blocks (DataStores; offline-safe)

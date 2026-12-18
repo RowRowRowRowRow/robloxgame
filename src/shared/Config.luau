@@ -755,17 +755,18 @@ Config.Lighting = {
 		ExposureCompensation = 0,
 	},
 	Atmosphere = { Density = 0.26, Offset = 0, Color = Color3.fromRGB(150, 152, 172), Decay = Color3.fromRGB(70, 74, 96), Glare = 0, Haze = 0.6 },
-	Bloom = { Intensity = 0.3, Size = 16, Threshold = 1.6 }, -- above the lit floors: only neon blooms, softly (2026-12-18: 0.5/24/1.2 washed the lobby out white)
+	Bloom = { Intensity = 0.15, Size = 16, Threshold = 2 }, -- above the lit floors: only neon blooms, faintly (2026-12-18: 0.5/24/1.2 washed the lobby out white)
 	ColorCorrection = { Saturation = 0.12, Contrast = 0.12, Brightness = 0, TintColor = Color3.fromRGB(255, 250, 244) },
 	-- The hall lamp rigs (Hall.luau): a SpotLight under each lamp lens where the rig is low enough
 	-- to reach the floor (lobby and practice; the pitch rigs hang ~68 up, beyond a light's 60-stud
 	-- range, and the floodlight pylons light those floors). No shadows.
-	Lamp = { Color = Color3.fromRGB(255, 240, 220), Brightness = 2.2, Range = 50, Angle = 100 },
-	-- Neon in the lobby, the practice room and their halls (World.dimNeon) is darkened toward black by
-	-- these fractions: near-white Neon (saturation under NeutralSaturation) a lot, coloured Neon a
-	-- little. The rooftop-oval art has ~12,000 square studs of white Neon, which flashed white at high
-	-- graphics quality and dimmed when Automatic quality stepped down.
-	NeonDim = { Neutral = 0.5, Colour = 0.25, NeutralSaturation = 0.2 },
+	Lamp = { Color = Color3.fromRGB(255, 240, 220), Brightness = 1.4, Range = 50, Angle = 100 },
+	-- The lobby, the practice room and their halls are toned down at server start (World.toneDown): Neon
+	-- is darkened toward black, near-white Neon (saturation under NeutralSaturation) by Neutral, coloured
+	-- Neon by Colour; other parts brighter than PaintAbove (HSV value) are darkened by up to Paint, more
+	-- the whiter they are. The rooftop-oval art has ~12,000 square studs of white Neon and ~14,000 of
+	-- warm-white paint under the lamps, which washed the lobby out white.
+	ToneDown = { Neutral = 0.7, Colour = 0.4, NeutralSaturation = 0.2, PaintAbove = 0.5, Paint = 0.3 },
 }
 
 -- Low-end devices (client/Performance.luau): "low spec" turns off bloom, haze and dynamic lights and

@@ -903,9 +903,9 @@ function World.setupLighting()
 	end
 end
 
--- Darken every Neon part under `root` (Config.Lighting.NeonDim), so the lobby and practice room glow
--- instead of washing out white at high graphics quality. Goals (parts or models named "...Goal...")
--- keep full brightness: the scoring ring must stay easy to see.
+-- Tone down every part under `root` (Config.Lighting.ToneDown): Neon a lot, bright paint a little, so
+-- the lobby and practice room stop washing out white. Goals (parts or models named "...Goal...") keep
+-- full brightness: the scoring ring must stay easy to see.
 local function inGoal(d: Instance, root: Instance): boolean
 	local node: Instance? = d
 	while node and node ~= root do
@@ -917,13 +917,17 @@ local function inGoal(d: Instance, root: Instance): boolean
 	return false
 end
 
-function World.dimNeon(root: Instance)
-	local dim = Config.Lighting.NeonDim
+function World.toneDown(root: Instance)
+	local t = Config.Lighting.ToneDown
 	local black = Color3.new(0, 0, 0)
 	for _, d in root:GetDescendants() do
-		if d:IsA("BasePart") and d.Material == Enum.Material.Neon and not inGoal(d, root) then
-			local _, saturation = d.Color:ToHSV()
-			d.Color = d.Color:Lerp(black, if saturation < dim.NeutralSaturation then dim.Neutral else dim.Colour)
+		if d:IsA("BasePart") and not inGoal(d, root) then
+			local _, saturation, value = d.Color:ToHSV()
+			if d.Material == Enum.Material.Neon then
+				d.Color = d.Color:Lerp(black, if saturation < t.NeutralSaturation then t.Neutral else t.Colour)
+			elseif value > t.PaintAbove then
+				d.Color = d.Color:Lerp(black, t.Paint * (value - t.PaintAbove) / (1 - t.PaintAbove))
+			end
 		end
 	end
 end
