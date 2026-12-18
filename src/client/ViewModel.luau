@@ -383,6 +383,7 @@ local function impact()
 	anchor.CFrame = CFrame.new(at)
 	anchor.Parent = folder
 	local style = if currentSkin == Config.Progress.DefaultSkin then nil else Config.HammerSkins.Styles[currentSkin]
+	local burst = if currentSkin == "binary" then Config.HammerSkins.Fx.binary.ViewBurst else VM
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Color = if style then ColorSequence.new(style.Tail, style.Seam) else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 200, 255))
 	sparks.LightEmission = 1
@@ -393,7 +394,7 @@ local function impact()
 	sparks.Drag = 6
 	sparks.Enabled = false
 	sparks.Parent = anchor
-	Performance.emitHammer(sparks, VM.Sparks, true)
+	Performance.emitHammer(sparks, burst.Sparks, true)
 	local streaks = Instance.new("ParticleEmitter")
 	streaks.Color = if style then ColorSequence.new(style.Tail) else ColorSequence.new(Color3.fromRGB(190, 230, 255))
 	streaks.LightEmission = 1
@@ -405,7 +406,7 @@ local function impact()
 	streaks.SpreadAngle = Vector2.new(180, 180)
 	streaks.Enabled = false
 	streaks.Parent = anchor
-	Performance.emitHammer(streaks, VM.Streaks, true)
+	Performance.emitHammer(streaks, burst.Streaks, true)
 	Debris:AddItem(anchor, 0.6)
 	CameraController.shake(VM.ShakeDegrees, VM.ShakeTime) -- off if camera shake is off in Settings
 end
@@ -477,11 +478,17 @@ local function step(dt: number)
 	-- Swing or idle.
 	local pose: Pose = P.Idle
 	local smear = false
+	local progress: number? = nil
 	if swingAt then
 		local t = os.clock() - swingAt
 		local sp, downstroke = swingPose(t)
 		if sp then
 			pose, smear = sp, downstroke
+			if currentSkin == "binary" and (downstroke or (not impactDone and t >= T.strike and t < T.impactEnd)) then
+				-- Include the strike frame so both rails reach the face even at 30 fps.
+				smear = true
+				progress = math.clamp(1 - (T.strike - t) / VM.StrikeTime, 0, 1)
+			end
 			if not impactDone and t >= T.strike then
 				impactDone = true
 				impact()
@@ -494,7 +501,7 @@ local function step(dt: number)
 		swingAt = nil
 		HammerFx.clear(trail)
 	elseif trail then
-		HammerFx.stroke(trail, smear, true)
+		HammerFx.stroke(trail, smear, true, progress)
 	end
 	-- Sway: a slow idle bob, a walk bob with speed, turn lag, and lifted when looking down.
 	local now = os.clock()
@@ -544,6 +551,13 @@ function ViewModel.confirm(slam: boolean, landing: Vector3?)
 	swingLanding = if slam then landing else nil
 end
 
+function ViewModel.reflect()
+	if model and model.Parent and currentSkin == "binary" and trail then
+		local delay = if swingAt then math.max(0, swingAt + T.impactEnd - os.clock()) else 0
+		HammerFx.reflect(trail.Parent, delay)
+	end
+end
+
 -- The server cancelled your wind-up: drop back to idle without an impact.
 function ViewModel.cancel()
 	swingAt = nil
@@ -551,6 +565,11 @@ function ViewModel.cancel()
 end
 
 function ViewModel.start()
+	player.CharacterRemoving:Connect(function()
+		if currentSkin == "binary" then
+			ViewModel.cancel()
+		end
+	end)
 	RunService:BindToRenderStep("BR_ViewModel", Enum.RenderPriority.Camera.Value + 3, step) -- after the camera and its shake
 end
 

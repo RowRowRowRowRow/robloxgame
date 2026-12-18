@@ -21,11 +21,17 @@ end
 local viewTrail: Trail? = nil
 local tails: { [Trail]: number } = setmetatable({}, { __mode = "k" }) :: any
 
+local paired: { [Trail]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+function HammerFx.reflect(head: Instance?, delay: number)
+	SkinFx.reflect(head, delay)
+end
+
 function HammerFx.clear(trail: Trail?)
 	if trail then
-		SkinFx.stroke(trail.Parent, false)
+		SkinFx.stroke(trail.Parent, false, true)
 	end
-	if trail and (trail.Enabled or tails[trail]) then
+	if trail and (trail.Enabled or tails[trail] or trail == viewTrail) then
 		tails[trail] = nil
 		if trail == viewTrail then
 			viewTrail = nil
@@ -35,7 +41,10 @@ function HammerFx.clear(trail: Trail?)
 	end
 end
 
-function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
+function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean, progress: number?)
+	if firstPerson then
+		viewTrail = trail
+	end
 	-- Skin extras ride along only with a trail that was let in (the cap below).
 	if not enabled then
 		SkinFx.stroke(trail.Parent, false)
@@ -46,18 +55,16 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 	end
 	local low = Performance.low()
 	local now = os.clock()
-	if firstPerson then
-		viewTrail = trail
-	elseif not trail.Enabled then
-		local slots = (if low then C.LowTrailCap else C.TrailCap) - 1
+	if not firstPerson and not trail.Enabled then
+		local slots = (if low then C.LowTrailCap else C.TrailCap) - (if viewTrail and paired[viewTrail] then 2 else 1)
 		for other, untilTime in tails do
 			if untilTime <= now then
 				tails[other] = nil
 			elseif other ~= trail and other ~= viewTrail and other.Parent then
-				slots -= 1
+				slots -= if paired[other] then 2 else 1
 			end
 		end
-		if slots <= 0 then
+		if slots < (if paired[trail] then 2 else 1) then
 			SkinFx.stroke(trail.Parent, false)
 			return
 		end
@@ -65,8 +72,8 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 	local life = (if firstPerson then C.ViewTrailLife else C.TrailLife) * (if low then C.LowTrailScale else 1)
 	trail.Lifetime = life
 	trail.Enabled = true
-	local skinned = SkinFx.stroke(trail.Parent, true)
-	tails[trail] = now + life * (if skinned and not low then C.Fx.ExtraTrailLife else 1)
+	local skinned = SkinFx.stroke(trail.Parent, true, false, progress)
+	tails[trail] = now + life * (if skinned and not paired[trail] and not low then C.Fx.ExtraTrailLife else 1)
 end
 
 local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
@@ -74,11 +81,9 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	if not trail then
 		local face = Instance.new("Attachment")
 		face.Name = "TrailTop"
-		face.Position = Vector3.new(0, 0, -head.Size.Z * 0.6)
 		face.Parent = head
 		local blade = Instance.new("Attachment")
 		blade.Name = "TrailBottom"
-		blade.Position = Vector3.new(0, 0, head.Size.Z)
 		blade.Parent = head
 		trail = Instance.new("Trail")
 		trail.Name = "SwingTrail"
@@ -90,6 +95,13 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 		trail.Parent = head
 	end
 	HammerFx.clear(trail)
+	local top, bottom = trail.Attachment0 :: Attachment, trail.Attachment1 :: Attachment
+	top.Position = Vector3.new(0, 0, -head.Size.Z * 0.6)
+	bottom.Position = Vector3.new(0, 0, head.Size.Z)
+	if paired[trail] then
+		trail.Texture = ""
+	end
+	paired[trail] = id == "binary"
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
 	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
@@ -184,8 +196,10 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
 		or active >= (if low then C.LowMaxBursts else C.MaxBursts) then
 		return
 	end
-	local id = HammerFx.skin(if attacker then attacker:FindFirstChild("Hammer") else nil)
-	if SkinFx.contact(pos, id, ko) then
+	local hammer = attacker and attacker:FindFirstChild("Hammer")
+	local id = HammerFx.skin(hammer)
+	local head = if id == "binary" and hammer then hammer:FindFirstChild("Head", true) else nil
+	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil) then
 		return -- Legendary and Exclusive skins bring their own burst
 	end
 	local style = styles[id]

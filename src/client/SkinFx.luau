@@ -19,7 +19,7 @@ local key = NumberSequenceKeypoint.new
 type Spec = { number }
 type Style = { Head: Color3, Seam: Color3, Tail: Color3 }
 -- step(now, show, still): show = on screen, in range and not hidden; still = reduced motion.
-type Rig = { head: BasePart, parts: { Instance }, step: (number, boolean, boolean) -> (), stroke: (boolean) -> (), shown: boolean? }
+type Rig = { head: BasePart, parts: { Instance }, step: (number, boolean, boolean) -> (), stroke: (boolean, number?) -> (), shown: boolean?, clear: (() -> ())?, reflect: ((number) -> ())? }
 type Live = { started: number, finish: number, step: ((number) -> ())?, parts: { Instance } }
 
 local rigs: { [BasePart]: Rig } = {}
@@ -205,7 +205,11 @@ local function orbit(angle: number, radius: number, depth: number, lift: number)
 	return Vector3.new(math.sin(angle) * depth, lift, math.cos(angle) * radius)
 end
 
--- Split Orbit: two moons circling the head in opposite directions, each with a swing ribbon.
+-- Only the nearest visible Split Orbits (F.OrbitIdle, fewer on low) run their idle decoration.
+-- Strokes and confirmed reflections remain independent of this choice.
+local orbitFocus: { [BasePart]: boolean } = {}
+
+-- Split Orbit: two moons circling the head in opposite directions, with rails closing at the striking face.
 builders.binary = function(head, s, trim, k, rate)
 	local c = F.binary
 	local m = c.Moons
@@ -213,9 +217,22 @@ builders.binary = function(head, s, trim, k, rate)
 	local moons: { Part } = {}
 	local wakes: { { Beam } } = {}
 	local halos: { ParticleEmitter } = {}
+	local rails = c.Rails
 	local ribbons: { Trail } = {}
+	local started: number? = nil
+	local duration = Config.Swing.StrikeTime - Config.Swing.WindupTime
+	local glint: Part? = nil
+	local reflectAt = math.huge
+	local function place(u: number)
+		for i, rail in ribbons do
+			local y = (i * 2 - 3) * rails.Lane * (1 - u) * k
+			local centre = Vector3.new(0, y, head.Size.Z * rails.Face)
+			local half = Vector3.yAxis * rails.Width * k / 2
+			local a, b = rail.Attachment0 :: Attachment, rail.Attachment1 :: Attachment
+			a.Position, b.Position = centre - half, centre + half
+		end
+	end
 	for i, colour in { trim, s.Tail } do
-		local side = i * 2 - 3
 		local moon = block("BR_SkinFxMoon", Vector3.one * m.Size * k, colour)
 		moon.Shape = Enum.PartType.Ball
 		-- A tapered arc traces the actual orbit, even when motion is paused.
@@ -234,18 +251,70 @@ builders.binary = function(head, s, trim, k, rate)
 			wake[j], last = line, nextNode
 		end
 		local halo = emitter(point(moon, Vector3.zero), m.Halo, colour, colour, TX.Star, k)
-		halo.LockedToPart, halo.Rate, halo.Enabled = true, m.HaloRate * rate, true
-		ribbons[i] = band(head, side * m.Lane * k, c.Band * k, colour, s.Seam)
+		halo.LockedToPart, halo.Rate, halo.Enabled = true, m.HaloRate * rate, false
+		local rail = if i == 1 then head:FindFirstChild("SwingTrail") :: Trail else band(head, 0, rails.Width * k, colour, s.Seam)
+		if i == 2 then
+			table.insert(parts, rail.Attachment0 :: Attachment)
+			table.insert(parts, rail.Attachment1 :: Attachment)
+		end
+		rail.Texture = rails.Texture or ""
+		rail.Color = ColorSequence.new(Config.Palette.WarmWhite, colour)
+		rail.Transparency = NumberSequence.new({ key(0, 0), key(0.5, 0.16), key(1, 1) })
+		rail.WidthScale = NumberSequence.new(1, 0)
+		rail.LightEmission = 1
+		ribbons[i] = rail
 		moons[i], halos[i] = moon, halo
 		table.insert(parts, moon)
-		table.insert(parts, ribbons[i].Attachment0 :: Attachment)
-		table.insert(parts, ribbons[i].Attachment1 :: Attachment)
+	end
+	place(0)
+	local function clear()
+		started, reflectAt = nil, math.huge
+		for _, rail in ribbons do
+			rail.Enabled = false
+			rail:Clear()
+		end
+		if glint then
+			glint.Transparency = 1
+		end
 	end
 	return {
-		head = head, parts = parts,
+		head = head, parts = parts, clear = clear,
+		reflect = function(at)
+			reflectAt = at
+		end,
 		step = function(now, show, still)
+			if not show then
+				clear()
+			end
+			local r = c.Reflection
+			local age = (now - reflectAt) / r.Time
+			if age >= 0 and age < 1 then
+				if not glint then
+					glint = block("BR_SkinFxReflection", Vector3.one, Config.Palette.WarmWhite)
+					table.insert(parts, glint)
+				end
+				local u = if still then 0 else age
+				local size = head.Size
+				glint.Size = Vector3.new(size.X * r.Width, size.Y * r.Thickness, size.Y * r.Thickness)
+				glint.CFrame = head.CFrame * CFrame.new(0, size.Y * r.Collar * u, size.Z * r.Face * (1 - u))
+				glint.Transparency = age ^ 2
+			elseif glint then
+				glint.Transparency = 1
+			end
+			local idle = show and orbitFocus[head] == true
 			local t = if still then 0 else now
 			for i, moon in moons do
+				moon.LocalTransparencyModifier = if idle then 0 else 1
+				if not idle and halos[i].Enabled then
+					halos[i]:Clear()
+				end
+				halos[i].Enabled = idle
+				for _, line in wakes[i] do
+					line.Enabled = idle and not Performance.low()
+				end
+				if not idle then
+					continue
+				end
 				local side = i * 2 - 3
 				local angle = side * tau * t / m.Period + (i - 1) * tau / 2
 				local function position(theta: number)
@@ -254,18 +323,25 @@ builders.binary = function(head, s, trim, k, rate)
 				local centre = position(angle)
 				moon.CFrame = head.CFrame * CFrame.new(centre)
 				for j, line in wakes[i] do
-					line.Enabled = show
+					if not line.Enabled then
+						break
+					end
 					local node = line.Attachment1 :: Attachment
 					node.Position = position(angle - side * c.Wake.Length * j / c.Wake.Segments) - centre
 				end
-				moon.LocalTransparencyModifier = if show then 0 else 1
-				halos[i].Enabled = show
 			end
 		end,
-		stroke = function(on)
-			for _, r in ribbons do
-				r.Enabled = on
+		stroke = function(on, progress)
+			if on then
+				local now = os.clock()
+				started = started or now
+				place(progress or math.min(1, (now - started) / duration))
+			elseif started then
+				place(1)
+				started = nil
 			end
+			ribbons[2].Lifetime = ribbons[1].Lifetime
+			ribbons[2].Enabled = on
 		end,
 	}
 end
@@ -475,13 +551,16 @@ local function enhance(rig: Rig, id: string, k: number, rate: number, view: bool
 	local depth = head.Size.Z
 	local a = point(source, Vector3.zAxis * depth * (0.2 - arc.Core * k))
 	local b = point(source, Vector3.zAxis * depth * (0.2 + arc.Core * k))
-	local core = strip(a, b, Config.Palette.PlateLight, c.Accent, S.TrailLife * F.ExtraTrailLife)
-	local sparks = emitter(a, arc.Spec, Config.Palette.WarmWhite, c.Accent, TX.Star, k)
+	local core = if id == "binary" then nil else strip(a, b, Config.Palette.PlateLight, c.Accent, S.TrailLife * F.ExtraTrailLife)
+	local sparks = if id == "binary" then nil else emitter(a, arc.Spec, Config.Palette.WarmWhite, c.Accent, TX.Star, k)
 	local step, stroke = rig.step, rig.stroke
 	local swinging = false
-	rig.stroke = function(on)
-		stroke(on)
+	rig.stroke = function(on, progress)
+		stroke(on, progress)
 		swinging = on
+		if not core or not sparks then
+			return
+		end
 		local low = Performance.low()
 		core.Lifetime = (if view then S.ViewTrailLife else S.TrailLife) * (if low then S.LowTrailScale else F.ExtraTrailLife)
 		core.Enabled = on
@@ -491,7 +570,7 @@ local function enhance(rig: Rig, id: string, k: number, rate: number, view: bool
 	rig.step = function(now, show, still)
 		step(now, show, still)
 		local pulse = if still then 0 else math.sin(now * tau * glow.Hz)
-		light.Enabled = show and not Performance.low()
+		light.Enabled = show and not Performance.low() and (id ~= "binary" or orbitFocus[head] == true)
 		-- Zero brightness while hidden: leaving low spec can switch Enabled back on for a rig that no longer steps.
 		light.Brightness = if show then glow.Brightness * k / F.WorldScale * (1 + pulse * glow.Pulse) * (if swinging then F.Glow.Swing else 1) else 0
 		local camera = Workspace.CurrentCamera
@@ -531,11 +610,21 @@ function SkinFx.dress(head: BasePart, id: string, firstPerson: boolean)
 	rigs[head] = rig
 end
 
+function SkinFx.reflect(head: Instance?, delay: number)
+	local rig = if head and head:IsA("BasePart") then rigs[head] else nil
+	if rig and rig.reflect and rig.shown then
+		rig.reflect(os.clock() + delay)
+	end
+end
+
 -- Returns true if a skin rig owns this head (its ribbons outlast the normal trail).
-function SkinFx.stroke(head: Instance?, on: boolean): boolean
+function SkinFx.stroke(head: Instance?, on: boolean, clear: boolean?, progress: number?): boolean
 	local rig = if head and head:IsA("BasePart") then rigs[head] else nil
 	if rig then
-		rig.stroke(on and rig.shown ~= false)
+		rig.stroke(on and rig.shown ~= false, progress)
+		if clear and rig.clear then
+			rig.clear()
+		end
 	end
 	return rig ~= nil
 end
@@ -702,62 +791,35 @@ end
 -- Contact effects: (origin, style, trim, scale, K.O.?, camera, budget) -> (seconds, step?, extra parts?)
 type Contact = (Attachment, Style, Color3, number, boolean, Camera, Budget) -> (number, ((number) -> ())?, { Instance }?)
 
--- Split Orbit: two rings swing in from either side, meet and flash.
-local function binaryContact(origin: Attachment, s: Style, trim: Color3, k: number, _ko: boolean, _camera: Camera, b: Budget)
-	local c = F.binary
-	local r = c.Rings
-	local radius = c.Moons.Radius * k
-	local flash = emitter(origin, c.Flash.Spec, s.Tail, s.Tail, TX.Star, k)
-	local rings: { { nodes: { Attachment }, lines: { Beam } } } = {}
-	for i, colour in { trim, s.Tail } do
-		local nodes: { Attachment } = {}
-		local lines: { Beam } = {}
-		for j = 1, r.Steps do
-			nodes[j] = point(origin, Vector3.zero)
-		end
-		for j, a in nodes do
-			local line = Instance.new("Beam")
-			line.Attachment0, line.Attachment1 = a, nodes[j % r.Steps + 1]
-			line.Width0, line.Width1 = r.Width, r.Width
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 0, 1
-			line.Color, line.FaceCamera = ColorSequence.new(colour), true
-			line.Parent = a
-			lines[j] = line
-		end
-		rings[i] = { nodes = nodes, lines = lines }
-	end
-	local popped, done = false, false
-	return math.max(r.Time, r.Meet + c.Flash.Spec[2]), function(t: number)
-		if not popped and t >= r.Meet then
-			popped = true
-			emit(b, flash, c.Flash.Count)
-		end
-		if done then
-			return
-		end
-		if t >= r.Time then
-			done = true
-			for _, hoop in rings do
-				for _, line in hoop.lines do
-					line.Enabled = false
-				end
-			end
-			return
-		end
-		local approach = math.max(0, 1 - t / r.Meet)
-		local fade = math.max(0, (t - r.Meet) / (r.Time - r.Meet))
-		local alpha = NumberSequence.new(fade)
-		for i, hoop in rings do
+-- The face points down local -Z. Two short tracks end at the same point,
+-- then the same two parts break away across the face as chips.
+local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number)
+	local c = F.binary.Mark
+	local flash = block("BR_OrbitPoint", Vector3.one * c.Point * k, Config.Palette.WarmWhite)
+	flash.Shape, flash.Position = Enum.PartType.Ball, frame.Position
+	local tracks = {
+		block("BR_OrbitTrack", Vector3.one, trim),
+		block("BR_OrbitTrack", Vector3.one, s.Tail),
+	}
+	local function step(t: number)
+		local still = ShieldFx.reducedMotion()
+		local u = math.clamp((t - c.Meet) / (c.Time - c.Meet), 0, 1)
+		flash.Transparency = if still then math.min(t / c.Time, 1) else math.min(t / c.Meet, 1)
+		for i, track in tracks do
 			local side = i * 2 - 3
-			local centre = _camera.CFrame.RightVector * side * radius * approach + Vector3.yAxis * r.Lift * k
-			local size = radius * (0.68 + fade * (0.6 + i * 0.15))
-			for j, node in hoop.nodes do
-				local theta = tau * j / r.Steps
-				node.Position = centre + (_camera.CFrame.RightVector * math.cos(theta) + (Vector3.yAxis + _camera.CFrame.LookVector * side) * math.sin(theta)) * size
-				hoop.lines[j].Transparency = alpha
+			if still or t < c.Meet then
+				local delta = frame:VectorToWorldSpace(Vector3.new(side * c.Lane, 0, c.Length) * k)
+				track.Size = Vector3.new(c.Width * k, c.Width * k, delta.Magnitude)
+				track.CFrame = CFrame.lookAt(frame.Position + delta / 2, frame.Position)
+			else
+				track.Size = Vector3.new(c.Chip, c.Width, c.Width) * k
+				track.CFrame = frame * CFrame.new(side * c.Travel * k * (1 - (1 - u) ^ 2), 0, 0)
 			end
+			track.Transparency = u
 		end
 	end
+	step(0)
+	return c.Time, step, { flash, tracks[1], tracks[2] }
 end
 
 -- Sky Fold: paper triangles slide out along the floor while their tips fold down; a scatter of paper.
@@ -945,27 +1007,33 @@ local contacts: { [string]: Contact } = {
 	victorylap = function(origin, s, gold, k, ko, camera, b)
 		return victoryContact(origin, s, gold, k, ko, camera, b)
 	end,
-	binary = binaryContact,
 	prism = prismContact,
 	tempest = tempestContact,
 	skipper = skipperContact,
 }
 
 -- Returns true when this skin has its own contact effect (HammerFx then skips its generic sparks).
-function SkinFx.contact(pos: Vector3, id: string, ko: boolean): boolean
+function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?): boolean
 	local style = S.Styles[id]
 	local camera = Workspace.CurrentCamera
-	if not contacts[id] or not style or not camera then
+	if (id ~= "binary" and not contacts[id]) or not style or not camera then
 		return false
 	end
 	if #live >= (if Performance.low() then F.LowMaxActive else F.MaxActive) then
 		return true -- too busy: skip it rather than fall back to a different look
 	end
+	local trim, k = trimOf(id, style), F.WorldScale
+	if id == "binary" then
+		local frame = CFrame.new(pos) * (if face then face.CFrame.Rotation else camera.CFrame.Rotation)
+		local duration, update, pieces = binaryContact(frame, style, trim, k)
+		local start = os.clock()
+		table.insert(live, { started = start, finish = start + duration, step = update, parts = pieces })
+		return true
+	end
 	local origin = Instance.new("Attachment")
 	origin.Name = "BR_SkinFxContact"
 	origin.Parent = Workspace.Terrain
 	origin.WorldPosition = pos
-	local trim, k = trimOf(id, style), F.WorldScale
 	local b = budget()
 	local parts: { Instance } = { origin }
 	local hitLife, hitStep = impact(origin, id, ko, b, parts)
@@ -985,11 +1053,33 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean): boolean
 	return true
 end
 
+local function visible(head: BasePart): boolean
+	return head:IsDescendantOf(Workspace) and head.LocalTransparencyModifier < 0.99 and head.Transparency < 0.99
+end
+
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else nil
 	local still = ShieldFx.reducedMotion()
+	table.clear(orbitFocus)
+	if eye then
+		local near: { { head: BasePart, distance: number } } = {}
+		for head, rig in rigs do
+			if rig.reflect and visible(head) then
+				local distance = (head.Position - eye).Magnitude
+				if distance <= F.IdleDistance then
+					table.insert(near, { head = head, distance = distance })
+				end
+			end
+		end
+		table.sort(near, function(x, y)
+			return x.distance < y.distance
+		end)
+		for i = 1, math.min(#near, if Performance.low() then F.LowOrbitIdle else F.OrbitIdle) do
+			orbitFocus[near[i].head] = true
+		end
+	end
 	for head, rig in rigs do
 		if not head.Parent then
 			drop(head) -- destroyed
@@ -997,8 +1087,7 @@ RunService.RenderStepped:Connect(function()
 		end
 		-- Nothing shows for a hammer that is detached (the viewmodel unparents itself), hidden for first
 		-- person (the viewmodel draws its own), invisible (carried bomb, thrown hammer) or far away.
-		local show = eye ~= nil and head:IsDescendantOf(Workspace)
-			and head.LocalTransparencyModifier < 0.99 and head.Transparency < 0.99
+		local show = eye ~= nil and visible(head)
 			and (head.Position - eye).Magnitude <= F.IdleDistance
 		if show then
 			rig.shown = true

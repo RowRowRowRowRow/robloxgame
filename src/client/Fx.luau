@@ -173,11 +173,26 @@ end
 -- repeats never sound identical; faded out and stopped after its maxDuration.
 local lastPitch: { [string]: number } = {}
 local lastVolume: { [string]: number } = {}
+local quietUntil = 0
+local tickSequence = 0
+local function stopOrbitTicks()
+	tickSequence += 1
+	for _, sound in pool[Config.HammerSkins.HitSounds.binary] or {} do
+		if sound.IsPlaying then
+			sound:Stop()
+		end
+	end
+end
+
 local function playSound(name: string, position: Vector3, speedMul: number?, volumeMul: number?, flat: boolean?, startAt: number?): Sound?
 	local template = soundTemplates[name]
 	local def = (Config.Sounds :: any)[name] :: SoundDef?
 	if not template or not def then
 		return nil
+	end
+	if name == "Parry" or name == "ParryRaise" or name == "ParryMiss" or name == "FuseTick" then
+		stopOrbitTicks()
+		quietUntil = os.clock() + Config.HammerSkins.Fx.binary.Ticks.Duck
 	end
 	local gap = Config.SoundVariation.MinGap
 	local pitch = SoundRules.pickOffset(math.random(), lastPitch[name], gap)
@@ -390,6 +405,33 @@ end
 -- Your own Bomb Bash, on the press (Input): the first-person shove.
 function Fx.ownBash()
 	CarryView.shove()
+end
+
+local function orbitTicks(hammer: Instance, name: string, pos: Vector3)
+	stopOrbitTicks()
+	local sequence = tickSequence
+	local ticks = Config.HammerSkins.Fx.binary.Ticks
+	local owner = hammer.Parent
+	local character = Players.LocalPlayer.Character
+	local first = CameraController.isFirstPersonActive()
+	local function valid()
+		return sequence == tickSequence and os.clock() >= quietUntil and character == Players.LocalPlayer.Character
+			and first == CameraController.isFirstPersonActive() and owner and owner:IsDescendantOf(Workspace)
+			and hammer.Parent == owner and HammerFx.skin(hammer) == "binary"
+	end
+	task.delay(ticks.Delay, function()
+		if valid() then
+			local tickSound = playSound(name, pos, nil, nil, true)
+			task.delay(ticks.Gap, function()
+				if valid() then
+					if tickSound then
+						tickSound:Stop()
+					end
+					playSound(name, pos, ticks.Pitch, nil, true)
+				end
+			end)
+		end
+	end)
 end
 
 -- Your own parry raise, on the press (Input); the server's echo only plays it if that didn't.
@@ -851,6 +893,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			SwingAnim.cancel(model)
 			clearSlamWarning(model)
 			if isMe(model) then
+				stopOrbitTicks()
 				ViewModel.cancel()
 				if ownSwingSound then
 					ownSwingSound:Stop()
@@ -965,6 +1008,16 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		if typeof(extra) == "table" and extra.cause == "hammer" and practiceKo == State.inPractice() then
 			local killer = if typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
 			HammerFx.contact(pos, if killer then killer.Character else nil, true)
+			if killer == Players.LocalPlayer and killer.Character and model ~= killer.Character then
+				local hammer = killer.Character:FindFirstChild("Hammer")
+				if hammer and HammerFx.skin(hammer) == "binary" then
+					if CameraController.isFirstPersonActive() then
+						ViewModel.reflect()
+					else
+						HammerFx.reflect(hammer:FindFirstChild("Head", true), Config.Swing.ImpactHold)
+					end
+				end
+			end
 		end
 		if BombVisuals.wasCarrier(model, 0.5) then
 			BombVisuals.carrierBurst(pos) -- the carrier bursts into sparks (the bomb drops)
@@ -979,8 +1032,13 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				playSound("KOImpact", pos, 1, 0.75, true)
 				local by = if typeof(extra) == "table" and typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
 				local hammer = by and by.Character and by.Character:FindFirstChild("Hammer")
-				local layer = (Config.HammerSkins.HitSounds :: any)[HammerFx.skin(hammer)]
-				if layer then
+				local skin = HammerFx.skin(hammer)
+				local layer = (Config.HammerSkins.HitSounds :: any)[skin]
+				if skin == "binary" then
+					if hammer and layer and extra.cause == "hammer" and practiceKo == State.inPractice() then
+						orbitTicks(hammer, layer, pos)
+					end
+				elseif layer then
 					playSound(layer, pos, nil, nil, true)
 				end
 			end

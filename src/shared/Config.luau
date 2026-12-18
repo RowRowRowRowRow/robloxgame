@@ -1058,6 +1058,7 @@ Config.Sounds = {
 	Loss = { id = "rbxassetid://113102890572375", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.7 }, -- your side lost, after the buzzer
 	Denied = { id = "rbxassetid://115749402050006", volume = 0.4, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- refused claim, or not enough coins
 	EmberHit = { id = "rbxassetid://98435406279787", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 }, -- skin layers on a K.O. (HammerSkins.HitSounds)
+	OrbitTick = { id = "rbxassetid://116363605903502", volume = 0.16, speed = 1.8, pitchJitter = 0, maxDuration = 0.075 }, -- clipped FrostHit
 	FrostHit = { id = "rbxassetid://116363605903502", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.45 },
 	ThunderHit = { id = "rbxassetid://112398881100093", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 },
 	QuestNotice = { id = "rbxassetid://128911049869855", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.6 }, -- top-right pop-up: a quest is done
@@ -1271,6 +1272,7 @@ Config.HammerSkins = {
 		Linger = 0.1, -- seconds a finished contact effect is kept before cleanup
 		ExtraTrailLife = 1.6, -- a skin's own swing ribbons last this many times the normal trail
 		LowMaxActive = 2,
+		OrbitIdle = 3, LowOrbitIdle = 1, -- Split Orbit hammers that show their idle moons at once (nearest first)
 		Glow = { Range = 6, Brightness = 1.8, Pulse = 0.42, Hz = 0.72, Swing = 2.1 },
 		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Core = 0.34, Alpha = 0.16, Shade = 0.38,
 			Spec = { 0.31, 0.38, 4, 135, -10 }, Rate = 54 },
@@ -1304,10 +1306,12 @@ Config.HammerSkins = {
 		binary = {
 			Accent = paint.Violet,
 			Moons = { Size = 0.63, Radius = 2.1, Depth = 1.48, Lane = 0.76, Bob = 0.23, Period = 2.15, Halo = { 0.87, 0.38, 0, 0, 0 }, HaloRate = 8 },
-			Wake = { Length = 1.28, Width = 0.38, Segments = 5 },
-			Band = 0.55, -- each moon's swing ribbon
-			Rings = { Steps = 18, Width = 0.24, Time = 0.52, Meet = 0.17, Lift = 0.42 },
-			Flash = { Spec = { 2.1, 0.42, 10, 155, -7 }, Count = 16 },
+			Wake = { Length = 1.28, Width = 0.38, Segments = 2 },
+			ViewBurst = { Sparks = 6, Streaks = 6 }, -- scaled once by Performance
+			Rails = { Width = 0.21, Lane = 0.78, Face = -0.55, Texture = nil },
+			Mark = { Lane = 0.68, Length = 1.15, Width = 0.13, Point = 0.36, Meet = 0.055, Time = 0.21, Travel = 1.3, Chip = 0.32 },
+			Reflection = { Time = 0.2, Face = -0.66, Collar = -0.72, Width = 1.38, Thickness = 0.1 },
+			Ticks = { Delay = 0.07, Gap = 0.041, Pitch = 1.22, Duck = 0.3 },
 		},
 		-- Sky Fold: light shards turning round the head; a spectrum ribbon; paper triangles fold out on a hit.
 		prism = {
@@ -1346,7 +1350,7 @@ Config.HammerSkins = {
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
-	HitSounds = { ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
+	HitSounds = { binary = "OrbitTick", ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
 	Styles = {
 		classic = {
 			Head = paint.Gunmetal, Seam = paint.WarmWhite, Tail = paint.Gunmetal:Lerp(paint.WarmWhite, 0.55),
