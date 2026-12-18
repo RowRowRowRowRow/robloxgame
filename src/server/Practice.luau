@@ -495,6 +495,7 @@ function Practice.leave(self: Practice, player: Player, toLobby: boolean)
 		self.diedConns[player] = nil
 	end
 
+	Progress.setTrial(player, nil) -- a tried Exclusive goes back when you leave practice
 	if player.Parent then
 		local character, humanoid = characterAlive(player)
 		if character and humanoid then

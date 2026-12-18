@@ -254,6 +254,20 @@ Net.event("Lobby_Practice").OnServerEvent:Connect(function(player, join)
 	end
 end)
 
+-- TRY IT on a featured Exclusive's page: lend the skin and join practice (or swap it in if already there).
+Net.event("Shop_Try").OnServerEvent:Connect(function(player, id)
+	if not Progress.tryable(id) or not allowed(player, "Shop_Try") or match:combatantFor(player) ~= nil then
+		return
+	end
+	Progress.setTrial(player, id)
+	if not practice:has(player) then
+		practice:join(player)
+		if not practice:has(player) then
+			Progress.setTrial(player, nil) -- the join was refused (cooldown, no character)
+		end
+	end
+end)
+
 practiceRoom.exit.Touched:Connect(function(hit)
 	local player = playerFromHit(hit)
 	if player and practice:has(player) then

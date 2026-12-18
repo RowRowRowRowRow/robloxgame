@@ -75,6 +75,7 @@ type Session = {
 	coinPass: boolean?, -- session only. nil while ownership is unknown
 	passChecks: { [Payout]: number }, -- deadlines for matches still checking ownership
 	pending: { Payout }, -- payouts waiting for the profile to load
+	trial: string?, -- an Exclusive being tried in practice (Progress.setTrial); never saved
 }
 local sessions: { [Player]: Session } = {}
 local store: DataStore? = nil
@@ -152,6 +153,7 @@ local function snapshot(s: Session): any
 		bought = s.bought,
 		owned = p.owned,
 		equipped = p.equipped,
+		trial = s.trial,
 		active = ProgressRules.activeAbility(C, p),
 		quests = quests,
 		day = p.daily.day,
@@ -327,7 +329,8 @@ function Progress.processReceipt(info: any): Enum.ProductPurchaseDecision
 	local retry = Enum.ProductPurchaseDecision.NotProcessedYet
 	if type(info) ~= "table" or type(info.PlayerId) ~= "number" or info.PlayerId % 1 ~= 0
 		or not ProgressRules.validPurchaseId(info.PurchaseId)
-		or not (ProgressRules.coinPack(C, info.ProductId) or ProgressRules.casePack(C, info.ProductId))
+		or not (ProgressRules.coinPack(C, info.ProductId) or ProgressRules.casePack(C, info.ProductId)
+			or ProgressRules.itemPack(C, info.ProductId))
 	then
 		return retry
 	end
@@ -825,10 +828,32 @@ function Progress.ability(player: Player?): string
 	return ProgressRules.activeAbility(C, s.profile)
 end
 
--- The hammer skin a player has equipped.
+-- The hammer skin a player shows: one being tried in practice, else the equipped one.
 function Progress.skin(player: Player?): string
 	local s = player and sessions[player]
-	return if s then s.profile.equipped.skin else C.DefaultSkin
+	return if s then s.trial or s.profile.equipped.skin else C.DefaultSkin
+end
+
+-- Can this item be tried in practice? Robux-listed Exclusives only.
+function Progress.tryable(id: any): boolean
+	if type(id) ~= "string" or not C.Items[id] then
+		return false
+	end
+	for _, row in C.ItemProducts do
+		if row.item == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- Lend a skin for practice (nil ends it). Session only; the hammer picks it up on its next refresh.
+function Progress.setTrial(player: Player, id: string?)
+	local s = sessions[player]
+	if s and s.trial ~= id then
+		s.trial = id
+		send(player)
+	end
 end
 
 -- Requests from the client (validated in init.server.luau): "buy" / "pick" / "equip" an item id,

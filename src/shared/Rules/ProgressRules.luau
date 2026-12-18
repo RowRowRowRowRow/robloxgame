@@ -193,6 +193,26 @@ function ProgressRules.coinPack(cfg: any, productId: any): CoinPack?
 	return match
 end
 
+-- The Robux item listing (cfg.ItemProducts) for this product id, if it names a real item and no other grant.
+function ProgressRules.itemPack(cfg: any, productId: any): { item: string, productId: number }?
+	if type(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0 or type(cfg.ItemProducts) ~= "table" then
+		return nil
+	end
+	local match = nil
+	for _, row in cfg.ItemProducts do
+		if type(row) == "table" and row.productId == productId then
+			if match or type(row.item) ~= "string" or not cfg.Items[row.item] then
+				return nil
+			end
+			match = row
+		end
+	end
+	if match and (ProgressRules.coinPack(cfg, productId) or ProgressRules.casePack(cfg, productId)) then
+		return nil
+	end
+	return match
+end
+
 function ProgressRules.validPurchaseId(id: any): boolean
 	return type(id) == "string" and #id > 0 and #id <= 128 and not id:find("[^!-~]")
 end
@@ -202,10 +222,13 @@ end
 function ProgressRules.depositPurchase(cfg: any, p: Profile, productId: any, purchaseId: any): boolean
 	local pack = ProgressRules.coinPack(cfg, productId)
 	local case = ProgressRules.casePack(cfg, productId)
-	if not (pack or case) or not ProgressRules.validPurchaseId(purchaseId) or table.find(p.receipts, purchaseId) then
+	local listing = ProgressRules.itemPack(cfg, productId)
+	if not (pack or case or listing) or not ProgressRules.validPurchaseId(purchaseId) or table.find(p.receipts, purchaseId) then
 		return false
 	end
-	if pack then
+	if listing then
+		p.owned[listing.item] = true -- buying an owned item again still clears the receipt
+	elseif pack then
 		local balance = p.coins + pack.coins
 		if num(balance) ~= balance then
 			return false -- a balance that would not survive normalization

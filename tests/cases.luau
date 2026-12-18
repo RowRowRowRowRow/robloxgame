@@ -205,6 +205,28 @@ return function(suite, test, eq, near)
 		eq(p.daily.casePaid, false)
 	end)
 
+	test("a Robux Exclusive listing grants its item once and never clashes with another product", function()
+		local shop = table.clone(cfg)
+		shop.ItemProducts = { { item = "skipper", productId = 501 } }
+		shop.Items = table.clone(cfg.Items)
+		shop.Items.skipper = { kind = "skin", name = "Rink Captain", rarity = "Exclusive" }
+		local p = fresh()
+		eq(Progress.itemPack(shop, 501).item, "skipper")
+		eq(Progress.depositPurchase(shop, p, 501, "rink-1"), true)
+		eq(p.owned.skipper, true)
+		eq(p.coins, 0)
+		eq(Progress.depositPurchase(shop, p, 501, "rink-1"), false)
+		eq(Progress.depositPurchase(shop, p, 501, "rink-2"), true) -- a repeat purchase still clears its receipt
+		for _, bad in { 0, -1, 0.5, "501" } do
+			eq(Progress.itemPack(shop, bad), nil)
+		end
+		shop.ItemProducts = { { item = "nothing", productId = 502 } }
+		eq(Progress.itemPack(shop, 502), nil)
+		shop.ItemProducts = { { item = "skipper", productId = 77 } } -- the premium case's id
+		eq(Progress.itemPack(shop, 77), nil)
+		eq(Progress.depositPurchase(shop, fresh(), 77, "case-1"), true)
+	end)
+
 	test("a premium purchase saves one credit, once, and the two catalogues never mix", function()
 		local p = fresh()
 		eq(Progress.depositPurchase(cfg, p, 77, "buy-1"), true)

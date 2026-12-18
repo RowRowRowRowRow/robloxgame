@@ -373,6 +373,7 @@ Config.RateLimit = {
 	Lobby_Vote = 4,
 	Lobby_Afk = 2,
 	Lobby_Practice = 2,
+	Shop_Try = 2,
 	Progress_Request = 4,
 	Case_Open = 3,
 	Progress_Claim = 2,
@@ -1460,6 +1461,22 @@ Config.Progress = {
 		retrySeconds = 1, -- ownership lookup backoff starts here
 		maxRetrySeconds = 60,
 		resultWait = 3, -- shorter than round stats. Only the pass decision waits.
+	},
+	-- Exclusive hammers sold for Robux, one developer product each (owned for good once bought).
+	-- productId 0: not on sale yet; the lobby stand says COMING SOON.
+	ItemProducts = {
+		{ item = "skipper", productId = 0 },
+	},
+	-- The featured Exclusive in the lobby: the player's own avatar holding it, a BUY pedestal, and an E prompt
+	-- that opens its page (a closer look, buy, or TRY IT in practice). Two builds to compare:
+	-- Version "claude" (client/FeaturedClaude) or "codex" (client/FeaturedCodex). Each keeps its own extra
+	-- tunables under its own key below. At/Face: studs from the lobby origin; the stand faces Face.
+	Featured = {
+		Version = "claude",
+		Item = "skipper",
+		At = Vector3.new(-20, 0, -12),
+		Face = Vector3.new(0, 0, -6),
+		Prompt = 10, -- E prompt distance (studs)
 	},
 	ShopPriceTries = 3,
 	ShopPriceRetry = 2, -- seconds before the first retry
