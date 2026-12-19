@@ -466,158 +466,184 @@ builders.skipper = function(head, s, trim, k, rate)
 	}
 end
 
--- Draw in the camera plane so the outline stays legible even with the shaft edge-on.
--- Nested attachments and beams are owned by the source, including during a skin swap.
-local function crest(source: Attachment, id: string, colour: Color3, width: number)
-	local path: { Vector3 } = {}
-	local v = Vector3.new
-	if id == "kiln" then
-		path = { v(-0.8,-0.5,0), v(-1,0.55,0), v(-0.45,0,0), v(0,0.96,0),
-			v(0.45,0,0), v(1,0.55,0), v(0.8,-0.5,0) }
-	elseif id == "tempest" then
-		path = { v(0.48,1,0), v(-0.6,-0.12,0), v(0,-0.12,0), v(-0.48,-1,0), v(0.6,0.12,0), v(0,0.12,0) }
-	else
-		-- Five-point trophy star or six-point ice crystal.
-		local tips = if id == "skipper" then 6 else 5
-		for i = 0, tips * 2 - 1 do
-			local angle = math.pi * i / tips
-			path[i + 1] = v(math.sin(angle), math.cos(angle), 0) * (if i % 2 == 0 then 1 else F.Crest.Inner)
-		end
-	end
-	local nodes: { Attachment } = {}
-	local lines: { Beam } = {}
-	for i in path do
-		nodes[i] = point(source, Vector3.zero)
-	end
-	for i, node in nodes do
-		local line = Instance.new("Beam")
-		line.Attachment0, line.Attachment1 = node, nodes[i % #nodes + 1]
-		line.FaceCamera, line.Enabled = true, false
-		line.LightInfluence, line.LightEmission = 0, 0
-		line.Color = ColorSequence.new(colour, if id == "skipper" then Config.Palette.Orchid else Config.Palette.WarmWhite)
-		line.Width0, line.Width1 = width, width
-		line.Parent = node
-		lines[i] = line
-	end
-	return function(frame: CFrame, size: number, fade: number)
-		local alpha = NumberSequence.new(fade)
-		for i, node in nodes do
-			node.Position = frame * (path[i] * size)
-			lines[i].Enabled = fade < 1
-			lines[i].Transparency = alpha
+-- Soft, depth-tested light and vapour. Attach to terrain so neither a player's rig nor
+-- the physics solver moves them. The owner removes the attachment with its other pieces.
+local function sprite(parts: { Instance }, texture: string)
+	local a = point(Workspace.Terrain, Vector3.zero)
+	table.insert(parts, a)
+	local gui = Instance.new("BillboardGui")
+	gui.LightInfluence, gui.Enabled = 0, false
+	gui.Parent = a
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	image.Image, image.Parent = texture, gui
+	return function(pos: Vector3, w: number, h: number, roll: number, tint: Color3, alpha: number)
+		gui.Enabled = alpha < 1
+		if gui.Enabled then
+			a.WorldPosition = pos
+			gui.Size = UDim2.fromScale(w, h)
+			image.ImageColor3, image.ImageTransparency = tint, alpha
+			image.Rotation = math.deg(roll)
 		end
 	end
 end
 
--- Draw in the contact plane. A dark enamel edge keeps the fine strokes visible against
--- both the white K.O. bloom and the bright boards. Reuse the same pieces throughout.
-local function signature(id: string, parts: { Instance }, finale: boolean)
+-- Camera-relative launch directions, with depth, gravity and rotation in world space.
+-- Both visible faces of a shard meet along a real ridge, so the light changes as it turns.
+local function signature(id: string, parts: { Instance }, finale: boolean, grip: boolean)
 	local c = F.Signature
+	local skin = (F :: any)[id]
+	local b = skin.Burst
 	local style = S.Styles[id]
-	local ink = (F :: any)[id].Accent
+	local trim = trimOf(id, style)
+	local white = Config.Palette.WarmWhite
+	local shade = style.Head:Lerp(Config.Palette.Gunmetal, c.Shade)
 	local rise = if finale then F.Finale.Rise / (F.Finale.Time - F.Finale.Delay) else c.Open
 	local fadeAt = if finale then (F.Finale.Fade - F.Finale.Delay) / (F.Finale.Time - F.Finale.Delay) else c.Fade
-	local enamel = style.Head:Lerp(Config.Palette.Gunmetal, c.Shade)
-	local trim = trimOf(id, style)
-	local lines: { Part } = {}
-	local low = Performance.low()
+	local count = if grip or Performance.low() then math.min(b.Count, c.LowCount) else b.Count
+	local solids: { Part } = {}
+	local sprites: { (Vector3, number, number, number, Color3, number) -> () } = {}
+	local n, m = 0, 0
 	local frame = CFrame.identity
-	local radius, fade, used = 0, 0, 0
-	local function paint(pose: CFrame, length: number, thickness: number, colour: Color3)
-		used += 1
-		local p = lines[used]
-		if not p then
-			p = block("BR_Signature_" .. id, Vector3.one, colour)
-			table.insert(parts, p)
-			lines[used] = p
+	local radius, fade = 0, 0
+	local function glow(texture: string, offset: Vector3, w: number, h: number, roll: number, tint: Color3, alpha: number)
+		m += 1
+		if not sprites[m] then
+			sprites[m] = sprite(parts, texture)
 		end
-		p.Size = Vector3.new(length, thickness, thickness)
-		p.CFrame = pose
-		p.Color = colour
-		p.Transparency = fade
+		sprites[m](frame * (offset * radius), w * radius, h * radius, roll, tint, alpha + (1-alpha)*fade)
 	end
-	local function line(x: number, y: number, a: number, b: number, colour: Color3)
-		local dx, dy = a - x, b - y
-		local length = math.sqrt(dx * dx + dy * dy) * radius
-		local width = c.Width * radius
-		local edge = c.Edge * radius
-		local pose = frame * CFrame.new((x+a)*radius/2, (y+b)*radius/2, 0)
-			* CFrame.Angles(0, 0, math.atan2(dy, dx))
-		if not low then
-			paint(pose, length + edge, width + edge, enamel)
+	local function piece(shape: Enum.PartType, material: Enum.Material, pose: CFrame, size: Vector3, tint: Color3, alpha: number)
+		n += 1
+		local part = solids[n]
+		if not part then
+			part = block("BR_Signature_" .. id, Vector3.one, tint)
+			part.Shape, part.Material = shape, material
+			table.insert(parts, part)
+			solids[n] = part
 		end
-		paint(pose * CFrame.new(0, 0, edge), length, width, colour)
+		part.Size = size * radius
+		part.CFrame = frame * (pose.Rotation + pose.Position * radius)
+		part.Color = tint
+		part.Transparency = alpha + (1-alpha)*fade
+	end
+	local function facet(pose: CFrame, length: number, width: number, tint: Color3, glint: Color3)
+		for _, side in { -1, 1 } do
+			local face = pose * CFrame.Angles(0, side*0.19, 0) * CFrame.new(side*width/4, length/2, 0)
+				* CFrame.Angles(0, -side*math.pi/2, 0)
+			piece(Enum.PartType.Wedge, Enum.Material.SmoothPlastic, face, Vector3.new(width*0.12, length, width/2),
+				if side == 1 then tint else glint, 0.09)
+		end
+	end
+	local function hide()
+		for _, p in solids do
+			p.Transparency = 1
+		end
+		for _, draw in sprites do
+			draw(Vector3.zero, 0, 0, 0, white, 1)
+		end
+		m, n = 0, 0
 	end
 	return function(at: CFrame, size: number, age: number, still: boolean)
 		if age < 0 or age >= 1 then
-			if used == 0 then
-				return
-			end
-			used = 0
-			for _, part in lines do
-				part.Transparency = 1
+			if m + n > 0 then
+				hide()
 			end
 			return
 		end
-		local u = if still then rise else age
-		local open = 1 - (1 - math.min(1, u / rise))^2
-		local split = math.max(0, (u - c.Break) / (1 - c.Break))
-		local gap = split * c.Travel
-		frame, used = at, 0
-		radius = size * (0.6 + 0.4 * open)
-		fade = math.max(0, (age - fadeAt) / (1 - fadeAt))
+		local t = if still then rise else age
+		local open = 1 - (1 - math.min(1, t/rise))^3
+		local release = math.max(0, (t-rise)/(1-rise))
+		local ease = 1 - (1-t)^2
+		local pulse = math.max(0.01, math.sin(math.pi * age))
+		frame, radius, m, n = at, size, 0, 0
+		local f = math.max(0, (age-fadeAt)/(1-fadeAt))
+		fade = f*f*(3-2*f)
+		local hue = if id == "tempest" then Config.Palette.Periwinkle else skin.Accent
+		-- A reflection sweeps the actual grip, with a short wake of coloured glints.
+		if grip then
+			local r = c.Flare * (if still then 1 else pulse)
+			glow(TX.Star, Vector3.zero, r, r, t, white, 0)
+			glow(TX.Smoke, Vector3.zero, r*1.4, r, 0, hue, 0.38)
+			for i = 1, count do
+				local a = tau*i/count + t
+				local p = Vector3.new(math.cos(a), math.sin(a), 0) * c.EchoSpread * ease
+				glow(TX.Star, p, r*0.55, r*0.55, a, trim, 0.08)
+			end
+			return
+		end
+		local flare = c.Flare * (1-release)
+		glow(TX.Smoke, Vector3.zero, c.Haze*open, c.Haze*open, t, shade, 0.37+0.5*ease)
+		glow(TX.Star, Vector3.zAxis*0.12, flare*1.4, flare, t, style.Seam, 0.08)
 		if id == "kiln" then
-			-- A three-toothed crown stamps shut, shedding its outer teeth as embers.
-			line(-0.65, -0.52, 0.65, -0.52, ink)
-			for _, side in { -1, 1 } do
-				local x = side * (0.84 + gap)
-				line(side*0.61, -0.46, x, 0.55*open+gap, trim)
-				line(x, 0.55*open+gap, side*0.34, 0, ink)
-				line(side*0.34, 0, 0, 0.92*open, style.Seam)
+			-- Forged fragments cool from yellow to rusty orange as they fall through the flames.
+			for i = 1, count do
+				local lane = (2*i-count-1)/(count-1)
+				local speed = 0.8 + 0.2*math.cos(i*2.4)
+				local p = Vector3.new(lane*b.Spread*ease + b.Drift*math.sin(i)*t,
+					b.Rise*(4*t*(1-t)*speed + 0.22*math.cos(lane*tau)*open) - 0.76*t, 0.26*math.sin(i))
+				local w = (1.24-0.6*t)*open
+				glow(TX.Smoke, p - Vector3.zAxis*0.2, w, w*1.4, i+t, style.Head, 0.57+0.38*t)
+				local tip = CFrame.new(p) * CFrame.Angles(t*math.pi, i, -lane*ease)
+				piece(Enum.PartType.Ball, Enum.Material.Neon, tip, Vector3.new(0.13,0.24,0.12)*w,
+					style.Seam:Lerp(style.Head,ease), 0.04)
+				glow(TX.Star, p + Vector3.zAxis*0.08, w*0.88, w, i, trim, 0.06)
 			end
 		elseif id == "prism" then
-			-- Two folded paper wings open at a common keel and peel away.
+			-- Mirrored, hinged fans. The outer feathers open first and peel backwards.
 			for _, side in { -1, 1 } do
-				local root = side * gap
-				local tip = side * (0.28 + 0.87*open + gap)
-				local fold = side * (0.45 + gap)
-				local lift = 0.83 - 0.28*open + gap
-				local colour = if side < 0 then trim else style.Seam
-				line(root, 0, tip, lift, colour)
-				line(tip, lift, fold, -0.37, ink)
-				line(fold, -0.37, root, 0, colour)
-				line(root, 0, root + side*0.15, -0.68, style.Tail)
+				for i = 1, count do
+					local v = (i-1)/(count-1)
+					local spread = (0.38 + v*1.48)*open + release*0.45
+					local base = CFrame.new(side*(0.05+release*c.Scatter), 0.23*ease - v*0.32, -v*0.12)
+						* CFrame.Angles(0, side*(1-open+release)*b.Twist, -side*spread)
+					local len = b.Reach * (1-v*0.46) * open
+					local tint = skin.Accent:Lerp(style.Head,v)
+					facet(base, len, b.Width*(1-0.35*v), tint, style.Seam:Lerp(style.Tail,v))
+					glow(TX.Star, base * Vector3.new(0,len,0), 0.62, 0.62, spread, white, 0.15)
+				end
 			end
 		elseif id == "tempest" then
-			-- The charge drops through a broken Z and forks out at the bend.
-			line(0.4, 1.1 + gap, -0.32, 0, ink)
-			line(-0.32, 0, 0.32, 0, style.Tail)
-			line(0.32, 0, -0.4, -1.1*open - gap, ink)
-			for _, side in { -1, 1 } do
-				local x = side * (0.56 + gap)
-				line(x, -0.18, x + side*0.21, 0.21, trim)
-				line(x + side*0.21, 0.21, x + side*0.55*open, 0.11, style.Seam)
+			-- Rolling shaded cloud banks, lit from the centre and swept up by the vortex.
+			for i = 1, count do
+				local a = tau*i/count + b.Spin*ease
+				local p = Vector3.new(math.cos(a)*b.Spread*ease, b.Lift*ease + 0.33*math.sin(2*a), 0.45*math.sin(a))
+				local r = (1.3+0.31*math.sin(i))*open
+				glow(TX.Smoke, p, r, r, a, Config.Palette.Periwinkle, 0.24)
+				glow(TX.Smoke, p+Vector3.new(0,0.18,0.09), r*0.88, r*0.81, -a, style.Seam, 0.27)
+				local eye = p*0.77 + Vector3.zAxis*0.23
+				local charge = 0.5 + 0.5*math.sin(a*2)
+				glow(TX.Star, eye, r*1.35, r, a, white, 0.04)
+				piece(Enum.PartType.Ball, Enum.Material.Neon, CFrame.new(eye), Vector3.one*r*(0.08+0.12*charge),
+					style.Seam:Lerp(white,charge), 0.18)
+				glow(TX.Star, eye-Vector3.yAxis*release*0.48, r*0.53, r, a, style.Seam, 0.12)
 			end
 		elseif id == "victorylap" then
-			-- A gold medal with two ribbon tails spins face-on.
-			frame *= CFrame.Angles(0, 0, (1-open)*math.pi/2)
-			for i = 0, 9 do
-				local a, b = tau*i/10, tau*(i+1)/10
-				local r = if i%2 == 0 then 0.87 else 0.4
-				local t = 1.27-r
-				line(math.sin(a)*r, math.cos(a)*r, math.sin(b)*t, math.cos(b)*t, if i%2 == 0 then ink else trim)
-			end
-			for _, side in { -1, 1 } do
-				line(side*0.52, -0.24, side*(0.98+gap), -0.86*open, style.Seam)
+			-- Spinning medals with inset faces. Each follows a different ballistic arc.
+			for i = 1, count do
+				local lane = (2*i-count-1)/(count-1)
+				local h = b.Toss*(1-0.48*math.abs(lane))
+				local p = Vector3.new(lane*1.7*ease, 4*h*t*(1-t)-t*t*0.8, 0.34*math.cos(i))
+				local coin = CFrame.new(p)*CFrame.Angles(0, math.pi/2 + b.Spin*tau*t + i, lane*ease)
+				local d = b.Diameter*(1-0.42*math.abs(lane))*open
+				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.2,d,d), trim:Lerp(Config.Palette.Gunmetal,b.Patina), 0)
+				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.22,d*0.79,d*0.79),
+					skin.Accent:Lerp(style.Head, b.Patina/2), 0)
+				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.24,d*0.51,d*0.51),
+					trim:Lerp(Config.Palette.Gunmetal, b.Patina), 0)
+				glow(TX.Star, p + Vector3.new(d*0.2,d*0.27,d*0.4), d, d, t+i, white, 0.05)
 			end
 		else
-			-- Six separate ice blades skate apart after the star locks together.
-			for i = 1, 6 do
-				local a = i*tau/6 + (1-open)*math.pi/3
-				local x, y = math.cos(a), math.sin(a)
-				local r = 0.61 + gap
-				line(x*gap, y*gap, x*(1+gap), y*(1+gap), if i%2 == 0 then ink else style.Seam)
-				line(x*r, y*r, x*(r+0.17)-y*0.26, y*(r+0.17)+x*0.26, trim)
+			-- A radial ice fracture. Large shards shear away from a cold mist and tumble.
+			for i = 1, count do
+				local a = tau*i/count
+				local ray = Vector3.new(math.cos(a),math.sin(a),0.26*math.cos(i*2))
+				local p = ray*(0.11*open + release*c.Travel) - Vector3.yAxis*b.Gravity*release^2
+				local pose = CFrame.new(p)*CFrame.Angles(0,release*math.sin(i)*math.pi,a-math.pi/2+release*0.72)
+				local length = b.Reach * (0.78+0.22*math.cos(i*3)) * open * (1-release*0.4)
+				facet(pose, length, b.Width, shade:Lerp(style.Head,0.48), if i%3 == 0 then trim else style.Seam)
+				glow(TX.Star, pose * Vector3.new(0,length,0), 0.63, 0.63, a, white, 0.1)
 			end
 		end
 	end
@@ -645,7 +671,8 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 		local stop = ColorSequenceKeypoint.new
 		main.Color = ColorSequence.new({ stop(0, style.Tail), stop(0.32, style.Seam), stop(0.65, skin.Accent), stop(1, style.Head) })
 	end
-	main.Transparency = NumberSequence.new(c.TailAlpha, 1)
+	main.Transparency = NumberSequence.new({ key(0, c.TailAlpha), key(0.42, 0.38), key(0.76, 0.76), key(1, 1) })
+	main.LightEmission = c.Emission
 	seam.WidthScale = if id == "victorylap" or id == "tempest" then main.WidthScale else NumberSequence.new(1, 0)
 	seam.LightEmission = main.LightEmission
 	seam.Brightness = main.Brightness
@@ -660,7 +687,7 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 	local model = head:FindFirstAncestorOfClass("Model")
 	local handle = model and model:FindFirstChild("Handle", true)
 	local echoAt = math.huge
-	local echo = signature(id, rig.parts, false)
+	local echo = signature(id, rig.parts, false, true)
 	local stroke, step = rig.stroke, rig.step
 	local function position(u: number)
 		local t = if view then u^c.ViewPower else u
@@ -669,11 +696,11 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 		if id == "prism" then
 			spread = 1 - 2*t
 		elseif id == "tempest" then
-			spread = 0.6 + 0.38*math.sin(t*tau*2)
+			spread = 0.56 + 0.34*math.sin(t*math.pi)
 		elseif id == "kiln" then
 			spread = 0.4 + t*0.6
 		elseif id == "victorylap" then
-			spread = math.cos(t*tau)
+			spread = math.cos(t*math.pi)
 		end
 		place(main, base, -spread, shape.Width)
 		place(seam, base, spread, shape.Edge)
@@ -713,7 +740,7 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 		local camera = Workspace.CurrentCamera
 		if camera and now >= echoAt then
 			local age = (now-echoAt)/c.EchoTime
-			local travel = if still then 1 else math.min(age/c.Open, 1)
+			local travel = if still then 1 else 1 - (1 - math.min(age, 1))^2
 			-- The imported heads have different bounds. Follow the actual shaft in both views.
 			local grip = if handle and handle:IsA("BasePart") then handle.Position
 				else head.Position - head.CFrame.UpVector * head.Size.Y
@@ -736,7 +763,6 @@ local function enhance(rig: Rig, id: string, k: number, view: boolean)
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Enabled = c.Accent, glow.Range * k / F.WorldScale, false
 	light.Parent = source
-	local draw = if c.CrestSize and not view and not Performance.low() then crest(source, id, c.Accent, F.Crest.Width * k) else nil
 	if id ~= "binary" then
 		dressStroke(rig, id, k, view)
 	end
@@ -752,11 +778,6 @@ local function enhance(rig: Rig, id: string, k: number, view: boolean)
 		light.Enabled = show and not Performance.low() and (id ~= "binary" or orbitFocus[head] == true)
 		-- Zero brightness while hidden: leaving low spec can switch Enabled back on for a rig that no longer steps.
 		light.Brightness = if show then glow.Brightness * k / F.WorldScale * (1 + pulse * glow.Pulse) * (if swinging then F.Glow.Swing else 1) else 0
-		local camera = Workspace.CurrentCamera
-		if draw then
-			local rotation = if camera then head.CFrame:ToObjectSpace(camera.CFrame).Rotation else CFrame.identity
-			draw(CFrame.new(0, F.Crest.Height * k, 0) * rotation, c.CrestSize * k * (1 + pulse * F.Crest.Pulse), if show and not Performance.low() then 0 else 1)
-		end
 	end
 end
 
@@ -810,30 +831,25 @@ end
 
 -- Contact bursts ----------------------------------------------------------------------------------
 
--- A flat ring of beams that opens out and fades.
-local function ring(origin: Attachment, colour: Color3, steps: number, radius: number, width: number): (number) -> ()
-	local nodes: { Attachment } = {}
-	local lines: { Beam } = {}
-	for i = 1, steps do
-		nodes[i] = point(origin, Vector3.zero)
-	end
-	for i, a in nodes do
-		local b = Instance.new("Beam")
-		b.Attachment0, b.Attachment1 = a, nodes[i % steps + 1]
-		b.Width0, b.Width1 = width, width
-		b.LightInfluence, b.LightEmission, b.Brightness = 0, 0, 1
-		b.Color, b.FaceCamera = ColorSequence.new(colour), true
-		b.Parent = a
-		lines[i] = b
-	end
-	return function(u: number)
-		local r = radius * (1 - (1 - u) ^ 3)
-		local alpha = NumberSequence.new(u ^ 2)
-		for i, a in nodes do
-			local angle = tau * i / steps
-			a.Position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * r
-			lines[i].Transparency = alpha
-		end
+-- The built-in flame texture has a dark base. Use the particle renderer's additive
+-- blend, and fire the jets only after the white combat flash has receded.
+local function discharge(origin: Attachment, id: string, s: Style, k: number, b: Budget, camera: Camera)
+	local fire = id == "kiln"
+	local spec = if fire then F.Signature.FireJet else F.Signature.Charge
+	local lanes = if Performance.low() then 1 else F.Signature.LowCount
+	local low = Performance.low()
+	for i = -lanes, lanes do
+		local lane = i/lanes
+		local a = point(origin, camera.CFrame.RightVector * (lane*k))
+		a.WorldCFrame = CFrame.new(a.WorldPosition) * camera.CFrame.Rotation
+			* CFrame.Angles(0, 0, if fire then -lane*0.71 else lane*math.pi)
+		local jet = emitter(a, spec.Spec, if fire then Config.Palette.CoreGold else s.Seam,
+			if fire then F.kiln.Accent else Config.Palette.Periwinkle, if fire then TX.Fire else TX.Star, k)
+		jet.LightEmission, jet.Brightness = spec.Emission, spec.Brightness
+		jet.Orientation = Enum.ParticleOrientation.VelocityParallel
+		jet.Squash = NumberSequence.new(if fire then 0.22 else 0.68)
+		jet.Transparency = NumberSequence.new({ key(0, 0.09), key(0.42, 0.24), key(1, 1) })
+		emit(b, jet, if low then 2 else spec.Count)
 	end
 end
 
@@ -842,19 +858,7 @@ local function kilnContact(origin: Attachment, s: Style, trim: Color3, k: number
 	local burst = emitter(origin, c.Hit.Spec, s.Seam, trim, TX.Fire, k)
 	burst.Orientation, burst.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.75)
 	emit(b, burst, c.Hit.Count)
-	local open = ring(origin, Config.Palette.CoreGold, c.Ring.Steps, c.Ring.Radius * k, c.Ring.Width)
-	open(0)
-	local done = false
-	return c.Hit.Spec[2], function(t: number)
-		if done then
-			return
-		end
-		local u = math.min(t / c.Ring.Time, 1)
-		open(u)
-		if u >= 1 then
-			done = true -- fully faded: stop moving the beams
-		end
-	end
+	return c.Hit.Spec[2], nil
 end
 
 local function victoryContact(origin: Attachment, s: Style, gold: Color3, k: number, ko: boolean, camera: Camera, b: Budget): (number, ((number) -> ())?)
@@ -960,90 +964,21 @@ local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number, k
 	return delay + c.Time, step, { flash, tracks[1], tracks[2] }
 end
 
--- Sky Fold: paper triangles slide out along the floor while their tips fold down; a scatter of paper.
 local function prismContact(origin: Attachment, s: Style, trim: Color3, k: number, _ko: boolean, _camera: Camera, b: Budget)
-	local c = F.prism
-	local fo = c.Folds
-	local colours = { s.Seam, s.Tail, trim }
-	emit(b, paper(origin, c.Scatter.Spec, s.Tail, k), c.Scatter.Count)
-	local folds: { { Attachment } } = {}
-	local lines: { Beam } = {}
-	for i = 1, fo.Count do
-		local corners = { point(origin, Vector3.zero), point(origin, Vector3.zero), point(origin, Vector3.zero) }
-		folds[i] = corners
-		for j, a in corners do
-			local line = Instance.new("Beam")
-			line.Attachment0, line.Attachment1 = a, corners[j % 3 + 1]
-			line.Width0, line.Width1 = fo.Edge, fo.Edge
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 0.5, 1.75
-			line.Color, line.FaceCamera = ColorSequence.new(colours[(i + j) % 3 + 1]), true
-			line.Parent = a
-			table.insert(lines, line)
-		end
-	end
-	local done = false
-	return math.max(fo.Time, c.Scatter.Spec[2]), function(t: number)
-		if done then
-			return
-		end
-		local u = math.min(t / fo.Time, 1)
-		for i, corners in folds do
-			local angle = tau * i / #folds
-			local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			local tangent = radial:Cross(Vector3.yAxis) * fo.Width * k
-			local hinge = radial * (fo.Start + (1 - (1 - u)^2) * fo.Travel) * k
-			local tilt = tau / 4 * u ^ (1 + i % 2)
-			corners[1].Position, corners[2].Position = hinge - tangent, hinge + tangent
-			corners[3].Position = hinge + (Vector3.yAxis * math.cos(tilt) + radial * math.sin(tilt)) * fo.Tip * k
-		end
-		local alpha = NumberSequence.new(u ^ 2)
-		for _, line in lines do
-			line.Transparency = alpha
-		end
-		if u >= 1 then
-			done = true
-			for _, line in lines do
-				line.Enabled = false
-			end
-		end
-	end
+	local scatter = F.prism.Scatter
+	emit(b, emitter(origin, scatter.Spec, s.Tail, trim, TX.Star, k), scatter.Count)
+	return scatter.Spec[2], nil
 end
 
--- Cloud Nine: a cloud puff and a forked lightning crack that blinks once.
-local function tempestContact(origin: Attachment, s: Style, _trim: Color3, k: number, _ko: boolean, camera: Camera, b: Budget)
+local function tempestContact(origin: Attachment, s: Style, _trim: Color3, k: number, _ko: boolean, _camera: Camera, b: Budget)
 	local c = F.tempest
-	local puff = emitter(origin, c.Puff.Spec, s.Seam, s.Seam, TX.Smoke, k)
+	local puff = emitter(origin, c.Puff.Spec, s.Seam, s.Head, TX.Smoke, k)
+	puff.LightEmission, puff.Brightness = 0, 1
 	puff.Transparency = NumberSequence.new(c.Puff.Alpha, 1)
 	emit(b, puff, c.Puff.Count)
-	local right, depth = camera.CFrame.RightVector, -camera.CFrame.LookVector
-	local bolts: { Beam } = {}
-	for _, side in { -1, 1 } do
-		local last = point(origin, Vector3.zero)
-		for i, offset in c.Bolt.Path do
-			local nextPoint = point(origin, (right * offset.X * side + Vector3.yAxis * offset.Y + depth * offset.Z * side) * k * c.Bolt.Scale)
-			local line = Instance.new("Beam")
-			line.Attachment0, line.Attachment1 = last, nextPoint
-			line.Width0, line.Width1 = c.Bolt.Width, c.Bolt.Width * (1 - i / #c.Bolt.Path)
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 0, 1
-			line.Color, line.FaceCamera = ColorSequence.new(c.Accent, Config.Palette.WarmWhite), true
-			line.Parent = last
-			table.insert(bolts, line)
-			last = nextPoint
-		end
-	end
-	return math.max(c.Puff.Spec[2], c.Bolt.Time), function(t: number)
-		local u = t / c.Bolt.Time
-		local on = u < 1 and (u < c.Bolt.Gap[1] or u > c.Bolt.Gap[2])
-		if bolts[1].Enabled ~= on then
-			for _, line in bolts do
-				line.Enabled = on
-			end
-		end
-	end
+	return c.Puff.Spec[2], nil
 end
 
--- Rink Captain: ice shards burst out with pink and teal confetti. A K.O. widens the burst and adds a ring
--- of ice that shatters, confetti cannons and a crowd wave of confetti across the back.
 local function skipperContact(origin: Attachment, s: Style, trim: Color3, k: number, ko: boolean, camera: Camera, b: Budget)
 	local c = F.skipper
 	local low = Performance.low()
@@ -1064,19 +999,8 @@ local function skipperContact(origin: Attachment, s: Style, trim: Color3, k: num
 	local ice: { Part } = {}
 	for i = 1, c.Shards.Count do
 		ice[i] = block("BR_SkinFxIce", c.Shards.Size * k, if i % 3 == 0 then s.Head else s.Seam)
+		ice[i].Shape = Enum.PartType.Wedge
 		ice[i].CFrame = CFrame.new(base)
-	end
-	local rim: { Beam } = {}
-	if ko then
-		for i = 1, c.Rim.Segments do
-			local line = Instance.new("Beam")
-			line.Attachment0, line.Attachment1 = point(origin, Vector3.zero), point(origin, Vector3.zero)
-			line.Width0, line.Width1 = c.Rim.Width, c.Rim.Width
-			line.LightInfluence, line.LightEmission, line.Brightness = 0, 1, F.Brightness
-			line.Color, line.FaceCamera = ColorSequence.new(if i % 2 == 0 then s.Seam else s.Head), true
-			line.Parent = line.Attachment0
-			rim[i] = line
-		end
 	end
 	local w = c.Wave
 	local fans: { { a: ParticleEmitter, b: ParticleEmitter } } = {}
@@ -1094,9 +1018,9 @@ local function skipperContact(origin: Attachment, s: Style, trim: Color3, k: num
 	end
 	local nextFan = 1
 	local life = if ko
-		then math.max(c.Cannon.Spec[2], c.Rim.Time, w.Start + w.Fans * w.Delay + w.Salute[2])
+		then math.max(c.Cannon.Spec[2], w.Start + w.Fans * w.Delay + w.Salute[2])
 		else math.max(c.Shards.Flight, c.Puff.Spec[2])
-	local spread = (if ko then c.Rim.Radius else c.Shards.Spread) * k
+	local spread = c.Shards.Spread * k
 	return life, function(t: number)
 		while nextFan <= #fans and t >= w.Start + (nextFan - 1) * w.Delay do
 			emit(b, fans[nextFan].a, w.Count)
@@ -1115,24 +1039,6 @@ local function skipperContact(origin: Attachment, s: Style, trim: Color3, k: num
 		elseif ice[1].Transparency < 1 then
 			for _, shard in ice do
 				shard.Transparency = 1
-			end
-		end
-		if #rim > 0 and t < c.Rim.Time then
-			local radius = c.Rim.Radius * k * (1 - (1 - t / c.Rim.Time) ^ 2)
-			local split = math.max(0, (t - c.Rim.Shatter) / (c.Rim.Time - c.Rim.Shatter))
-			local alpha = NumberSequence.new(split)
-			for i, line in rim do
-				local angle = tau * i / #rim
-				local arc = tau / #rim * (1 - split * 0.68)
-				local a0, a1 = line.Attachment0 :: Attachment, line.Attachment1 :: Attachment
-				a0.Position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
-				a1.Position = Vector3.new(math.cos(angle + arc), 0, math.sin(angle + arc)) * radius + Vector3.yAxis * split * (2 + i % 2) * k
-				line.Width1 = c.Rim.Width * (1 - split)
-				line.Transparency = alpha
-			end
-		elseif #rim > 0 and rim[1].Enabled then
-			for _, line in rim do
-				line.Enabled = false
 			end
 		end
 	end, ice
@@ -1178,7 +1084,7 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	local finale = ko and (F :: any)[id].Exclusive == true
 	local delay = if finale then F.Finale.Delay elseif ko then c.Delay else 0
 	local duration = if finale then F.Finale.Time - delay else c.Time
-	local mark = signature(id, parts, finale)
+	local mark = signature(id, parts, finale, false)
 	local life = delay + duration
 	local themed: ((number) -> ())? = nil
 	-- Low quality and reduced motion keep the mark without the surrounding debris.
@@ -1194,7 +1100,14 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	-- Lift floor marks off the slam surface. K.O. positions already lie at body height.
 	local centre = if ko then pos else pos + Vector3.yAxis*c.Radius*k
 	local frame = CFrame.new(centre) * camera.CFrame.Rotation
+	local charged = id ~= "kiln" and id ~= "tempest"
 	local function step(t: number)
+		if not charged and t >= delay then
+			charged = true
+			if not ShieldFx.reducedMotion() then
+				discharge(origin, id, style, k, b, camera)
+			end
+		end
 		if themed then
 			themed(t)
 		end

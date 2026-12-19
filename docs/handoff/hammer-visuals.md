@@ -13,3 +13,9 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 - Studio practice in a disposable copy covered five skins, two views and forced low effects with reduced motion. Marks cleared between shots. Both recordings used automatic practice swings.
 - Victory Lap and Rink Captain use the existing fallback model. Physical mobile performance and multiplayer load remain unmeasured.
 - No disagreements. Build and recordings delivered separately.
+
+### Visual revision requested by Rowan
+- Replaced drawn crests, hit outlines and grip badges in SkinFx and Config with textured bursts, moving facets, metal medals and shaft reflections. Smoothed stroke profiles. Audio untouched.
+- Lune passed 334 tests. Selene clean. Rojo built the playable place separately from the instrumented Studio copy.
+- Checked 24 practice swings in Studio with the last ten forcing the low-effects branch and reduced motion. No visible signature remained before the next swing. No device timing or multiplayer load test.
+- Existing fallback models remain for the two Exclusives. No disagreements.
