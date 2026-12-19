@@ -384,7 +384,7 @@ builders.tempest = function(head, s, _trim, k, rate)
 		local a = point(head, Vector3.zero)
 		local cloud = emitter(a, c.Clouds.Spec, s.Seam, s.Seam, TX.Smoke, k)
 		cloud.LightEmission, cloud.Brightness = 0, 1
-		cloud.Color = ColorSequence.new(Config.Palette.Periwinkle, Config.Palette.WarmWhite)
+		cloud.Color = ColorSequence.new(c.Burst.Storm, s.Seam)
 		cloud.LockedToPart, cloud.Rate, cloud.Enabled = true, c.Clouds.Rate * rate, true
 		cloud.Transparency = NumberSequence.new(c.Clouds.Alpha, 1)
 		local rain = emitter(a, c.Rain.Spec, s.Seam, s.Seam, TX.Square, k)
@@ -397,7 +397,8 @@ builders.tempest = function(head, s, _trim, k, rate)
 	end
 	local source = point(head, Vector3.zero)
 	table.insert(parts, source)
-	local mist = emitter(source, c.Mist.Spec, s.Seam, s.Seam, TX.Smoke, k)
+	local mist = emitter(source, c.Mist.Spec, c.Burst.Rim, c.Burst.Storm, TX.Smoke, k)
+	mist.LightEmission, mist.Brightness = 0, 1
 	mist.Rate, mist.Transparency = c.Mist.Rate * rate, NumberSequence.new(c.Mist.Alpha, 1)
 	return {
 		head = head, parts = parts,
@@ -552,7 +553,7 @@ local function signature(id: string, parts: { Instance }, finale: boolean, grip:
 			end
 			return
 		end
-		local t = if still then rise else age
+		local t = if still then (if id == "tempest" and not grip then b.Touch else rise) else age
 		local open = 1 - (1 - math.min(1, t/rise))^3
 		local release = math.max(0, (t-rise)/(1-rise))
 		local ease = 1 - (1-t)^2
@@ -605,20 +606,30 @@ local function signature(id: string, parts: { Instance }, finale: boolean, grip:
 				end
 			end
 		elseif id == "tempest" then
-			-- Rolling shaded cloud banks, lit from the centre and swept up by the vortex.
+			local charge = math.clamp((t-b.Strike)/(b.Touch-b.Strike), 0, 1)
+			local drain = math.clamp((t-b.Touch)/(b.Decay-b.Touch), 0, 1)
+			local peak = if still then 0.72 else charge * (1-drain)^2
+			local spread = b.Spread * (open + b.Drift*release)
 			for i = 1, count do
-				local a = tau*i/count + b.Spin*ease
-				local p = Vector3.new(math.cos(a)*b.Spread*ease, b.Lift*ease + 0.33*math.sin(2*a), 0.45*math.sin(a))
-				local r = (1.3+0.31*math.sin(i))*open
-				glow(TX.Smoke, p, r, r, a, Config.Palette.Periwinkle, 0.24)
-				glow(TX.Smoke, p+Vector3.new(0,0.18,0.09), r*0.88, r*0.81, -a, style.Seam, 0.27)
-				local eye = p*0.77 + Vector3.zAxis*0.23
-				local charge = 0.5 + 0.5*math.sin(a*2)
-				glow(TX.Star, eye, r*1.35, r, a, white, 0.04)
-				piece(Enum.PartType.Ball, Enum.Material.Neon, CFrame.new(eye), Vector3.one*r*(0.08+0.12*charge),
-					style.Seam:Lerp(white,charge), 0.18)
-				glow(TX.Star, eye-Vector3.yAxis*release*0.48, r*0.53, r, a, style.Seam, 0.12)
+				local lane = (2*i-count-1)/(count-1)
+				local bulge = 1 - math.abs(lane)
+				local r = (0.82 + 0.43*bulge + 0.11*math.cos(i*4))*open
+				local p = Vector3.new(lane*spread + 0.06*math.sin(i*4+t), b.Lift + b.Rise*(bulge+release)
+					- 0.12*(1-open) + 0.1*math.sin(i*5+ease), -0.21 - 0.19*math.cos(i*3))
+				-- Smoky edges roll over a shadowed base. Only the lower lip catches the discharge.
+				local tint = b.Storm:Lerp(b.Rim, peak*0.21)
+				piece(Enum.PartType.Ball, Enum.Material.Neon, CFrame.new(p), Vector3.new(1.04,0.73,0.69)*r,
+					tint, 0.52 + 0.46*release)
+				glow(TX.Smoke, p, r*1.86, r*1.41, lane*t, b.Storm, 0.08 + 0.57*release)
+				glow(TX.Smoke, p+Vector3.new(0,r*0.21,r*0.39), r*1.44, r*1.18, lane+t, style.Seam, 0.04+0.52*release)
+				glow(TX.Smoke, p+Vector3.new(lane*r*0.14,-r*0.12,r*0.4), r*1.38, r*0.87,
+					-lane*t, tint, 0.21+0.39*release)
+				glow(TX.Star, p+Vector3.new(0,-r*0.22,r*0.46), r*1.58, r, lane, b.Rim, 0.66-0.61*peak)
 			end
+			local foot = Vector3.new(0,b.Ground,0.1)
+			local hit = b.Flare*charge*(1-drain)
+			glow(TX.Star, foot, hit*1.8, hit*0.6, 0, b.Rim, 0.04)
+			glow(TX.Star, foot, hit, hit, 0, white, 0.06)
 		elseif id == "victorylap" then
 			-- Spinning medals with inset faces. Each follows a different ballistic arc.
 			for i = 1, count do
@@ -671,6 +682,11 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 		local stop = ColorSequenceKeypoint.new
 		main.Color = ColorSequence.new({ stop(0, style.Tail), stop(0.32, style.Seam), stop(0.65, skin.Accent), stop(1, style.Head) })
 	end
+	if id == "tempest" then
+		local stop = ColorSequenceKeypoint.new
+		main.Color = ColorSequence.new({ stop(0, style.Seam), stop(0.3, skin.Burst.Rim), stop(1, skin.Burst.Storm) })
+		seam.Color = ColorSequence.new(Config.Palette.WarmWhite, skin.Accent)
+	end
 	main.Transparency = NumberSequence.new({ key(0, c.TailAlpha), key(0.42, 0.38), key(0.76, 0.76), key(1, 1) })
 	main.LightEmission = c.Emission
 	seam.WidthScale = if id == "victorylap" or id == "tempest" then main.WidthScale else NumberSequence.new(1, 0)
@@ -696,7 +712,7 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 		if id == "prism" then
 			spread = 1 - 2*t
 		elseif id == "tempest" then
-			spread = 0.56 + 0.34*math.sin(t*math.pi)
+			spread = 0.24 + 0.71*math.sin(t*math.pi)
 		elseif id == "kiln" then
 			spread = 0.4 + t*0.6
 		elseif id == "victorylap" then
@@ -831,6 +847,75 @@ end
 
 -- Contact bursts ----------------------------------------------------------------------------------
 
+-- Build one branching channel in the strike plane, then run a leader down it and a
+-- return pulse back up. The same path persists through the glow, with no frame jitter.
+local function lightning(origin: Attachment, frame: CFrame, radius: number)
+	local c = F.tempest.Burst
+	local low = Performance.low()
+	local v = Vector3.new
+	local path = {
+		v(-0.12, c.Lift, 0.12), v(-0.08, 0.61, 0.16), v(-0.21, 0.41, 0.13),
+		v(-0.13, 0.33, 0.15), v(-0.18, 0.2, 0.16), v(0.08, 0.14, 0.18),
+		v(0.02, 0.01, 0.16), v(0.15, -0.12, 0.12), v(0.04, -0.29, 0.13),
+		v(0.09, -0.38, 0.15), v(0, c.Ground, 0.16),
+	}
+	local segments: { { core: Beam, aura: Beam?, start: number, width: number } } = {}
+	local function strand(points: { Vector3 }, start: number, scale: number)
+		local previous: Attachment? = nil
+		for j, p in points do
+			local a = point(origin, frame:VectorToWorldSpace(p * radius))
+			if previous then
+				local u = (j-2)/(#points-1)
+				local core = Instance.new("Beam")
+				core.Attachment0, core.Attachment1 = previous, a
+				core.Enabled, core.FaceCamera = false, true
+				core.LightInfluence, core.LightEmission = 0, 0
+				core.Color = ColorSequence.new(c.Rim:Lerp(Config.Palette.WarmWhite, 0.85), S.Styles.tempest.Seam)
+				core.Parent = a
+				local aura = if low then nil else core:Clone()
+				if aura then
+					aura.Color = ColorSequence.new(c.Rim, Config.Palette.Periwinkle)
+					aura.ZOffset = -c.Width/2
+					aura.Parent = a
+				end
+				table.insert(segments, { core = core, aura = aura, start = start+(1-start)*u,
+					width = radius*c.Width*scale*(1-u*0.56) })
+			end
+			previous = a
+		end
+	end
+	strand(path, 0, 1)
+	if not low then
+		strand({ path[3], v(-0.44,0.29,0), v(-0.49,0.06,0), v(-0.73,-0.06,0), v(-0.84,-0.37,0) }, 0.23, 0.52)
+		strand({ path[6], v(0.38,0.09,0), v(0.51,0.12,0), v(0.62,-0.16,0), v(0.93,-0.3,0) }, 0.49, 0.63)
+	end
+	local active = false
+	return function(age: number, still: boolean)
+		local on = age >= c.Strike and age < c.Decay
+		if not on and not active then
+			return
+		end
+		active = on
+		local t = if still then c.Touch else age
+		local front = (t-c.Strike)/(c.Touch-c.Strike)
+		local back = (t-c.Touch)/(c.Return-c.Touch)
+		local fade = math.clamp((t-c.Return)/(c.Decay-c.Return), 0, 1)
+		local alpha = NumberSequence.new(fade)
+		local glow = NumberSequence.new(c.Gloom + (1-c.Gloom)*fade)
+		for _, segment in segments do
+			local pulse = if still then 0 else math.max(0, 1-math.abs(1-segment.start-back)*2)
+			local w = segment.width*(1+pulse)*(1-fade)
+			local core, aura = segment.core, segment.aura
+			core.Enabled = on and front >= segment.start
+			core.Width0, core.Width1, core.Transparency = w, w*0.91, alpha
+			if aura then
+				aura.Enabled = core.Enabled
+				aura.Width0, aura.Width1, aura.Transparency = w*c.Halo, w*c.Halo*0.91, glow
+			end
+		end
+	end
+end
+
 -- The built-in flame texture has a dark base. Use the particle renderer's additive
 -- blend, and fire the jets only after the white combat flash has receded.
 local function discharge(origin: Attachment, id: string, s: Style, k: number, b: Budget, camera: Camera)
@@ -840,9 +925,11 @@ local function discharge(origin: Attachment, id: string, s: Style, k: number, b:
 	local low = Performance.low()
 	for i = -lanes, lanes do
 		local lane = i/lanes
-		local a = point(origin, camera.CFrame.RightVector * (lane*k))
+		local offset = if fire then camera.CFrame.RightVector * (lane*k)
+			else camera.CFrame.UpVector * (F.tempest.Burst.Ground*F.Signature.Radius*k)
+		local a = point(origin, offset)
 		a.WorldCFrame = CFrame.new(a.WorldPosition) * camera.CFrame.Rotation
-			* CFrame.Angles(0, 0, if fire then -lane*0.71 else lane*math.pi)
+			* CFrame.Angles(0, 0, if fire then -lane*0.71 else lane*math.pi/2)
 		local jet = emitter(a, spec.Spec, if fire then Config.Palette.CoreGold else s.Seam,
 			if fire then F.kiln.Accent else Config.Palette.Periwinkle, if fire then TX.Fire else TX.Star, k)
 		jet.LightEmission, jet.Brightness = spec.Emission, spec.Brightness
@@ -1082,8 +1169,9 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	local parts: { Instance } = { origin }
 	local c = F.Signature
 	local finale = ko and (F :: any)[id].Exclusive == true
-	local delay = if finale then F.Finale.Delay elseif ko then c.Delay else 0
-	local duration = if finale then F.Finale.Time - delay else c.Time
+	local storm = if id == "tempest" then F.tempest.Burst else nil
+	local delay = if not ko then 0 elseif storm then storm.Delay elseif finale then F.Finale.Delay else c.Delay
+	local duration = if storm then storm.Duration elseif finale then F.Finale.Time - delay else c.Time
 	local mark = signature(id, parts, finale, false)
 	local life = delay + duration
 	local themed: ((number) -> ())? = nil
@@ -1100,9 +1188,14 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	-- Lift floor marks off the slam surface. K.O. positions already lie at body height.
 	local centre = if ko then pos else pos + Vector3.yAxis*c.Radius*k
 	local frame = CFrame.new(centre) * camera.CFrame.Rotation
-	local charged = id ~= "kiln" and id ~= "tempest"
+	local bolt = if storm then lightning(origin, frame, c.Radius*k) else nil
+	local sprayAt = delay + (if storm then duration*storm.Spray else 0)
+	local charged = id ~= "kiln" and not storm
 	local function step(t: number)
-		if not charged and t >= delay then
+		if bolt then
+			bolt((t - delay) / duration, ShieldFx.reducedMotion())
+		end
+		if not charged and t >= sprayAt then
 			charged = true
 			if not ShieldFx.reducedMotion() then
 				discharge(origin, id, style, k, b, camera)

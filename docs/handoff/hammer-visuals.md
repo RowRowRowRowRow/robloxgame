@@ -19,3 +19,7 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 - Lune passed 334 tests. Selene clean. Rojo built the playable place separately from the instrumented Studio copy.
 - Checked 24 practice swings in Studio with the last ten forcing the low-effects branch and reduced motion. No visible signature remained before the next swing. No device timing or multiplayer load test.
 - Existing fallback models remain for the two Exclusives. No disagreements.
+
+### Cloud Nine revision
+- SkinFx and Config now give Cloud Nine a blue mist trail, storm bank, branching discharge and sparks. No sound changes.
+- 334 tests passed, Selene clean, Rojo build succeeded. Verified eight practice swings including two with low effects and reduced motion in Studio. Physical device performance remains unmeasured.

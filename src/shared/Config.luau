@@ -1286,7 +1286,7 @@ Config.HammerSkins = {
 			ViewPower = 2, TailAlpha = 0.18, Emission = 0.26, Shade = 0.4,
 			Flare = 1.75, Haze = 2.6, EchoSpread = 0.66, LowCount = 3,
 			FireJet = { Spec = { 2.85, 0.56, 6.8, 16, 1.3 }, Count = 5, Emission = 0.81, Brightness = 2.4 },
-			Charge = { Spec = { 1.12, 0.48, 8.6, 46, -18 }, Count = 4, Emission = 0.77, Brightness = 2.15 },
+			Charge = { Spec = { 0.68, 0.46, 11.5, 35, -24 }, Count = 4, Emission = 0.69, Brightness = 2.15 },
 		},
 		kiln = {
 			Stroke = { Shape = { 1, .97, .84, .65, .38, 0 }, Width = .81, Edge = .34 },
@@ -1333,16 +1333,22 @@ Config.HammerSkins = {
 			Facets = { Alpha = 0.14, Count = 6, Size = Vector3.new(0.23, 1.05, 0.47), Turn = 4.2, Radius = 1.95, Depth = 1.32, Lane = 0.57, Glint = { 0.87, 0.38, 0, 0, 0 }, GlintRate = 3 },
 			Scatter = { Spec = { 0.31, 0.72, 8, 95, -14 }, Count = 14 },
 		},
-		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a spinning cloud with a hot electric core.
+		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a storm bank, forked discharge and falling sparks.
 		tempest = {
-			Stroke = { Shape = { 1, 1, .9, .74, .43, 0 }, Width = .74, Edge = .32 },
-			Burst = { Count = 8, Spin = 3.7, Lift = 0.63, Spread = 1.04 },
+			Stroke = { Shape = { .57, 1, .97, .73, .36, 0 }, Width = .89, Edge = .21 },
+			Burst = {
+				Count = 5, Lift = 0.78, Spread = 0.86, Rise = 0.29, Drift = 0.27,
+				Strike = 0.19, Touch = 0.32, Return = 0.51, Decay = 0.79,
+				Width = 0.057, Halo = 4.8, Gloom = 0.62, Ground = -0.63,
+				Storm = paint.Violet:Lerp(paint.Gunmetal, 0.82), Rim = paint.Blue,
+				Duration = 0.98, Delay = 0.29, Spray = 0.29, Flare = 1.58,
+			},
 			Accent = paint.CoreGold,
 			TrailWave = true,
-			Clouds = { Count = 6, Spec = { 2.08, 0.62, 0, 0, 0 }, Rate = 7, Alpha = 0.57, Turn = 4.2, Radius = 1.58, Depth = 0.92, Bob = 0.23 },
-			Rain = { Spec = { 0.105, 0.48, 0, 0, -14 }, Rate = 6 },
-			Mist = { Spec = { 1.95, 0.41, 0.75, 90, 1 }, Rate = 49, Alpha = 0.62 },
-			Puff = { Spec = { 2.1, 0.57, 5, 125, 0.6 }, Count = 14, Alpha = 0.63 },
+			Clouds = { Count = 6, Spec = { 2.42, 0.62, 0, 0, 0 }, Rate = 7, Alpha = 0.43, Turn = 4.2, Radius = 1.58, Depth = 0.92, Bob = 0.23 },
+			Rain = { Spec = { 0.135, 0.48, 0, 0, -18 }, Rate = 6 },
+			Mist = { Spec = { 1.64, 0.32, 0.75, 90, 1 }, Rate = 39, Alpha = 0.49 },
+			Puff = { Spec = { 1.28, 0.42, 5, 125, 0.6 }, Count = 8, Alpha = 0.74 },
 		},
 		-- Rink Captain (Exclusive): frost mist and ice glints; skate-blade trails; ice shards and confetti on a
 		-- hit; a K.O. adds a spray of fracturing ice and a wave of frost.
