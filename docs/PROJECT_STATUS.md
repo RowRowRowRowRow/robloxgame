@@ -39,7 +39,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Hammer rarities, 2026-12-16 (Codex building, Claude reviewing)
 
 - **Rarities:** Common, Rare, Epic, Legendary, Exclusive, each with a colour, a title and 1-5 marks (`Config.HammerSkins.Rarities`). The locker shows a turning 3D model, a rarity title that pops, and each hammer's own model on its card (`docs/systems/ui.md`). From Rowan's reference clip: `docs/references/hammer-rarity-reference.md`.
-- **20 new hammers** (`docs/proposals/hammer-catalogue.md`, `art/reports/hammers.md`). 18 are uploaded and in the cases. **Rink Captain** and **Victory Lap** (Exclusive) stay hidden until Rowan picks how they are earned.
+- **20 new hammers** (`docs/proposals/hammer-catalogue.md`, `art/reports/hammers.md`). All 20 are uploaded; 18 are in the cases. **Rink Captain** (Robux) and **Victory Lap** (Exclusive) models went up 2026-12-19: 124915017290434 and 78993198362988.
 - Checked in Studio with the mouse: selecting, buying, equipping, refusals, arena look. Not checked: phones, gamepad, low-end performance, swings seen by other players.
 
 ## Rowan's feedback, 2026-12-15

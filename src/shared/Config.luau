@@ -666,8 +666,8 @@ Config.Art = {
 		kiln = 135652543767702,
 		prism = 95287320971611,
 		tempest = 130721181866432,
-		skipper = 0,
-		victorylap = 0,
+		skipper = 124915017290434,
+		victorylap = 78993198362988,
 	},
 	-- Arena decor (art/scripts/presses.py and foundry_export.py), one Model per Blender
 	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
