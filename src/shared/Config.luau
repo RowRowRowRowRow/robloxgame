@@ -1274,14 +1274,20 @@ Config.HammerSkins = {
 		LowMaxActive = 2,
 		OrbitIdle = 3, LowOrbitIdle = 1, -- Split Orbit hammers that show their idle moons at once (nearest first)
 		Glow = { Range = 6, Brightness = 1.8, Pulse = 0.42, Hz = 0.72, Swing = 2.1 },
-		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Core = 0.34, Alpha = 0.16, Shade = 0.38,
-			Spec = { 0.31, 0.38, 4, 135, -10 }, Rate = 54 },
-		Impact = { Flash = 0.032, Diameter = 3.6, Light = 9, Range = 14, Decay = 0.21,
-			Steps = 18, LowSteps = 10, Radius = 5.6, Width = 0.36, Time = 0.39,
-			Spec = { 0.26, 0.83, 9, 84, -25 }, Count = 14 },
+		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Alpha = 0.16, Shade = 0.38 },
 		Crest = { Height = 1.52, Width = 0.17, Pulse = 0.09, Inner = 0.46 },
-		Finale = { Scale = 1.26, Delay = 0.13, Rise = 0.31, Height = 4, Radius = 2.55, Time = 1.17, Fade = 0.68 },
+		-- The shared K.O. flash plays first. A smaller echo follows the owner's returning grip.
+		Impact = { Spec = { 0.26, 0.5, 9, 84, -25 }, Count = 4 },
+		Finale = { Delay = 0.36, Rise = 0.18, Fade = 0.76, Time = 0.98 },
+		Signature = {
+			Delay = 0.34, Time = 0.55, EchoDelay = 0.62, EchoTime = 0.44,
+			Radius = 2.35, Width = 0.135, Edge = 0.083, EchoRadius = 0.65, Grip = 0.79, Lift = 0.52,
+			Open = 0.34, Break = 0.59, Travel = 0.46, Fade = 0.66,
+			ViewDrop = 1.84, Face = -0.54, ViewLane = 0.54, Lane = 0.78,
+			Shade = 0.8, ViewPower = 3, TailAlpha = 0.12,
+		},
 		kiln = {
+			Stroke = { Shape = { .85, 1, .2, .84, .16, .62, 0 }, Width = .73, Edge = .24 },
 			Accent = paint.Orange, CrestSize = 1.04,
 			Light = { Range = 7, Brightness = 3.8, Pulse = 0.45, Hz = 0.85 },
 			Embers = { Spec = { 0.62, 1.15, 1.95, 65, 0.35 }, Rate = 26 },
@@ -1290,9 +1296,9 @@ Config.HammerSkins = {
 			Ring = { Steps = 24, Radius = 4.2, Time = 0.58, Width = 0.27 },
 		},
 		victorylap = {
+			Stroke = { Shape = { .76, 1, .78, .07, .78, .61, .04, .46, 0 }, Width = .61, Edge = .43 },
 			Accent = paint.CoreGold, CrestSize = 1.14, Exclusive = true,
 			TrailWave = true,
-			Ribbon = { Offset = 0.72, Width = 0.84, Life = 1.6 }, -- Life: times the normal trail lifetime
 			Stars = { Count = 6, Radius = 1.85, Period = 4, Spec = { 1.05, 0.48, 0, 0, 0 }, Rate = 5 },
 			Aura = { Spec = { 4.2, 0.75, 0, 0, 0 }, Rate = 7, Alpha = 0.83 },
 			Flecks = { Spec = { 0.24, 0.6, 3, 150, -9 }, Rate = 40 },
@@ -1300,7 +1306,7 @@ Config.HammerSkins = {
 			Puff = { Spec = { 0.26, 1.05, 7, 100, -15 }, Count = 10 },
 			Cannon = { Spec = { 0.38, 1.42, 15, 24, -15 }, Count = 14, Tilt = 19 },
 			Firework = { Spec = { 1.65, 0.92, 2.8, 10, -4 }, Count = 24, Radius = 3.8, Delay = 0.38 },
-			Streamers = { Count = 8, Time = 1.13, Width = 0.32, Life = 0.29, Span = 6, Rise = 24 },
+			Streamers = { Count = 3, Time = 1.13, Width = 0.32, Life = 0.29, Span = 6, Rise = 24 },
 		},
 		-- Split Orbit: two moons circling the head in opposite directions; two tracks meet and split into chips.
 		binary = {
@@ -1318,14 +1324,15 @@ Config.HammerSkins = {
 		},
 		-- Sky Fold: light shards turning round the head; a spectrum ribbon; paper triangles fold out on a hit.
 		prism = {
+			Stroke = { Shape = { .08, .49, 1, .07, .64, .32, 0 }, Width = .91, Edge = .19 },
 			Accent = paint.Blue,
 			Facets = { Alpha = 0.14, Count = 6, Size = Vector3.new(0.23, 1.05, 0.47), Turn = 4.2, Radius = 1.95, Depth = 1.32, Lane = 0.57, Glint = { 0.87, 0.38, 0, 0, 0 }, GlintRate = 3 },
-			Spectrum = { Width = 1.72, Edge = 0.2 },
 			Folds = { Count = 8, Time = 0.54, Start = 0.58, Travel = 1.75, Width = 0.69, Tip = 3.2, Edge = 0.18 },
 			Scatter = { Spec = { 0.31, 0.72, 8, 95, -14 }, Count = 14 },
 		},
 		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a cloud puff and a lightning crack.
 		tempest = {
+			Stroke = { Shape = { 1, .09, .82, .08, .94, .06, .6, 0 }, Width = .49, Edge = .16 },
 			Accent = paint.CoreGold, CrestSize = 0.95,
 			TrailWave = true,
 			Clouds = { Count = 6, Spec = { 2.08, 0.62, 0, 0, 0 }, Rate = 7, Alpha = 0.57, Turn = 4.2, Radius = 1.58, Depth = 0.92, Bob = 0.23 },
@@ -1340,16 +1347,17 @@ Config.HammerSkins = {
 		-- Rink Captain (Exclusive): frost mist and ice glints; skate-blade trails; ice shards and confetti on a
 		-- hit; a K.O. adds a shattering ice ring, confetti cannons and a crowd wave of confetti.
 		skipper = {
+			Stroke = { Shape = { 1, 1, .92, .87, .63, .39, 0 }, Width = .26, Edge = .24 },
 			Accent = paint.Mint, CrestSize = 1.18, Exclusive = true,
 			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Rate = 11, Alpha = 0.79 },
 			Glints = { Count = 7, Turn = 3.8, Radius = 1.43, Depth = 0.75, Bob = 0.54, Spec = { 0.87, 0.38, 0, 0, 0 }, Rate = 4 },
-			Blades = { Lane = 0.82, Width = 0.22, FrostAlpha = 0.52 },
+			Blades = { Lane = 0.82 },
 			Scratch = { Spec = { 0.16, 0.29, 3, 135, -8 }, Rate = 54 },
 			Puff = { Spec = { 0.24, 0.78, 5.6, 83, -14 }, Count = 9 },
 			Shards = { Count = 15, Size = Vector3.new(0.33, 1.32, 0.22), Flight = 0.83, Spread = 4 },
 			Rim = { Segments = 24, Time = 0.72, Shatter = 0.32, Radius = 5.5, Width = 0.47 },
-			Cannon = { Spec = { 0.32, 1.47, 12, 21, -16 }, Count = 10, Tilt = 22 },
-			Wave = { Fans = 11, Delay = 0.04, Start = 0.19, Span = 5.7, Salute = { 0.31, 0.88, 8.6, 16, -14 }, Count = 4, Flurry = { 1.2, 0.82, 6, 28, -8 }, Stars = 2 },
+			Cannon = { Spec = { 0.32, 1.47, 12, 21, -16 }, Count = 5, Tilt = 22 },
+			Wave = { Fans = 7, Delay = 0.055, Start = 0.23, Span = 5.7, Salute = { 0.31, 0.88, 8.6, 16, -14 }, Count = 4, Flurry = { 1.2, 0.82, 6, 28, -8 }, Stars = 2 },
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"

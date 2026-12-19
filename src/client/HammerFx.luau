@@ -23,6 +23,10 @@ local tails: { [Trail]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local paired: { [Trail]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+function HammerFx.hasRecovery(id: string): boolean
+	return SkinFx.has(id)
+end
+
 function HammerFx.reflect(head: Instance?, delay: number)
 	SkinFx.reflect(head, delay)
 end
@@ -101,9 +105,9 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	if paired[trail] then
 		trail.Texture = ""
 	end
-	paired[trail] = id == "binary"
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
+	paired[trail] = id == "binary" or (fx ~= nil and fx.Stroke ~= nil)
 	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
 	-- Restore the defaults too, since changing skins reuses the same Trail.
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)

@@ -1010,7 +1010,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			HammerFx.contact(pos, if killer then killer.Character else nil, true)
 			if killer == Players.LocalPlayer and killer.Character and model ~= killer.Character then
 				local hammer = killer.Character:FindFirstChild("Hammer")
-				if hammer and HammerFx.skin(hammer) == "binary" then
+				if hammer and HammerFx.hasRecovery(HammerFx.skin(hammer)) then
 					if CameraController.isFirstPersonActive() then
 						ViewModel.reflect()
 					else

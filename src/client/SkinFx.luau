@@ -19,7 +19,7 @@ local key = NumberSequenceKeypoint.new
 type Spec = { number }
 type Style = { Head: Color3, Seam: Color3, Tail: Color3 }
 -- step(now, show, still): show = on screen, in range and not hidden; still = reduced motion.
-type Rig = { head: BasePart, parts: { Instance }, step: (number, boolean, boolean) -> (), stroke: (boolean, number?) -> (), shown: boolean?, clear: (() -> ())?, reflect: ((number) -> ())? }
+type Rig = { head: BasePart, parts: { Instance }, step: (number, boolean, boolean) -> (), stroke: (boolean, number?) -> (), shown: boolean?, orbit: boolean?, clear: (() -> ())?, reflect: ((number) -> ())? }
 type Live = { started: number, finish: number, step: ((number) -> ())?, parts: { Instance } }
 
 local rigs: { [BasePart]: Rig } = {}
@@ -146,7 +146,7 @@ builders.kiln = function(head, s, trim, k, rate)
 	}
 end
 
--- Victory Lap: gold stars orbiting in a soft glow; a second wavy gold ribbon and confetti on the swing.
+-- Victory Lap: gold stars orbiting in a soft glow; braided gold ribbons and confetti on the swing.
 builders.victorylap = function(head, s, gold, k, rate)
 	local c = F.victorylap
 	local parts: { Instance } = {}
@@ -168,14 +168,6 @@ builders.victorylap = function(head, s, gold, k, rate)
 		shed[i] = paper(source, c.Flecks.Spec, colour, k)
 		shed[i].Rate = c.Flecks.Rate * rate / 3
 	end
-	-- The second ribbon runs beside HammerFx's own, offset along the head.
-	local depth = head.Size.Z
-	local up = c.Ribbon.Offset * k / F.WorldScale
-	local a0 = point(head, Vector3.new(0, up, -depth * 0.6))
-	local a1 = point(head, Vector3.new(0, up, -depth * 0.6 + c.Ribbon.Width * k / F.WorldScale))
-	table.insert(parts, a0)
-	table.insert(parts, a1)
-	local ribbon = strip(a0, a1, s.Seam, gold, S.TrailLife * c.Ribbon.Life)
 	local stars: { ParticleEmitter } = {}
 	for i, a in orbits do
 		stars[i] = a:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
@@ -192,7 +184,6 @@ builders.victorylap = function(head, s, gold, k, rate)
 			end
 		end,
 		stroke = function(on)
-			ribbon.Enabled = on
 			for _, e in shed do
 				e.Enabled = on
 			end
@@ -282,7 +273,7 @@ builders.binary = function(head, s, trim, k, rate)
 		end
 	end
 	return {
-		head = head, parts = parts, clear = clear,
+		head = head, parts = parts, clear = clear, orbit = true,
 		reflect = function(at)
 			reflectAt = at
 		end,
@@ -366,15 +357,6 @@ builders.prism = function(head, s, trim, k, rate)
 		facets[i], glints[i] = p, glint
 		table.insert(parts, p)
 	end
-	local key2 = ColorSequenceKeypoint.new
-	local spectrum = band(head, 0, c.Spectrum.Width * k, trim, s.Tail)
-	spectrum.Color = ColorSequence.new({ key2(0, trim), key2(0.32, s.Seam), key2(0.65, s.Head), key2(1, s.Tail) })
-	spectrum.LightEmission, spectrum.Brightness = 0.45, 1.55
-	local rim = band(head, c.Spectrum.Width * k / 2, c.Spectrum.Edge * k, s.Tail, s.Seam)
-	for _, t in { spectrum, rim } do
-		table.insert(parts, t.Attachment0 :: Attachment)
-		table.insert(parts, t.Attachment1 :: Attachment)
-	end
 	return {
 		head = head, parts = parts,
 		step = function(now, show, still)
@@ -388,9 +370,7 @@ builders.prism = function(head, s, trim, k, rate)
 				glints[i].Enabled = show
 			end
 		end,
-		stroke = function(on)
-			spectrum.Enabled, rim.Enabled = on, on
-		end,
+		stroke = function() end, -- folded ribbons are driven by the shared stroke clock
 	}
 end
 
@@ -437,7 +417,7 @@ builders.tempest = function(head, s, _trim, k, rate)
 	}
 end
 
--- Rink Captain: frost mist and ice glints; a frost ribbon between two skate-blade ribbons, scratch sparks.
+-- Rink Captain: frost mist and ice glints; parallel skate-blade ribbons, scratch sparks.
 builders.skipper = function(head, s, trim, k, rate)
 	local c = F.skipper
 	local parts: { Instance } = {}
@@ -457,24 +437,15 @@ builders.skipper = function(head, s, trim, k, rate)
 		table.insert(parts, a)
 	end
 	local lane = c.Blades.Lane * k
-	local trails: { Trail } = {}
-	local frost = band(head, 0, lane * 2, s.Seam, s.Head)
-	frost.Transparency = NumberSequence.new(c.Blades.FrostAlpha, 1)
-	table.insert(trails, frost)
 	local sparks: { ParticleEmitter } = {}
 	for i, colour in { trim, s.Seam } do
 		local side = i * 2 - 3
-		table.insert(trails, band(head, side * lane, c.Blades.Width * k, colour, s.Tail))
 		local at = point(head, Vector3.yAxis * side * lane)
 		table.insert(parts, at)
 		local scratch = emitter(at, c.Scratch.Spec, colour, colour, TX.Square, k)
 		scratch.Orientation, scratch.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.8)
 		scratch.Rate = c.Scratch.Rate * rate
 		sparks[i] = scratch
-	end
-	for _, t in trails do
-		table.insert(parts, t.Attachment0 :: Attachment)
-		table.insert(parts, t.Attachment1 :: Attachment)
 	end
 	return {
 		head = head, parts = parts,
@@ -488,9 +459,6 @@ builders.skipper = function(head, s, trim, k, rate)
 			end
 		end,
 		stroke = function(on)
-			for _, t in trails do
-				t.Enabled = on
-			end
 			for _, e in sparks do
 				e.Enabled = on
 			end
@@ -541,7 +509,225 @@ local function crest(source: Attachment, id: string, colour: Color3, width: numb
 	end
 end
 
-local function enhance(rig: Rig, id: string, k: number, rate: number, view: boolean)
+-- Draw in the contact plane. A dark enamel edge keeps the fine strokes visible against
+-- both the white K.O. bloom and the bright boards. Reuse the same pieces throughout.
+local function signature(id: string, parts: { Instance }, finale: boolean)
+	local c = F.Signature
+	local style = S.Styles[id]
+	local ink = (F :: any)[id].Accent
+	local rise = if finale then F.Finale.Rise / (F.Finale.Time - F.Finale.Delay) else c.Open
+	local fadeAt = if finale then (F.Finale.Fade - F.Finale.Delay) / (F.Finale.Time - F.Finale.Delay) else c.Fade
+	local enamel = style.Head:Lerp(Config.Palette.Gunmetal, c.Shade)
+	local trim = trimOf(id, style)
+	local lines: { Part } = {}
+	local low = Performance.low()
+	local frame = CFrame.identity
+	local radius, fade, used = 0, 0, 0
+	local function paint(pose: CFrame, length: number, thickness: number, colour: Color3)
+		used += 1
+		local p = lines[used]
+		if not p then
+			p = block("BR_Signature_" .. id, Vector3.one, colour)
+			table.insert(parts, p)
+			lines[used] = p
+		end
+		p.Size = Vector3.new(length, thickness, thickness)
+		p.CFrame = pose
+		p.Color = colour
+		p.Transparency = fade
+	end
+	local function line(x: number, y: number, a: number, b: number, colour: Color3)
+		local dx, dy = a - x, b - y
+		local length = math.sqrt(dx * dx + dy * dy) * radius
+		local width = c.Width * radius
+		local edge = c.Edge * radius
+		local pose = frame * CFrame.new((x+a)*radius/2, (y+b)*radius/2, 0)
+			* CFrame.Angles(0, 0, math.atan2(dy, dx))
+		if not low then
+			paint(pose, length + edge, width + edge, enamel)
+		end
+		paint(pose * CFrame.new(0, 0, edge), length, width, colour)
+	end
+	return function(at: CFrame, size: number, age: number, still: boolean)
+		if age < 0 or age >= 1 then
+			if used == 0 then
+				return
+			end
+			used = 0
+			for _, part in lines do
+				part.Transparency = 1
+			end
+			return
+		end
+		local u = if still then rise else age
+		local open = 1 - (1 - math.min(1, u / rise))^2
+		local split = math.max(0, (u - c.Break) / (1 - c.Break))
+		local gap = split * c.Travel
+		frame, used = at, 0
+		radius = size * (0.6 + 0.4 * open)
+		fade = math.max(0, (age - fadeAt) / (1 - fadeAt))
+		if id == "kiln" then
+			-- A three-toothed crown stamps shut, shedding its outer teeth as embers.
+			line(-0.65, -0.52, 0.65, -0.52, ink)
+			for _, side in { -1, 1 } do
+				local x = side * (0.84 + gap)
+				line(side*0.61, -0.46, x, 0.55*open+gap, trim)
+				line(x, 0.55*open+gap, side*0.34, 0, ink)
+				line(side*0.34, 0, 0, 0.92*open, style.Seam)
+			end
+		elseif id == "prism" then
+			-- Two folded paper wings open at a common keel and peel away.
+			for _, side in { -1, 1 } do
+				local root = side * gap
+				local tip = side * (0.28 + 0.87*open + gap)
+				local fold = side * (0.45 + gap)
+				local lift = 0.83 - 0.28*open + gap
+				local colour = if side < 0 then trim else style.Seam
+				line(root, 0, tip, lift, colour)
+				line(tip, lift, fold, -0.37, ink)
+				line(fold, -0.37, root, 0, colour)
+				line(root, 0, root + side*0.15, -0.68, style.Tail)
+			end
+		elseif id == "tempest" then
+			-- The charge drops through a broken Z and forks out at the bend.
+			line(0.4, 1.1 + gap, -0.32, 0, ink)
+			line(-0.32, 0, 0.32, 0, style.Tail)
+			line(0.32, 0, -0.4, -1.1*open - gap, ink)
+			for _, side in { -1, 1 } do
+				local x = side * (0.56 + gap)
+				line(x, -0.18, x + side*0.21, 0.21, trim)
+				line(x + side*0.21, 0.21, x + side*0.55*open, 0.11, style.Seam)
+			end
+		elseif id == "victorylap" then
+			-- A gold medal with two ribbon tails spins face-on.
+			frame *= CFrame.Angles(0, 0, (1-open)*math.pi/2)
+			for i = 0, 9 do
+				local a, b = tau*i/10, tau*(i+1)/10
+				local r = if i%2 == 0 then 0.87 else 0.4
+				local t = 1.27-r
+				line(math.sin(a)*r, math.cos(a)*r, math.sin(b)*t, math.cos(b)*t, if i%2 == 0 then ink else trim)
+			end
+			for _, side in { -1, 1 } do
+				line(side*0.52, -0.24, side*(0.98+gap), -0.86*open, style.Seam)
+			end
+		else
+			-- Six separate ice blades skate apart after the star locks together.
+			for i = 1, 6 do
+				local a = i*tau/6 + (1-open)*math.pi/3
+				local x, y = math.cos(a), math.sin(a)
+				local r = 0.61 + gap
+				line(x*gap, y*gap, x*(1+gap), y*(1+gap), if i%2 == 0 then ink else style.Seam)
+				line(x*r, y*r, x*(r+0.17)-y*0.26, y*(r+0.17)+x*0.26, trim)
+			end
+		end
+	end
+end
+
+-- Two trails per swing, including the existing SwingTrail. The width samples shape
+-- the fading edge while the two attachment pairs follow the live hammer pose.
+local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
+	local head = rig.head
+	local c = F.Signature
+	local skin = (F :: any)[id]
+	local shape = skin.Stroke
+	local style = S.Styles[id]
+	local main = head:FindFirstChild("SwingTrail") :: Trail
+	local seam = band(head, 0, shape.Edge, style.Seam, style.Tail)
+	table.insert(rig.parts, seam.Attachment0 :: Attachment)
+	table.insert(rig.parts, seam.Attachment1 :: Attachment)
+	local keys = {}
+	for i, width in shape.Shape do
+		table.insert(keys, key((i-1)/(#shape.Shape-1), width))
+	end
+	main.WidthScale = NumberSequence.new(keys)
+	main.Color = ColorSequence.new(skin.Accent, style.Head)
+	if id == "prism" then
+		local stop = ColorSequenceKeypoint.new
+		main.Color = ColorSequence.new({ stop(0, style.Tail), stop(0.32, style.Seam), stop(0.65, skin.Accent), stop(1, style.Head) })
+	end
+	main.Transparency = NumberSequence.new(c.TailAlpha, 1)
+	seam.WidthScale = if id == "victorylap" or id == "tempest" then main.WidthScale else NumberSequence.new(1, 0)
+	seam.LightEmission = main.LightEmission
+	seam.Brightness = main.Brightness
+	local axis = if view then Vector3.xAxis else Vector3.yAxis
+	local lane = if view then c.ViewLane else c.Lane*k
+	local function place(t: Trail, base: Vector3, offset: number, width: number)
+		local a, b = t.Attachment0 :: Attachment, t.Attachment1 :: Attachment
+		local centre = base + axis * offset * lane
+		a.Position, b.Position = centre - axis*width*k, centre + axis*width*k
+	end
+	local start: number? = nil
+	local model = head:FindFirstAncestorOfClass("Model")
+	local handle = model and model:FindFirstChild("Handle", true)
+	local echoAt = math.huge
+	local echo = signature(id, rig.parts, false)
+	local stroke, step = rig.stroke, rig.step
+	local function position(u: number)
+		local t = if view then u^c.ViewPower else u
+		local base = Vector3.new(0, if view then -c.ViewDrop*(1-t) else 0, head.Size.Z*c.Face)
+		local spread = 1
+		if id == "prism" then
+			spread = 1 - 2*t
+		elseif id == "tempest" then
+			spread = 0.6 + 0.38*math.sin(t*tau*2)
+		elseif id == "kiln" then
+			spread = 0.4 + t*0.6
+		elseif id == "victorylap" then
+			spread = math.cos(t*tau)
+		end
+		place(main, base, -spread, shape.Width)
+		place(seam, base, spread, shape.Edge)
+	end
+	rig.stroke = function(on, progress)
+		stroke(on)
+		if on then
+			start = start or os.clock()
+			position(progress or 0)
+			seam.Lifetime = main.Lifetime
+		else
+			start = nil
+		end
+		seam.Enabled = on
+	end
+	rig.clear = function()
+		echoAt, start = math.huge, nil
+		seam:Clear()
+		echo(CFrame.identity, 0, -1, true)
+	end
+	rig.reflect = function(at)
+		if echoAt == math.huge then
+			echoAt = at
+		end
+	end
+	rig.step = function(now, show, still)
+		step(now, show, still)
+		if not show then
+			if rig.clear then
+				rig.clear()
+			end
+			return
+		end
+		if start and not view then
+			position(math.clamp((now-start)/(Config.Swing.StrikeTime-Config.Swing.WindupTime), 0, 1))
+		end
+		local camera = Workspace.CurrentCamera
+		if camera and now >= echoAt then
+			local age = (now-echoAt)/c.EchoTime
+			local travel = if still then 1 else math.min(age/c.Open, 1)
+			-- The imported heads have different bounds. Follow the actual shaft in both views.
+			local grip = if handle and handle:IsA("BasePart") then handle.Position
+				else head.Position - head.CFrame.UpVector * head.Size.Y
+			local pos = head.Position:Lerp(grip, c.Grip * travel)
+			local frame = CFrame.new(pos) * camera.CFrame.Rotation
+			echo(frame + camera.CFrame.ZVector * (c.Lift * k), c.EchoRadius * k, age, still)
+			if age >= 1 then
+				echoAt = math.huge
+			end
+		end
+	end
+end
+
+local function enhance(rig: Rig, id: string, k: number, view: boolean)
 	local head = rig.head
 	local c = (F :: any)[id]
 	local source = point(head, Vector3.zero)
@@ -550,26 +736,15 @@ local function enhance(rig: Rig, id: string, k: number, rate: number, view: bool
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Enabled = c.Accent, glow.Range * k / F.WorldScale, false
 	light.Parent = source
-	local draw = if c.CrestSize and not view then crest(source, id, c.Accent, F.Crest.Width * k) else nil
-	local arc = F.Arc
-	local depth = head.Size.Z
-	local a = point(source, Vector3.zAxis * depth * (0.2 - arc.Core * k))
-	local b = point(source, Vector3.zAxis * depth * (0.2 + arc.Core * k))
-	local core = if id == "binary" then nil else strip(a, b, Config.Palette.PlateLight, c.Accent, S.TrailLife * F.ExtraTrailLife)
-	local sparks = if id == "binary" then nil else emitter(a, arc.Spec, Config.Palette.WarmWhite, c.Accent, TX.Star, k)
+	local draw = if c.CrestSize and not view and not Performance.low() then crest(source, id, c.Accent, F.Crest.Width * k) else nil
+	if id ~= "binary" then
+		dressStroke(rig, id, k, view)
+	end
 	local step, stroke = rig.step, rig.stroke
 	local swinging = false
 	rig.stroke = function(on, progress)
 		stroke(on, progress)
 		swinging = on
-		if not core or not sparks then
-			return
-		end
-		local low = Performance.low()
-		core.Lifetime = (if view then S.ViewTrailLife else S.TrailLife) * (if low then S.LowTrailScale else F.ExtraTrailLife)
-		core.Enabled = on
-		sparks.Rate = arc.Rate * rate
-		sparks.Enabled = on and not low
 	end
 	rig.step = function(now, show, still)
 		step(now, show, still)
@@ -580,7 +755,7 @@ local function enhance(rig: Rig, id: string, k: number, rate: number, view: bool
 		local camera = Workspace.CurrentCamera
 		if draw then
 			local rotation = if camera then head.CFrame:ToObjectSpace(camera.CFrame).Rotation else CFrame.identity
-			draw(CFrame.new(0, F.Crest.Height * k, 0) * rotation, c.CrestSize * k * (1 + pulse * F.Crest.Pulse), if show then 0 else 1)
+			draw(CFrame.new(0, F.Crest.Height * k, 0) * rotation, c.CrestSize * k * (1 + pulse * F.Crest.Pulse), if show and not Performance.low() then 0 else 1)
 		end
 	end
 end
@@ -610,14 +785,14 @@ function SkinFx.dress(head: BasePart, id: string, firstPerson: boolean)
 	local k = if firstPerson then F.ViewScale else F.WorldScale
 	local rate = if firstPerson then F.ViewRate else 1
 	local rig = build(head, style, trimOf(id, style), k, rate)
-	enhance(rig, id, k, rate, firstPerson)
+	enhance(rig, id, k, firstPerson)
 	rigs[head] = rig
 end
 
 function SkinFx.reflect(head: Instance?, delay: number)
 	local rig = if head and head:IsA("BasePart") then rigs[head] else nil
 	if rig and rig.reflect and rig.shown then
-		rig.reflect(os.clock() + math.max(delay, F.binary.Reflection.Delay))
+		rig.reflect(os.clock() + math.max(delay, if rig.orbit then F.binary.Reflection.Delay else F.Signature.EchoDelay))
 	end
 end
 
@@ -662,59 +837,12 @@ local function ring(origin: Attachment, colour: Color3, steps: number, radius: n
 	end
 end
 
--- One initial hit for both slams and hammer contacts. Only the Exclusive K.O. gets
--- the delayed rising emblem. All its attachments share the contact's lifetime.
-local function impact(origin: Attachment, id: string, ko: boolean, b: Budget, parts: { Instance })
-	local c = (F :: any)[id]
-	local hit, finale = F.Impact, F.Finale
-	local finish = ko and c.Exclusive
-	local low = Performance.low()
-	local k = F.WorldScale * (if finish then finale.Scale else 1)
-	local flash = block("BR_SkinFxFlash", Vector3.one * hit.Diameter * k, Config.Palette.PlateLight)
-	flash.Shape, flash.Position = Enum.PartType.Ball, origin.WorldPosition
-	table.insert(parts, flash)
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = c.Accent, hit.Range * k, hit.Light
-	light.Parent = origin
-	local wave = ring(origin, c.Accent:Lerp(Config.Palette.Gunmetal, F.Arc.Shade),
-		if low then hit.LowSteps else hit.Steps, hit.Radius * k, hit.Width * k)
-	local debris = paper(origin, hit.Spec, c.Accent, k)
-	debris.Color = ColorSequence.new(Config.Palette.WarmWhite, c.Accent)
-	emit(b, debris, hit.Count)
-	local draw = if finish then crest(origin, id, c.Accent, F.Crest.Width * k * finale.Radius) else nil
-	local waving = true
-	return math.max(hit.Time, hit.Spec[2], hit.Decay, hit.Flash, if finish then finale.Time else 0), function(t: number)
-		if flash.Transparency == 0 and t >= hit.Flash then
-			flash.Transparency = 1
-		end
-		if light.Enabled then
-			light.Brightness = hit.Light * math.max(0, 1 - t / hit.Decay)^2
-			light.Enabled = t < hit.Decay
-		end
-		if waving then
-			wave(math.min(1, t / hit.Time))
-			waving = t < hit.Time
-		end
-		local camera = Workspace.CurrentCamera
-		if draw and camera and t >= finale.Delay then
-			local u = math.min(1, (t - finale.Delay) / finale.Rise)
-			local rise = if ShieldFx.reducedMotion() then 1 else 1 - (1 - u)^3
-			local fade = math.clamp((t - finale.Fade) / (finale.Time - finale.Fade), 0, 1)
-			local frame = CFrame.new(0, finale.Height * k * rise, 0) * camera.CFrame.Rotation
-			draw(frame, finale.Radius * k * rise, fade)
-			if fade >= 1 then
-				draw = nil
-			end
-		end
-	end
-end
-
 local function kilnContact(origin: Attachment, s: Style, trim: Color3, k: number, b: Budget): (number, ((number) -> ())?)
 	local c = F.kiln
 	local burst = emitter(origin, c.Hit.Spec, s.Seam, trim, TX.Fire, k)
 	burst.Orientation, burst.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.75)
 	emit(b, burst, c.Hit.Count)
-	local open = ring(origin, Config.Palette.CoreGold, if Performance.low() then F.Impact.LowSteps else c.Ring.Steps, c.Ring.Radius * k, c.Ring.Width)
+	local open = ring(origin, Config.Palette.CoreGold, c.Ring.Steps, c.Ring.Radius * k, c.Ring.Width)
 	open(0)
 	local done = false
 	return c.Hit.Spec[2], function(t: number)
@@ -1046,17 +1174,31 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?):
 	origin.WorldPosition = pos
 	local b = budget()
 	local parts: { Instance } = { origin }
-	local hitLife, hitStep = impact(origin, id, ko, b, parts)
-	local life, themed, extra = contacts[id](origin, style, trim, k, ko, camera, b)
-	life = math.max(life, hitLife)
+	local c = F.Signature
+	local finale = ko and (F :: any)[id].Exclusive == true
+	local delay = if finale then F.Finale.Delay elseif ko then c.Delay else 0
+	local duration = if finale then F.Finale.Time - delay else c.Time
+	local mark = signature(id, parts, finale)
+	local life = delay + duration
+	local themed: ((number) -> ())? = nil
+	-- Low quality and reduced motion keep the mark without the surrounding debris.
+	if not Performance.low() and not ShieldFx.reducedMotion() then
+		local sparks = emitter(origin, F.Impact.Spec, style.Seam, trim, TX.Star, k)
+		emit(b, sparks, F.Impact.Count)
+		local debrisTime, update, extra = contacts[id](origin, style, trim, k, ko, camera, b)
+		life, themed = math.max(life, debrisTime, F.Impact.Spec[2]), update
+		for _, part in extra or {} do
+			table.insert(parts, part)
+		end
+	end
+	-- Lift floor marks off the slam surface. K.O. positions already lie at body height.
+	local centre = if ko then pos else pos + Vector3.yAxis*c.Radius*k
+	local frame = CFrame.new(centre) * camera.CFrame.Rotation
 	local function step(t: number)
-		hitStep(t)
 		if themed then
 			themed(t)
 		end
-	end
-	for _, part in extra or {} do
-		table.insert(parts, part)
+		mark(frame, c.Radius*k, (t - delay) / duration, ShieldFx.reducedMotion())
 	end
 	local now = os.clock()
 	table.insert(live, { started = now, finish = now + life + F.Linger, step = step, parts = parts })
@@ -1076,7 +1218,7 @@ RunService.RenderStepped:Connect(function()
 	if eye then
 		local near: { { head: BasePart, distance: number } } = {}
 		for head, rig in rigs do
-			if rig.reflect and visible(head) then
+			if rig.orbit and visible(head) then
 				local distance = (head.Position - eye).Magnitude
 				if distance <= F.IdleDistance then
 					table.insert(near, { head = head, distance = distance })
