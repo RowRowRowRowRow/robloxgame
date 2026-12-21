@@ -1025,16 +1025,6 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 					task.delay(beat[1], playSound, beat[2], pos, nil, nil, flat)
 				end
 			end
-			if killer == Players.LocalPlayer and killer.Character and model ~= killer.Character then
-				local hammer = killer.Character:FindFirstChild("Hammer")
-				if hammer and HammerFx.hasRecovery(HammerFx.skin(hammer)) then
-					if CameraController.isFirstPersonActive() then
-						ViewModel.reflect()
-					else
-						HammerFx.reflect(hammer:FindFirstChild("Head", true), Config.Swing.ImpactHold)
-					end
-				end
-			end
 		end
 		if BombVisuals.wasCarrier(model, 0.5) then
 			BombVisuals.carrierBurst(pos) -- the carrier bursts into sparks (the bomb drops)

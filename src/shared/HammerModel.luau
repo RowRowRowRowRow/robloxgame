@@ -85,7 +85,9 @@ end
 -- colour, and use FaceGlow for the seam. The fallback keeps its panels and collars.
 function HammerModel.paint(part: BasePart, style: { Head: Color3, Seam: Color3 }): boolean
 	local name = part.Name
-	if name == "Head" or name == "Blade" or name == "BladeHook" then
+	if part:GetAttribute("BR_RigPart") then
+		return name == "Head" -- the v2 hammers' colours are baked into their meshes
+	elseif name == "Head" or name == "Blade" or name == "BladeHook" then
 		part.Color = style.Head
 	elseif name == "FaceRim" or name == "BladeEdge" or name:find("BR_Hammer_FaceGlow", 1, true) then
 		part.Color = style.Seam

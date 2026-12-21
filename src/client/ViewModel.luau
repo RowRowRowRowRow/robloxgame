@@ -20,6 +20,8 @@ local Config = require(Shared.Config)
 local Performance = require(script.Parent.Performance)
 local HammerFx = require(script.Parent.HammerFx)
 local HammerModel = require(Shared.HammerModel)
+local HammerMotion = require(script.Parent.HammerMotion)
+local ShieldFx = require(script.Parent.ShieldFx)
 local CameraController = require(script.Parent.CameraController)
 local CarryView = require(script.Parent.CarryView)
 local ArtTemplates = require(script.Parent.ArtTemplates)
@@ -42,6 +44,7 @@ folder.Parent = Workspace
 local L = VM.ShaftLength
 local model: Model? = nil
 local trail: Trail? = nil
+local mover: HammerMotion.Mover? = nil -- the hammer's own moving parts
 local gauntletParts: { BasePart } = {}
 
 local function part(name: string, size: Vector3, color: Color3, material: Enum.Material, parent: Instance, offset: CFrame, kind: string?): BasePart
@@ -109,6 +112,7 @@ local function build(skin: string): Model
 	end
 	table.clear(gauntletParts)
 	trail = HammerFx.dress(m, skin, gauntletParts, true)
+	mover = HammerMotion.bind(m)
 	-- The art gauntlets (gear v3) when the server has them: the right hand on the upper grip, the
 	-- left on the lower, the shaft through VM.GauntletGrip, forearm toward the camera. Else the
 	-- code-built fists below.
@@ -478,16 +482,15 @@ local function step(dt: number)
 	-- Swing or idle.
 	local pose: Pose = P.Idle
 	local smear = false
-	local progress: number? = nil
+	local swingT: number? = nil
 	if swingAt then
 		local t = os.clock() - swingAt
+		swingT = t
 		local sp, downstroke = swingPose(t)
 		if sp then
 			pose, smear = sp, downstroke
 			if HammerFx.hasRecovery(currentSkin) and (downstroke or (not impactDone and t >= T.strike and t < T.impactEnd)) then
-				-- Include the strike frame so both rails reach the face even at 30 fps.
-				smear = true
-				progress = math.clamp(1 - (T.strike - t) / VM.StrikeTime, 0, 1)
+				smear = true -- include the strike frame, so the ribbon reaches the face even at 30 fps
 			end
 			if not impactDone and t >= T.strike then
 				impactDone = true
@@ -501,7 +504,7 @@ local function step(dt: number)
 		swingAt = nil
 		HammerFx.clear(trail)
 	elseif trail then
-		HammerFx.stroke(trail, smear, true, progress)
+		HammerFx.stroke(trail, smear, true)
 	end
 	-- Sway: a slow idle bob, a walk bob with speed, turn lag, and lifted when looking down.
 	local now = os.clock()
@@ -526,7 +529,20 @@ local function step(dt: number)
 	local lift = if usedArt then VM.ArtLookDownLift else VM.LookDownLift
 	local offset = Vector3.new(0, lookDown * lift - away * 4.5, lookDown * VM.LookDownCloser) + bob
 	local sway = CFrame.Angles(-lag.Y * 0.6, -lag.X * 0.6, 0) -- trails behind the turn
-	place(cam.CFrame * sway * CFrame.new(offset) * poseCFrame(pose))
+	-- The hammer's own swing style: the arc tips to one side on the way up and straightens as it lands on the crosshair.
+	local still = ShieldFx.reducedMotion()
+	local flair = if still then HammerMotion.NONE else HammerMotion.flair(skin, swingSlam, swingT)
+	local tip = 0
+	if swingT and swingT < T.strike then
+		local u = math.clamp((swingT - T.dip) / (T.raised - T.dip), 0, 1)
+		local down = math.clamp((swingT - (T.strike - VM.StrikeTime)) / VM.StrikeTime, 0, 1)
+		tip = flair.tilt * VM.FlairTilt * u * (1 - down * down)
+	end
+	place(cam.CFrame * sway * CFrame.new(offset) * CFrame.Angles(0, 0, math.rad(tip)) * poseCFrame(pose))
+	if mover then
+		local charge, kick = HammerMotion.phase(swingSlam, swingT)
+		mover.step(if still then 0 else now, charge, kick, math.rad(flair.roll + flair.yaw))
+	end
 end
 
 -- Your swing pressed (Input via Fx.ownSwing): play the chop, timed to land on the server resolve.
@@ -549,13 +565,6 @@ function ViewModel.confirm(slam: boolean, landing: Vector3?)
 		T = timeline(slam)
 	end
 	swingLanding = if slam then landing else nil
-end
-
-function ViewModel.reflect()
-	if model and model.Parent and HammerFx.hasRecovery(currentSkin) and trail then
-		local delay = if swingAt then math.max(0, swingAt + T.impactEnd - os.clock()) else 0
-		HammerFx.reflect(trail.Parent, delay)
-	end
 end
 
 -- The server cancelled your wind-up: drop back to idle without an impact.

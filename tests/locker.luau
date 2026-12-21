@@ -54,7 +54,7 @@ return function(suite, test, eq)
 		local ui = { poses = poses, calls = calls, now = 0, cases = 0, reduced = false }
 		local cfg = load("shared/Config")
 		local shared = {
-			Config = cfg, HammerModel = load("shared/HammerModel"),
+			Config = cfg, HammerModel = load("shared/HammerModel"), HammerRigs = load("shared/HammerRigs"),
 			Rules = { LockerRules = require("../src/shared/Rules/LockerRules") },
 		}
 		local gui, storage = {}, r.Instance.new("Folder")
@@ -77,6 +77,7 @@ return function(suite, test, eq)
 		env.os = { clock = function() return ui.now end }
 		client.CoreKit = load("client/CoreKit")
 		client.ArtTemplates = load("client/ArtTemplates")
+		client.HammerMotion = load("client/HammerMotion")
 		client.HammerPreview = load("client/HammerPreview")
 		local locker = load("client/LockerUi")
 		local panel, body = r.Instance.new("Frame"), r.Instance.new("Frame")

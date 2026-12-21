@@ -156,10 +156,10 @@ def merge(*bms):
         me = bpy.data.meshes.new("tmp"); b.to_mesh(me); out.from_mesh(me); bpy.data.meshes.remove(me); b.free()
     return out
 
-def finish(bm, name, material, collection, pivot=(0, 0, 0), sharp_deg=32, parent=None, weld=True):
+def finish(bm, name, material, collection, pivot=(0, 0, 0), sharp_deg=32, parent=None, weld=True, recalc=True):
     """Bake bm (asset space) into an object: origin at `pivot`, no rotation/scale left on the object."""
     if weld: bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if recalc: bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     lim = math.radians(sharp_deg)
     for e in bm.edges:
         if len(e.link_faces) == 2 and e.calc_face_angle(0) > lim: e.smooth = False

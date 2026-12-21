@@ -4,7 +4,7 @@ The shop's equipped skin is cosmetic. Combatant sets `BR_HammerSkin` on each wor
 
 `Config.HammerSkins.Models` names each custom template in `ReplicatedStorage.ArtAssets`, loaded by `ArtAssets` from `Config.Art`. Equipping it live replaces the world hammer and rebuilds the viewmodel. If the download fails, the standard hammer is repainted with the skin's colours. A new model must keep the standard shaft, the part names ShaftCore, HeadShell and FaceGlow, and HeadShell's lower edge, which places the hands.
 
-SwingAnim dresses the world hammer on first use, on attribute changes and when parts arrive late. ViewModel reads the same attribute and rebuilds on a skin or art change. HammerModel paints the normalized Head and the standard hammer's FaceGlow seam. In first person `HammerFx.dress` collects unpainted `BR_Team` parts for team tinting. Core Breaker's Livery, HeadGlow and FaceGlow take team colour. Its untagged Neon Core stays gold, as do the catalogue cores. The code-built fallback paints Head, Blade, BladeHook, FaceRim and BladeEdge. Its untagged Neon PanelL, PanelR, four CollarGlow strips and HeadRing still take team colour.
+SwingAnim dresses the world hammer on first use, on attribute changes and when parts arrive late. ViewModel reads the same attribute and rebuilds on a skin or art change. HammerModel paints the normalized Head and the standard hammer's FaceGlow seam. In first person `HammerFx.dress` collects unpainted `BR_Team` parts for team tinting. On the seven rigged hammers only the `_team` parts take team colour. The code-built fallback paints Head, Blade, BladeHook, FaceRim and BladeEdge. Its untagged Neon PanelL, PanelR, four CollarGlow strips and HeadRing still take team colour.
 
 | Skin | Head and seam | Downstroke and contact |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 | Ember | Burnished dark shell and orange seam | Wide flame-coloured ribbon and rising embers |
 | Frost | Ice blue and white | Blue fade and falling slivers |
 | Thunderclap | Violet steel and violet | Pulsed ribbon, fast streaks and a short zigzag beam on K.O. |
-| Core Breaker | Its own model, dark metal and core gold | Exclusive tier: see `docs/systems/exclusive-hammers.md` |
+| Legendary and Exclusive | Their own rigged models with baked colours; only team lights are tinted | See `docs/systems/exclusive-hammers.md` |
 
 ## Rarity and preview
 

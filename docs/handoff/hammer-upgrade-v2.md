@@ -119,4 +119,4 @@ Settled geometry (head frame, z from the shaft top, y forward, head centre z abo
 
 - Built and online as a private artifact: https://claude.ai/artifact/QL4gEL7CXXrDCtJsbDKwxX. Source: `art/hammer_v2/preview/` (`js/fx.js` effect building blocks, `js/stage.js` materials and players, `js/hammers.js` the seven hammers' parts, swings, slams and K.O.s, `js/main.js` loop and controls).
 - Local check: launch entry `hammer-preview` (port 8791). In the console, `preview.sheet('kiln', [['swing', .36], ['ko', 2.1]], 3)` draws a contact sheet of moments; `preview.at(id, act, t)` freezes one.
-- **Waiting for Rowan's approval.** No game work before that. Open decision for the game version: triangle and mesh budgets (Core Breaker has 49 meshes).
+- **Approved by Rowan on 2026-12-21**, with K.O.s kept to 1 to 1.5 seconds. Now in the game: `docs/systems/exclusive-hammers.md`.

@@ -27,6 +27,9 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerFx = require(script.Parent.HammerFx)
+local HammerMotion = require(script.Parent.HammerMotion)
+local Performance = require(script.Parent.Performance)
+local ShieldFx = require(script.Parent.ShieldFx)
 local CameraController = require(script.Parent.CameraController)
 
 local S = Config.Swing
@@ -158,6 +161,9 @@ type Holder = {
 	ik: IKControl?,
 	grip: Attachment?,
 	trail: Trail?,
+	mover: HammerMotion.Mover?, -- the hammer's own moving parts, if it has any
+	rebind: boolean,
+	root: Joint?, -- turned and lifted only by a hammer's own swing style
 	skin: string?,
 	hammer: Instance?,
 	added: RBXScriptConnection?,
@@ -186,6 +192,9 @@ local function findHolder(model: Model): Holder?
 		ik = nil,
 		grip = nil,
 		trail = nil,
+		mover = nil,
+		rebind = false,
+		root = find("LowerTorso", "Root"),
 		skin = nil,
 		hammer = nil,
 		added = nil,
@@ -200,7 +209,8 @@ local function findHolder(model: Model): Holder?
 	if handle and humanoid and upper and hand then
 		local grip = Instance.new("Attachment")
 		grip.Name = "LeftGrip"
-		grip.Position = Vector3.new(0, S.LeftGrip - Config.hammerHandleShift(), 0) -- measured from the right hand
+		-- Measured from the right hand, along the shaft (the pivot's Y; the handle's mesh may sit off its centre).
+		grip.CFrame = handle.PivotOffset * CFrame.new(0, S.LeftGrip - Config.hammerHandleShift(), 0)
 		grip.Parent = handle
 		local ik = Instance.new("IKControl")
 		ik.Name = "LeftHandOnHammer"
@@ -218,6 +228,9 @@ end
 local function dropHolder(model: Model, holder: Holder)
 	for _, j in holder.joints do
 		unpose(j)
+	end
+	if holder.root then
+		unpose(holder.root)
 	end
 	if holder.ik then
 		holder.ik:Destroy()
@@ -271,6 +284,18 @@ local function alive(model: Model): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
 end
 
+-- Moving parts run on the hammers near the camera, and on any that is swinging.
+local function moves(model: Model, swinging: boolean): boolean
+	local camera = workspace.CurrentCamera
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not camera or not root or not root:IsA("BasePart") then
+		return false
+	end
+	local limits = Config.HammerSkins.Motion
+	local far = if Performance.low() then limits.LowDistance else limits.Distance
+	return (root.Position - camera.CFrame.Position).Magnitude < (if swinging then limits.SwingDistance else far)
+end
+
 local function stepHolders(dt: number)
 	for _, hammer in CollectionService:GetTagged("Hammer") do
 		local model = hammer.Parent
@@ -293,13 +318,20 @@ local function stepHolders(dt: number)
 			holder.added = hammer.DescendantAdded:Connect(function(part)
 				if part:IsA("BasePart") then
 					holder.skin = nil -- repaint late replicated pieces
+				elseif part:IsA("Weld") then
+					holder.rebind = true -- a moving part's weld came after the part
 				end
 			end)
 		end
 		local skin = HammerFx.skin(hammer)
 		if skin ~= holder.skin then
 			holder.trail = HammerFx.dress(hammer, skin)
+			holder.rebind = true
 			holder.skin = skin
+		end
+		if holder.rebind then
+			holder.rebind = false
+			holder.mover = HammerMotion.bind(hammer)
 		end
 		local hidden = model == Players.LocalPlayer.Character and CameraController.isFirstPersonActive()
 		-- Your own hammer is faded so the big head doesn't block your view (others see it solid); in
@@ -341,6 +373,29 @@ local function stepHolders(dt: number)
 			HammerFx.stroke(holder.trail, active, false)
 		end
 
+		-- The hammer's own swing style and moving parts (cosmetic; the strike times are the same for all).
+		local flair = HammerMotion.NONE
+		if holder.mover and not hidden and target > 0 then
+			local still = ShieldFx.reducedMotion()
+			if not still then
+				flair = HammerMotion.flair(skin, holder.slam, swingT)
+			end
+			if moves(model, swingT ~= nil) then
+				local charge, kick = HammerMotion.phase(holder.slam, swingT)
+				holder.mover.step(if still then 0 else now, charge, kick, math.rad(flair.roll))
+			end
+		end
+		if holder.root then
+			if flair ~= HammerMotion.NONE then
+				local extra = CFrame.new(0, flair.hop, 0) * CFrame.Angles(0, math.rad(flair.yaw), 0)
+				poseWith(holder.root, function(base)
+					return extra * base
+				end)
+			elseif holder.root.written then
+				unpose(holder.root)
+			end
+		end
+
 		local w = holder.weight
 		if w <= 0 then
 			for _, j in holder.joints do
@@ -349,7 +404,7 @@ local function stepHolders(dt: number)
 		else
 			local k = easeInOutCubic(w)
 			for key, j in holder.joints do
-				local held = angles(pose[key])
+				local held = angles(pose[key] + (if key == "Waist" then Vector3.new(-flair.lean, 0, flair.tilt) else Vector3.zero))
 				poseWith(j, function(base)
 					return base:Lerp(held, k)
 				end)

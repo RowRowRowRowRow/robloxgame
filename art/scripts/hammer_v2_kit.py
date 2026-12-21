@@ -7,10 +7,14 @@ from collections import defaultdict
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bpy, bmesh, random
+import bpy, bmesh, random, os
 from mathutils import Vector, Matrix, Euler
 from mathutils.bvhtree import BVHTree
 import brlib as br
+
+GAME = bool(os.environ.get("HV_GAME"))   # the Roblox build: fewer segments, fewer meshes (hammer_v2_game.py)
+D = float(os.environ.get("HV_DETAIL", ".62")) if GAME else 1
+def seg_n(n, lo=6): return n if D == 1 or n <= 8 else max(lo, int(round(n*D/2))*2)
 
 SIDES = (-1, 1)
 TOP = 2.8
@@ -67,6 +71,7 @@ AX = dict(z=(0, 0, 0), y=(-pi/2, 0, 0), x=(0, pi/2, 0))
 
 def lathe(profile, n=28, axis="z", loc=(0, 0, 0), a0=0, a1=360, mod=None):
     """Revolve (r, h). mod(angle, r, h) -> r lets flutes and dents in. Open ends at r=0 close themselves."""
+    n = seg_n(n, 8 if abs(a1-a0) >= 360 else 2)
     bm = bmesh.new(); edge_layer(bm); full = abs(a1-a0) >= 360; m = n if full else n+1
     cols = []
     for i in range(m):
@@ -97,10 +102,12 @@ def drum(r, depth, bev=.05, n=28, axis="z", loc=(0, 0, 0), r2=None, seg=1, inner
     return lathe(p, n, axis, loc)
 
 def torus(R, r, loc=(0, 0, 0), rot=(0, 0, 0), major=28, minor=6, squash=1):
+    if GAME: major, minor = seg_n(major, 12), min(minor, 5 if r > .035 else 4)
     bm = br.torus(R, r, loc, rot, major, minor, squash); edge_layer(bm); return bm
 
 def ball(half, loc=(0, 0, 0), rot=(0, 0, 0), u=16, v=10):
     half = (half,)*3 if isinstance(half, (int, float)) else half
+    if GAME: u, v = (6, 4) if max(half) < .06 else (seg_n(u, 8), max(5, int(v*D+.5)))
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=1); edge_layer(bm)
     return xf(bm, loc, rot, half)
 
@@ -119,6 +126,7 @@ def plate(points, width, x=0, bev=.03, seg=1):
 
 def tube(path, radius, n=8, flat=1, closed=False, up=(1, 0, 0), caps=True):
     """Sweep an ellipse along a path. radius: number or f(t). flat scales it across the `up` axis."""
+    if GAME and n > 5: n = max(5, int(n*.75))
     P = [Vector(p) for p in path]; m = len(P); bm = bmesh.new(); edge_layer(bm); rings = []; up = Vector(up)
     for i, p in enumerate(P):
         d = (P[(i+1) % m]-P[i-1]) if closed else (P[min(i+1, m-1)]-P[max(i-1, 0)])
@@ -152,8 +160,9 @@ def blob(balls, voxel=.06, smooth=8, keep=1):
     bm = br.merge(*[ball(h, l, r, 24, 16) for h, l, r in balls])
     me = bpy.data.meshes.new("blob"); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new("blob", me); bpy.context.scene.collection.objects.link(ob)
-    m = ob.modifiers.new("r", "REMESH"); m.mode = "VOXEL"; m.voxel_size = voxel
+    m = ob.modifiers.new("r", "REMESH"); m.mode = "VOXEL"; m.voxel_size = voxel*(1.25 if GAME else 1)
     m = ob.modifiers.new("s", "SMOOTH"); m.iterations = smooth; m.factor = .5
+    if GAME: keep = min(keep, .6)
     if keep < 1:
         m = ob.modifiers.new("d", "DECIMATE"); m.ratio = keep
     dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg)
@@ -229,6 +238,12 @@ class Rig:
         self.piv[name] = (Vector(loc)+self.off, parent, rot); return name
     def add(self, where, mat, col, *bms, edge=1.35):
         """Paint pieces and file them under a pivot (None = fixed) and a material class."""
+        if GAME:   # one lit mesh per pivot; the look comes from the baked corner colours
+            moving = where is not None; where = where or ("shaft" if self.off.z < 0 else "head")
+            if mat in ("soft", "leather", "rubber", "paper"): mat = "paint"
+            if mat == "planet": mat, col = "paint", (lambda p: rgb("#FF9A3C").lerp(rgb("#FFE3A0"), .5+.5*sin(p.z*21+sin(p.y*6))))
+            if moving and mat == "metal" and where != "crown": mat = "paint"
+            if moving and mat == "glow" and not where.startswith(("bolt", "star")): mat = "paint"
         for bm in bms:
             lay = edge_layer(bm); f = painter(col, bm)
             c = bm.loops.layers.float_color.new("Col")
@@ -275,6 +290,13 @@ class Rig:
                         a = .3+.7*min(1, cache[key]*1.12); k = l[c]
                         # Shade toward a cool deep tone instead of black.
                         l[c] = (k[0]*a**1.15, k[1]*a**1.1, k[2]*a**.95, 1)
+        if GAME:   # Roblox shows corner colours as they are, so store display values
+            enc = lambda x: 12.92*x if x <= .0031308 else 1.055*max(x, 0)**(1/2.4)-.055
+            for bms in self.parts.values():
+                for bm in bms:
+                    c = bm.loops.layers.float_color["Col"]
+                    for f in bm.faces:
+                        for l in f.loops: k = l[c]; l[c] = (enc(k[0]), enc(k[1]), enc(k[2]), 1)
 
     def build(self, out):
         self.bake_ao(); root = bpy.data.objects.new(self.key, None); col = bpy.context.scene.collection
@@ -287,7 +309,8 @@ class Rig:
         for (w, m), bms in self.parts.items():
             bm = br.merge(*bms); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
             name = f"{w or 'fixed'}_{m}"; mt = bpy.data.materials.get(m) or bpy.data.materials.new(m)
-            ob = br.finish(bm, name, mt, col, pivot=self.piv[w][0] if w else (0, 0, 0), sharp_deg=38, weld=False)
+            ob = br.finish(bm, name, mt, col, pivot=self.piv[w][0] if w in self.piv else (0, 0, 0), sharp_deg=38, weld=False, recalc=False)   # split facets would each guess a side
+            w = w if w in self.piv else None
             ob.parent = obs[w] if w else root
             if w: ob.location = (0, 0, 0)
             ob.data.color_attributes.active_color = ob.data.color_attributes["Col"]

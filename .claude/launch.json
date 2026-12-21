@@ -1,1 +1,28 @@
-{"version":"0.0.1","configurations":[{"name":"hammer-preview","runtimeExecutable":"python","runtimeArgs":["-m","http.server","8791","--bind","127.0.0.1","-d","art/hammer_v2/preview"],"port":8791}]}
+{
+ "version": "0.0.1",
+ "configurations": [
+  {
+   "name": "hammer-preview",
+   "runtimeExecutable": "python",
+   "runtimeArgs": [
+    "-m",
+    "http.server",
+    "8791",
+    "--bind",
+    "127.0.0.1",
+    "-d",
+    "art/hammer_v2/preview"
+   ],
+   "port": 8791
+  },
+  {
+   "name": "hammer-bake",
+   "runtimeExecutable": "python",
+   "runtimeArgs": [
+    "art/scripts/hammer_v2_bake.py"
+   ],
+   "port": 8792,
+   "url": "http://localhost:8792"
+  }
+ ]
+}

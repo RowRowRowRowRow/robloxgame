@@ -1,45 +1,39 @@
-# Exclusive hammer effects
+# Legendary and Exclusive hammers
 
-The reference for every Exclusive hammer, current and future. Rowan's rule (2026-12-20): an Exclusive must feel worth buying and clearly better than any Legendary. Each must be original to its own hammer. Legendary effects (`client/SkinFx`, `client/KoFinishers`) are a separate tier and stay as they are.
+The reference for the seven rigged hammers and any future one. Rowan approved them on 2026-12-21 from an interactive preview (`art/hammer_v2/preview/`, artifact link in `docs/handoff/hammer-upgrade-v2.md`).
 
-Code: `client/ExclusiveFx.luau`. Tuning: `Config.HammerSkins.Fx.<id>`. Textures: `art/scripts/exclusive_textures.py` → `art/textures/exclusive/`. Frames from the approved pass: `art/renders/exclusive/tier_preview.jpg`.
+Rules from Rowan:
+- **A K.O. animation lasts 1 to 1.5 seconds**, floor mark and sounds included (2026-12-21). A test enforces it.
+- No text on a kill.
+- An Exclusive must clearly beat any Legendary, and each hammer's effects are original to it.
+- Colours are baked in. No grey, stormy look.
 
-## What makes the tier
+## The seven
 
-Every Exclusive has all of these. A new one isn't finished until it has each.
+| Hammer | Moving parts | Swing style | K.O. (`Fx.<id>.Ko.Name`) |
+| --- | --- | --- | --- |
+| Split Orbit (`binary`) | Moons, planet, ring | Rolls on its shaft, two spiralling ribbons | Eclipse: the moons close, the sun goes dark, a constellation is left |
+| Kiln Crown (`kiln`) | Brick courses, crown, bellows | Rocks back, slams, rebounds | Fired: a kiln builds round the victim and bursts; a glazed, crowned statue is left |
+| Sky Fold (`prism`) | Gem, five paper blades | Diagonal cut with a follow-through | Origami: folds flat, flies off as a paper bird |
+| Cloud Nine (`tempest`) | Puffs, bolts, sun | Hops, cracks down | Sunstrike: a cloud, one gold bolt, a rainbow |
+| Core Breaker (`corebreaker`), Exclusive | Ten plates, core, clamps, face | Hangs back, then fires | Core Breach: its own plates seal the victim in, then breach |
+| Rink Captain (`skipper`), Exclusive | Flippers, eyelids, cap, tail | Low slapshot | Freeze Frame: frozen, slapped away like a puck, shattered |
+| Victory Lap (`victorylap`), Exclusive | Wings, star | A full turn into the hit | Podium Finish: the star laps the podium and lands on top |
 
-| Layer | Standard | Legendary has it? |
-| --- | --- | --- |
-| Swing trail | An uploaded trail strip (`Trail`, 512x128, length along X) on the main ribbon, plus a bright core ribbon inside it, plus swing particles | No: colour ribbons only |
-| Idle | A glow on the camera side of the head (inside the head the geometry hides it), orbiting pieces from its own atlas, a turning halo (world view only), a brief flicker, a pulsing light | Partly |
-| Floor mark | A mark under the holder's feet while carried (world hammers with a Humanoid holder, not on low spec) | No |
-| Slam | Its own burst: a floor mark, a ring, thrown pieces | Generic |
-| K.O. | A staged finisher of 2.9 to 3.1 s with a build-up, one big moment and a release. It uses **real 3D parts** (ForceField, Glass, Neon or SmoothPlastic), not only sprites | Sprites only, about 2 s |
-| Aftermath | A floor mark that lingers about 4 s after the finisher (`Ko.Linger`), fading over the last 1.4 to 1.6 s | No |
-| Killer flourish | The killer only: an edge glow in the hammer's colour and its emblem below centre. **No text on a kill.** | No |
+Exclusives add a turning mark under the holder's feet, an edge glow for the killer, and their own equip, swing, slam and K.O. sounds.
 
-Rules learned while building the first three:
-- Keep it original to the hammer. Don't reuse another hammer's look (Cloud Nine's storm, grey mist) or a real-world brand.
-- Bake colours into the textures. Tinting white sprites is what made the old effects look grey.
-- In first person, drop the halo and shrink the glow. Right at the camera they cover the view.
-- Billboards sit inside the head and the victim unless they're offset toward the camera (`back` is away from the camera; use `-ctx.back`).
-- A SurfaceGui floor plate draws a frame late in Edit mode. That's not a bug.
-- Low spec gets fewer pieces and no 3D chunks or floor aura. Reduced motion holds one settled frame and fades it.
-- A local player's own K.O. always plays, even past `MaxActive`.
+## How it works
 
-## The three so far
+- **Models.** `art/scripts/hammer_v2*.py` build them in Blender. `hammer_v2_game.py` exports the slimmer Roblox versions (`art/exports/hammer/v2/<id>.glb`, 5.6k to 16k triangles, 11 to 27 meshes), one mesh per pivot and material, colours and shading baked into the corner colours. `hammer_v2_rigs.py` writes `src/shared/HammerRigs.luau` (where each part and pivot sits). Upload the GLB as a Model and put its id in `Config.Art.HammerIds` (Core Breaker: `HammerCoreBreakerId`).
+- **Loading.** `ArtAssets.loadRigged` places and sizes every part from `HammerRigs`, so the importer's scale doesn't matter. If any part is missing it falls back to the standard hammer. `BR_Rig` on the model names the rig, `BR_RigPart` on a part its entry.
+- **Moving parts and swing styles.** `client/HammerMotion`. The server welds moving parts and the grip with `Weld`s; clients move them through `C0`. Anchored copies (first person, locker turntable) are moved by `CFrame`. Swing styles are `Config.HammerSkins.Flair`: turns, tilts and hops on top of the shared poses. They never change when a hit lands.
+- **Trails, particles, floor mark.** `client/SkinFx`. Slams and K.O.s: `client/HammerKo`, from the pieces in `client/FxKit`. Tuning and texture ids: `Config.HammerSkins.Fx.<id>`.
+- **The victim.** The finisher plays on a frozen copy, and the real body is hidden meanwhile, except on the victim's own screen. Low spec has no copy, fewer pieces and no floor mark under the holder. Reduced motion shows only the floor mark.
+- **Textures.** `python art/scripts/hammer_v2_bake.py`, then open `http://127.0.0.1:8792/bake.html`: it renders the preview's shaders to `art/exports/hammer/v2/fx/` (a 1024x256 trail strip and a 2x2 atlas per hammer). Upload as **Image**.
 
-| Hammer | Theme | Idle | Slam | K.O. (`Ko.Name`) | Leaves |
-| --- | --- | --- | --- | --- | --- |
-| Core Breaker (`corebreaker`) | A captive bomb core | A beating gold core (two pulses a beat), a containment halo, orbiting shell plates, gold filaments, a hex ring underfoot | A gold crack, a shock ring, shell chips | **Core Breach**: 14 shell plates fly in and lock into a turning cage, the core beats three times in a ForceField orb, then a flash, a gold dome, a shock ring, smoke and sparks blow the plates out | A scorch crater with glowing cracks |
-| Rink Captain (`skipper`) | Rink ice and a cheering crowd | An ice glint, snowflakes, pink sparkles, a centre-ice disc underfoot | Snow sprays, ice chips | **Freeze Frame**: a glass ice block grows over the hit under two sweeping spotlights, cracks, then bursts into ice chunks, snow sprays and pink, seafoam and white confetti cannons | Centre ice |
-| Victory Lap (`victorylap`) | A trophy lap | A laurel-leaf rotor, glitter, a star plaque underfoot | Gold medals, a starburst | **Podium Finish**: a three-step navy podium with gold trim rises, spotlights sweep in, a trophy rises behind it with laurel leaves spiralling up, three fireworks, ticker tape and glitter | A star plaque |
+## Adding one
 
-## Adding a new Exclusive
-
-1. Design a theme from the hammer's own concept (`docs/proposals/hammer-catalogue.md` or its art report). Plan one idea for each layer above, then check it against the three so far: nothing should repeat.
-2. Add its cells to `exclusive_textures.py`: two 2x2 sheets (cells 0-7) and a trail strip. Look at the contact sheet before uploading. Upload them as **Image** assets from `art/exports/exclusive/` (an approved upload folder). The published place must be open for Open Cloud.
-3. Add `Config.HammerSkins.Fx.<id>` with `Accent`, `Exclusive = true`, `Paired = true`, `Atlas`, `Trail`, `TrailWidth`, `Light`, `Floor`, `Orbit`, `Brightness` and `Ko = { Name, Time, Linger, ... }`. Add the id to `IDS`, the idle cell choices and `finishers` in `ExclusiveFx`. Write the slam's cells and its finisher function.
-4. Extend `tests/hammer-skins.luau` (the Exclusive loop) and preview it in a showcase place before it ships.
-
-The atlas cell map for the current three is in `exclusive_textures.py` (`SETS`).
+1. Write its model in `hammer_v2_more.py`, look at it with `art/hammer_v2/build.sh <id>`, then export, generate the rig and upload.
+2. Add its texture row to `bake.html`, bake and upload.
+3. Add its pose function to `HammerMotion`, a build and a slam to `HammerKo`, and its `Fx` and `Flair` entries in Config (and `ExclusiveSounds` for an Exclusive).
+4. Add its id to `RIGGED` in `tests/hammer-skins.luau`.

@@ -20,6 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
+local Rigs = require(ReplicatedStorage:WaitForChild("Shared").HammerRigs)
+
 local ArtAssets = {}
 
 local M = Enum.Material
@@ -223,6 +225,76 @@ local function load(name: string, assetId: number, normalize: (Model) -> boolean
 	end
 	model.Name = name
 	return model :: Model
+end
+
+-- The Legendary and Exclusive hammers with moving parts (art/scripts/hammer_v2*.py). Their colours are baked into the
+-- meshes, so parts stay near white; every part is placed and sized from shared/HammerRigs, whatever the importer did.
+-- BR_Rig on the model names the rig, BR_RigPart on a part its entry. nil unless every part is there.
+local RIG_LOOK: { [string]: { any } } = {
+	-- A little under white, or the lamps wash the baked colours out up close.
+	paint = { rgb(202, 202, 208), M.SmoothPlastic, 0 }, metal = { rgb(210, 210, 214), M.Metal, 0 },
+	crystal = { rgb(215, 215, 222), M.SmoothPlastic, 0.14 }, ice = { rgb(215, 215, 222), M.SmoothPlastic, 0.1 },
+	glow = { Color3.new(1, 1, 1), M.Neon, 0 }, plasma = { rgb(255, 205, 150), M.Neon, 0 }, lava = { rgb(255, 170, 120), M.Neon, 0 },
+	team = { Color3.new(1, 1, 1), M.Neon, 0 }, teamcloth = { Color3.new(1, 1, 1), M.SmoothPlastic, 0 },
+}
+local function loadRigged(name: string, assetId: number, id: string): Model?
+	local rig = Rigs[id]
+	local container = InsertService:LoadAsset(assetId)
+	local model = Instance.new("Model")
+	model.Name = name
+	local found, wanted = 0, 0
+	for _ in rig.parts do
+		wanted += 1
+	end
+	for _, d in container:GetDescendants() do
+		local spec = if d:IsA("BasePart") then rig.parts[d.Name] else nil
+		local look = RIG_LOOK[d.Name:match("_(%a+)$") or ""]
+		if d:IsA("BasePart") and spec and look and not model:FindFirstChild(d.Name) then
+			d:ClearAllChildren()
+			d.Size, d.CFrame = spec.size, CFrame.new(spec.at) * CFrame.Angles(0, math.pi, 0) -- meshes come in turned half round
+			d.Color, d.Material, d.Reflectance = look[1], look[2], look[3]
+			if id == "tempest" and d.Name:match("_paint$") then
+				d.Color = rgb(240, 242, 248) -- its cloud must read white, never grey
+			end
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = true, false, false, false, true
+			d.CastShadow = look[2] ~= M.Neon
+			d:SetAttribute("BR_RigPart", d.Name)
+			if d.Name:match("_team$") then
+				d:SetAttribute("BR_Team", "glow")
+			elseif d.Name:match("_teamcloth$") then
+				d:SetAttribute("BR_Team", "paint")
+			end
+			d.Parent = model
+			found += 1
+		end
+	end
+	container:Destroy()
+	if found ~= wanted then
+		warn(("[BombRush] hammer %s has %d of %d parts; using the standard one"):format(name, found, wanted))
+		return nil
+	end
+	-- The eyes start open (client/HammerMotion blinks them).
+	local lids = model:FindFirstChild("lids_paint") :: BasePart?
+	if lids then
+		lids.CFrame += Vector3.new(0, 0, 0.32)
+	end
+	local handle = (model:FindFirstChild("shaft_paint") or model:FindFirstChildWhichIsA("BasePart")) :: BasePart
+	model.PrimaryPart = handle
+	handle.PivotOffset = handle.CFrame:Inverse()
+	-- "Head" is the biggest fixed mesh up there: its lower edge places the first-person hands.
+	local head: BasePart? = nil
+	for _, mesh in { "head_paint", "head_crystal", "head_metal" } do
+		local p = model:FindFirstChild(mesh)
+		if p and p:IsA("BasePart") and (not head or p.Size.X * p.Size.Y * p.Size.Z > head.Size.X * head.Size.Y * head.Size.Z) then
+			head = p
+		end
+	end
+	if head then
+		handle.Name, head.Name = "Handle", "Head"
+	end
+	model:SetAttribute("BR_Rig", id)
+	ArtAssets.tint(model, Config.Palette.Orange)
+	return model
 end
 
 -- The Foundry decor (Config.Art.Foundry). Each part's name ends in "__<look>", the Blender material
@@ -457,7 +529,7 @@ function ArtAssets.load()
 		props.Barricade = { A.BarricadeId, normalizeBarricade }
 	end
 	if A.HammerCoreBreakerId ~= 0 then
-		props.HammerCoreBreaker = { A.HammerCoreBreakerId, normalizeHammer }
+		props.HammerCoreBreaker = { A.HammerCoreBreakerId, nil, "corebreaker" }
 	end
 	-- Only released skins are listed. Withheld art never replicates, even with an ID.
 	local ids: { [string]: number } = A.HammerIds
@@ -465,14 +537,17 @@ function ArtAssets.load()
 	for _, skin in Config.Progress.SkinOrder do
 		local id = ids[skin]
 		if id and id > 0 then
-			props[models[skin]] = { id, normalizeHammer, skin }
+			props[models[skin]] = { id, if Rigs[skin] then nil else normalizeHammer, skin }
 		end
+	end
+	if A.HammerExtrasId ~= 0 then
+		props.HammerExtras = { A.HammerExtrasId, nil, "extras" } -- pieces only the K.O.s use (client/HammerKo)
 	end
 	for name, spec in props do
 		pending += 1
 		task.spawn(function()
 			local ok, err = pcall(function()
-				local m = load(name, spec[1], spec[2], spec[3])
+				local m = if spec[2] then load(name, spec[1], spec[2], spec[3]) else loadRigged(name, spec[1], spec[3])
 				if m then
 					templates[name] = m
 					m:Clone().Parent = folder

@@ -28,10 +28,6 @@ function HammerFx.hasRecovery(id: string): boolean
 	return SkinFx.has(id)
 end
 
-function HammerFx.reflect(head: Instance?, delay: number)
-	SkinFx.reflect(head, delay)
-end
-
 function HammerFx.clear(trail: Trail?)
 	if trail then
 		SkinFx.stroke(trail.Parent, false, true)
@@ -46,7 +42,7 @@ function HammerFx.clear(trail: Trail?)
 	end
 end
 
-function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean, progress: number?)
+function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean)
 	if firstPerson then
 		viewTrail = trail
 	end
@@ -77,11 +73,11 @@ function HammerFx.stroke(trail: Trail, enabled: boolean, firstPerson: boolean, p
 	local life = (if firstPerson then C.ViewTrailLife else C.TrailLife) * (if low then C.LowTrailScale else 1)
 	trail.Lifetime = life
 	trail.Enabled = true
-	local skinned = SkinFx.stroke(trail.Parent, true, false, progress)
-	tails[trail] = now + life * (if skinned and not paired[trail] and not low then C.Fx.ExtraTrailLife else 1)
+	SkinFx.stroke(trail.Parent, true)
+	tails[trail] = now + trail.Lifetime
 end
 
-local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
+local function ribbon(head: BasePart, id: string): Trail
 	local trail = head:FindFirstChild("SwingTrail") :: Trail?
 	if not trail then
 		local face = Instance.new("Attachment")
@@ -103,34 +99,16 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	local top, bottom = trail.Attachment0 :: Attachment, trail.Attachment1 :: Attachment
 	top.Position = Vector3.new(0, 0, -head.Size.Z * 0.6)
 	bottom.Position = Vector3.new(0, 0, head.Size.Z)
-	if paired[trail] then
-		trail.Texture = ""
-	end
+	trail.Texture, trail.Brightness = "", 1
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
-	paired[trail] = id == "binary" or (fx ~= nil and (fx.Stroke ~= nil or fx.Paired == true))
-	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
+	paired[trail] = fx ~= nil and fx.Bands ~= nil and #fx.Bands > 1 -- a second ribbon (SkinFx)
 	-- Restore the defaults too, since changing skins reuses the same Trail.
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)
 	trail.LightEmission = C.TrailEmission
 	trail.Transparency = NumberSequence.new(C.TrailAlpha, 1)
-	if fx and fx.Accent then
-		local arc = C.Fx.Arc
-		width = if fx.Exclusive then arc.ExclusiveWidth else arc.Width
-		if firstPerson then
-			width *= C.Fx.ViewScale / C.Fx.WorldScale
-		end
-		trail.Color = ColorSequence.new(fx.Accent, fx.Accent:Lerp(Config.Palette.Gunmetal, arc.Shade))
-		trail.LightEmission = 0
-		trail.Transparency = NumberSequence.new(arc.Alpha, 1)
-	end
-	if fx and fx.TrailWave then
-		-- A streamer that ripples along its length.
-		local key = NumberSequenceKeypoint.new
-		trail.WidthScale = NumberSequence.new({
-			key(0, width), key(0.25, width * 0.62), key(0.5, width), key(0.75, width * 0.55), key(1, 0),
-		})
-	elseif id == "thunder" then
+	trail.FaceCamera = true
+	if id == "thunder" then
 		-- Broken, bright pulses along the lightning ribbon.
 		local key = NumberSequenceKeypoint.new
 		trail.WidthScale = NumberSequence.new({
@@ -138,7 +116,7 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 			key(0.55, C.PulseWidth), key(0.58, style.Width), key(1, 0),
 		})
 	else
-		trail.WidthScale = NumberSequence.new(width, 0)
+		trail.WidthScale = NumberSequence.new(style.Width, 0)
 	end
 	return trail
 end
@@ -160,7 +138,7 @@ function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?, 
 				end
 			end
 			if part.Name == "Head" then
-				trail = ribbon(part, id, firstPerson == true)
+				trail = ribbon(part, id)
 				SkinFx.dress(part, id, firstPerson == true)
 			end
 		end
@@ -203,10 +181,10 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: M
 	end
 	local hammer = attacker and attacker:FindFirstChild("Hammer")
 	local id = HammerFx.skin(hammer)
-	local head = if id == "binary" and hammer then hammer:FindFirstChild("Head", true) else nil
+	local head = if hammer then hammer:FindFirstChild("Head", true) else nil
 	local mine = attacker ~= nil and Players.LocalPlayer ~= nil and attacker == Players.LocalPlayer.Character
 	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil, victim, mine) then
-		return -- Legendary and Exclusive skins bring their own burst
+		return -- Legendary and Exclusive hammers bring their own (HammerKo)
 	end
 	local style = styles[id]
 	local point = Instance.new("Attachment")

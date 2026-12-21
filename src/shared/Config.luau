@@ -565,6 +565,7 @@ Config.ViewModel = {
 	TurnLagMax = math.rad(6),
 	LookDownLift = 0.9, -- studs the hammer rises when you look straight down (more shaft and fists in view)
 	LookDownCloser = 0.6,
+	FlairTilt = 0.9, -- how much of a hammer's own swing tilt (HammerSkins.Flair) shows in first person
 	ArtLookDownLift = 0.3, -- the art hammer rises less: its idle shaft crosses the crosshair above ~0.6
 }
 
@@ -645,8 +646,9 @@ Config.Art = {
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
 	BarricadeId = 84182550719866, -- art/scripts/barricade.py, built for Abilities.barricade Width 22, Height 8, Sunk 2 (14x6 was 90320826105258); 0 keeps the plain block
-	HammerCoreBreakerId = 113749389467344, -- art/scripts/hammer_core_breaker.py; 0 uses the standard hammer
-	-- BR_Hammer_<key>.fbx. Enter uploaded model IDs here. Both new Exclusives stay withheld.
+	HammerCoreBreakerId = 120759471832012, -- v2, art/scripts/hammer_v2_more.py (v1 was 113749389467344); 0 uses the standard hammer
+	HammerExtrasId = 82760580918609, -- Sky Fold's paper bird (art/scripts/hammer_v2_game.py)
+	-- BR_Hammer_<key>.fbx, or art/exports/hammer/v2/<key>.glb for the last six (moving parts: shared/HammerRigs).
 	HammerIds = {
 		rivet = 135907370187745,
 		dogbone = 71090018317846,
@@ -662,12 +664,12 @@ Config.Art = {
 		sundial = 128191061965518,
 		sprout = 125027787517992,
 		sonar = 136019247268254,
-		binary = 129409087451205,
-		kiln = 135652543767702,
-		prism = 95287320971611,
-		tempest = 130721181866432,
-		skipper = 124915017290434,
-		victorylap = 78993198362988,
+		binary = 122826696499317,
+		kiln = 117282365549528,
+		prism = 77092308338833,
+		tempest = 88417554197647,
+		skipper = 76889319229041,
+		victorylap = 140123706486019,
 	},
 	-- Arena decor (art/scripts/presses.py and foundry_export.py), one Model per Blender
 	-- collection. Size and Centre are each model's bounds in studs, relative to the pitch origin (from the
@@ -1040,21 +1042,18 @@ Config.Sounds = {
 	CoreBreakerEquip = { id = "rbxassetid://132235270034905", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.15 }, -- Core Breaker: equipped (only you hear it)
 	CoreBreakerSwing = { id = "rbxassetid://84145554865491", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.45 }, -- Core Breaker: your swing, in place of SwingWindup
 	CoreBreakerSlam = { id = "rbxassetid://107378183938883", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.06 }, -- Core Breaker: layered over SlamImpact
-	CoreBreakerKoBuild = { id = "rbxassetid://111002816790172", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.02, hearDistance = 160 }, -- Core Breaker K.O.: plates lock on, the core beats three times
-	CoreBreakerKoBreach = { id = "rbxassetid://123224386405515", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.78, hearDistance = 160 }, -- Core Breaker K.O.: the core breaches
-	CoreBreakerKoAfter = { id = "rbxassetid://83683275882651", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.1, hearDistance = 160 }, -- Core Breaker K.O.: smoke, embers, settling debris
+	CoreBreakerKoBuild = { id = "rbxassetid://111002816790172", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.75, hearDistance = 160 }, -- Core Breaker K.O.: the plates lock on
+	CoreBreakerKoBreach = { id = "rbxassetid://123224386405515", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.76, hearDistance = 160 }, -- Core Breaker K.O.: the core breaches
 	RinkCaptainEquip = { id = "rbxassetid://97322852454975", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.94 }, -- Rink Captain: equipped (only you hear it)
 	RinkCaptainSwing = { id = "rbxassetid://107974295135657", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.56 }, -- Rink Captain: your swing, in place of SwingWindup
 	RinkCaptainSlam = { id = "rbxassetid://84923804429225", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.04 }, -- Rink Captain: layered over SlamImpact
-	RinkCaptainKoFreeze = { id = "rbxassetid://90545374143409", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.07, hearDistance = 160 }, -- Rink Captain K.O.: the hit freezes into an ice block
-	RinkCaptainKoShatter = { id = "rbxassetid://106880167231086", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.93, hearDistance = 160 }, -- Rink Captain K.O.: the block shatters, confetti, the crowd erupts
-	RinkCaptainKoAfter = { id = "rbxassetid://133417057052638", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.6, hearDistance = 160 }, -- Rink Captain K.O.: ice chunks settle, the cheer fades
+	RinkCaptainKoFreeze = { id = "rbxassetid://90545374143409", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.8, hearDistance = 160 }, -- Rink Captain K.O.: the hit freezes into an ice block
+	RinkCaptainKoShatter = { id = "rbxassetid://106880167231086", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.7, hearDistance = 160 }, -- Rink Captain K.O.: the block shatters, confetti, the crowd erupts
 	VictoryLapEquip = { id = "rbxassetid://74122011100365", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.07 }, -- Victory Lap: equipped (only you hear it)
 	VictoryLapSwing = { id = "rbxassetid://115714003982222", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.52 }, -- Victory Lap: your swing, in place of SwingWindup
 	VictoryLapSlam = { id = "rbxassetid://94336742485034", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.77 }, -- Victory Lap: layered over SlamImpact
-	VictoryLapKoPodium = { id = "rbxassetid://108114302035825", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.18, hearDistance = 160 }, -- Victory Lap K.O.: the podium rises, a drum roll
-	VictoryLapKoTrophy = { id = "rbxassetid://107532505520454", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.73, hearDistance = 160 }, -- Victory Lap K.O.: trophy fanfare and fireworks
-	VictoryLapKoAfter = { id = "rbxassetid://115872323259470", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.9, hearDistance = 160 }, -- Victory Lap K.O.: ticker tape and applause fade
+	VictoryLapKoPodium = { id = "rbxassetid://108114302035825", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.85, hearDistance = 160 }, -- Victory Lap K.O.: the podium rises, a drum roll
+	VictoryLapKoTrophy = { id = "rbxassetid://107532505520454", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.68, hearDistance = 160 }, -- Victory Lap K.O.: trophy fanfare and fireworks
 	CoinClaim = { id = "rbxassetid://102859676896899", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.75 }, -- daily, playtime or code reward
 	BigClaim = { id = "rbxassetid://76428439975989", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.4 }, -- the rewards marked `big` (Progress.Calendar, Playtime)
 	QuestComplete = { id = "rbxassetid://74549411402536", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.65 }, -- its line in the match rewards
@@ -1259,169 +1258,140 @@ Config.HammerSkins = {
 		},
 	},
 	Equipped = { Ring = paint.WarmWhite, RingThickness = 2, RingGap = 3, Pill = paint.WarmWhite, Text = "EQUIPPED" },
-	-- Legendary and Exclusive skin effects (client/SkinFx, ported from prototypes/skin_fx). Legendaries:
-	-- an idle aura, extras on the swing trail and a hit burst (a K.O. plays the hit). Exclusives also get
-	-- a K.O. finisher. Particle specs: { size, lifetime, speed, spread angle, vertical acceleration }.
+	-- Legendary and Exclusive hammers (docs/systems/exclusive-hammers.md): client/SkinFx (trails, particles, the
+	-- Exclusives' floor mark), client/HammerKo (slams and K.O.s) and client/HammerMotion (moving parts, swing styles).
 	Fx = {
 		Textures = {
 			Square = "rbxasset://textures/particles/SquareParticle.png",
-			Star = "rbxasset://textures/particles/sparkles_main.dds",
-			Fire = "rbxasset://textures/particles/fire_main.dds",
 			Smoke = "rbxasset://textures/particles/smoke_main.dds",
+			-- White shapes, tinted by their emitters (art/scripts/hammer_v2_bake.py)
+			Star = "rbxassetid://98417682118532", Ring = "rbxassetid://136124564376424", Puff = "rbxassetid://91302825547944",
+			Flake = "rbxassetid://113952552714183", Shard = "rbxassetid://130280567008146", Feather = "rbxassetid://121409716499145",
 		},
-		Brightness = 3.5,
 		WorldScale = 0.8, -- the world hammer (5.6 studs) next to the 7-stud prototype
 		ViewScale = 0.4, -- the first-person viewmodel sits right at the camera
-		ViewRate = 0.35, -- idle and swing emitters in first person
-		IdleDistance = 90, -- idle auras switch off past this (studs from the camera)
+		ViewRate = 0.35, -- idle and swing particles in first person
+		IdleDistance = 90, -- idle effects switch off past this (studs from the camera)
 		MaxActive = 4, -- contact effects alive at once
-		ContactCap = 160, -- particles one contact may emit (Exclusive K.O.s are the biggest); low spec skips fireworks and the crowd wave
-		LowContactCap = 48,
-		Linger = 0.1, -- seconds a finished contact effect is kept before cleanup
-		ExtraTrailLife = 1.6, -- a skin's own swing ribbons last this many times the normal trail
 		LowMaxActive = 2,
-		OrbitIdle = 3, LowOrbitIdle = 1, -- Split Orbit hammers that show their idle moons at once (nearest first)
-		Glow = { Range = 6, Brightness = 1.8, Pulse = 0.42, Hz = 0.72, Swing = 2.1 },
-		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Alpha = 0.16, Shade = 0.38 },
-		-- The shared K.O. flash plays first. A smaller echo follows the owner's returning grip.
-		Impact = { Spec = { 0.26, 0.5, 9, 84, -25 }, Count = 4 },
-		-- K.O. finishers (KoFinishers.luau), one per Legendary hammer except Cloud Nine (tempest.Eye).
-		-- Atlas: a 2x2 sheet of 512px cells (art/scripts/finisher_textures.py). Times in seconds, sizes in studs.
-		-- Still: the frame held under reduced motion.
-		Ko = {
-			Floor = 2.9, MinFloor = 1.6, MaxFloor = 4, Range = 12, Light = 1.6, Brightness = 1.6,
-			-- crescent moon, eclipse corona, four-point star, ring
-			binary = { Atlas = "rbxassetid://113297869991697", Time = 1.9, Still = 1.0,
-				Meet = 0.8, Hold = 1.45, Radius = 3.6, Turns = 1.6, Tilt = 0.35, Moon = 2.9,
-				Corona = 6.2, Ring = 12, Stars = 10, Chips = 14 },
-			-- furnace grate (floor), flame tongue, glazed shard, ember
-			kiln = { Atlas = "rbxassetid://98886560004378", Time = 2.0, Still = 0.85,
-				Fire = 1.05, Grate = 7.5, Stack = 6.2, StackRadius = 1.9,
-				Crown = 9, CrownRadius = 1.5, CrownHeight = 1.9, Shards = 10, Embers = 14 },
-			-- kite facet, light beam, kite with tail, flare
-			prism = { Atlas = "rbxassetid://136573946970316", Time = 2.1, Still = 0.8,
-				Facets = 9, Fan = 3.3, Radius = 3.6, Size = 3.3, Release = 1.15, Fly = 2.4, Kite = 3.2 },
-		},
-		Signature = {
-			Delay = 0.27, Time = 0.79, EchoDelay = 0.51, EchoTime = 0.55,
-			Radius = 2.6, EchoRadius = 0.71, Grip = 0.88, Lift = 0.38,
-			Open = 0.28, Fade = 0.57, Travel = 0.87, Scatter = 0.55,
-			ViewDrop = 1.84, Face = -0.54, ViewLane = 0.44, Lane = 0.64,
-			ViewPower = 2, TailAlpha = 0.18, Emission = 0.26, Shade = 0.4,
-			Flare = 1.75, Haze = 2.6, EchoSpread = 0.66, LowCount = 3,
-			FireJet = { Spec = { 2.85, 0.56, 6.8, 16, 1.3 }, Count = 5, Emission = 0.81, Brightness = 2.4 },
-			Charge = { Spec = { 0.68, 0.46, 11.5, 35, -24 }, Count = 4, Emission = 0.69, Brightness = 2.15 },
-		},
-		kiln = {
-			Stroke = { Shape = { 1, .97, .84, .65, .38, 0 }, Width = .81, Edge = .34 },
-			Burst = { Count = 7, Rise = 1.47, Spread = 1.11, Drift = 0.21 },
-			Accent = paint.Orange,
-			Light = { Range = 7, Brightness = 3.8, Pulse = 0.45, Hz = 0.85 },
-			Embers = { Spec = { 0.62, 1.15, 1.95, 65, 0.35 }, Rate = 26 },
-			Sparks = { Spec = { 0.58, 0.47, 3.8, 120, -8 }, Rate = 40 },
-			Hit = { Spec = { 0.78, 1.08, 12, 104, -23 }, Count = 30 },
-		},
-		-- Exclusive tier (client/ExclusiveFx): a textured swing trail, an idle aura with a mark under the
-		-- holder's feet, a slam burst and a staged K.O. with 3D pieces, a floor mark that lingers and a
-		-- flourish only the killer sees. Atlas: two 2x2 sheets, cells 0-7 (art/scripts/exclusive_textures.py).
-		-- Times in seconds, sizes in studs. Ko.Name names the finisher (docs only; nothing shows text on a kill).
-		-- Mist and Glints also dress the featured stand page. Standard for new Exclusives: docs/systems/exclusive-hammers.md.
-		corebreaker = {
-			Accent = paint.CoreGold, Exclusive = true, Paired = true,
-			Atlas = { "rbxassetid://136143160518009", "rbxassetid://140552359932465" },
-			Trail = "rbxassetid://88006458721594", TrailWidth = { 1.25, 1.1, 0.8, 0.45, 0 },
-			Light = Color3.fromRGB(255, 190, 70), Hot = Color3.fromRGB(255, 244, 214),
-			Floor = 5.5, Orbit = 2.6, Beat = 1.15, Shards = 3, Brightness = 1.6,
-			-- shell plates converge into a cage, the core beats three times, then breaches
-			Ko = { Name = "CORE BREACH", Time = 2.9, Linger = 4, Close = 0.55, Breach = 1.45, Shards = 14,
-				Cage = 3, Core = 4.6, Flash = 16, Dome = 26, Blast = 22, Smoke = 10, Scorch = 11, Sparks = 70 },
-		},
-		skipper = {
-			Accent = paint.Mint, Exclusive = true, Paired = true,
-			Atlas = { "rbxassetid://75251693330469", "rbxassetid://121274222967226" },
-			Trail = "rbxassetid://136888248434950", TrailWidth = { 1.1, 1.1, 0.95, 0.6, 0 },
-			Light = Color3.fromRGB(150, 255, 225), Pink = Color3.fromRGB(255, 143, 200), Ice = Color3.fromRGB(120, 225, 215),
-			Deep = Color3.fromRGB(30, 110, 120),
-			Floor = 6, Orbit = 2.4, Brightness = 1.5,
-			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Alpha = 0.79 },
-			Glints = { Count = 7, Turn = 3.8 },
-			-- an ice block freezes the hit under two spotlights, cracks and bursts into chunks and confetti
-			Ko = { Name = "FREEZE FRAME", Time = 2.9, Linger = 3.8, Freeze = 0.55, Shatter = 1.25,
-				Block = Vector3.new(4.6, 7, 4.6), Chunks = 14, Rink = 15, Confetti = 80, Snow = 18 },
-		},
-		victorylap = {
-			Accent = paint.CoreGold, Exclusive = true, Paired = true,
-			Atlas = { "rbxassetid://96229179075422", "rbxassetid://100519798037521" },
-			Trail = "rbxassetid://78413636859021", TrailWidth = { 1.2, 1.15, 1, 0.65, 0 },
-			Light = Color3.fromRGB(255, 215, 140), Navy = Color3.fromRGB(53, 41, 114), Brightness = 1.6,
-			Floor = 5.5, Orbit = 2.6, Leaves = 7,
-			-- a three-step podium rises under two spotlights, a trophy rises behind it, fireworks and ticker tape
-			Ko = { Name = "PODIUM FINISH", Time = 3.1, Linger = 3.6, Rise = 0.6, Trophy = 11,
-				Fireworks = 3, Tape = 30, Plaque = 12, Glitter = 60 },
-		},
-		-- Split Orbit: two moons circling the head in opposite directions; two tracks meet and split into chips.
+		ContactCap = 170, -- particles one contact may emit
+		LowContactCap = 48,
+		TrailStretch = 1.35, -- these ribbons last this many times the normal trail
+		FeetMark = 5.5, -- studs, the mark under an Exclusive's holder
+		Floor = 2.9, -- studs from a K.O.'d body to the floor when no floor is found
+		SlamTime = 1,
+		BodyHidden = 3, -- seconds a K.O.'d body stays hidden behind its finisher (it respawns by then)
+		-- Per hammer. Trail: a 1024x256 strip, newest end on the left. Atlas: 512px cells, 0 floor mark, 1 flash, 2 and 3 particles.
+		-- Bands: each ribbon's two ends in the hammer's frame (shaft centre at 0, face on -Z), with an optional tint.
+		-- Idle and Shed: particles at rest and on the swing. Ko.Time: a whole K.O., floor mark and all (1 to 1.5 s, Rowan's
+		-- rule); Ko.Burst: its big moment. The Exclusives' sounds follow these (ExclusiveSounds).
 		binary = {
-			Accent = paint.Violet,
-			Moons = { Size = 0.63, Radius = 2.1, Depth = 1.48, Lane = 0.76, Bob = 0.23, Period = 2.15, Halo = { 0.87, 0.38, 0, 0, 0 }, HaloRate = 8 },
-			Wake = { Length = 1.28, Width = 0.38, Segments = 2 },
+			Accent = paint.Violet, Light = Color3.fromRGB(199, 155, 255), Hot = Color3.fromRGB(255, 222, 150), Brightness = 1.6,
+			Trail = "rbxassetid://130047965193146", Atlas = "rbxassetid://92712540600135",
+			Bands = { { Vector3.new(0, 4.6, -1), Vector3.new(0, 3.75, -0.5), Color3.fromRGB(255, 232, 190) }, { Vector3.new(0, 2.6, 1), Vector3.new(0, 3.45, 0.5) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(255, 222, 150), Size = 0.5, Rate = 5, Life = 0.9, Speed = 1.6, Rise = 0 },
+			Shed = { Tex = "Star", Color = Color3.fromRGB(199, 155, 255), Size = 0.8, Rate = 60, Life = 0.4, Speed = 6, Rise = 0 },
+			Ko = { Name = "ECLIPSE", Time = 1.4, Burst = 0.72 },
 			ViewBurst = { Sparks = 6, Streaks = 6 }, -- scaled once by Performance
-			Rails = { Width = 0.21, Lane = 0.78, Face = -0.55, Texture = nil,
-				ViewDrop = 2.1, ViewLane = 0.58, ViewWidth = 0.16, ViewPower = 3 },
-			-- Wait out the white ring, then reflect after the red K.O. ring.
-			Mark = { KoDelay = 0.32, Lane = 2.25, Length = 3.5, Width = 0.44, Point = 1.35,
-				Meet = 0.14, Time = 0.34, Travel = 2.8, Chip = 0.8, WhiteMix = 0.35 },
-			Reflection = { Delay = 0.42, Time = 0.24, Face = -0.66, Collar = -0.72, Width = 1.6, Thickness = 0.22 },
 			Ticks = { Delay = 0.07, Gap = 0.041, Pitch = 1.22, Duck = 0.3 },
 		},
-		-- Sky Fold: light shards turning round the head; a spectrum ribbon; paired glass feathers unfold on a hit.
-		prism = {
-			Stroke = { Shape = { .41, .89, 1, .76, .31, 0 }, Width = .82, Edge = .39 },
-			Burst = { Count = 4, Reach = 1.52, Width = 0.4, Twist = 0.89 },
-			Accent = paint.Blue,
-			Facets = { Alpha = 0.14, Count = 6, Size = Vector3.new(0.23, 1.05, 0.47), Turn = 4.2, Radius = 1.95, Depth = 1.32, Lane = 0.57, Glint = { 0.87, 0.38, 0, 0, 0 }, GlintRate = 3 },
-			Scatter = { Spec = { 0.31, 0.72, 8, 95, -14 }, Count = 14 },
+		kiln = {
+			Accent = paint.Orange, Light = Color3.fromRGB(255, 176, 58), Hot = Color3.fromRGB(255, 228, 150), Brightness = 1.6,
+			Trail = "rbxassetid://131418431231665", Atlas = "rbxassetid://99603690509196",
+			Bands = { { Vector3.new(0, 4.75, -0.4), Vector3.new(0, 2.75, -0.4) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(255, 150, 50), Size = 0.35, Rate = 12, Life = 0.9, Speed = 1.5, Rise = 5 },
+			Shed = { Tex = "Star", Color = Color3.fromRGB(255, 176, 58), Size = 0.6, Rate = 80, Life = 0.4, Speed = 7, Rise = -14 },
+			Ko = { Name = "FIRED", Time = 1.45, Burst = 0.66 },
 		},
-		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a storm bank, forked discharge and falling sparks.
+		prism = {
+			Accent = paint.Blue, Light = Color3.fromRGB(183, 208, 255), Hot = Color3.fromRGB(255, 255, 255), Brightness = 1.5,
+			Trail = "rbxassetid://84087943538676", Atlas = "rbxassetid://88654153800075",
+			Bands = { { Vector3.new(0, 4.85, 0.1), Vector3.new(0, 2.7, 0.1) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(200, 240, 255), Size = 0.55, Rate = 6, Life = 0.7, Speed = 1.4, Rise = 0 },
+			Shed = { Tex = "Shard", Color = Color3.fromRGB(190, 165, 255), Size = 0.55, Rate = 55, Life = 0.45, Speed = 6, Rise = -8 },
+			Ko = { Name = "ORIGAMI", Time = 1.45, Open = 0.34, Burst = 1.18 },
+		},
 		tempest = {
-			Eye = {
-				Open = 0.22, Rise = 0.68, Hold = 0.91, Hit = 1.04, Time = 1.95,
-				Floor = 2.9, MinFloor = 1.6, MaxFloor = 4,
-				Height = 3.45, Width = 2.65, Size = 5.2, Speed = 5.5,
-				Deep = paint.Gunmetal:Lerp(paint.Violet, 0.16), Water = paint.Blue:Lerp(paint.Gunmetal, 0.36),
-				Steps = 22, LowSteps = 10, Twist = 7.4, Thickness = 3.25, Pop = 0.32,
-				Clouds = 8, LowClouds = 4, Drops = 22, LowDrops = 8, Drop = 0.115,
-				Splash = 5.45, Arc = 3.7, Range = 10, Light = 3.2, Flare = 10,
-				Glow = "rbxasset://textures/particles/explosion01_implosion_main.dds",
-				Spindrift = { 0.32, 0.49, 3.5, 110, 6 }, Foam = { 1.7, 0.53, 11, 78, -14 },
-				Spray = { 0.55, 0.68, 15, 66, -31 }, Sparks = 38,
-			},
-			Stroke = { Shape = { .57, 1, .97, .73, .36, 0 }, Width = .89, Edge = .21 },
-			Burst = {
-				Count = 5, Lift = 0.78, Spread = 0.86, Rise = 0.29, Drift = 0.27,
-				Strike = 0.19, Touch = 0.32, Return = 0.51, Decay = 0.79,
-				Width = 0.057, Halo = 4.8, Gloom = 0.62, Ground = -0.63,
-				Storm = paint.Violet:Lerp(paint.Gunmetal, 0.82), Rim = paint.Blue,
-				Duration = 0.98, Spray = 0.29, Flare = 1.58,
-			},
-			Accent = paint.CoreGold,
-			TrailWave = true,
-			Clouds = { Count = 6, Spec = { 2.42, 0.62, 0, 0, 0 }, Rate = 7, Alpha = 0.43, Turn = 4.2, Radius = 1.58, Depth = 0.92, Bob = 0.23 },
-			Rain = { Spec = { 0.135, 0.48, 0, 0, -18 }, Rate = 6 },
-			Mist = { Spec = { 1.64, 0.32, 0.75, 90, 1 }, Rate = 39, Alpha = 0.49 },
-			Puff = { Spec = { 1.28, 0.42, 5, 125, 0.6 }, Count = 8, Alpha = 0.74 },
+			Accent = paint.CoreGold, Light = Color3.fromRGB(255, 214, 80), Hot = Color3.fromRGB(255, 248, 214), Brightness = 1.5,
+			Trail = "rbxassetid://131719933681177", Atlas = "rbxassetid://100701044102721",
+			Bands = { { Vector3.new(0, 4.75, -0.1), Vector3.new(0, 2.8, -0.1) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(255, 226, 120), Size = 0.45, Rate = 5, Life = 0.6, Speed = 2, Rise = 0 },
+			Shed = { Tex = "Puff", Color = Color3.fromRGB(240, 249, 255), Size = 1.1, Rate = 45, Life = 0.4, Speed = 3, Rise = 1, Emission = 0.1 },
+			Ko = { Name = "SUNSTRIKE", Time = 1.45, Burst = 0.42 },
+		},
+		corebreaker = {
+			Accent = paint.CoreGold, Exclusive = true, Light = Color3.fromRGB(255, 190, 70), Hot = Color3.fromRGB(255, 244, 214), Brightness = 1.7,
+			Trail = "rbxassetid://74271345196076", Atlas = "rbxassetid://74302096703666",
+			Bands = { { Vector3.new(0, 4.7, 0.5), Vector3.new(0, 2.75, 0.5) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(255, 200, 80), Size = 0.4, Rate = 9, Life = 0.6, Speed = 3, Rise = -3 },
+			Shed = { Tex = "Ring", Color = Color3.fromRGB(255, 200, 80), Size = 0.8, Rate = 60, Life = 0.35, Speed = 7, Rise = 0 },
+			Ko = { Name = "CORE BREACH", Time = 1.45, Seal = 0.36, Burst = 0.68 },
+		},
+		skipper = {
+			Accent = paint.Mint, Exclusive = true, Light = Color3.fromRGB(150, 235, 255), Hot = Color3.fromRGB(255, 255, 255), Brightness = 1.4,
+			Trail = "rbxassetid://132127328125375", Atlas = "rbxassetid://85939235915414",
+			Bands = { { Vector3.new(0, 4.7, -1.2), Vector3.new(0, 2.8, -1.2) } },
+			Idle = { Tex = "Flake", Color = Color3.fromRGB(225, 248, 255), Size = 0.4, Rate = 7, Life = 1.2, Speed = 1.2, Rise = -2 },
+			Shed = { Tex = "Flake", Color = Color3.fromRGB(225, 248, 255), Size = 0.7, Rate = 70, Life = 0.45, Speed = 6, Rise = -8 },
+			-- Mist and Glints dress the featured stand page.
+			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Alpha = 0.79 },
+			Glints = { Count = 7, Turn = 3.8, Spec = { 0.6 }, Radius = 1.9, Bob = 0.5 },
+			Ko = { Name = "FREEZE FRAME", Time = 1.45, Slap = 0.3, Burst = 0.74, Slide = 6 },
+		},
+		victorylap = {
+			Accent = paint.CoreGold, Exclusive = true, Light = Color3.fromRGB(255, 200, 90), Hot = Color3.fromRGB(255, 240, 190), Brightness = 1.6,
+			Trail = "rbxassetid://115065791988214", Atlas = "rbxassetid://134978382112485",
+			Bands = { { Vector3.new(0, 5, 0.2), Vector3.new(0, 2.7, 0.2) } },
+			Idle = { Tex = "Star", Color = Color3.fromRGB(255, 214, 110), Size = 0.55, Rate = 8, Life = 0.8, Speed = 2, Rise = -1 },
+			Shed = { Tex = "Feather", Color = Color3.fromRGB(255, 244, 220), Size = 0.8, Rate = 45, Life = 0.6, Speed = 5, Rise = -3, Emission = 0.2 },
+			Ko = { Name = "PODIUM FINISH", Time = 1.5, Burst = 0.76 },
+		},
+	},
+	-- Moving parts (client/HammerMotion): how far from the camera they run, at rest and on a swing.
+	Motion = { Distance = 60, LowDistance = 18, SwingDistance = 110 },
+	-- Each hammer's own swing, on top of the shared poses. Keys: seconds, roll on the shaft, body turn, swing-plane tilt
+	-- and lean (degrees), hop (studs), then 1 to accelerate into this key. Turns end on whole circles. Strike times never change.
+	Flair = {
+		binary = { -- the head rolls, so the two moons draw a double spiral
+			Swing = { { 0.23, -140, 0, 12, 0, 0 }, { 0.35, 540, 0, 0, 0, 0, 1 }, { 0.65, 720, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 180, 0, 0, 0, 0.5 }, { 0.48, 540, 0, 0, 0, 0.6 }, { 0.6, 1080, 0, 0, 0, 0, 1 }, { 1.05, 1080, 0, 0, 0, 0 } },
+		},
+		kiln = { -- heavy: rocks back, slams, rebounds
+			Swing = { { 0.25, 0, 0, 0, -12, 0 }, { 0.35, 0, 0, 0, 8, 0, 1 }, { 0.48, 0, 0, 0, -8, 0 }, { 0.65, 0, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 0, 0, 0, -10, 0.2 }, { 0.48, 0, 0, 0, -16, 0.3 }, { 0.6, 0, 0, 0, 6, 0, 1 }, { 0.72, 0, 0, 0, -8, 0 }, { 1.05, 0, 0, 0, 0, 0 } },
+		},
+		prism = { -- a diagonal cut with a follow-through
+			Swing = { { 0.23, 0, -32, 26, 0, 0 }, { 0.35, 0, 6, 6, 0, 0, 1 }, { 0.46, 0, 26, -6, 0, 0 }, { 0.65, 0, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 0, -180, 0, 0, 0.7 }, { 0.48, 0, -330, 0, 0, 0.8 }, { 0.6, 0, -360, 0, 0, 0, 1 }, { 1.05, 0, -360, 0, 0, 0 } },
+		},
+		tempest = { -- hops up, cracks down
+			Swing = { { 0.1, 0, 0, 0, 4, -0.15 }, { 0.25, 0, 0, 0, -8, 0.9 }, { 0.35, 0, 0, 0, 6, 0.35, 1 }, { 0.45, 0, 0, 0, 2, 0 }, { 0.65, 0, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 0, 0, 0, -8, 1.1 }, { 0.48, 0, 0, 0, -10, 1.3 }, { 0.6, 0, 0, 0, 0, 0, 1 }, { 1.05, 0, 0, 0, 0, 0 } },
+		},
+		corebreaker = { -- hangs back, then the thrusters fire
+			Swing = { { 0.2, 0, -16, 0, -12, 0 }, { 0.28, 0, -20, 0, -14, 0 }, { 0.35, 0, 12, 0, 10, 0, 1 }, { 0.5, 0, 0, 0, -4, 0 }, { 0.65, 0, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 0, 0, 0, -8, 0.9 }, { 0.48, 0, 0, 0, -12, 1 }, { 0.6, 0, 0, 0, 4, 0, 1 }, { 1.05, 0, 0, 0, 0, 0 } },
+		},
+		skipper = { -- a low, sweeping slapshot
+			Swing = { { 0.23, 0, -52, 38, 4, -0.1 }, { 0.35, 0, 14, 24, 4, -0.1, 1 }, { 0.46, 0, 46, 10, 0, 0 }, { 0.65, 0, 0, 0, 0, 0 } },
+			Slam = { { 0.25, 180, 0, 0, 0, 0.8 }, { 0.48, 360, 0, 0, 0, 0.9 }, { 0.6, 360, 0, 0, 0, 0, 1 }, { 1.05, 360, 0, 0, 0, 0 } },
+		},
+		victorylap = { -- a full turn into the hit
+			Swing = { { 0.2, 0, 170, 10, 0, 0.2 }, { 0.35, 0, 360, 0, 0, 0, 1 }, { 0.65, 0, 360, 0, 0, 0 } },
+			Slam = { { 0.25, 0, 200, 0, 0, 0.9 }, { 0.48, 0, 360, 0, 0, 1.1 }, { 0.6, 0, 360, 0, 0, 0, 1 }, { 1.05, 0, 360, 0, 0, 0 } },
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
 	HitSounds = { binary = "OrbitTick", ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
 	-- Exclusive hammers' own cues (Config.Sounds names). Ko: { seconds after the hit, sound }, timed to
-	-- Fx.<id>.Ko (Breach, Shatter, the fireworks at 1.0 s). Heard by everyone near the K.O.
+	-- Fx.<id>.Ko.Burst. Heard by everyone near the K.O.
 	ExclusiveSounds = {
 		corebreaker = { Equip = "CoreBreakerEquip", Swing = "CoreBreakerSwing", Slam = "CoreBreakerSlam",
-			Ko = { { 0, "CoreBreakerKoBuild" }, { 1.45, "CoreBreakerKoBreach" }, { 2.15, "CoreBreakerKoAfter" } } },
+			Ko = { { 0, "CoreBreakerKoBuild" }, { 0.68, "CoreBreakerKoBreach" } } },
 		skipper = { Equip = "RinkCaptainEquip", Swing = "RinkCaptainSwing", Slam = "RinkCaptainSlam",
-			Ko = { { 0, "RinkCaptainKoFreeze" }, { 1.25, "RinkCaptainKoShatter" }, { 2.1, "RinkCaptainKoAfter" } } },
+			Ko = { { 0, "RinkCaptainKoFreeze" }, { 0.74, "RinkCaptainKoShatter" } } },
 		victorylap = { Equip = "VictoryLapEquip", Swing = "VictoryLapSwing", Slam = "VictoryLapSlam",
-			Ko = { { 0, "VictoryLapKoPodium" }, { 1.0, "VictoryLapKoTrophy" }, { 1.75, "VictoryLapKoAfter" } } },
+			Ko = { { 0, "VictoryLapKoPodium" }, { 0.76, "VictoryLapKoTrophy" } } },
 	},
 	Styles = {
 		classic = {

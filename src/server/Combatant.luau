@@ -201,12 +201,24 @@ local function mountHammer(model: Model, sideColor: Color3, skin: string): Model
 	hammer:PivotTo((hand :: BasePart).CFrame * Config.Hammer.Grip * CFrame.new(0, Config.hammerHandleShift(), 0))
 	for _, part in hammer:GetDescendants() do
 		if part:IsA("BasePart") and part ~= handle then
-			local w = Instance.new("WeldConstraint")
-			w.Part0, w.Part1 = handle, part
-			w.Parent = part
+			local rigPart = part:GetAttribute("BR_RigPart")
+			if type(rigPart) == "string" and not rigPart:match("^head_") and not rigPart:match("^shaft_") then
+				-- A Legendary or Exclusive hammer's moving parts: clients move them through these welds (client/HammerMotion).
+				local w = Instance.new("Weld")
+				w.Name = "BR_RigWeld"
+				w.C0 = handle.CFrame:ToObjectSpace(part.CFrame)
+				w.Part0, w.Part1 = handle, part
+				w.Parent = part
+			else
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1 = handle, part
+				w.Parent = part
+			end
 		end
 	end
-	local w = Instance.new("WeldConstraint")
+	local w = Instance.new("Weld")
+	w.Name = "BR_GripWeld" -- some hammers roll in the hand on a swing (client/HammerMotion)
+	w.C0 = (hand :: BasePart).CFrame:ToObjectSpace(handle.CFrame)
 	w.Part0, w.Part1 = hand :: BasePart, handle
 	w.Parent = handle
 	hammer:SetAttribute("BR_HammerSkin", skin)

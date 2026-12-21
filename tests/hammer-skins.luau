@@ -12,24 +12,49 @@ return function(suite, test, eq, near)
 	local cfg = loadModule("shared/Config")
 	local hammer = loadModule("shared/HammerModel")
 	local c = cfg.HammerSkins
-	test("signature effects mark Exclusives, and each Exclusive has its full tier", function()
-		local f = c.Fx
-		for _, id in { "binary", "kiln", "prism", "tempest", "skipper", "victorylap" } do
-			eq(f[id].Exclusive == true, c.Catalogue[id].item.rarity == "Exclusive")
-			eq(f[id].Accent ~= nil and f[id].Accent ~= cfg.Palette.DangerRed, true)
+	local rigs = luau.load(fs.readFile("src/shared/HammerRigs.luau"), { environment = env })()
+	local RIGGED = { "binary", "kiln", "prism", "tempest", "corebreaker", "skipper", "victorylap" }
+	test("every Legendary and Exclusive has its full effects, and a K.O. lasts 1 to 1.5 seconds", function()
+		for _, id in RIGGED do
+			local x = c.Fx[id]
+			local exclusive = if c.Catalogue[id] then c.Catalogue[id].item.rarity == "Exclusive" else true
+			eq(x.Exclusive == true, exclusive, id)
+			eq(x.Accent ~= nil and x.Accent ~= cfg.Palette.DangerRed, true, id)
+			for _, asset in { x.Trail, x.Atlas } do
+				eq(string.find(asset, "^rbxassetid://%d+$") ~= nil, true, id)
+			end
+			for _, spec in { x.Idle, x.Shed } do
+				eq(type(c.Fx.Textures[spec.Tex]), "string", id)
+			end
+			eq(#x.Bands >= 1, true, id)
+			eq(x.Ko.Time >= 1 and x.Ko.Time <= 1.5, true, id)
+			eq(x.Ko.Burst > 0 and x.Ko.Burst < x.Ko.Time, true, id)
+			-- Its sounds end with it.
+			local cues = c.ExclusiveSounds[id]
+			eq(cues ~= nil, exclusive, id)
+			for _, beat in if cues then cues.Ko else {} do
+				eq(beat[1] + cfg.Sounds[beat[2]].maxDuration <= 1.45, true, beat[2])
+			end
 		end
-		for _, id in { "corebreaker", "skipper", "victorylap" } do
-			local x = f[id]
-			eq(x.Exclusive and x.Paired, true)
-			eq(#x.Atlas, 2)
-			eq(string.find(x.Trail, "^rbxassetid://%d+$") ~= nil, true)
-			eq(type(x.Ko.Name) == "string" and x.Ko.Time > 0 and x.Ko.Linger > 0, true)
+	end)
+
+	test("swing styles end square and never move the strike", function()
+		for _, id in RIGGED do
+			for kind, finish in { Swing = cfg.Swing.RecoverTime, Slam = cfg.Swing.SlamRecoverTime } do
+				local keys = c.Flair[id][kind]
+				local last, struck = 0, false
+				for _, k in keys do
+					eq(#k == 6 or #k == 7, true, id)
+					eq(k[1] > last, true, id)
+					last = k[1]
+					struck = struck or k[1] == (if kind == "Slam" then cfg.Swing.SlamStrikeTime else cfg.Swing.StrikeTime)
+				end
+				eq(struck, true, id .. kind)
+				local tail = keys[#keys]
+				eq(tail[1] <= finish and tail[2] % 360 == 0 and tail[3] % 360 == 0, true, id)
+				eq(tail[4] == 0 and tail[5] == 0 and tail[6] == 0, true, id)
+			end
 		end
-		-- Each stage lands inside the finisher.
-		local cb, rc, vl = f.corebreaker.Ko, f.skipper.Ko, f.victorylap.Ko
-		eq(cb.Close < cb.Breach and cb.Breach < cb.Time, true)
-		eq(rc.Freeze < rc.Shatter and rc.Shatter < rc.Time, true)
-		eq(vl.Rise < vl.Time, true)
 	end)
 
 	local now = 0
@@ -44,7 +69,7 @@ return function(suite, test, eq, near)
 		GetDescendants = function() return {} end,
 		DescendantAdded = { Connect = function() end },
 	}
-	local shared = { Config = cfg, HammerModel = hammer }
+	local shared = { Config = cfg, HammerModel = hammer, HammerRigs = rigs }
 	local services = {
 		ReplicatedStorage = { WaitForChild = function() return shared end },
 		RunService = frame, Workspace = world, Lighting = { GetChildren = function() return {} end },
@@ -65,7 +90,72 @@ return function(suite, test, eq, near)
 	local locker = require("../src/shared/Rules/LockerRules")
 	local progress = cfg.Progress
 	env.script.Parent.ArtTemplates = loadModule("client/ArtTemplates")
+	local motion = loadModule("client/HammerMotion")
+	env.script.Parent.HammerMotion = motion
 	local preview = loadModule("client/HammerPreview")
+
+	-- A rigged hammer as the server builds it (ArtAssets.loadRigged), from the meshes' names alone.
+	local function rigged(id)
+		local model = r.Instance.new("Model")
+		for name, spec in rigs[id].parts do
+			local part = r.Instance.new("MeshPart")
+			part.Name, part.Size, part.Anchored = name, spec.size, true
+			part.CFrame = r.CFrame.new(spec.at) * r.CFrame.Angles(0, math.pi, 0)
+			part:SetAttribute("BR_RigPart", name)
+			part.Parent = model
+		end
+		local handle = model:FindFirstChild("shaft_paint")
+		handle.Name, handle.PivotOffset = "Handle", handle.CFrame:Inverse()
+		local head = model:FindFirstChild(if id == "binary" then "head_paint" else "head_metal")
+		head.Name = "Head"
+		model:SetAttribute("BR_Rig", id)
+		return model, handle, head
+	end
+
+	test("moving parts: every pivot moves its parts, fixed ones stay, and a baked head keeps its colour", function()
+		for _, id in RIGGED do
+			local model, handle, head = rigged(id)
+			local mover = motion.bind(model)
+			eq(mover ~= nil, true, id)
+			local before = {}
+			for _, part in model:GetChildren() do before[part] = part.CFrame end
+			mover.step(0.7, 1, 0, 0)
+			local moved = {}
+			for part, cf in before do
+				local pivot = part:GetAttribute("BR_RigPart"):match("^(.-)_")
+				local delta = (part.CFrame.Position - cf.Position).Magnitude + (part.CFrame.LookVector - cf.LookVector).Magnitude + (part.CFrame.UpVector - cf.UpVector).Magnitude
+				if rigs[id].pivots[pivot] then
+					moved[pivot] = moved[pivot] or delta > 1e-3
+				else
+					eq(delta < 1e-4, true, id .. pivot)
+				end
+				eq(delta == delta and delta < 6, true, id .. pivot)
+			end
+			for pivot in rigs[id].pivots do eq(moved[pivot], true, id .. " " .. pivot) end
+			-- A roll turns the whole hammer about its shaft and leaves the handle's frame alone.
+			mover.step(0.7, 0, 0, 0)
+			local color = head.Color
+			eq(hammer.paint(head, c.Styles[id] or c.Styles.classic), true, id)
+			eq(head.Color, color, id)
+			near((handle.CFrame * handle.PivotOffset).Position.Magnitude, 0)
+			model:Destroy()
+		end
+	end)
+
+	test("charge peaks at the wind-up, is spent by the strike, and flair is still outside a swing", function()
+		local charge, kick = motion.phase(false, cfg.Swing.WindupTime)
+		near(charge, 1)
+		eq(kick, 0)
+		charge, kick = motion.phase(false, cfg.Swing.StrikeTime + 0.03)
+		near(charge, 0)
+		eq(kick > 0.5, true)
+		charge, kick = motion.phase(true, nil)
+		eq(charge + kick, 0)
+		eq(motion.flair("binary", false, nil), motion.NONE)
+		eq(motion.flair("binary", false, 5), motion.NONE)
+		eq(motion.flair("classic", false, 0.2), motion.NONE)
+		near(motion.flair("victorylap", false, cfg.Swing.StrikeTime).yaw, 360)
+	end)
 
 	test("rarity order, contrast cues and complete skin catalogue", function()
 		local ranks, colors, seen = {}, {}, {}
@@ -189,26 +279,20 @@ return function(suite, test, eq, near)
 		shown:Destroy()
 	end)
 
-	test("Core Breaker and Split Orbit retain gold while first-person team lights change", function()
-		for _, skin in { "corebreaker", "binary" } do
-			local roles = { "HeadShell", "HeadGlow", "FaceGlow", "Core" }
-			if skin == "corebreaker" then table.insert(roles, "Livery") end
-			local model = imported(skin, roles)
-			model.BR_HammerCB_HeadShell.Name = "Head"
-			local core = model.BR_HammerCB_Core
-			eq(core.Material, r.Enum.Material.Neon)
-			eq(core:GetAttribute("BR_Team"), nil)
+	test("rigged hammers hand only their team lights to the first-person tint", function()
+		for _, skin in { "corebreaker", "skipper" } do
+			local model, _, head = rigged(skin)
+			local lights = 0
+			for _, part in model:GetChildren() do
+				if part.Name:find("_team") then
+					part:SetAttribute("BR_Team", "glow")
+					lights += 1
+				end
+			end
 			local team = {}
 			fx.dress(model, skin, team)
-			eq(#team, if skin == "corebreaker" then 3 else 2)
-			for _, tint in { cfg.Palette.Green, cfg.Palette.Blue } do
-				for _, part in team do part.Color = tint end
-				eq(core.Color, cfg.Palette.CoreGold)
-				eq(model.Head.Color, c.Styles[skin].Head)
-				eq(model.BR_HammerCB_HeadGlow.Color, tint)
-				eq(model.BR_HammerCB_FaceGlow.Color, tint)
-				if skin == "corebreaker" then eq(model.BR_HammerCB_Livery.Color, tint) end
-			end
+			eq(#team, lights, skin)
+			eq(lights > 0 and table.find(team, head) == nil, true)
 			model:Destroy()
 		end
 	end)

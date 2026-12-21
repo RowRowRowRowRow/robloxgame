@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
 local ArtTemplates = require(script.Parent.ArtTemplates)
+local HammerMotion = require(script.Parent.HammerMotion)
 local S = Config.HammerSkins.Showcase
 local styles: { [string]: typeof(Config.HammerSkins.Styles.classic) } = Config.HammerSkins.Styles
 local models: { [string]: string } = Config.HammerSkins.Models
@@ -112,6 +113,7 @@ function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, cl
 	view.Parent = cell
 
 	local model: Model? = nil
+	local mover: HammerMotion.Mover? = nil
 	local source: Model? = nil
 	local added: RBXScriptConnection? = nil
 	local dirty = true
@@ -138,6 +140,7 @@ function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, cl
 			source = template
 			model = Preview.model(skin, template)
 			model.Parent = view
+			mover = HammerMotion.bind(model)
 			dirty = false
 			if template then
 				added = template.DescendantAdded:Connect(function()
@@ -161,6 +164,9 @@ function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, cl
 		lastTime = t
 		local yaw = (if closeUp then S.CalendarYaw else S.StartYaw) + t * S.TurnRate
 		current:PivotTo(CFrame.Angles(0, 0, tilt) * CFrame.Angles(0, yaw, 0))
+		if mover then
+			mover.step(t, 0, 0) -- the hammer's own idle
+		end
 	end
 	spin(0)
 	return spin

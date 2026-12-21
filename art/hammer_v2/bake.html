@@ -1,0 +1,30 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Bake hammer effect textures</title>
+<!-- Renders the preview's effect shaders to PNG for Roblox: a trail strip and a 2x2 atlas (floor mark, flash, two particles) per hammer.
+     Run: python art/scripts/hammer_v2_bake.py, then open http://127.0.0.1:8792/bake.html -->
+<body style="background:#334;color:#fff;font:14px sans-serif"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { Ground, Flash, Trail, Burst } from './preview/js/fx.js';
+const S = { // trail [style,a,b], ground [style,a,b], flash [style,a,b], particle A, particle B [shape, colour, glow]
+ binary: [[0,'#c79bff','#8b46ff'],[0,'#a45cff','#ffcf7a'],[0,'#b06bff','#ffd98a'],['star','#ffe2a0',1.3],['ring','#c79bff',1.4]],
+ kiln: [[1,'#ff3d0a','#ffc24a'],[1,'#ff4a10','#ffc95a'],[1,'#ff5a1c','#ffd98a'],['puff','#ff8a2a',1.2],['spark','#ffb03a',1.3]],
+ prism: [[2,'#35e0ff','#ff66c4'],[2,'#7ff0ff','#ff8ad8'],[2,'#ffffff','#ffffff'],['shard','#b7a2ff',1.1],['star','#d8f6ff',1.3]],
+ tempest: [[3,'#ffc021','#8fd6ff'],[3,'#8fdcff','#ffd64f'],[1,'#ffc93c','#fff6cf'],['puff','#ffffff',1],['star','#ffd84f',1.4]],
+ corebreaker: [[4,'#ffb01f','#fff0a0'],[4,'#ffb01f','#ffef9a'],[1,'#ff9a1f','#fff3c0'],['ring','#ffc93c',1.5],['spark','#ffd34a',1.4]],
+ skipper: [[5,'#5fd0ff','#ffffff'],[5,'#5cc8ff','#e8fcff'],[3,'#aef2ff','#ffffff'],['flake','#e6fbff',1.2],['puff','#e2f8ff',1]],
+ victorylap: [[6,'#ff9d1f','#fff0a8'],[6,'#ffb52e','#fff0a8'],[1,'#ffb52e','#fff6cf'],['star','#ffd24a',1.3],['feather','#fff1d0',1]] };
+const r = new THREE.WebGLRenderer(); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -5, 5), sc = new THREE.Scene();
+const enc = x => x <= .0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - .055;
+function shot(mesh, w, h, g = 1) { sc.clear(); sc.add(mesh); const rt = new THREE.WebGLRenderTarget(w * 2, h * 2, { type: THREE.FloatType }); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); const b = new Float32Array(w * h * 16); r.readRenderTargetPixels(rt, 0, 0, w * 2, h * 2, b); rt.dispose(); const o = new ImageData(w, h);
+ for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let c = [0, 0, 0, 0]; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((h * 2 - 1 - (y * 2 + j)) * w * 2 + x * 2 + i) * 4; for (let q = 0; q < 4; q++) c[q] += (b[k + q] || 0) / 4; } const m = Math.max(c[0], c[1], c[2]) * g, a = Math.min(1, Math.max(c[3], m > 1 ? 1 : m ** .8)), i = (y * w + x) * 4; for (let q = 0; q < 3; q++) o.data[i + q] = a > .002 ? 255 * enc(Math.min(1, c[q] * g / a / Math.max(1, m / a * .8))) : 0; o.data[i + 3] = 255 * a; } return o; }
+const quad = m => { m.geometry = new THREE.PlaneGeometry(2, 2); m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); m.scale.setScalar(1); m.visible = true; return m; };
+const post = async (name, cv) => { document.body.append(cv); cv.style.width = '320px'; await fetch('/save/' + name + '.png', { method: 'POST', body: await new Promise(z => cv.toBlob(z, 'image/png')) }); };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+for (const id in S) { const [t, g, f, A, B] = S[id];
+ { const T = new Trail(...t); T.m.material.uniforms.t.value = .3; const [c, x] = mk(1024, 256); x.putImageData(shot(quad(T.m), 1024, 256, 1.1), 0, 0); await post(id + '_trail', c); }
+ const [c, x] = mk(1024, 1024);
+ { const G = new Ground(...g, [0, 0, 0], 0, 1, 40); G.update(.55); x.putImageData(shot(quad(G.m), 512, 512, 1.1), 0, 0); }
+ { const F = new Flash(...f, [0, 0, 0], 0, 1, 1); F.update(.2); x.putImageData(shot(quad(F.m), 512, 512, 1.7), 512, 0); }
+ [A, B].forEach(([shape, col, glow], i) => { const b = new Burst({ n: 1, at: [0, 0, 0], r: 0, speed: [0, 0], g: 0, spin: 0, size: [1.96, 1.96], life: [1, 1], over: 0, cols: [col], shape, glow, add: 1 }); const d = b.m.geometry.attributes.aD; d.setW(0, 0); b.m.geometry.attributes.aP.setXYZ(0, 0, .06, 0); b.update(.2); b.m.position.y = -.06; x.putImageData(shot(b.m, 512, 512, 1), i * 512, 512); });
+ await post(id + '_fx', c); }
+document.title = 'DONE';
+</script></body>
