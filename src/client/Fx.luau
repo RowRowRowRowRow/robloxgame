@@ -1007,10 +1007,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		floatingText(pos, "K.O.!", Palette.DangerRed)
 		if typeof(extra) == "table" and extra.cause == "hammer" and practiceKo == State.inPractice() then
 			local killer = if typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
-			HammerFx.contact(pos, if killer then killer.Character else nil, true)
+			HammerFx.contact(pos, if killer then killer.Character else nil, true,
+				if typeof(model) == "Instance" and model:IsA("Model") then model else nil)
 			if killer == Players.LocalPlayer and killer.Character and model ~= killer.Character then
 				local hammer = killer.Character:FindFirstChild("Hammer")
-				if hammer and HammerFx.skin(hammer) == "binary" then
+				if hammer and HammerFx.hasRecovery(HammerFx.skin(hammer)) then
 					if CameraController.isFirstPersonActive() then
 						ViewModel.reflect()
 					else

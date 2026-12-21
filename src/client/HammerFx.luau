@@ -23,6 +23,10 @@ local tails: { [Trail]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local paired: { [Trail]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+function HammerFx.hasRecovery(id: string): boolean
+	return SkinFx.has(id)
+end
+
 function HammerFx.reflect(head: Instance?, delay: number)
 	SkinFx.reflect(head, delay)
 end
@@ -101,9 +105,9 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	if paired[trail] then
 		trail.Texture = ""
 	end
-	paired[trail] = id == "binary"
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
+	paired[trail] = id == "binary" or (fx ~= nil and fx.Stroke ~= nil)
 	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
 	-- Restore the defaults too, since changing skins reuses the same Trail.
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)
@@ -189,7 +193,7 @@ end
 
 local active = 0
 local boltReady = 0
-function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
+function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: Model?)
 	local camera = Workspace.CurrentCamera
 	local low = Performance.low()
 	if not camera or (camera.CFrame.Position - pos).Magnitude > C.MaxDistance
@@ -199,7 +203,7 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
 	local hammer = attacker and attacker:FindFirstChild("Hammer")
 	local id = HammerFx.skin(hammer)
 	local head = if id == "binary" and hammer then hammer:FindFirstChild("Head", true) else nil
-	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil) then
+	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil, victim) then
 		return -- Legendary and Exclusive skins bring their own burst
 	end
 	local style = styles[id]

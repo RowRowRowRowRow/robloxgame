@@ -484,7 +484,7 @@ local function step(dt: number)
 		local sp, downstroke = swingPose(t)
 		if sp then
 			pose, smear = sp, downstroke
-			if currentSkin == "binary" and (downstroke or (not impactDone and t >= T.strike and t < T.impactEnd)) then
+			if HammerFx.hasRecovery(currentSkin) and (downstroke or (not impactDone and t >= T.strike and t < T.impactEnd)) then
 				-- Include the strike frame so both rails reach the face even at 30 fps.
 				smear = true
 				progress = math.clamp(1 - (T.strike - t) / VM.StrikeTime, 0, 1)
@@ -552,7 +552,7 @@ function ViewModel.confirm(slam: boolean, landing: Vector3?)
 end
 
 function ViewModel.reflect()
-	if model and model.Parent and currentSkin == "binary" and trail then
+	if model and model.Parent and HammerFx.hasRecovery(currentSkin) and trail then
 		local delay = if swingAt then math.max(0, swingAt + T.impactEnd - os.clock()) else 0
 		HammerFx.reflect(trail.Parent, delay)
 	end
@@ -566,7 +566,7 @@ end
 
 function ViewModel.start()
 	player.CharacterRemoving:Connect(function()
-		if currentSkin == "binary" then
+		if HammerFx.hasRecovery(currentSkin) then
 			ViewModel.cancel()
 		end
 	end)
