@@ -1,0 +1,58 @@
+{
+"corebreaker": {
+"tris": 18860,
+"meshes": 49
+},
+"corebreaker_old": {
+"tris": 4980,
+"meshes": 14
+},
+"kiln": {
+"tris": 23888,
+"meshes": 15
+},
+"prism": {
+"tris": 8640,
+"meshes": 19
+},
+"skipper": {
+"tris": 23028,
+"meshes": 16
+},
+"skipper_old": {
+"tris": 4212,
+"meshes": 13
+},
+"tempest": {
+"tris": 24948,
+"meshes": 21
+},
+"victorylap": {
+"tris": 25620,
+"meshes": 18
+},
+"victorylap_old": {
+"tris": 3192,
+"meshes": 11
+},
+"binary": {
+"tris": 19652,
+"meshes": 14
+},
+"binary_old": {
+"tris": 4612,
+"meshes": 13
+},
+"kiln_old": {
+"tris": 2628,
+"meshes": 11
+},
+"prism_old": {
+"tris": 1824,
+"meshes": 10
+},
+"tempest_old": {
+"tris": 3844,
+"meshes": 11
+}
+}

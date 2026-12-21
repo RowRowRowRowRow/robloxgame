@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Hammer upgrade preview</title>
+<meta name="claude:search" content="Interactive 3D viewer for seven redesigned fantasy game hammers. Pick a hammer, turn it, and play its swing, ground slam and K.O. finisher, in slow motion or against the current version. Full-screen colourful 3D stage with a row of hammer pictures and buttons at the bottom. Also known as a weapon showcase, skin viewer or turntable.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--hot:#ffc65c;--ink:#fff8ea;--deep:#1a1238}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;overflow:hidden;background:#3a249a;color:var(--ink);font:500 16px/1.4 Fredoka,"Trebuchet MS",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;left:24px;top:18px;max-width:min(400px,calc(100% - 48px));pointer-events:none;text-shadow:0 2px 10px #1a123899,0 0 2px #1a1238aa}
+h1{margin:0;font-size:clamp(32px,5vw,50px);line-height:1.02;font-weight:700}
+header p{margin:6px 0 0}#tier{font-weight:600;font-size:17px}#cost{font-size:14px}
+#wait{position:fixed;inset:42% 24px auto;text-align:center;font-size:20px;font-weight:600;text-shadow:0 2px 8px #1a1238}
+#dock{position:fixed;inset:auto 0 0;padding:26px 16px 12px;display:grid;gap:10px;justify-items:center;background:linear-gradient(transparent,#1a1238d9 42%)}
+#dock>div,.acts,.opts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:100%}
+button{font:inherit;font-weight:600;color:var(--ink);background:#3a2f74;border:0;border-radius:12px;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#4d409a}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--hot);color:var(--deep)}button:disabled{opacity:.4;cursor:default}
+.bar{column-gap:28px!important}.acts button{min-width:84px;font-size:18px}
+#dock>#pick{flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;padding:4px;scrollbar-width:none}
+#pick button{flex:none;width:98px;padding:4px 4px 6px;background:#2a1f5c;font-size:13px;line-height:1.2}#pick img{display:block;width:100%;height:58px;object-fit:cover;border-radius:9px;margin-bottom:4px}
+#pick button[aria-pressed=true]{background:var(--hot)}
+#dock small{font-size:13px;text-align:center;max-width:80ch;color:#e4dcff}
+@media(max-width:640px){header{left:16px;top:12px;max-width:calc(100% - 32px)}header p{font-size:15px}.acts button{min-width:0;padding:8px 11px;font-size:16px}#dock{padding-inline:8px;gap:8px}.opts button{padding:6px 11px;font-size:14px}#pick button{width:84px}#pick img{height:46px}#dock small{font-size:13px}}
+@media(max-height:620px){#pick img{display:none}#pick button{min-height:44px}header p#cost{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
+<body><canvas aria-label="3D view of the selected hammer. Drag to turn, scroll or pinch to zoom."></canvas>
+<header><h1>Split Orbit</h1><p id="tier">Legendary</p><p id="say" aria-live="polite">Twin crescents orbit a living planet inside a ringed gimbal.</p><p id="cost"></p></header>
+<div id="wait">Loading the hammers</div>
+<div id="dock">
+<div class="bar"><div class="acts"><button data-act="show">Look</button><button data-act="swing">Swing</button><button data-act="slam">Slam</button><button data-act="ko">K.O.</button><button id="reel">Play all</button></div>
+<div class="opts"><button id="slow" aria-pressed="false">Slow motion</button><button id="old" aria-pressed="false">Show current version</button><button id="team">Blue team</button></div></div>
+<div id="pick"></div>
+<small>Drag to turn, scroll or pinch to zoom. Concept preview: lighting, shaders and particles here are not Roblox’s, and nothing is in the game yet.</small>
+</div>
+<script type="module" src="./js/main.js"></script></body></html>

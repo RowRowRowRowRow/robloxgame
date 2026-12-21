@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"hammer-preview","runtimeExecutable":"python","runtimeArgs":["-m","http.server","8791","--bind","127.0.0.1","-d","art/hammer_v2/preview"],"port":8791}]}

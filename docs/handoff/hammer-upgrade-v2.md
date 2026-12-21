@@ -114,3 +114,9 @@ Settled geometry (head frame, z from the shaft top, y forward, head centre z abo
   - `skipper`: flipL, flipR, tail, cap, and lids. **`lids` must be hidden except while blinking**, or the eyes look shut.
   - `victorylap`: star, wingL, wingR, with wingL2 and wingR2 as their children (outer feathers)
 - Materials the page must shade: `metal paint soft leather rubber paper` use corner colours; `crystal ice` use corner colours, glossy or iridescent; `team` is glowing team colour; `teamcloth` is lit cloth in the team colour (its corner colour is white with baked shading); `glow` uses its corner colour, unlit; `lava plasma planet` are special (lava #FF6A1C, plasma #FFC93C, planet #FFB347 as fallbacks).
+
+### Preview page (same day)
+
+- Built and online as a private artifact: https://claude.ai/artifact/QL4gEL7CXXrDCtJsbDKwxX. Source: `art/hammer_v2/preview/` (`js/fx.js` effect building blocks, `js/stage.js` materials and players, `js/hammers.js` the seven hammers' parts, swings, slams and K.O.s, `js/main.js` loop and controls).
+- Local check: launch entry `hammer-preview` (port 8791). In the console, `preview.sheet('kiln', [['swing', .36], ['ko', 2.1]], 3)` draws a contact sheet of moments; `preview.at(id, act, t)` freezes one.
+- **Waiting for Rowan's approval.** No game work before that. Open decision for the game version: triangle and mesh budgets (Core Breaker has 49 meshes).
