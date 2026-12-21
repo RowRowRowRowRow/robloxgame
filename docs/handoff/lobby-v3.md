@@ -142,6 +142,9 @@ these colours, and whether the invisible case prompts (range 11) overlap at this
   direction; LobbyCore removed), World (HowTo board and hanging bomb removed, cases turned to the spawn, the four fill
   lights dropped once the art loads), ArtAssets (six `lobby_*` looks, no shadows on the lobby set), LobbyCollision.Lobby.
 - The positions in "The model" are the right ones. (-20, 0, -12) and (-8/8, 0, 6) were the old in-game positions.
-- Left: Codex review, then commit; patch Studio and check it. Decide there whether two lamps are bright enough and
-  whether `World.toneDown` mutes the new colours too much. Without the art the podium avatars and board float, as before.
-- `src/client/Preferences.luau` still lists the tag `BR_ControlSign`; the removed HowTo text was tagged with it.
+- Codex reviewed the wiring and the tuning. Both are in Studio.
+- Checked in a Studio playtest: art loads, spawn faces the bays, board shows live rows, box sweeps stop at the cases,
+  podiums, bay walls and room walls. No console errors. Colours: `World.toneDown` now skips `LobbyDecor`, and the
+  `lobby_*` looks were retuned in game (the values under "The model" are the Blender ones).
+- Not checked: podium avatars and plaques (nobody has a win yet), walking the practice portal and back, the case prompts
+  where their ranges overlap, frame rate on a low-end device. From the spawn the intermission plate covers part of the board.

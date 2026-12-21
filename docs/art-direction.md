@@ -41,7 +41,7 @@ Rules:
 
 **Dusk circuit** (since 2026-12-06): the match is played at the end of the day, in a stadium on the edge of a neon city. A low sun (`ClockTime` 17.45) and a violet-pink haze (`Atmosphere` density 0.36) give a warm dusk sky; floodlights on the corner pylons (`SpotLight`s) and neon trim carry the light. A procedural skyline of hazy violet-grey towers with neon window bands rings each pitch (`World` `skyline`, kept clear of every venue). Neon strips run along the foot of the walls in each half's team colour, and the kick-off spot sits in a warm neon ring. Full night was tried and rejected: the gunmetal floors went black and characters stopped reading. Characters must read clearly against the floor; that rule wins over mood.
 
-Mild bloom (0.55) so neon glows. The lobby and practice room get soft overhead fill lights.
+Mild bloom (0.55) so neon glows. The practice room gets soft overhead fill lights; the lobby has only its two hall lamps and keeps its authored colours (`World.toneDown` skips `LobbyDecor`).
 
 ## Type
 

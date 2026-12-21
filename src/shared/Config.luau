@@ -1648,7 +1648,7 @@ Config.Progress = {
 			Prompt = 11, Sign = 12, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
 			-- Far off (up to Title studs) only the name shows; the odds sign takes over within Sign.
-			Title = 90, TitleSize = Vector2.new(6.4, 1.3),
+			Title = 90, TitleSize = Vector2.new(10.5, 1.8),
 			At = { hammer = Vector3.new(20.49, 0, 16.64), premium = Vector3.new(29.51, 0, 9.36) },
 			Face = Vector3.new(-25, 0, -31), -- a direction, from the middle of the pair to the spawn
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each

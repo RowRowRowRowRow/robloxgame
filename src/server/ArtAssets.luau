@@ -258,12 +258,12 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	chrome = { rgb(200, 208, 220), M.Metal },
 	vinyl = { rgb(28, 32, 44), M.Fabric },
 	-- The lobby and its hall (art/scripts/lobby_v3.py)
-	lobby_floor = { Color3.fromHex("B9B4C6"), M.SmoothPlastic },
-	lobby_wall = { Color3.fromHex("3D3F96"), M.SmoothPlastic },
-	lobby_wave = { Color3.fromHex("6A70D8"), M.SmoothPlastic },
-	lobby_roof = { Color3.fromHex("2B2C6B"), M.SmoothPlastic },
-	lobby_cream = { Color3.fromHex("E9DFC9"), M.SmoothPlastic },
-	lobby_navy = { Color3.fromHex("1E2350"), M.SmoothPlastic },
+	lobby_floor = { Color3.fromHex("8F8B9B"), M.SmoothPlastic },
+	lobby_wall = { Color3.fromHex("4B4D86"), M.SmoothPlastic },
+	lobby_wave = { Color3.fromHex("6B6FB0"), M.SmoothPlastic },
+	lobby_roof = { Color3.fromHex("33355E"), M.SmoothPlastic },
+	lobby_cream = { Color3.fromHex("CFC6B4"), M.SmoothPlastic },
+	lobby_navy = { Color3.fromHex("262A4C"), M.SmoothPlastic },
 }
 local FOUNDRY_FALLBACK = LOOK.Steel
 -- The lobby set's materials (art/lobby/codex/palette.csv): parts are named "<Piece>_<Material>".

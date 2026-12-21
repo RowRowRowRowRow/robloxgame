@@ -57,7 +57,8 @@ for _, venue in { "Rect", "Presses", "Plus", "Lobby", "Practice" } do
 		World.toneDown(hall.model)
 	end
 end
-World.toneDown(lobby.model) -- after dressVenues and buildCases: the art and case stands are in it
+-- After dressVenues and buildCases: the case stands are in it. The lobby art's colours are already chosen for the game's light.
+World.toneDown(lobby.model, lobby.model:FindFirstChild("LobbyDecor"))
 World.toneDown(practiceRoom.model)
 local practice = Practice.new(practiceRoom)
 PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live

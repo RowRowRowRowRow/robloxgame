@@ -85,7 +85,7 @@ local function buildTitle(kind: string, base: BasePart): BillboardGui
 	title.LightInfluence, title.Enabled = 0, false
 	title.Adornee = base
 	local t = K.text(title, "Name", K.HEAVY, 20, if kind == "premium" then K.GOLD else K.WHITE, 2)
-	t.TextScaled, t.TextWrapped = true, false
+	t.TextScaled = true -- setting TextWrapped = false after this would switch it off again
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = string.upper(cases[kind].name)
 	title.Parent = player:WaitForChild("PlayerGui")

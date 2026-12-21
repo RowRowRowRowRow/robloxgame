@@ -870,7 +870,7 @@ end
 
 -- Tone down every part under `root` (Config.Lighting.ToneDown): Neon a lot, bright paint a little, so
 -- the lobby and practice room stop washing out white. Goals (parts or models named "...Goal...") keep
--- full brightness: the scoring ring must stay easy to see.
+-- full brightness: the scoring ring must stay easy to see. Parts under `skip` keep their colours too.
 local function inGoal(d: Instance, root: Instance): boolean
 	local node: Instance? = d
 	while node and node ~= root do
@@ -882,11 +882,11 @@ local function inGoal(d: Instance, root: Instance): boolean
 	return false
 end
 
-function World.toneDown(root: Instance)
+function World.toneDown(root: Instance, skip: Instance?)
 	local t = Config.Lighting.ToneDown
 	local black = Color3.new(0, 0, 0)
 	for _, d in root:GetDescendants() do
-		if d:IsA("BasePart") and not inGoal(d, root) then
+		if d:IsA("BasePart") and not inGoal(d, root) and not (skip and d:IsDescendantOf(skip)) then
 			local _, saturation, value = d.Color:ToHSV()
 			if d.Material == Enum.Material.Neon then
 				d.Color = d.Color:Lerp(black, if saturation < t.NeutralSaturation then t.Neutral else t.Colour)
