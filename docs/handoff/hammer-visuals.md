@@ -23,3 +23,8 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 ### Cloud Nine revision
 - SkinFx and Config now give Cloud Nine a blue mist trail, storm bank, branching discharge and sparks. No sound changes.
 - 334 tests passed, Selene clean, Rojo build succeeded. Verified eight practice swings including two with low effects and reduced motion in Studio. Physical device performance remains unmeasured.
+
+### Cloud Nine storm finisher
+- Fx and HammerFx pass the victim to SkinFx. Cloud Nine raises an inert afterimage into swirling rain, collapses it into a strike and throws spray across the floor. Config holds the new tuning. Knockback and sound are unchanged.
+- Lune passed 334 tests, Selene clean, Rojo built the playable place outside the checkout. Studio practice covered both cameras and forced low effects with reduced motion. No visible marks remained before the next swing.
+- The real dummy remains visible during knockback. No physical mobile or multiplayer profiling. No disagreements.

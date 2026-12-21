@@ -193,7 +193,7 @@ end
 
 local active = 0
 local boltReady = 0
-function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
+function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: Model?)
 	local camera = Workspace.CurrentCamera
 	local low = Performance.low()
 	if not camera or (camera.CFrame.Position - pos).Magnitude > C.MaxDistance
@@ -203,7 +203,7 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean)
 	local hammer = attacker and attacker:FindFirstChild("Hammer")
 	local id = HammerFx.skin(hammer)
 	local head = if id == "binary" and hammer then hammer:FindFirstChild("Head", true) else nil
-	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil) then
+	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil, victim) then
 		return -- Legendary and Exclusive skins bring their own burst
 	end
 	local style = styles[id]
