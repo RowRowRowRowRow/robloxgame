@@ -1,6 +1,7 @@
 # Lobby v3: "Follow the Fuse"
 
-Status 2026-12-21: modelled, rendered and exported (`art/scripts/lobby_v3.py`). Not uploaded, no game code changed.
+Status 2026-12-21: modelled, uploaded and wired into the code; tests, lint and build pass. Not yet reviewed by Codex,
+not seen in Studio. See "Wired" at the end.
 Where this doc's older sections differ from "The model" at the end, the model is right.
 
 ## What Rowan asked for
@@ -134,3 +135,13 @@ Positions in Roblox studs from the lobby origin (add 0,0,250 for world):
 
 Not checked: in-game brightness, the code's own floor and walls showing under or beside the art, how `World.toneDown` treats
 these colours, and whether the invisible case prompts (range 11) overlap at this spacing.
+
+## Wired (2026-12-21)
+- Uploaded, both approved: lobby 77627877966352, hall 110257708168302 (creator 202186284). Do not upload again.
+- Changed: Config (Art.Lobby, Halls.Lobby, Lifetime.Board/Podiums, Featured.At/Face, Cases.Stand.At plus a new `Face`
+  direction; LobbyCore removed), World (HowTo board and hanging bomb removed, cases turned to the spawn, the four fill
+  lights dropped once the art loads), ArtAssets (six `lobby_*` looks, no shadows on the lobby set), LobbyCollision.Lobby.
+- The positions in "The model" are the right ones. (-20, 0, -12) and (-8/8, 0, 6) were the old in-game positions.
+- Left: Codex review, then commit; patch Studio and check it. Decide there whether two lamps are bright enough and
+  whether `World.toneDown` mutes the new colours too much. Without the art the podium avatars and board float, as before.
+- `src/client/Preferences.luau` still lists the tag `BR_ControlSign`; the removed HowTo text was tagged with it.
