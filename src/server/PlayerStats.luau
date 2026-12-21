@@ -182,20 +182,21 @@ local function save(player: Player)
 	end
 end
 
--- The player's current level (Progress, whenever their loaded profile is sent). A new high goes on the
--- level board (only ever upward, like the totals).
-function PlayerStats.setLevel(player: Player, level: number)
+-- The player's current level (Progress: on every send for this server's board, and with saved = true once
+-- the XP behind it is written). Only a saved level goes on the global level board, so a failed save can't
+-- leave an unearned level there (the board only ever goes up). An unpublished level is tried again on
+-- each later call.
+function PlayerStats.setLevel(player: Player, level: number, saved: boolean?)
 	if not player.Parent then
 		return
 	end
 	local e = entryFor(player)
-	if level == e.level then
-		return
+	if level ~= e.level then
+		e.level = level
+		drawBoard()
 	end
-	e.level = level
-	drawBoard()
 	local board = boards.level
-	if board and online and level > e.published then
+	if saved and board and online and level > e.published then
 		e.published = level
 		task.spawn(function()
 			local ok, err = pcall(function()

@@ -1954,6 +1954,12 @@ test("matches, steals, assists and slam K.O.s are saved like the rest", function
 	eq(LifetimeRules.normalize(r).slamKos, 4)
 end)
 
+test("apply keeps counters a newer server wrote", function()
+	local r = LifetimeRules.apply({ kos = 1, futureStat = 7 }, LifetimeRules.zero(), "a", 3)
+	eq(r.futureStat, 7)
+	eq(r.kos, 1)
+end)
+
 test("board lays live totals over the global page", function()
 	local global = { { id = 1, name = "A", value = 9 }, { id = 2, name = "B", value = 5 }, { id = 3, name = "C", value = 4 } }
 	local live = { { id = 3, name = "C", value = 7 }, { id = 1, name = "A", value = 2 }, { id = 4, name = "D", value = 0 } }

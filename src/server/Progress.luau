@@ -183,7 +183,7 @@ local function send(player: Player)
 		s.shownUntil = s.activeUntil
 		local state = snapshot(s)
 		if s.loaded then
-			PlayerStats.setLevel(player, state.level) -- the RUSH LEGENDS level column
+			PlayerStats.setLevel(player, state.level) -- this server's RUSH LEGENDS level column
 		end
 		StateRemote:FireClient(player, state)
 	end
@@ -301,6 +301,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			break
 		end
 		local recovered = s.saveFailed
+		PlayerStats.setLevel(player, (ProgressRules.level(C, data.xp)), true) -- written: may go on the global board
 		local givenCoins, givenItem, givenCase = 0, nil :: string?, nil :: string?
 		s.saveFailed = false
 		if claim then
@@ -725,6 +726,14 @@ function Progress.onKO(by: any, victim: any, slam: boolean, t: number)
 			s.steals += 1
 		end
 	end)
+	if tallyFor(by) then -- lifetime stats, at once (a player who leaves before the end keeps them)
+		if slam then
+			PlayerStats.add(by.player, "slamKos")
+		end
+		if wasCarrier then
+			PlayerStats.add(by.player, "steals")
+		end
+	end
 end
 
 -- `basher`'s Bomb Bash set up a teammate's K.O.
@@ -735,6 +744,9 @@ function Progress.onAssist(basher: any)
 	count(basher, "ASSIST", function(s)
 		s.assists += 1
 	end)
+	if tallyFor(basher) then
+		PlayerStats.add(basher.player, "assists")
+	end
 end
 
 -- `parrier` blocked a swing.
@@ -801,15 +813,10 @@ function Progress.matchEnd(roster: { any }, winnerSide: string?, completed: bool
 			sum.friends = friendCount(s)
 			sum.finished = completed and tally.actions >= C.MinActions
 			sum.won = winnerSide ~= nil and c.side == winnerSide
-			-- Lifetime stats (K.O.s, wins, goals and blocks are counted live by Match).
-			if sum.finished then
+			-- Lifetime matches: everyone still in at the end of a completed match, the same players Match
+			-- counts a win for (steals, assists and slam K.O.s are counted as they happen).
+			if completed then
 				PlayerStats.add(player, "matches")
-			end
-			for _, f in { "steals", "assists", "slamKos" } do
-				local n = (sum :: any)[f]
-				if n > 0 then
-					PlayerStats.add(player, f, n)
-				end
 			end
 			sum.coinPass = if sum.finished then s.coinPass else false
 			local item: Payout = { summary = sum, day = day }

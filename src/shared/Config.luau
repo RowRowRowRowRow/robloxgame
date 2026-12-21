@@ -1048,6 +1048,26 @@ Config.Sounds = {
 	MinePlace = { id = "rbxassetid://80985784827405", volume = 0.45, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.25 }, -- mine set down
 	MineTrigger = { id = "rbxassetid://101568918466921", volume = 0.75, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.62 }, -- jaws snap shut on someone
 	MineBreak = { id = "rbxassetid://128767478738759", volume = 0.6, speed = 1, pitchJitter = 0.05, volumeJitter = 0.06, maxDuration = 0.45 }, -- smashed by a swing
+	-- 2026-12-21: Exclusive hammer cues (ElevenLabs, tools/elevenlabs_sfx.py; trimmed sources in assets/sfx).
+	-- Played through Config.HammerSkins.ExclusiveSounds; no idle loops by choice.
+	CoreBreakerEquip = { id = "rbxassetid://ID_CoreBreakerEquip", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.15 }, -- Core Breaker: equipped (only you hear it)
+	CoreBreakerSwing = { id = "rbxassetid://ID_CoreBreakerSwing", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.45 }, -- Core Breaker: your swing, in place of SwingWindup
+	CoreBreakerSlam = { id = "rbxassetid://ID_CoreBreakerSlam", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.06 }, -- Core Breaker: layered over SlamImpact
+	CoreBreakerKoBuild = { id = "rbxassetid://ID_CoreBreakerKoBuild", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.02, hearDistance = 160 }, -- Core Breaker K.O.: plates lock on, the core beats three times
+	CoreBreakerKoBreach = { id = "rbxassetid://ID_CoreBreakerKoBreach", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.78, hearDistance = 160 }, -- Core Breaker K.O.: the core breaches
+	CoreBreakerKoAfter = { id = "rbxassetid://ID_CoreBreakerKoAfter", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.1, hearDistance = 160 }, -- Core Breaker K.O.: smoke, embers, settling debris
+	RinkCaptainEquip = { id = "rbxassetid://ID_RinkCaptainEquip", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.94 }, -- Rink Captain: equipped (only you hear it)
+	RinkCaptainSwing = { id = "rbxassetid://ID_RinkCaptainSwing", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.56 }, -- Rink Captain: your swing, in place of SwingWindup
+	RinkCaptainSlam = { id = "rbxassetid://ID_RinkCaptainSlam", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 1.04 }, -- Rink Captain: layered over SlamImpact
+	RinkCaptainKoFreeze = { id = "rbxassetid://ID_RinkCaptainKoFreeze", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.07, hearDistance = 160 }, -- Rink Captain K.O.: the hit freezes into an ice block
+	RinkCaptainKoShatter = { id = "rbxassetid://ID_RinkCaptainKoShatter", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.93, hearDistance = 160 }, -- Rink Captain K.O.: the block shatters, confetti, the crowd erupts
+	RinkCaptainKoAfter = { id = "rbxassetid://ID_RinkCaptainKoAfter", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.6, hearDistance = 160 }, -- Rink Captain K.O.: ice chunks settle, the cheer fades
+	VictoryLapEquip = { id = "rbxassetid://ID_VictoryLapEquip", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.07 }, -- Victory Lap: equipped (only you hear it)
+	VictoryLapSwing = { id = "rbxassetid://ID_VictoryLapSwing", volume = 0.55, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.52 }, -- Victory Lap: your swing, in place of SwingWindup
+	VictoryLapSlam = { id = "rbxassetid://ID_VictoryLapSlam", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.77 }, -- Victory Lap: layered over SlamImpact
+	VictoryLapKoPodium = { id = "rbxassetid://ID_VictoryLapKoPodium", volume = 0.7, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.18, hearDistance = 160 }, -- Victory Lap K.O.: the podium rises, a drum roll
+	VictoryLapKoTrophy = { id = "rbxassetid://ID_VictoryLapKoTrophy", volume = 0.85, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.73, hearDistance = 160 }, -- Victory Lap K.O.: trophy fanfare and fireworks
+	VictoryLapKoAfter = { id = "rbxassetid://ID_VictoryLapKoAfter", volume = 0.5, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.9, hearDistance = 160 }, -- Victory Lap K.O.: ticker tape and applause fade
 	CoinClaim = { id = "rbxassetid://102859676896899", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.75 }, -- daily, playtime or code reward
 	BigClaim = { id = "rbxassetid://76428439975989", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.4 }, -- the rewards marked `big` (Progress.Calendar, Playtime)
 	QuestComplete = { id = "rbxassetid://74549411402536", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.65 }, -- its line in the match rewards
@@ -1406,6 +1426,16 @@ Config.HammerSkins = {
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
 	HitSounds = { binary = "OrbitTick", ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
+	-- Exclusive hammers' own cues (Config.Sounds names). Ko: { seconds after the hit, sound }, timed to
+	-- Fx.<id>.Ko (Breach, Shatter, the fireworks at 1.0 s). Heard by everyone near the K.O.
+	ExclusiveSounds = {
+		corebreaker = { Equip = "CoreBreakerEquip", Swing = "CoreBreakerSwing", Slam = "CoreBreakerSlam",
+			Ko = { { 0, "CoreBreakerKoBuild" }, { 1.45, "CoreBreakerKoBreach" }, { 2.15, "CoreBreakerKoAfter" } } },
+		skipper = { Equip = "RinkCaptainEquip", Swing = "RinkCaptainSwing", Slam = "RinkCaptainSlam",
+			Ko = { { 0, "RinkCaptainKoFreeze" }, { 1.25, "RinkCaptainKoShatter" }, { 2.1, "RinkCaptainKoAfter" } } },
+		victorylap = { Equip = "VictoryLapEquip", Swing = "VictoryLapSwing", Slam = "VictoryLapSlam",
+			Ko = { { 0, "VictoryLapKoPodium" }, { 1.0, "VictoryLapKoTrophy" }, { 1.75, "VictoryLapKoAfter" } } },
+	},
 	Styles = {
 		classic = {
 			Head = paint.Gunmetal, Seam = paint.WarmWhite, Tail = paint.Gunmetal:Lerp(paint.WarmWhite, 0.55),

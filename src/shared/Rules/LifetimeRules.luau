@@ -81,6 +81,14 @@ function LifetimeRules.apply(old: any, snapshot: Totals, opId: string, keep: num
 		table.remove(ops, 1)
 	end
 	local record: { [string]: any } = { ops = ops }
+	-- Keep counters this version doesn't know (written by a newer server) instead of erasing them.
+	if type(old) == "table" then
+		for k, v in old do
+			if type(k) == "string" and k ~= "ops" and type(v) == "number" then
+				record[k] = v
+			end
+		end
+	end
 	for _, f in LifetimeRules.FIELDS do
 		record[f] = (totals :: any)[f]
 	end
