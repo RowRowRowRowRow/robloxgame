@@ -1336,14 +1336,14 @@ Config.HammerSkins = {
 		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a storm bank, forked discharge and falling sparks.
 		tempest = {
 			Eye = {
-				Open = 0.22, Rise = 0.71, Hold = 0.95, Hit = 1.09, Time = 1.88,
-				Floor = 2.9, MinFloor = 1.6, MaxFloor = 4, MaxParts = 16,
-				Lift = 1.65, Tilt = 0.37, Height = 4.65, Width = 3.15, Size = 6.5,
-				Speed = 3.4, Diameter = 5.65, Shell = 0.47, Opacity = 0.96,
-				Deep = paint.Gunmetal:Lerp(paint.Blue, 0.13), Water = paint.Blue:Lerp(paint.Gunmetal, 0.52),
-				Pool = 7, Foam = 3.5, Crest = 1.5,
-				Clouds = 8, LowClouds = 4, Drops = 26, LowDrops = 8, Drop = 0.205,
-				Splash = 5.1, Arc = 2.8, Range = 11, Light = 5, Flare = 12,
+				Open = 0.19, Rise = 0.62, Hold = 0.84, Hit = 0.98, Time = 1.86,
+				Floor = 2.9, MinFloor = 1.6, MaxFloor = 4,
+				Height = 3.65, Width = 2.85, Size = 3.8, Speed = 4.8,
+				Deep = paint.Gunmetal:Lerp(paint.Violet, 0.045), Water = paint.Gunmetal:Lerp(paint.Blue, 0.14),
+				Arms = 3, LowArms = 2, Steps = 12, LowSteps = 7, Twist = 3.65,
+				Thickness = 1.13, Curl = 0.95, Crest = 3.65, Pop = 0.22,
+				Clouds = 7, LowClouds = 4, Drops = 22, LowDrops = 8, Drop = 0.18,
+				Splash = 5.25, Arc = 4.2, Range = 10, Light = 3.2, Flare = 10,
 				Spray = { 0.55, 0.68, 15, 66, -31 }, Sparks = 38,
 			},
 			Stroke = { Shape = { .57, 1, .97, .73, .36, 0 }, Width = .89, Edge = .21 },

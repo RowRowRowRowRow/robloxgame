@@ -1143,38 +1143,33 @@ local contacts: { [string]: Contact } = {
 	skipper = skipperContact,
 }
 
--- A pose snapshot made only of inert geometry. The real rig continues its normal knockback.
+-- Three turning water crests fold into the strike, then split into a radial splash.
+-- Only the floor estimate comes from the victim. All geometry lives in the contact budget.
 local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 	local c, b = F.tempest.Eye, F.tempest.Burst
 	local low, still = Performance.low(), ShieldFx.reducedMotion()
 	local v, up = Vector3.new, Vector3.yAxis
 	local ice, white = S.Styles.tempest.Seam, Config.Palette.WarmWhite
 	local parts: { Instance } = {}
-	local function solid(size: Vector3, color: Color3): Part
-		local p = block("BR_Signature_tempest", size, color)
+	local meshes: { [Part]: SpecialMesh } = {}
+	local function solid(color: Color3): Part
+		local p = block("BR_Signature_tempest", Vector3.one, color)
+		-- Ball parts force uniform dimensions. Scale a sphere mesh along the flow instead.
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		meshes[p] = mesh
+		p.Material = Enum.Material.SmoothPlastic
 		p.Transparency = 1
 		table.insert(parts, p)
 		return p
 	end
 	local root = victim and victim:FindFirstChild("HumanoidRootPart")
-	local pose: { { part: Part, offset: CFrame, size: Vector3 } } = {}
-	local base = CFrame.new(pos)
 	local height = c.Floor
 	if victim and root and root:IsA("BasePart") then
 		local humanoid = victim:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.HipHeight > 0 then
 			height = math.clamp(humanoid.HipHeight + root.Size.Y/2, c.MinFloor, c.MaxFloor)
-		end
-		base = CFrame.new(pos) * root.CFrame.Rotation
-		for _, limb in victim:GetChildren() do
-			if limb:IsA("BasePart") and limb ~= root and limb.Transparency < 1 and #pose < c.MaxParts then
-				local p = solid(limb.Size, ice)
-				p.Material = Enum.Material.SmoothPlastic
-				if limb.Name == "Head" then
-					p.Shape = Enum.PartType.Ball
-				end
-				table.insert(pose, { part = p, offset = root.CFrame:ToObjectSpace(limb.CFrame), size = limb.Size })
-			end
 		end
 	end
 	local floor = pos - up*height
@@ -1184,26 +1179,26 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Brightness = ice, c.Range, 0
 	lamp.Parent = origin
-	local clouds, drops = {}, {}
+	local clouds, drops, waves = {}, {}, {}
+	local arms = if low then c.LowArms else c.Arms
+	local steps = if low then c.LowSteps else c.Steps
 	for _ = 1, if low then c.LowClouds else c.Clouds do
-		table.insert(clouds, { dark = sprite(parts, TX.Smoke), rim = sprite(parts, TX.Smoke) })
+		table.insert(clouds, { core = solid(c.Deep), mist = sprite(parts, TX.Smoke) })
 	end
-	for _ = 1, if still then 0 elseif low then c.LowDrops else c.Drops do
-		local bead = solid(Vector3.one, ice)
-		bead.Shape = Enum.PartType.Ball
+	for i = 1, if still then 0 elseif low then c.LowDrops else c.Drops do
+		local bead = solid(if i%3 == 0 then white else b.Rim)
+		if i%3 == 0 then
+			bead.Material = Enum.Material.Neon
+		end
 		table.insert(drops, bead)
 	end
-	local heart, flash, mist = sprite(parts, TX.Star), sprite(parts, TX.Star), sprite(parts, TX.Smoke)
-	local pool = solid(Vector3.one, c.Deep)
-	pool.Shape, pool.Material = Enum.PartType.Ball, Enum.Material.SmoothPlastic
-	pool.CFrame = CFrame.new(floor+up*0.04)
-	local foam = {}
-	for _ = 1, if still then 0 elseif low then c.LowClouds else c.Clouds do
-		table.insert(foam, sprite(parts, TX.Smoke))
+	for i = 1, arms*steps do
+		local u = ((i-1)%steps)/(steps-1)
+		local crest = solid(if u < 0.7 then c.Water:Lerp(b.Rim,u*0.53) else c.Water:Lerp(ice,0.22+(u-0.7)*2.45))
+		crest.Reflectance = 0.035
+		table.insert(waves,crest)
 	end
-	local sphere = solid(Vector3.one, c.Water)
-	sphere.Shape, sphere.Material = Enum.PartType.Ball, Enum.Material.SmoothPlastic
-	sphere.Reflectance = 0.18
+	local heart, flash, mist = sprite(parts, TX.Star), sprite(parts, TX.Star), sprite(parts, TX.Smoke)
 	local boltScale = (height+c.Height)/(b.Lift-b.Ground)
 	local source = point(Workspace.Terrain, floor - up*b.Ground*boltScale)
 	table.insert(parts, source)
@@ -1216,64 +1211,63 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 		return t*t*(3-2*t)
 	end
 	local function step(t: number)
-		local rise = smooth(t/c.Rise)
+		local rise = if still then 1 else 1-(1-math.min(1,t/c.Rise))^3
 		local fall = if still then 0 else smooth((t-c.Hold)/(c.Hit-c.Hold))
 		local after = math.clamp((t-c.Hit)/(c.Time-c.Hit),0,1)
 		local fade = smooth(after)
 		local peak = if still then 0 else fall*(1-after)^4
 		local open = smooth(t/c.Open)*(1-fade)
-		local turn = if still then 0 else t*c.Speed + rise
-		local center = pos + up*(if still then 0 else c.Lift*rise - (c.Lift+height)*fall)
-		local body = CFrame.new(center)*base.Rotation*CFrame.Angles(if still then 0 else -rise*c.Tilt,0,0)
-		for _, limb in pose do
-			local scale = 1-fall
-			limb.part.CFrame = body*(limb.offset.Rotation+limb.offset.Position*scale)
-			limb.part.Size = limb.size*math.max(scale,0.01)
-			limb.part.Color = c.Deep:Lerp(b.Rim, math.clamp(limb.offset.Y*0.13+0.27+fall,0,1))
-			limb.part.Transparency = 1-c.Opacity*(1-fall)*open
+		local turn = if still then 0 else math.min(t,c.Hit)*c.Speed + rise
+		local kick = 1-(1-math.min(1,after/c.Pop))^3
+		local swell = if still then 1 else 1+0.22*math.sin(t*tau/c.Rise)*math.max(0,1-t/c.Rise)
+		local span = height+c.Height
+		-- Sample the moving centreline and orient each overlapping lobe along its tangent.
+		local function path(lane: number, u: number): Vector3
+			local a = turn+lane*tau/arms
+			local angle = a+c.Twist*u*(1-fall)+kick*u*0.56
+			local r = c.Width*(0.48+0.46*u+0.19*math.cos(u*tau))*swell*open*(1-fall)
+			local h = span*rise*(u+0.08*math.sin(u*math.pi))*(1-fall)
+			local bend = math.sin(u*math.pi)
+			r += (c.Splash*(0.35+0.57*u)+c.Curl*bend)*kick*(0.63+after)
+			h += c.Crest*kick*(1-after)^2*(u+0.34*bend)
+			return floor+v(math.cos(angle)*r,h,math.sin(angle)*r)
 		end
-		local diameter = c.Diameter*(if still then 1 else (0.46+0.54*rise)*(1-fall))
-		local width = c.Pool*open*(1+after)
-		pool.Size = v(width,0.17,width)
-		pool.Transparency = 1-open*0.58
-		for i, draw in foam do
-			local a = i*tau/#foam+turn*0.64
-			local wave = math.sin(after*math.pi)
-			local radial = v(math.cos(a),0,math.sin(a))
-			local crest = (0.54+0.36*math.cos(i*3+turn))*c.Crest
-			local h = (1-fall)*(height+c.Lift*rise+math.sin(a*2)*0.86)+wave*crest
-			local r = diameter*0.47 + c.Splash*after
-			local size = c.Foam*open*(0.7+wave)
-			draw(floor+radial*r+up*h,size,size*(0.48+wave*0.5),a*0.28,
-				if i%2 == 0 then ice else b.Rim,1-open*(0.68+wave*0.3))
+		for i, crest in waves do
+			local lane = math.floor((i-1)/steps)
+			local u = ((i-1)%steps)/(steps-1)
+			local p = path(lane,u)
+			local tangent = path(lane,u+0.025)-path(lane,u-0.025)
+			local w = c.Thickness*open*(1-0.42*u)*(1+0.2*math.sin(u*math.pi))
+			local length = tangent.Magnitude*2.06/(0.05*(steps-1))
+			meshes[crest].Scale = v(w,w*0.85,math.max(w,length))
+			crest.CFrame = if tangent.Magnitude > 0.001 then CFrame.lookAt(p,p+tangent) else CFrame.new(p)
+			crest.Transparency = 1-open*(1-fall+kick)
 		end
-		sphere.CFrame = CFrame.new(center)
-		sphere.Size = Vector3.one*math.max(0.01,diameter)
-		sphere.Transparency = 1-c.Shell*open*(1-fall)
 		for i, puff in clouds do
-			local a = tau*i/#clouds + turn*0.42
+			local a = tau*i/#clouds + turn*0.38
 			local dir = v(math.cos(a),0,math.sin(a))
-			local p = top + dir*c.Width*(open*0.68+after) + up*(math.sin(i*4)*0.44+after)
-			local size = c.Size*(1+0.14*math.cos(i*3))*open
-			puff.dark(p, size, size*0.74, a, b.Storm, 1-open)
-			puff.rim(p-up*0.58-dir*0.48, size*0.89, size*0.54, -a, b.Rim:Lerp(ice,peak), 1-open*0.86)
+			local p = top + dir*c.Width*(0.66*open+after) + up*(math.sin(i*4)*0.53+after)
+			local size = c.Size*(1+0.22*math.cos(i*3))*open*swell
+			meshes[puff.core].Scale = v(size,size*(0.76+peak*0.16),size)
+			puff.core.CFrame = CFrame.new(p)
+			puff.core.Color = c.Deep:Lerp(b.Rim,0.012+peak*0.19)
+			puff.core.Transparency = 1-open
+			puff.mist(p-up*0.45,size*1.85,size*1.28,a,b.Storm:Lerp(ice,peak),1-open*0.87)
 		end
 		for i, bead in drops do
 			local u = (i*0.618 + turn/tau)%1
-			local a = i*2.4+turn
+			local a = i*2.4+turn+after*0.4
 			local dir = v(math.cos(a),0,math.sin(a))
-			local r = c.Width*(1.25-rise*0.42)*(1-fall) + c.Splash*after
-			local h = (height+c.Height)*u*(1-fall)+c.Arc*4*after*(1-after)*(0.6+0.4*math.sin(i))
+			local r = c.Width*(1.25-rise*0.42)*(1-fall) + c.Splash*(0.32*kick+after)
+			local h = span*u*(1-fall)+c.Arc*4*after*(1-after)*(0.82+0.36*math.sin(i))
 			local p = floor+up*h+dir*r
 			local d = c.Drop*(1+0.42*math.sin(i*5))
-			bead.Size = v(d,d,d*(2+fall))
+			meshes[bead].Scale = v(d,d,d*(2+fall))
 			bead.CFrame = CFrame.lookAt(p,p+up*(1-2*after)+dir*fall+v(-dir.Z,0,dir.X)*(1-fall))
-			bead.Color = if i%3 == 0 then ice else b.Rim
-			bead.Material = if i%3 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			bead.Transparency = 1-open*(if fall > 0 then 1 else math.sin(math.pi*u))
 		end
 		local energy = open*(1-fall)
-		heart(top,c.Size,c.Size,turn,ice,1-energy)
+		heart(top-up*1.3,c.Size,c.Size,turn,ice,1-energy)
 		mist(floor+up*0.2,c.Splash*(1+after),c.Arc*after,0,ice,1-fall*(1-fade))
 		flash(floor+up*0.4,c.Flare,c.Flare*0.62,0,white,1-peak)
 		lamp.Brightness = if still then 0 else c.Light*(peak+energy*0.16)

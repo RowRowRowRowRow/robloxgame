@@ -28,3 +28,8 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 - Fx and HammerFx pass the victim to SkinFx. Cloud Nine raises an inert afterimage into swirling rain, collapses it into a strike and throws spray across the floor. Config holds the new tuning. Knockback and sound are unchanged.
 - Lune passed 334 tests, Selene clean, Rojo built the playable place outside the checkout. Studio practice covered both cameras and forced low effects with reduced motion. No visible marks remained before the next swing.
 - The real dummy remains visible during knockback. No physical mobile or multiplayer profiling. No disagreements.
+
+### Cloud Nine wave revision
+- SkinFx and Config replace the sphere, body echo and flat pool with rotating mesh waves, a shaded cloud and a fast outward splash. Victim height only sets floor position. Sound and combat unchanged.
+- Lune passed 334 tests. Selene and Rojo clean. Recorded side and first-person K.O.s in a disposable Studio copy and checked forced low effects with reduced motion. No visible signature carried into the next swing.
+- The cloud fills the upper first-person view briefly. No physical mobile profiling. No disagreements.
