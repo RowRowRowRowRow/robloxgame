@@ -316,7 +316,7 @@ local function burstAt(parts: { Instance }, pos: Vector3): Attachment
 	return a
 end
 
--- The killer's own moment: an edge glow in the hammer's colour and the finisher's name under its emblem.
+-- The killer's own moment: an edge glow in the hammer's colour and its emblem. No text, by request.
 local function flourish(parts: { Instance }, c: any, emblem: number): (number) -> ()
 	local player = Players.LocalPlayer
 	local pg = player and player:FindFirstChildOfClass("PlayerGui")
@@ -344,12 +344,6 @@ local function flourish(parts: { Instance }, c: any, emblem: number): (number) -
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.Parent = badge
 	badge.Parent = gui
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency, title.AnchorPoint = 1, Vector2.new(0.5, 0)
-	title.Position, title.Size = UDim2.fromScale(0.5, 0.74), UDim2.fromScale(0.6, 0.06)
-	title.Font, title.TextScaled, title.Text = Enum.Font.GothamBlack, true, c.Ko.Name
-	title.TextColor3, title.TextStrokeColor3, title.TextStrokeTransparency = c.Light, Color3.new(0, 0, 0), 0.35
-	title.Parent = gui
 	gui.Enabled = false
 	return function(u: number) -- 0..1 over the flourish; nothing shows before 0
 		gui.Enabled = u > 0 and u < 1
@@ -359,8 +353,6 @@ local function flourish(parts: { Instance }, c: any, emblem: number): (number) -
 		end
 		badge.Size = UDim2.fromScale(0.17 * inn * (1 + 0.15 * out), 0.17 * inn * (1 + 0.15 * out))
 		badge.ImageTransparency = out
-		title.TextTransparency, title.TextStrokeTransparency = out, 0.35 + 0.65 * out
-		title.Position = UDim2.fromScale(0.5, 0.74 + 0.02 * (1 - smooth(u / 0.2)))
 	end
 end
 

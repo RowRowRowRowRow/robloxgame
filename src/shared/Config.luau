@@ -1316,7 +1316,8 @@ Config.HammerSkins = {
 		-- Exclusive tier (client/ExclusiveFx): a textured swing trail, an idle aura with a mark under the
 		-- holder's feet, a slam burst and a staged K.O. with 3D pieces, a floor mark that lingers and a
 		-- flourish only the killer sees. Atlas: two 2x2 sheets, cells 0-7 (art/scripts/exclusive_textures.py).
-		-- Times in seconds, sizes in studs. Mist and Glints also dress the featured stand page.
+		-- Times in seconds, sizes in studs. Ko.Name names the finisher (docs only; nothing shows text on a kill).
+		-- Mist and Glints also dress the featured stand page. Standard for new Exclusives: docs/systems/exclusive-hammers.md.
 		corebreaker = {
 			Accent = paint.CoreGold, Exclusive = true, Paired = true,
 			Atlas = { "rbxassetid://136143160518009", "rbxassetid://140552359932465" },
