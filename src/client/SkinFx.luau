@@ -1303,7 +1303,7 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 end
 
 -- The hit is fixed in the arena. Only the initial yaw frames the reveal.
--- Layer translucent material around a physical focal point, leaving play and the camera alone.
+-- Soft layers move in world space. No solid display parts or camera changes.
 local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?)
 	local c = F.Finisher
 	local theme = (c :: any)[id]
@@ -1311,9 +1311,9 @@ local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?
 	local low, still = Performance.low(), ShieldFx.reducedMotion()
 	local white = Config.Palette.WarmWhite
 	local gold, violet = Config.Palette.CoreGold, Config.Palette.Violet
-	local v, up, rot, at = Vector3.new, Vector3.yAxis, CFrame.Angles, CFrame.new
+	local v, up, rot = Vector3.new, Vector3.yAxis, CFrame.Angles
 	local _, yaw = camera.CFrame:ToOrientation()
-	local frame = at(pos)*rot(0,yaw,0)
+	local frame = CFrame.new(pos)*rot(0,yaw,0)
 	local ground = c.Floor
 	local humanoid = victim and victim:FindFirstChildOfClass("Humanoid")
 	local root = victim and victim:FindFirstChild("HumanoidRootPart")
@@ -1330,16 +1330,6 @@ local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?
 	local tint = ColorSequence.new({
 		stop(0,white), stop(0.28,edge), stop(0.48,main), stop(0.68,shade), stop(1,main),
 	})
-	local function shape(kind: Enum.PartType, material: Enum.Material, color: Color3)
-		local part = block("BR_Signature_"..id,Vector3.one,color)
-		part.Transparency, part.Shape, part.Material = 1, kind, material
-		table.insert(parts,part)
-		return part
-	end
-	local function place(part: Part, pose: CFrame, size: Vector3, opacity: number)
-		part.Size, part.CFrame = size, frame*pose
-		part.Transparency = 1-math.clamp(opacity,0,1)
-	end
 	local function smooth(x: number): number
 		local u = math.clamp(x,0,1)
 		return u*u*(3-2*u)
@@ -1365,41 +1355,18 @@ local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?
 			emit(allowance,jets,c.FlameCount)
 		end
 	end
-	local rim = if id == "binary" then sprite(parts,c.Glow) else nil
 	local count = if low then theme.Low else theme.Count
-	local objects: { Part } = {}
-	local glints = {}
-	local ball, wedge, disk = Enum.PartType.Ball, Enum.PartType.Wedge, Enum.PartType.Cylinder
-	local metal, neon, glass = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Glass
-	local function add(kind: Enum.PartType, material: Enum.Material, color: Color3)
-		table.insert(objects,shape(kind,material,color))
+	local strands, focus = {}, {}
+	for _ = 1,count do
+		table.insert(strands, {
+			body = sprite(parts,TX.Smoke,tint),
+			lip = sprite(parts,TX.Smoke),
+			spark = sprite(parts,TX.Star),
+		})
 	end
-	if id == "binary" then
-		add(ball,Enum.Material.Slate,shade)
-		add(ball,Enum.Material.Marble,edge)
-		add(ball,Enum.Material.Marble,violet)
-	elseif id == "victorylap" then
-		-- A stepped, two-tone winner's cup, stem and plinth.
-		for i = 1, c.CupSteps do
-			add(disk,metal,if i == 1 then shade elseif i == c.CupSteps or i == 3 then main else main:Lerp(shade,0.46-0.018*i))
-		end
-		add(ball,neon,edge)
-	elseif id == "kiln" then
-		add(disk,Enum.Material.CorrodedMetal,shade)
-		add(disk,neon,main)
-	end
-	for i = 1,count do
-		table.insert(glints,sprite(parts,TX.Star))
-		if id == "prism" or id == "skipper" then
-			add(wedge,if id == "skipper" then Enum.Material.Ice else glass,main:Lerp(shade,0.35+(i%3)*0.23))
-			add(wedge,Enum.Material.Marble,if id == "prism" then violet:Lerp(style.Tail,(i%3)*0.32) else edge:Lerp(shade,0.28+(i%3)*0.16))
-		elseif id == "kiln" then
-			add(wedge,Enum.Material.CorrodedMetal,main)
-			add(wedge,metal,gold)
-		elseif id == "victorylap" then
-			add(wedge,metal,main:Lerp(shade,0.16+0.11*(i%3)))
-		else
-			add(ball,neon,if i%2 == 0 then edge else main)
+	if id == "binary" or id == "kiln" or id == "victorylap" then
+		for _ = 1, if low then c.LowFocus else c.Focus do
+			table.insert(focus,sprite(parts,TX.Smoke))
 		end
 	end
 	local fired = false
@@ -1453,92 +1420,111 @@ local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?
 				roll, w, h = side*0.52,w*0.6,h*1.43
 			end
 			local opacity = fade*(0.82+0.17*wave)
+			if id == "kiln" then
+				opacity *= math.sin(math.pi*((u+t*0.87)%1))
+			end
 			draw(frame*p,w,h,roll,white,1-opacity)
 			rays[i](frame*(p+up*h*0.16),w*0.84,h*0.43,roll,edge,1-opacity*0.65)
 		end
+		-- Each plume is projected from two world points. The shaded body, moving
+		-- highlight and tip separate as the plume bends or turns away from the camera.
 		local core = grow*(1-release)
 		local hero = Vector3.zero
-		if id == "binary" then
-			-- Moons cross in front of and behind the eclipse, then rupture it.
-			local d = theme.Diameter*grow*(1-snap)
-			place(objects[1],at(0,0,0)*rot(0,spin,0),Vector3.one*d,fade)
-			if rim then
-				rim(frame*v(-0.48*d,0.16*d,0.27*d),d*1.25,d*1.2,0,edge,1-fade)
-			end
-			for j = 1,2 do
-				local a = spin+(j-1)*math.pi
-				local p = rot(0,0,theme.Tilt)*v(math.cos(a),0.43*math.sin(a),math.sin(a))*radius*(1-snap)
-				place(objects[1+j],at(p)*rot(0,-spin,0),Vector3.one*theme.Moon*core,fade*(1-snap))
-			end
-		elseif id == "kiln" then
-			hero = up*(-ground*(1-grow)+theme.Height*0.52*grow+release)
-			local base = at(hero)*rot(0,0,math.pi/2)
-			place(objects[1],base,v(0.54,radius*2,radius*2)*core,fade)
-			place(objects[2],base,v(0.18,radius*2.04,radius*2.04)*core,fade)
+		if id == "kiln" then
+			hero = up*(-ground*(1-grow)+theme.Height*0.36*grow+release)
 		elseif id == "victorylap" then
 			hero = up*(-ground*(1-grow)+theme.Lift*grow+release)
-			for i = 1,c.CupSteps do
-				local u = (i-3)/(c.CupSteps-3)
-				local d = if i == 1 then 2.1 elseif i == 2 then 0.56 else 1.12+1.89*math.sqrt(u)
-				local y = if i == 1 then -1.69 elseif i == 2 then -1.1 else -0.54+u*1.64
-				local height = if i == 2 then 1.12 else 0.32
-				place(objects[i],at(hero+up*y*core)*rot(0,0,math.pi/2),v(height,d,d)*core,fade)
-			end
-			place(objects[c.CupSteps+1],at(hero+up*1.53*core),Vector3.one*0.88*core,fade)
 		end
-		for i, glint in glints do
+		local view = camera.CFrame
+		local function plume(layer, p: Vector3, q: Vector3, width: number, color: Color3, strength: number, curl: number)
+			local start, tip = frame*p, frame*q
+			local delta = view:VectorToObjectSpace(tip-start)
+			local length = math.sqrt(delta.X^2+delta.Y^2)
+			local angle = if length > 0.001 then math.atan2(delta.X,delta.Y) else 0
+			local span = length*1.45+width*0.49
+			local opacity = math.clamp(fade*strength,0,1)
+			layer.body(start:Lerp(tip,0.46),width,span,angle,white,1-opacity)
+			layer.lip(start:Lerp(tip,0.66)+view.RightVector*(width*curl*0.12),
+				width*0.56,span*0.79,angle+curl*0.18,color,1-opacity*0.84)
+			local shine = c.Glint*(0.62+0.24*curl)
+			layer.spark(tip,shine,shine,spin+curl,edge,1-opacity*0.76)
+		end
+		for i, layer in strands do
 			local u = (i-1)/count
-			local a = tau*u
+			local f = math.floor((i-1)/2)/math.max(1,math.floor(count/2)-1)
 			local side = if i%2 == 0 then 1 else -1
-			local tip = Vector3.zero
-			local strength = fade*grow
+			local a = tau*u+spin
+			local dir = v(math.cos(a),0,math.sin(a))
+			local curl = math.sin(i*2.41+spin*1.6)
 			if id == "binary" then
-				local angle = a+spin*(1+0.21*side)
-				local r = radius*(0.57+0.48*u)*(1-snap)+release*theme.Throw
-				tip = rot(0,0,theme.Tilt)*v(math.cos(angle)*r,math.sin(angle*3)*0.28,math.sin(angle)*r)
-				place(objects[3+i],at(tip),Vector3.one*(0.05+0.12*u)*core,fade)
-			elseif id == "victorylap" then
-				local f = math.floor((i-1)/2)/(count/2-1)
-				local p = hero+v(side*(1.22+f*1.35),-0.51+f*f*1.81,-0.34)*core
-				local base = at(p)*rot(0,side*0.27,-side*(1.33-0.94*f))*rot(0,math.pi/2,0)
-				local length = (1.21-0.43*f)*core
-				place(objects[c.CupSteps+1+i],base*at(0,length/2,0),v(0.18,length,0.41*core),fade)
-				tip = base*(up*length)
+				-- A split spiral dives into the eclipse and escapes as stardust.
+				local angle = spin+side*math.pi/2+f*theme.Sweep
+				local r = radius*(0.36+0.75*f)*(1-snap)+theme.Throw*release
+				local function orbitPoint(theta: number, distance: number)
+					return rot(0,0,theme.Tilt)*v(math.cos(theta)*distance,
+						math.sin(theta)*distance*0.39+0.16*curl,math.sin(theta)*distance*0.86)
+				end
+				plume(layer,orbitPoint(angle-0.67,r*0.78),orbitPoint(angle,r),
+					theme.Width*(1.23-0.52*f),if side == 1 then edge else violet,grow,curl)
+			elseif id == "kiln" then
+				-- Five tongues of fire crest above a lower bed of moving coals.
+				local flame = (0.64+side*0.28+curl*0.16)*theme.Height
+				local p = hero+dir*(radius*0.68*core)-up*0.73
+				local q = hero+dir*radius*(0.93+0.23*curl+release)+up*(flame*grow+release*1.54)
+				plume(layer,p,q,theme.Width*(1+0.19*curl),gold,core,curl)
+			elseif id == "prism" then
+				-- Mirrored currents fan outward in sequence, then fold up into a single wake.
+				local unfold = smooth((t-theme.Rise*f*0.42)/theme.Rise)
+				local span = radius*unfold*(1-release*0.69)
+				local p = v(side*(0.14+f*0.68),-0.88+release*2.4-f*0.32,-0.48*f)
+				local q = p+v(side*span*(0.83+0.2*math.sin(f*math.pi)-f*0.51),
+					theme.Height*(1.12-1.38*f)*unfold+release*3.45,0.62*curl-f*0.84)
+				plume(layer,p,q,theme.Width*(1.17-0.43*f),if side == 1 then edge else style.Seam,unfold,curl)
+			elseif id == "skipper" then
+				-- Frost blooms from the rink. The tips shear away on separate ballistic arcs.
+				local frost = smooth((t-0.14*u)/theme.Rise)
+				local ray = v(math.cos(tau*u),0,math.sin(tau*u))
+				local loft = theme.Arc*4*release*(1-release)
+				local p = floor+ray*(radius*0.26+theme.Throw*release)+up*loft
+				local h = theme.Height*frost*(0.7+0.29*math.cos(i*2.4))
+				local q = p+up*(h*(1-snap)-release*0.42)+ray*(0.82+0.56*curl+snap*1.73)
+				plume(layer,p,q,theme.Width*(1-0.47*snap),if i%3 == 0 then white else edge,frost,curl)
 			else
-				local base, length, width = CFrame.identity, 0, 0
-				local first = 2*i-1
-				if id == "prism" then
-					-- The tips spread first, then both wings sweep overhead.
-					local f = math.floor((i-1)/2)/(count/2-1)
-					local unfold = smooth((t-theme.Rise*f*0.38)/theme.Rise)
-					local angle = (0.39+f*1.48)*unfold*(1-release*0.79)
-					local p = v(side*(0.15+f*0.62+release*1.28),-0.72+release*2.65-f*0.46,-0.57*f)
-					base = at(p)*rot(0,side*(0.56-unfold*0.42+release*0.82),-side*angle)
-					length = radius*(1-f*0.45)*unfold*(1-release*0.44)
-					width = theme.Width*(1-f*0.26)*unfold
-				elseif id == "skipper" then
-					local dir = v(math.cos(a),0,math.sin(a))
-					local frost = smooth((t-0.13*u)/theme.Rise)
-					local p = floor+dir*(radius*0.37+theme.Throw*release)+up*theme.Arc*4*release*(1-release)
-					base = at(p)*rot(0,-a,0)*rot(release*math.sin(i)*3,0,-0.14-u*0.44-release*2)
-					length = theme.Height*(0.72+0.28*math.cos(i*2.4))*frost*(1-0.62*snap)
-					width = theme.Width*frost*(1-0.45*release)
-				else
-					first += 2
-					local angle = a+spin
-					base = at(hero)*rot(0,angle,0)*at(radius*(0.86+release),0,0)*rot(0,0,-0.28-release)
-					length = theme.Height*(0.81+0.19*side)*core
-					width = theme.Width*core
-				end
-				for j = 0,1 do
-					local face = 2*j-1
-					local pose = base*at(face*width/4,length/2,0)*rot(0,-face*math.pi/2+0.21*face,0)
-					place(objects[first+j],pose,v(width*0.22,length,width*0.5),fade*(if j == 0 then 0.91 else 0.78))
-				end
-				tip = base*(up*length)
+				-- Two sprays of gold climb around the cup like windblown laurel leaves.
+				local sweep = smooth((t-theme.Rise*f*0.43)/theme.Rise)
+				local theta = -1.28+f*1.99
+				local p = hero+v(side*math.cos(theta)*2.49,math.sin(theta)*1.89,0.45*curl)*sweep
+				local q = p+v(side*(1.06-0.87*f),0.62+f*0.81+release*2,0.18*curl)*sweep
+				plume(layer,p,q,theme.Width,edge,sweep,curl)
 			end
-			local shine = c.Glint*(0.86+0.34*math.sin(spin*2+i))
-			glint(frame*tip,shine,shine,a+spin,edge,1-strength*0.78)
+		end
+		for i, draw in focus do
+			local u = (i-1)/#focus
+			local a = tau*u+spin
+			local p, w, h, angle, color = hero,c.Haze,c.Haze,0,edge
+			local strength = fade*core
+			if id == "binary" then
+				-- An overlapping shadow masks the back of the orbit without a hard sphere.
+				local d = theme.Diameter*grow*(1-snap)
+				p = v(0.18*math.cos(a),0.18*math.sin(a),0.1)*d
+				w, h, angle, color = d,d,a,shade
+				if i <= 2 then
+					local theta = spin+(i-1)*math.pi
+					p = rot(0,0,theme.Tilt)*v(math.cos(theta),0.43*math.sin(theta),math.sin(theta))*radius*(1-snap)
+					w,h,color = theme.Moon*1.6,theme.Moon*1.6,if i == 1 then white else violet
+				end
+				strength *= 1-snap
+			elseif id == "kiln" then
+				p += v(math.cos(a)*radius,0.14*math.sin(3*a),math.sin(a)*radius)*core
+				w,h,angle,color = radius*1.65,1.49,0.2*math.cos(a),if i%2 == 0 then gold else main
+			elseif id == "victorylap" then
+				-- A luminous bowl tapers into a stem and broadens again at the foot.
+				local y = u*3.91-1.83
+				p += v(0,y,0.24*math.sin(a))*core
+				w = if u < 0.12 then 2.85 elseif u < 0.36 then 0.92 else 1.68+3.46*math.sqrt((u-0.36)/0.64)
+				h, color = 1.23, if i%3 == 0 then white else edge
+			end
+			draw(frame*p,w,h,angle,color,1-strength)
 		end
 		local glow = radius*(1.32+pulse)
 		halo(frame*hero,glow,glow,0,main,1-fade*0.57)

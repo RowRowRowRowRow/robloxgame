@@ -48,3 +48,8 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 - Compared the Nimbus effect and tuning to 9285692 and verified both unchanged. Studio capture sources matched the branch. Separate playable build and silent videos outside the checkout.
 - 334 Lune tests passed. Selene clean. Rojo build succeeded. Studio logged all five skins in side and first-person views, then both angles under forced low effects with reduced motion. No visible signature carried over before the next swing.
 - Physical mobile performance and multiplayer load remain untested. Victory Lap and Rink Captain still use the existing fallback hammer models. No disagreements.
+
+### Softer textures for the five finishers
+- SkinFx and Config now shape the eclipse, fire crown, wings, ice and trophy with layered smoke, changing light and drifting particles. Removed the solid part silhouettes from these K.O.s. Nimbus and sound unchanged.
+- 334 project tests passed. Selene and Rojo clean. Simulated all five at 60 Hz with mocked instances across four quality and motion combinations. All 20 cleared their registered objects by 2.09 seconds.
+- Standalone looping Studio showcase outside checkout. Both place formats loaded in Lune with matching source and 106 scripts compiled. No Studio playtest or recording this revision. Visual balance and mobile performance still need in-engine review. No disagreements.
