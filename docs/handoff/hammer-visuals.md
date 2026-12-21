@@ -33,3 +33,8 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 - SkinFx and Config replace the sphere, body echo and flat pool with rotating mesh waves, a shaded cloud and a fast outward splash. Victim height only sets floor position. Sound and combat unchanged.
 - Lune passed 334 tests. Selene and Rojo clean. Recorded side and first-person K.O.s in a disposable Studio copy and checked forced low effects with reduced motion. No visible signature carried into the next swing.
 - The cloud fills the upper first-person view briefly. No physical mobile profiling. No disagreements.
+
+### Cloud Nine textured storm
+- SkinFx and Config replace the smooth tubes with shaded cloud and spray layers in 3D. One shared 192px EditableImage is generated on equip. Built-in mist covers warmup and allocation failures. No combat or audio edits.
+- Studio verified texture generation, side and first-person practice, forced low effects and reduced motion. No visible marks before the next swing. Published client permissions and mobile performance remain unverified.
+- 334 tests passed and Rojo built. Selene passes with a temporary copy of the project standard declaring buffer, Content, math.noise and table.create. Default lint flags five references until roblox_min.yml can be updated outside this brief.

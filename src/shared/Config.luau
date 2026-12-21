@@ -1336,14 +1336,15 @@ Config.HammerSkins = {
 		-- Cloud Nine: little clouds and drizzle round the head; mist on the swing; a storm bank, forked discharge and falling sparks.
 		tempest = {
 			Eye = {
-				Open = 0.19, Rise = 0.62, Hold = 0.84, Hit = 0.98, Time = 1.86,
+				Open = 0.22, Rise = 0.68, Hold = 0.91, Hit = 1.04, Time = 1.95,
 				Floor = 2.9, MinFloor = 1.6, MaxFloor = 4,
-				Height = 3.65, Width = 2.85, Size = 3.8, Speed = 4.8,
-				Deep = paint.Gunmetal:Lerp(paint.Violet, 0.045), Water = paint.Gunmetal:Lerp(paint.Blue, 0.14),
-				Arms = 3, LowArms = 2, Steps = 12, LowSteps = 7, Twist = 3.65,
-				Thickness = 1.13, Curl = 0.95, Crest = 3.65, Pop = 0.22,
-				Clouds = 7, LowClouds = 4, Drops = 22, LowDrops = 8, Drop = 0.18,
-				Splash = 5.25, Arc = 4.2, Range = 10, Light = 3.2, Flare = 10,
+				Resolution = 192, Height = 3.55, Width = 2.62, Size = 4.45, Speed = 5.5,
+				Deep = paint.Gunmetal:Lerp(paint.Violet, 0.16), Water = paint.Blue:Lerp(paint.Gunmetal, 0.36),
+				Steps = 22, LowSteps = 10, Twist = 7.4, Thickness = 3.25, Pop = 0.32,
+				Clouds = 8, LowClouds = 4, Drops = 22, LowDrops = 8, Drop = 0.115,
+				Splash = 5.45, Arc = 3.7, Range = 10, Light = 3.2, Flare = 10,
+				Glow = "rbxasset://textures/particles/explosion01_implosion_main.dds",
+				Spindrift = { 0.32, 0.49, 3.5, 110, 6 }, Foam = { 1.7, 0.53, 11, 78, -14 },
 				Spray = { 0.55, 0.68, 15, 66, -31 }, Sparks = 38,
 			},
 			Stroke = { Shape = { .57, 1, .97, .73, .36, 0 }, Width = .89, Edge = .21 },
