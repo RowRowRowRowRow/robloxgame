@@ -686,23 +686,12 @@ Config.Art = {
 		{ name = "Machinery", id = 79449470506005, size = Vector3.new(206.967, 57.5, 184.967), centre = Vector3.new(0, 28.75, 0) },
 		{ name = "CrucibleCore", id = 73215401562750, size = Vector3.new(193.27, 37.093, 171.439), centre = Vector3.new(0, 40, 0) },
 	},
-	-- The lobby and practice-room dressing (Codex's "rooftop oval", art/lobby/codex, exported by
-	-- art/lobby/integration/export_lobby.py). Same fields as Foundry; size/centre relative to the lobby
-	-- origin (0, 0, 250) or the practice origin (-250, 0, 250). Display only: World.dressVenues lays it
-	-- over the code-built rooms, whose floors, walls, spawn, triggers and prompts stay as they are.
+	-- The lobby ("Follow the Fuse", art/scripts/lobby_v3.py, 2026-12-21) and the practice-room dressing (Codex's
+	-- "rooftop oval"). Same fields as Foundry; size/centre relative to the lobby origin (0, 0, 250) or the
+	-- practice origin (-250, 0, 250). Display only: World.dressVenues lays it over the code-built rooms, whose
+	-- floors, walls, spawn, triggers and prompts stay as they are.
 	Lobby = {
-		{ name = "Plaza", id = 130625383106328, -- v2 (2026-12-17): without the RUSH word on the spawn pad
-			size = Vector3.new(80, 0.155, 60), centre = Vector3.new(0, 0.078, 0) },
-		{ name = "Crown", id = 133953290230779, size = Vector3.new(70.59, 8.777, 52.826), centre = Vector3.new(0, 24.331, 0.01) },
-		{ name = "Arena", id = 119609679560643, -- v2 (2026-12-15): without the sample scoreboard; the vote stands are gone too
-			size = Vector3.new(40, 20.27, 11.55), centre = Vector3.new(0, 9.865, 27.225) },
-		{ name = "Portal", id = 113431217077089, size = Vector3.new(7.97, 11.9, 16), centre = Vector3.new(-36.765, 5.95, 0) },
-		-- The leaderboard: Codex's "Split Wing" kit (art/leaderboard, docs/LEADERBOARD_CODEX.md; picked 2026-12-13)
-		-- at 0.85 scale, in place of the old RUSH LEGENDS piece (103603410891737). Its screen is the live board.
-		{ name = "Leaderboard", id = 94082818021619, size = Vector3.new(11.356, 22.083, 35.13), centre = Vector3.new(36.937, 11.042, 0) },
-		-- The Club (RUSH TERMINAL sign, 73015034898771) was taken out on 2026-12-17.
-		{ name = "Stadium", id = 88349714176074, size = Vector3.new(94.135, 31.15, 74.135), centre = Vector3.new(0, 15.575, 0) },
-		{ name = "Gallery", id = 104406776842215, size = Vector3.new(94, 22.4, 74), centre = Vector3.new(0, 10.4, 0) },
+		{ name = "LobbyV3", id = 77627877966352, size = Vector3.new(85, 36.5, 66.29), centre = Vector3.new(-1.5, 18.25, 2.145) },
 	},
 	Practice = {
 		{ name = "Training", id = 85620996612092, -- v2 (2026-12-13): without the DASH/SPAR/SCORE words
@@ -713,14 +702,12 @@ Config.Art = {
 	Halls = {
 		Rect = { name = "Rect", id = 95938108591434, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
 		Plus = { name = "Plus", id = 78132613651814, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
-		Lobby = { name = "Lobby", id = 96694179691231, size = Vector3.new(112, 56, 92.406), centre = Vector3.new(0, 26, 0) },
+		Lobby = { name = "Lobby", id = 110257708168302, size = Vector3.new(112, 44, 92), centre = Vector3.new(0, 20, 0) },
 		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
 	-- The first-person gauntlets (gear v3, orange; team colour painted on): hammer grip, left and
 	-- right hands, and the right hand under the carried bomb (client ViewModel and CarryView).
 	Gauntlets = { GripL = 98617470004537, GripR = 117468054866387, Cradle = 110601518391824 },
-	-- The lobby's landmark: the bomb template (BombId) hung in the Crown, relative to the lobby origin.
-	LobbyCore = { centre = Vector3.new(0, 17.75, 1.0), diameter = 10.7 },
 	-- The lobby's featured stand, one Blender model per build (Config.Progress.Featured.Version): Claude's
 	-- art/scripts/featured_claude.py, Codex's art/scripts/featured_codex.py. Parts are named "<Piece>__<look>"
 	-- (ArtAssets FOUNDRY_LOOK keys). size/centre: the model's bounds about the stand's base (the floor under
@@ -875,12 +862,12 @@ Config.Lifetime = {
 	RefreshInterval = 300, -- seconds between reads of the global top lists (this server's own stats show live)
 	DrawDelay = 0.25, -- seconds; stat changes this close together share one redraw of the board
 	BoardRows = 3,
-	-- On the leaderboard's screen (Config.Art.Lobby "Leaderboard"; lobby origin 0,0,250; it faces -X):
+	-- On the leaderboard's screen (Config.Art.Lobby; world positions: lobby origin 0,0,250; it faces the spawn, -Z):
 	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).
 	Board = {
-		Centre = Vector3.new(38.24, 12.155, 250),
+		Centre = Vector3.new(0, 12.155, 272.4),
 		Size = Vector2.new(26.35, 7.65),
-		Facing = Vector3.new(-1, 0, 0),
+		Facing = Vector3.new(0, 0, -1),
 		Zones = {
 			kos = { 0.03, 0.05, 0.3, 0.74 },
 			wins = { 0.35, 0.05, 0.3, 0.74 },
@@ -895,11 +882,11 @@ Config.Lifetime = {
 	Podiums = {
 		Field = "wins",
 		Unit = "WINS",
-		Spots = { Vector3.new(33.733, 2.848, 250), Vector3.new(33.733, 2.355, 244.781), Vector3.new(33.733, 1.913, 255.219) },
-		Facing = Vector3.new(-1, 0, 0),
+		Spots = { Vector3.new(0, 2.848, 267.5), Vector3.new(5.2, 2.355, 267.5), Vector3.new(-5.2, 1.913, 267.5) },
+		Facing = Vector3.new(0, 0, -1),
 		PlaqueSize = Vector2.new(5, 1.4),
 		PlaqueOffset = 3.5,
-		PlaqueHeight = 0.35,
+		PlaqueHeight = 0.5,
 		PlaqueTilt = 65,
 	},
 }
@@ -1575,8 +1562,8 @@ Config.Progress = {
 	Featured = {
 		Version = "codex", -- Rowan picked Codex's stand (2026-12-18)
 		Item = "skipper",
-		At = Vector3.new(-20, 0, -12),
-		Face = Vector3.new(0, 0, -6),
+		At = Vector3.new(-24, 0, 15), -- solid boxes for it are in server/LobbyCollision
+		Face = Vector3.new(0, 0, -18),
 		Prompt = 10, -- E prompt distance (studs)
 		-- Claude's build, "The Resurfacer" (Config.Art.Featured.Claude): your avatar rides a toy ice-resurfacing
 		-- machine holding the hammer up like a trophy, under a scoreboard visor with the name and price. Its page
@@ -1662,7 +1649,8 @@ Config.Progress = {
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
 			-- Far off (up to Title studs) only the name shows; the odds sign takes over within Sign.
 			Title = 90, TitleSize = Vector2.new(6.4, 1.3),
-			At = { hammer = Vector3.new(-8, 0, 6), premium = Vector3.new(8, 0, 6) },
+			At = { hammer = Vector3.new(20.49, 0, 16.64), premium = Vector3.new(29.51, 0, 9.36) },
+			Face = Vector3.new(-25, 0, -31), -- a direction, from the middle of the pair to the spawn
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each
 			DetailsKey = Enum.KeyCode.R, DetailsPad = Enum.KeyCode.ButtonR3,
 		},

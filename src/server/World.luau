@@ -576,7 +576,7 @@ function World.buildLobby(): Lobby
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.5, -18))
+	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.5, -18)) * CFrame.Angles(0, math.pi, 0) -- facing +Z, the bays
 	spawn.Color = WARM
 	spawn.Material = Enum.Material.Metal
 	spawn.Duration = 0 -- no spawn forcefield
@@ -585,32 +585,6 @@ function World.buildLobby(): Lobby
 	spawn.CanCollide = false
 	spawn.CastShadow = false
 	spawn.Parent = model
-
-	local sign = part(model, "HowTo", Vector3.new(30, 10, 1), CFrame.new(origin + Vector3.new(0, 6, 29)), GUNMETAL, { Material = Enum.Material.Metal })
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Front
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 30
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(1, 0.3)
-	title.BackgroundTransparency = 1
-	title.TextScaled = true
-	title.TextColor3 = WARM
-	title.Font = Enum.Font.FredokaOne
-	title.Text = "BOMB RUSH"
-	title.Parent = sg
-	local t = Instance.new("TextLabel")
-	t.Position = UDim2.fromScale(0, 0.3)
-	t.Size = UDim2.fromScale(1, 0.7)
-	t.BackgroundTransparency = 1
-	t.TextScaled = true
-	t.TextColor3 = WARM
-	t.Font = Enum.Font.GothamBold
-	t.Text = "Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
-		.. "See Settings for controls."
-	t.Parent = sg
-	t:AddTag("BR_ControlSign")
-	sg.Parent = sign -- Front face (-Z) points back toward the spawn
 
 	model.Parent = Workspace
 
@@ -631,7 +605,7 @@ function World.buildCases(lobby: Lobby)
 		local model = Instance.new("Model")
 		model.Name = if rich then "PremiumCase" else "HammerCase"
 		model:SetAttribute("Case", kind)
-		local origin = CFrame.new(LOBBY_ORIGIN + offset)
+		local origin = CFrame.lookAt(LOBBY_ORIGIN + offset, LOBBY_ORIGIN + offset + S.Face)
 		local glow = if rich then P.CoreGold else P.Blue
 		local shell = if rich then Color3.fromRGB(58, 38, 92) else Color3.fromRGB(52, 62, 80)
 		local edge = if rich then Color3.fromRGB(176, 128, 36) else P.IvoryPaint
@@ -806,11 +780,11 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	}
 end
 
--- The code-built dressing that the rooftop-oval art replaces (by part name): floor lines, wall trim,
--- banners, the how-to board, the practice signs and centre marks, pipes,
--- and the portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
+-- The code-built dressing that the art replaces (by part name): floor lines, wall trim, banners, the
+-- lobby's fill lights (its two hall lamps are enough), the practice signs and centre marks, pipes, and the
+-- portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
 local LOBBY_LEGACY = {
-	Line = true, Trim = true, Banner = true, BannerStripe = true, HowTo = true,
+	Line = true, Trim = true, Banner = true, BannerStripe = true, FillLight = true,
 	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
 }
 local PRACTICE_LEGACY = {
@@ -819,7 +793,7 @@ local PRACTICE_LEGACY = {
 	ArchPost = true, ArchStripe = true, ArchLintel = true, PortalFilm = true, PortalSign = true,
 }
 
--- A collidable one (the how-to board) is only hidden, so the walkable space stays exactly the same.
+-- A collidable one is only hidden, so the walkable space stays exactly the same.
 local function swapDressing(model: Model, legacy: { [string]: boolean }, art: Model)
 	for _, d in model:GetChildren() do
 		if legacy[d.Name] and d:IsA("BasePart") then
@@ -834,8 +808,8 @@ local function swapDressing(model: Model, legacy: { [string]: boolean }, art: Mo
 	art.Parent = model
 end
 
--- The art never collides, so its props (benches, planters, podium, kiosks, trophies, gate posts) get
--- invisible boxes (LobbyCollision, generated from the source scene) to stop players running through.
+-- The art never collides, so its props get invisible boxes (LobbyCollision, generated
+-- from the source scenes) to stop players running through.
 local function propCollision(model: Model, origin: Vector3, boxes: { { number } })
 	local folder = Instance.new("Folder")
 	folder.Name = "PropCollision"
@@ -851,21 +825,12 @@ local function propCollision(model: Model, origin: Vector3, boxes: { { number } 
 	folder.Parent = model
 end
 
--- Lay the rooftop-oval art (Config.Art.Lobby / Practice, loaded by ArtAssets) over the code-built
+-- Lay the art (Config.Art.Lobby / Practice, loaded by ArtAssets) over the code-built
 -- lobby and practice room, once the art has loaded. Display only: with a set missing, its room keeps
 -- the code-built look.
 function World.dressVenues(lobby: Lobby, practice: PracticeRoom)
 	local lobbyArt = ArtAssets.decor("Lobby", LOBBY_ORIGIN)
 	if lobbyArt then
-		-- The landmark: the game's own bomb, hung in the Crown.
-		local core = ArtAssets.clone("Bomb")
-		if core then
-			local c = Config.Art.LobbyCore
-			core:ScaleTo(core:GetScale() * c.diameter / 2.6)
-			core:PivotTo(CFrame.new(LOBBY_ORIGIN + c.centre))
-			core.Name = "LobbyCore"
-			core.Parent = lobbyArt
-		end
 		swapDressing(lobby.model, LOBBY_LEGACY, lobbyArt)
 		propCollision(lobby.model, LOBBY_ORIGIN, LobbyCollision.Lobby)
 	end

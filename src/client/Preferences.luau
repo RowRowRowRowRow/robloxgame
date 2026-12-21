@@ -21,14 +21,10 @@ music.Parent = game:GetService("SoundService")
 local function syncWorld(item: Instance)
 	if item:IsA("ProximityPrompt") then
 		item.KeyboardKeyCode = Controls.input("Prompt")
-	elseif item:IsA("TextLabel") then
-		item.Text = ("Grab the bomb. Stand on the enemy goal ring with it before the fuse runs out.\n"
-			.. "Swing: %s   Parry: %s   Dash: %s")
-			:format(Controls.label("Swing"), Controls.label("Parry"), Controls.label("Dash"))
 	end
 end
 
-local tags = { "BR_ControlSign", "BR_SparringPrompt", "BR_CasePrompt" }
+local tags = { "BR_SparringPrompt", "BR_CasePrompt" }
 local function refreshWorld()
 	for _, tag in tags do
 		for _, item in Collection:GetTagged(tag) do

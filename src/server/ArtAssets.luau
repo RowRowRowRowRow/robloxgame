@@ -257,6 +257,13 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	glass = { rgb(160, 215, 235), M.Glass }, -- drawn see-through (loadDecor)
 	chrome = { rgb(200, 208, 220), M.Metal },
 	vinyl = { rgb(28, 32, 44), M.Fabric },
+	-- The lobby and its hall (art/scripts/lobby_v3.py)
+	lobby_floor = { Color3.fromHex("B9B4C6"), M.SmoothPlastic },
+	lobby_wall = { Color3.fromHex("3D3F96"), M.SmoothPlastic },
+	lobby_wave = { Color3.fromHex("6A70D8"), M.SmoothPlastic },
+	lobby_roof = { Color3.fromHex("2B2C6B"), M.SmoothPlastic },
+	lobby_cream = { Color3.fromHex("E9DFC9"), M.SmoothPlastic },
+	lobby_navy = { Color3.fromHex("1E2350"), M.SmoothPlastic },
 }
 local FOUNDRY_FALLBACK = LOOK.Steel
 -- The lobby set's materials (art/lobby/codex/palette.csv): parts are named "<Piece>_<Material>".
@@ -342,7 +349,7 @@ local function loadDecor(spec: { name: string, id: number, size: Vector3, centre
 			end
 			local l, glow = decorLook(d.Name)
 			d.Color, d.Material = l[1], l[2]
-			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, not glow
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, not glow and set ~= "Lobby"
 			if d.Name:match("__glass$") then
 				d.Transparency, d.CastShadow = 0.55, false
 			end

@@ -619,7 +619,7 @@ function Match._returnPlayerToLobby(self: Match, player: Player)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid and humanoid.Health > 0 then
 		local offset = Vector3.new(math.random(-8, 8), 0, math.random(-4, 4))
-		character:PivotTo(CFrame.new(self.lobby.spawn + offset))
+		character:PivotTo(CFrame.new(self.lobby.spawn + offset) * CFrame.Angles(0, math.pi, 0)) -- facing the bays
 		humanoid.WalkSpeed = 16
 	end
 	player.Team = nil

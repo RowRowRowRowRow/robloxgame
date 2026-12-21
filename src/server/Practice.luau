@@ -501,7 +501,7 @@ function Practice.leave(self: Practice, player: Player, toLobby: boolean)
 		if character and humanoid then
 			if toLobby then
 				local offset = Vector3.new(math.random(-8, 8), 0, math.random(-4, 4))
-				character:PivotTo(CFrame.new(self.room.lobbySpawn + offset))
+				character:PivotTo(CFrame.new(self.room.lobbySpawn + offset) * CFrame.Angles(0, math.pi, 0)) -- facing the bays
 			end
 			humanoid.WalkSpeed = LOBBY_WALK_SPEED
 		end

@@ -22,7 +22,7 @@ local player = Players.LocalPlayer
 local Stands = {}
 
 type Stand = {
-	kind: string, at: Vector3, open: ProximityPrompt, details: ProximityPrompt,
+	kind: string, at: Vector3, facing: CFrame, open: ProximityPrompt, details: ProximityPrompt,
 	sign: BillboardGui, scale: UIScale, price: TextLabel, shown: number, hammer: Model?,
 	title: BillboardGui, hint: TextButton,
 }
@@ -124,7 +124,7 @@ local function add(model: Instance)
 	details.Style = Enum.ProximityPromptStyle.Custom -- the sign's own small hint shows it instead
 	local sign, scale, price, hint = buildSign(kind, base)
 	table.insert(stands, {
-		kind = kind, at = base.Position, open = open, details = details,
+		kind = kind, at = base.Position, facing = base.CFrame, open = open, details = details,
 		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = buildTitle(kind, base), hint = hint,
 	})
 	open.Triggered:Connect(function()
@@ -189,7 +189,7 @@ function Stands.start()
 			local hammer = s.hammer
 			if hammer and far < 120 then
 				local t = if still then 0 else now
-				hammer:PivotTo(CFrame.new(s.at + Vector3.new(0, S.HammerHeight + math.sin(t * 1.6) * S.Hover, 0))
+				hammer:PivotTo(s.facing * CFrame.new(0, S.HammerHeight + math.sin(t * 1.6) * S.Hover, 0)
 					* CFrame.Angles(0, t * S.Turn, 0) * CFrame.Angles(0, 0, math.rad(35)))
 			end
 		end
