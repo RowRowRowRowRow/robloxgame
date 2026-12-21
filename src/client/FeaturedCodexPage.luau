@@ -36,7 +36,8 @@ end
 
 local function action(parent: Frame, name: string, text: string, color: Color3, x: number, y: number, w: number, h: number)
 	local plate = K.plate(parent, name, x, y, w, h, color)
-	local t = label(plate.face, text, K.NAVY, h * 0.5, 15, 0, w - 30, h)
+	-- Keep the words clear of the slanted ends (the slant cap is about 21-23 px).
+	local t = label(plate.face, text, K.NAVY, h * 0.5, 26, 0, w - 52, h)
 	return { plate = plate, text = t, hit = K.hit(plate.face, name) }
 end
 
@@ -154,14 +155,14 @@ function Page.start(): (() -> (), () -> string)
 	label(face, "Borrow it until you leave practice.", K.WHITE, 16, 428, 379, 348, 26).FontFace = K.BOLD
 	local exit = action(face, "Close", "X", K.WHITE, 717, 19, 66, 44)
 
-	local banner = K.panel(gui, "Trial", 0, 0, 450, 58)
+	local banner = K.panel(gui, "Trial", 0, 0, 520, 58)
 	banner.root.Visible, banner.root.AnchorPoint = false, Vector2.new(0.5, 0)
 	local bs = Instance.new("UIScale")
 	bs.Parent = banner.root
 	local trying = label(banner.face, "Trying " .. item.name, frost.Accent, 19, 10, 0, 217, 36)
 	local hint = label(banner.face, "", K.WHITE, 13, 10, 33, 217, 18)
 	hint.FontFace = K.BOLD
-	local quick = action(banner.face, "Buy", "", K.GREEN, 228, 6, 218, 44)
+	local quick = action(banner.face, "Buy", "", K.GREEN, 232, 6, 282, 44)
 	local product = 0
 	for _, offer in C.ItemProducts do
 		if offer.item == id then
@@ -254,7 +255,7 @@ function Page.start(): (() -> (), () -> string)
 		end
 		banner.root.Visible = show
 		if show then
-			ChatClear.place(gui, banner.root, bs, 450, S.BannerTop)
+			ChatClear.place(gui, banner.root, bs, 520, S.BannerTop)
 		end
 	end
 	local function bannerControls()

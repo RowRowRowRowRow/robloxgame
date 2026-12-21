@@ -1603,7 +1603,7 @@ Config.Progress = {
 			Hold = CFrame.Angles(0, 0, math.rad(-50)) * CFrame.Angles(0, math.rad(62), 0),
 			-- The scoreboard banner on the crossbar's face (studs; Pixels per stud; Out: in front of the face).
 			Banner = { Size = Vector2.new(11.2, 2.05), Lift = 0, Out = 0.06, Pixels = 80, Brightness = 1.4, Range = 140 },
-			DragTurns = 1, BannerTop = 100, LowFps = 20,
+			DragTurns = 1, BannerTop = 8, LowFps = 20,
 		},
 	},
 	ShopPriceTries = 3,
