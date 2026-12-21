@@ -30,8 +30,7 @@ local stands: { Stand } = {}
 
 local function line(parent: Instance, value: string, font: Font, color: Color3, x: number, y: number, w: number, h: number): TextLabel
 	local t = K.text(parent, "Line", font, 20, color)
-	t.TextScaled = true
-	t.TextWrapped = false
+	t.TextScaled = true -- never set TextWrapped = false after this: it switches TextScaled off
 	t.Position, t.Size = UDim2.fromScale(x, y), UDim2.fromScale(w, h)
 	t.Text = value
 	return t
@@ -85,7 +84,7 @@ local function buildTitle(kind: string, base: BasePart): BillboardGui
 	title.LightInfluence, title.Enabled = 0, false
 	title.Adornee = base
 	local t = K.text(title, "Name", K.HEAVY, 20, if kind == "premium" then K.GOLD else K.WHITE, 2)
-	t.TextScaled = true -- setting TextWrapped = false after this would switch it off again
+	t.TextScaled = true
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = string.upper(cases[kind].name)
 	title.Parent = player:WaitForChild("PlayerGui")
@@ -174,15 +173,23 @@ function Stands.start()
 			nextTry = now + 1
 		end
 		local still = ShieldFx.reducedMotion()
+		-- The prompts' ranges overlap between the cases: only the nearest one shows its sign and takes the key.
+		local nearest: Stand?, best = nil, math.huge
 		for _, s in stands do
 			local far = if here then (here - s.at).Magnitude else math.huge
-			local near = not away and far < S.Sign
+			if far < best then
+				nearest, best = s, far
+			end
+		end
+		for _, s in stands do
+			local far = if here then (here - s.at).Magnitude else math.huge
+			local near = not away and s == nearest and far < S.Sign
 			s.title.Enabled = not away and not near and s.shown == 0 and far < S.Title
 			s.shown = if still then (if near then 1 else 0) else math.clamp(s.shown + (if near then dt else -dt) / S.PopTime, 0, 1)
 			s.sign.Enabled = s.shown > 0
 			local k = s.shown - 1
 			s.scale.Scale = math.max(0, 1 + 2.7 * k ^ 3 + 1.7 * k ^ 2) -- ease out with a small overshoot
-			s.open.Enabled, s.details.Enabled = not away, not away
+			s.open.Enabled, s.details.Enabled = near, near
 			if not s.hammer and try then
 				showHammer(s)
 			end

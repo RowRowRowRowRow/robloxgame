@@ -884,10 +884,10 @@ Config.Lifetime = {
 		Unit = "WINS",
 		Spots = { Vector3.new(0, 2.848, 267.5), Vector3.new(5.2, 2.355, 267.5), Vector3.new(-5.2, 1.913, 267.5) },
 		Facing = Vector3.new(0, 0, -1),
-		PlaqueSize = Vector2.new(5, 1.4),
-		PlaqueOffset = 3.5,
-		PlaqueHeight = 0.5,
-		PlaqueTilt = 65,
+		PlaqueSize = Vector2.new(4.7, 1.4),
+		PlaqueOffset = 2.65, -- just proud of the podium's front face
+		PlaqueHeight = 0.98,
+		PlaqueTilt = 0,
 	},
 }
 

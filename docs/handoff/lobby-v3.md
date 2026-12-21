@@ -1,7 +1,7 @@
 # Lobby v3: "Follow the Fuse"
 
-Status 2026-12-21: modelled, uploaded and wired into the code; tests, lint and build pass. Not yet reviewed by Codex,
-not seen in Studio. See "Wired" at the end.
+Status 2026-12-21: modelled, uploaded and wired into the code; tests, lint and build pass. Reviewed by Codex and
+checked in Studio. See "Wired" at the end.
 Where this doc's older sections differ from "The model" at the end, the model is right.
 
 ## What Rowan asked for
@@ -146,5 +146,11 @@ these colours, and whether the invisible case prompts (range 11) overlap at this
 - Checked in a Studio playtest: art loads, spawn faces the bays, board shows live rows, box sweeps stop at the cases,
   podiums, bay walls and room walls. No console errors. Colours: `World.toneDown` now skips `LobbyDecor`, and the
   `lobby_*` looks were retuned in game (the values under "The model" are the Blender ones).
-- Not checked: podium avatars and plaques (nobody has a win yet), walking the practice portal and back, the case prompts
-  where their ranges overlap, frame rate on a low-end device. From the spawn the intermission plate covers part of the board.
+- Checked in a second playtest: only the nearest case shows its sign and takes E/R (both ranges overlap between the
+  cases); the practice portal and the return, which faces the bays; stand-in avatars on the podiums (height and facing
+  right). The plaques now stand on the podium fronts, because lying nearly flat they could not be read.
+- Render cost (SceneAnalysisService, desktop Studio, three stand-in avatars included): spawn view 64.5k triangles and
+  126 draw calls, cases 41k / 71, Captain 49k / 92.
+- Studio's `screen_capture` leaves out AlwaysOnTop billboards, so the case sign and the prompts are missing from captures.
+- Not checked: frame rate on a real low-end device, and real winners on the podiums (nobody has a win yet). From the spawn
+  the intermission plate covers part of the board.

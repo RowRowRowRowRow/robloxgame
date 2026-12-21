@@ -290,7 +290,7 @@ local function avatar(userId: number, spot: Vector3, facing: Vector3): Model?
 	return m
 end
 
--- A plaque leaning back at the foot of each podium carries the name and count (a label over the
+-- A plaque on the front of each podium carries the name and count (a label over the
 -- avatar's head would cover the board behind it).
 local function buildPodiums(lobby: Model)
 	local c = L.Podiums
