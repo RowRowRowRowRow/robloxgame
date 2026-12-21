@@ -105,7 +105,7 @@ function CaseUi.offer(kind: string): (string?, string)
 		end
 		return nil, "EARN FREE CASES"
 	elseif mine.premium > 0 then
-		return "credit", ("PAID (%d to open)"):format(mine.premium)
+		return "credit", ("FREE (%d to open)"):format(mine.premium)
 	elseif C.Cases.premium.productId <= 0 then
 		return nil, "COMING SOON"
 	elseif not mine.paid then

@@ -1,18 +1,20 @@
 --!strict
--- Lifetime player stats (server/PlayerStats.luau): K.O.s, wins, goals and blocks (parried swings) summed over every match a
+-- Lifetime player stats (server/PlayerStats.luau): K.O.s, wins, goals, blocks (parried swings), matches finished,
+-- steals (carrier K.O.s), assists and slam K.O.s summed over every match a
 -- real player has played. Pure: the DataStore record is normalised here, unsaved increments are
 -- merged into it in one UpdateAsync (so two servers saving the same player never lose a count), and
 -- the retry back-off is computed here.
 
 local LifetimeRules = {}
 
-export type Totals = { kos: number, wins: number, goals: number, blocks: number }
+export type Totals = { kos: number, wins: number, goals: number, blocks: number, matches: number, steals: number,
+	assists: number, slamKos: number }
 export type Rank = { id: number, name: string, value: number } -- one leaderboard row
 
-LifetimeRules.FIELDS = { "kos", "wins", "goals", "blocks" }
+LifetimeRules.FIELDS = { "kos", "wins", "goals", "blocks", "matches", "steals", "assists", "slamKos" }
 
 function LifetimeRules.zero(): Totals
-	return { kos = 0, wins = 0, goals = 0, blocks = 0 }
+	return { kos = 0, wins = 0, goals = 0, blocks = 0, matches = 0, steals = 0, assists = 0, slamKos = 0 }
 end
 
 -- A stored record (or nil, or anything malformed) as clean totals: whole numbers, never negative.
@@ -78,7 +80,11 @@ function LifetimeRules.apply(old: any, snapshot: Totals, opId: string, keep: num
 	while #ops > keep do
 		table.remove(ops, 1)
 	end
-	return { kos = totals.kos, wins = totals.wins, goals = totals.goals, blocks = totals.blocks, ops = ops }
+	local record: { [string]: any } = { ops = ops }
+	for _, f in LifetimeRules.FIELDS do
+		record[f] = (totals :: any)[f]
+	end
+	return record
 end
 
 -- The rows to show: the last global page with this server's players' current totals laid over it, so a

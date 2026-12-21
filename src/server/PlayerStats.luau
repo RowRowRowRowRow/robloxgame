@@ -1,6 +1,7 @@
 --!strict
 -- Lifetime stats and the lobby's RUSH LEGENDS board (2026-12-12 evening sprint, part 9).
--- Real players only (bots never count): every K.O., win, goal and block (Match's leaderstats bump) adds to
+-- Real players only (bots never count): every K.O., win, goal and block (Match's leaderstats bump) and each
+-- finished match, steal, assist and slam K.O. (Progress, at match end) adds to
 -- the player's unsaved increments, which are merged into their DataStore record (keyed by user ID)
 -- with UpdateAsync, so a player in two servers, or a save racing a new K.O., never loses a count.
 -- Saves retry with back-off and run every SaveInterval, when the player leaves, and at shutdown.
@@ -25,7 +26,9 @@ local PlayerStats = {}
 local L = Config.Lifetime
 local P = Config.Palette
 
-type Entry = { saved: Totals, pending: Totals, saving: boolean }
+-- level: from the progress profile (Progress calls setLevel); 0 until it loads. published: the highest level
+-- put on the level board from this server.
+type Entry = { saved: Totals, pending: Totals, saving: boolean, level: number, published: number }
 local entries: { [Player]: Entry } = {}
 local drawBoard: () -> () -- below: redraw the board soon (stats changed)
 local online = true -- false after a DataStore call fails for good: the board shows this server only
@@ -68,7 +71,7 @@ end
 local function entryFor(player: Player): Entry
 	local e = entries[player]
 	if not e then
-		e = { saved = LifetimeRules.zero(), pending = LifetimeRules.zero(), saving = false }
+		e = { saved = LifetimeRules.zero(), pending = LifetimeRules.zero(), saving = false, level = 0, published = 0 }
 		entries[player] = e
 	end
 	return e
@@ -80,6 +83,24 @@ function PlayerStats.totals(player: Player): Totals
 	return LifetimeRules.merge(e.saved, e.pending)
 end
 
+-- A board column's value for this player: a lifetime total, or the level.
+local function valueOf(player: Player, field: string): number
+	if field == "level" then
+		return entryFor(player).level
+	end
+	return (PlayerStats.totals(player) :: any)[field] or 0
+end
+
+-- The totals as attributes (BR_Life_<field>), for the client's STATS panel.
+local function mirror(player: Player)
+	if player.Parent then
+		local t = PlayerStats.totals(player)
+		for _, f in LifetimeRules.FIELDS do
+			player:SetAttribute("BR_Life_" .. f, (t :: any)[f])
+		end
+	end
+end
+
 -- Count one stat (a LifetimeRules field) for a real player.
 function PlayerStats.add(player: Player?, field: string, n: number?)
 	if not player or not player.Parent then
@@ -88,6 +109,7 @@ function PlayerStats.add(player: Player?, field: string, n: number?)
 	local e = entryFor(player)
 	if (e.pending :: any)[field] ~= nil then
 		(e.pending :: any)[field] += n or 1
+		mirror(player)
 		drawBoard()
 	end
 end
@@ -103,6 +125,7 @@ local function load(player: Player)
 	end)
 	if ok then
 		e.saved = LifetimeRules.normalize(res)
+		mirror(player)
 		drawBoard()
 	end
 end
@@ -111,7 +134,10 @@ end
 -- overwrite a newer total. Best effort: the next save publishes again.
 local function publish(player: Player, totals: Totals)
 	for field, board in boards do
-		local value = (totals :: any)[field] :: number
+		local value = (totals :: any)[field] :: number?
+		if value == nil then
+			continue -- the level board: setLevel publishes it
+		end
 		local ok, err = pcall(function()
 			board:UpdateAsync(tostring(player.UserId), function(old)
 				return math.max(if type(old) == "number" then old else 0, value)
@@ -148,7 +174,7 @@ local function save(player: Player)
 		e.saved = LifetimeRules.normalize(res)
 		-- Into the page in hand too, so the row stays when the player leaves before the next page read.
 		for field, page in pages do
-			local row = { id = player.UserId, name = player.DisplayName, value = (e.saved :: any)[field] }
+			local row = { id = player.UserId, name = player.DisplayName, value = if field == "level" then e.level else (e.saved :: any)[field] }
 			pages[field] = LifetimeRules.board(page, { row }, L.BoardRows)
 		end
 		drawBoard()
@@ -156,9 +182,38 @@ local function save(player: Player)
 	end
 end
 
+-- The player's current level (Progress, whenever their loaded profile is sent). A new high goes on the
+-- level board (only ever upward, like the totals).
+function PlayerStats.setLevel(player: Player, level: number)
+	if not player.Parent then
+		return
+	end
+	local e = entryFor(player)
+	if level == e.level then
+		return
+	end
+	e.level = level
+	drawBoard()
+	local board = boards.level
+	if board and online and level > e.published then
+		e.published = level
+		task.spawn(function()
+			local ok, err = pcall(function()
+				board:UpdateAsync(tostring(player.UserId), function(old)
+					return math.max(if type(old) == "number" then old else 0, level)
+				end)
+			end)
+			if not ok then
+				e.published = 0 -- try again on the next change
+				warn(("[BombRush] lifetime board level: %s"):format(tostring(err)))
+			end
+		end)
+	end
+end
+
 -- The board ----------------------------------------------------------------------------------------
 
-local COLUMNS = { { field = "kos", title = "K.O.s" }, { field = "wins", title = "WINS" }, { field = "goals", title = "GOALS" } }
+local COLUMNS = { { field = "kos", title = "K.O.s" }, { field = "wins", title = "WINS" }, { field = "level", title = "LEVEL" } }
 type BoardRow = { name: TextLabel, value: TextLabel }
 local columnLabels: { [string]: { BoardRow } } = {}
 local footer: TextLabel? = nil
@@ -377,7 +432,7 @@ local function draw()
 	for _, col in COLUMNS do
 		local live: { Row } = {}
 		for _, p in Players:GetPlayers() do
-			table.insert(live, { id = p.UserId, name = p.DisplayName, value = (PlayerStats.totals(p) :: any)[col.field] })
+			table.insert(live, { id = p.UserId, name = p.DisplayName, value = valueOf(p, col.field) })
 		end
 		everyGlobal = everyGlobal and pages[col.field] ~= nil
 		local rows = LifetimeRules.board(pages[col.field] or {}, live, L.BoardRows)
@@ -387,7 +442,7 @@ local function draw()
 		end
 	end
 	if footer then
-		footer.Text = if everyGlobal then "All-time leaders  ·  real players only" else "This server only  ·  lifetime stats offline"
+		footer.Text = if everyGlobal then "All-time leaders" else "This server only  ·  lifetime stats offline"
 	end
 end
 

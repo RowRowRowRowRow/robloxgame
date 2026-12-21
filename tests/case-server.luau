@@ -61,7 +61,7 @@ return function(suite, test, eq)
 		}
 		env.game = { GetService = function(_, name) return services[name] end, BindToClose = function() end }
 		env.workspace = { GetServerTimeNow = function() return os.time() end }
-		env.script = { Parent = { PromoCodes = {} } }
+		env.script = { Parent = { PromoCodes = {}, PlayerStats = { setLevel = function() end, add = function() end } } }
 		env.require = function(m) return m end
 		env.task, env.warn = task, function() end
 		env.Random = { new = function() return { NextNumber = function() return math.random() end } end }

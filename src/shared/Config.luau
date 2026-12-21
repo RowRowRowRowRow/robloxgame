@@ -859,13 +859,14 @@ Config.Gear = {
 	},
 }
 
--- Lifetime stats and the RUSH LEGENDS board (server/PlayerStats.luau): real players' K.O.s, wins and
--- goals in a DataStore keyed by user ID, one OrderedDataStore per stat for the board. Bump the _v
+-- Lifetime stats and the RUSH LEGENDS board (server/PlayerStats.luau): real players' K.O.s, wins, goals,
+-- blocks, matches, steals, assists and slam K.O.s in a DataStore keyed by user ID; one OrderedDataStore
+-- per board column (level comes from the progress profile, 2026-12-20: it replaced goals). Bump the _v
 -- suffixes to start the stats over.
 Config.Lifetime = {
 	Enabled = true,
 	Store = "BR_Lifetime_v1",
-	Boards = { kos = "BR_TopKOs_v1", wins = "BR_TopWins_v1", goals = "BR_TopGoals_v1" },
+	Boards = { kos = "BR_TopKOs_v1", wins = "BR_TopWins_v1", level = "BR_TopLevel_v1" },
 	Retries = 4,
 	RetryBase = 1, -- seconds, doubling per retry
 	RetryCap = 8,
@@ -883,7 +884,7 @@ Config.Lifetime = {
 		Zones = {
 			kos = { 0.03, 0.05, 0.3, 0.74 },
 			wins = { 0.35, 0.05, 0.3, 0.74 },
-			goals = { 0.67, 0.05, 0.3, 0.74 },
+			level = { 0.67, 0.05, 0.3, 0.74 },
 			note = { 0.03, 0.83, 0.94, 0.13 },
 		},
 	},
@@ -1499,7 +1500,9 @@ Config.Progress = {
 		-- item: given for good. A player who already owns it gets ifOwned coins on top instead.
 		{ coins = 100, xp = 25 },
 		{ coins = 0, xp = 50, item = "blink", ifOwned = 300, big = true },
-		{ coins = 150, xp = 50 }, { coins = 200, xp = 75 }, { coins = 250, xp = 75 }, { coins = 300, xp = 100 },
+		{ coins = 150, xp = 50 }, { coins = 200, xp = 75 },
+		{ coins = 0, xp = 75, case = "premium", big = true }, -- one free Premium Case (opened from the case stand)
+		{ coins = 300, xp = 100 },
 		{ coins = 500, xp = 200, item = "corebreaker", ifOwned = 500, big = true },
 	},
 	Playtime = {

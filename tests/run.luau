@@ -1941,6 +1941,19 @@ test("blocks: counted, saved, and zero for records from before they were tracked
 	eq(LifetimeRules.isEmpty(pending), true)
 end)
 
+test("matches, steals, assists and slam K.O.s are saved like the rest", function()
+	eq(LifetimeRules.normalize({ kos = 4 }).matches, 0)
+	local pending = LifetimeRules.zero()
+	pending.matches, pending.steals, pending.assists, pending.slamKos = 1, 2, 3, 4
+	local r = LifetimeRules.apply({ matches = 10, kos = 1 }, LifetimeRules.copy(pending), "a", 3)
+	eq(r.matches, 11)
+	eq(r.steals, 2)
+	eq(r.assists, 3)
+	eq(r.slamKos, 4)
+	eq(r.kos, 1)
+	eq(LifetimeRules.normalize(r).slamKos, 4)
+end)
+
 test("board lays live totals over the global page", function()
 	local global = { { id = 1, name = "A", value = 9 }, { id = 2, name = "B", value = 5 }, { id = 3, name = "C", value = 4 } }
 	local live = { { id = 3, name = "C", value = 7 }, { id = 1, name = "A", value = 2 }, { id = 4, name = "D", value = 0 } }
@@ -2681,11 +2694,30 @@ test("an item reward is kept, and pays coins to a player who already owns it", f
 	eq(ProgressRules.normalize(cfg, p).owned.blink, true)
 end)
 
+test("a case reward adds one Premium Case, once per claim", function()
+	local cfg = table.clone(PCFG)
+	cfg.Calendar = { { coins = 0, xp = 10, case = "premium" } }
+	local p = profile()
+	local before = p.cases.premium
+	local r = ProgressRules.reward(cfg, p, {}, midnight, "calendar", 1, 100)
+	eq(r and r.case, "premium")
+	local coins, item, case = ProgressRules.deposit(cfg, p, r)
+	eq(coins, 0)
+	eq(item, nil)
+	eq(case, "premium")
+	eq(p.cases.premium, before + 1)
+	coins, item, case = ProgressRules.deposit(cfg, p, r) -- a repeat gives nothing
+	eq(case, nil)
+	eq(p.cases.premium, before + 1)
+	eq(ProgressRules.normalize(cfg, p).cases.premium, before + 1)
+end)
+
 test("the live calendar and playtime rows are sound", function()
 	local live = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })().Progress
 	eq(#live.Calendar, 7)
 	eq(live.Calendar[2].item, "blink")
 	eq(live.Calendar[7].item, "corebreaker")
+	eq(live.Calendar[5].case, "premium")
 	local week = 0
 	for _, row in live.Calendar do
 		week += row.coins
@@ -2693,7 +2725,7 @@ test("the live calendar and playtime rows are sound", function()
 			eq(live.Items[row.item] ~= nil and row.ifOwned > 0, true)
 		end
 	end
-	eq(week, 1500)
+	eq(week, 1250)
 	eq(ProgressRules.buy(live, ProgressRules.new(live), "corebreaker"), false) -- never for sale
 	local day, last = 0, 0
 	for _, row in live.Playtime do

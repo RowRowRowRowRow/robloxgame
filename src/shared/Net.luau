@@ -40,7 +40,7 @@ Net.ServerToClient = {
 	-- "sparring" extra = { on: boolean }; sent to players in practice.
 	-- "photoFinish" extra = { fuseLeft: number, scorer: string, color: Color3 }.
 	"Fx_Cue",
-	"Progress_ClaimResult", -- (kind, status, coins, xp, big?, item?) what was really given; no code, catalog or usage history
+	"Progress_ClaimResult", -- (kind, status, coins, xp, big?, item?, case?) what was really given; no code, catalog or usage history
 	"Case_Result", -- (kind, pay, results: { CaseRules.Result }?) nil: refused, nothing was spent
 	"Progress_State", -- (snapshot) your level, coins, items, quests (server/Progress snapshot)
 	"Progress_Pop", -- ({ label, coins, xp }) a reward as it happens (K.O., goal, block, steal, Relay)

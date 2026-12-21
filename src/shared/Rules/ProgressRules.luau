@@ -10,8 +10,9 @@ local ProgressRules = {}
 export type Quest = { kind: string, target: number, progress: number, coins: number, xp: number, done: boolean, claimed: boolean }
 export type Daily = { day: number, firstWin: boolean, quests: { Quest }, rerolled: boolean,
 	played: number, paid: { [string]: boolean }, casePaid: boolean }
--- item: given for good, or ifOwned extra coins to a player who already has it.
-export type Reward = { kind: string, key: string, day: number, coins: number, xp: number, item: string?, ifOwned: number? }
+-- item: given for good, or ifOwned extra coins to a player who already has it. case: "premium" adds one
+-- unopened Premium Case (a calendar day's prize).
+export type Reward = { kind: string, key: string, day: number, coins: number, xp: number, item: string?, ifOwned: number?, case: string? }
 export type CoinPack = { id: string, coins: number, productId: number, label: string }
 export type Profile = {
 	settings: { [string]: any }?, -- validated separately by SettingsRules
@@ -638,14 +639,15 @@ function ProgressRules.reward(cfg: any, p: Profile, codes: any, now: number, kin
 			return nil, "invalid"
 		end
 	end
-	return { kind = kind, key = key, day = today, coins = row.coins, xp = row.xp, item = row.item, ifOwned = row.ifOwned }, "paid"
+	return { kind = kind, key = key, day = today, coins = row.coins, xp = row.xp, item = row.item, ifOwned = row.ifOwned,
+		case = if row.case == "premium" then "premium" else nil }, "paid"
 end
 
 -- Apply to a private save image, then to the live profile only after the write succeeds.
 -- A match may have paid or midnight may have passed while the write yielded. Grant
 -- against the current balance and never stamp yesterday's milestone on the new day.
--- Returns the coins and the item given (nothing for a repeat).
-function ProgressRules.deposit(cfg: any, p: Profile, r: Reward): (number, string?)
+-- Returns the coins, the item and the case given (nothing for a repeat).
+function ProgressRules.deposit(cfg: any, p: Profile, r: Reward): (number, string?, string?)
 	if r.kind == "code" then
 		if p.redeemed[r.key] then
 			return 0, nil
@@ -674,8 +676,11 @@ function ProgressRules.deposit(cfg: any, p: Profile, r: Reward): (number, string
 	if item then
 		p.owned[item] = true
 	end
+	if r.case == "premium" then
+		p.cases.premium += 1
+	end
 	grant(cfg, p, coins, r.xp)
-	return coins, item
+	return coins, item, r.case
 end
 
 function ProgressRules.friendPercent(cfg: any, friends: number): number

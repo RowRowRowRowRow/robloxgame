@@ -113,20 +113,23 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 	local x = 16
 	for i, pay in C.Calendar do
 		local item = if pay.item then C.Items[pay.item] else nil
-		local w = if item then 88 else 52
+		-- A Premium Case day shows as a prize card like an item day.
+		local case = if pay.case then C.Cases[pay.case] else nil
+		local prize = item ~= nil or case ~= nil
+		local w = if prize then 88 else 52
 		local cell = K.box(b, "Day" .. i, K.NAVY)
-		K.at(cell, x, if item then 70 else 86, w, if item then 136 else 120)
+		K.at(cell, x, if prize then 70 else 86, w, if prize then 136 else 120)
 		x += w + 6
 		K.corner(cell, 10)
 		local stroke = K.stroke(cell, K.GOLD, 3)
-		local top = if item then 10 else 5
-		local name = label(cell, "DAY " .. i, 0, top, w, 18, if item then 14 else 12, K.WHITE)
+		local top = if prize then 10 else 5
+		local name = label(cell, "DAY " .. i, 0, top, w, 18, if prize then 14 else 12, K.WHITE)
 		name.FontFace = K.HEAVY
 		name.ZIndex = 3
 		local amount = label(cell, "+" .. pay.coins, 0, 54, w, 23, 18, K.GOLD)
 		amount.FontFace = K.ROUND
-		local xp = label(cell, "+" .. pay.xp .. " XP", 0, if item then 108 else 78, w, 14, 11, K.GREEN)
-		local state = label(cell, "", 0, if item then 121 else 99, w, 13, 10, K.WHITE)
+		local xp = label(cell, "+" .. pay.xp .. " XP", 0, if prize then 108 else 78, w, 14, 11, K.GREEN)
+		local state = label(cell, "", 0, if prize then 121 else 99, w, 13, 10, K.WHITE)
 		local extra: TextLabel? = nil
 		local live = false
 		if item then
@@ -152,6 +155,18 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 			for _, l in { amount, line, xp, state } do
 				l.ZIndex = 3
 			end
+		elseif case then
+			local glow = prizeCard(cell, stroke, K.GOLD, nil)
+			K.icon(cell, "reward", 50, UDim2.fromOffset(w / 2, 52), Vector2.new(0.5, 0.5))
+			table.insert(effects, function(t: number)
+				glow(t, live)
+			end)
+			K.at(amount, 0, 80, w, 27)
+			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(case.name), 13, K.GOLD
+			amount.TextWrapped = true
+			for _, l in { amount, xp, state } do
+				l.ZIndex = 3
+			end
 		else
 			K.icon(cell, "coin", 27, UDim2.fromOffset(w / 2, 39), Vector2.new(0.5, 0.5))
 		end
@@ -162,16 +177,16 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 			if extra then
 				extra.Text = if owned[pay.item] and not done then "OWNED  +" .. (pay.coins + pay.ifOwned)
 					elseif pay.coins > 0 then ("+%d COINS"):format(pay.coins)
-					else "YOURS TO KEEP"
-			else
+					else ""
+			elseif not case then -- a prize card keeps its own look
 				cell.BackgroundColor3 = if today then K.STEEL else K.NAVY
 				stroke.Enabled = today
 			end
 			name.Text = if today then "TODAY" else "DAY " .. i
-			name.TextColor3 = if today and not extra then K.GOLD else K.WHITE
-			local nextUp = extra ~= nil and not ready and i == step % #C.Calendar + 1
+			name.TextColor3 = if today and not prize then K.GOLD else K.WHITE
+			local nextUp = prize and not ready and i == step % #C.Calendar + 1
 			state.Text = if done then "CLAIMED" elseif today then "DAY " .. i elseif nextUp then "TOMORROW" else "LATER"
-			state.TextColor3 = if done then K.GREEN elseif today or nextUp then K.GOLD elseif extra then K.WHITE else K.DIM
+			state.TextColor3 = if done then K.GREEN elseif today or nextUp then K.GOLD elseif prize then K.WHITE else K.DIM
 		end
 	end
 	local t0 = os.clock()
@@ -198,8 +213,11 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		for away = first, first + n - 1 do
 			local pay = C.Calendar[(step - 1 + away) % n + 1]
 			local item = if pay.item then C.Items[pay.item] else nil
-			if item then
-				local what = if owned[pay.item] then ("%d coins"):format(pay.coins + pay.ifOwned) else string.upper(item.name)
+			local case = if pay.case then C.Cases[pay.case] else nil
+			if item or case then
+				local what = if case then ("a FREE %s"):format(string.upper(case.name))
+					elseif owned[pay.item] then ("%d coins"):format(pay.coins + pay.ifOwned)
+					else string.upper(item.name)
 				if away == 0 then
 					return ("%s is ready. Claim it now!"):format(what)
 				elseif away == 1 then
@@ -389,14 +407,16 @@ function RewardUi.start(badge: (boolean, number, { any }, { number }) -> (), off
 		end
 		refresh()
 	end
-	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp, big, item)
+	Net.event("Progress_ClaimResult").OnClientEvent:Connect(function(key, status, coins, xp, big, item, case)
 		Fx.ui(if status ~= "paid" then "Denied" elseif big then "BigClaim" else "CoinClaim")
 		if pending == key then
 			pending = nil
 		end
 		if key == kind then
 			local given = if item then C.Items[item] else nil
-			message = if status == "paid" and given then ("%s is yours! Equip it in %s.%s  +%d XP"):format(given.name, if given.kind == "ability" then "ABILITIES" else "LOCKER", if coins > 0 then ("  +%d coins"):format(coins) else "", xp)
+			local gotCase = if status == "paid" and type(case) == "string" then C.Cases[case] else nil
+			message = if gotCase then ("A %s is yours! Open it at the case stands.  +%d XP"):format(gotCase.name, xp)
+				elseif status == "paid" and given then ("%s is yours! Equip it in %s.%s  +%d XP"):format(given.name, if given.kind == "ability" then "ABILITIES" else "LOCKER", if coins > 0 then ("  +%d coins"):format(coins) else "", xp)
 				elseif status == "paid" then ("%s  +%d coins   +%d XP"):format(if key == "code" then "Redeemed!" else "Claimed!", coins, xp)
 				else STATUS[status] or STATUS.retry
 		end

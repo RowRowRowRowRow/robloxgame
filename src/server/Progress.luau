@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local PromoCodes = require(script.Parent.PromoCodes)
+local PlayerStats = require(script.Parent.PlayerStats)
 local CaseRules = require(Shared.Rules.CaseRules)
 local ProgressRules = require(Shared.Rules.ProgressRules)
 local SettingsRules = require(Shared.Rules.SettingsRules)
@@ -145,6 +146,7 @@ local function snapshot(s: Session): any
 	return {
 		level = level,
 		xp = p.xp,
+		relays = p.relays,
 		xpInto = into,
 		xpNeed = need,
 		coins = p.coins,
@@ -179,7 +181,11 @@ local function send(player: Player)
 	if s and not s.gone and player.Parent then
 		advance(player, s)
 		s.shownUntil = s.activeUntil
-		StateRemote:FireClient(player, snapshot(s))
+		local state = snapshot(s)
+		if s.loaded then
+			PlayerStats.setLevel(player, state.level) -- the RUSH LEGENDS level column
+		end
+		StateRemote:FireClient(player, state)
 	end
 end
 
@@ -295,11 +301,11 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 			break
 		end
 		local recovered = s.saveFailed
-		local givenCoins, givenItem = 0, nil :: string?
+		local givenCoins, givenItem, givenCase = 0, nil :: string?, nil :: string?
 		s.saveFailed = false
 		if claim then
 			s.claim = nil
-			givenCoins, givenItem = ProgressRules.deposit(C, s.profile, claim)
+			givenCoins, givenItem, givenCase = ProgressRules.deposit(C, s.profile, claim)
 		end
 		if count > 0 then
 			-- Only purchases write receipts. Preserve any match pay or spending
@@ -321,7 +327,7 @@ local function save(player: Player, s: Session, release: boolean?): boolean
 		if recovered or claim or count > 0 then
 			send(player)
 			if claim and player.Parent and not s.gone then
-				ClaimResult:FireClient(player, claim.kind, "paid", givenCoins, claim.xp, ProgressRules.bigReward(C, claim), givenItem)
+				ClaimResult:FireClient(player, claim.kind, "paid", givenCoins, claim.xp, ProgressRules.bigReward(C, claim), givenItem, givenCase)
 			end
 		end
 	until not s.dirty
@@ -795,6 +801,16 @@ function Progress.matchEnd(roster: { any }, winnerSide: string?, completed: bool
 			sum.friends = friendCount(s)
 			sum.finished = completed and tally.actions >= C.MinActions
 			sum.won = winnerSide ~= nil and c.side == winnerSide
+			-- Lifetime stats (K.O.s, wins, goals and blocks are counted live by Match).
+			if sum.finished then
+				PlayerStats.add(player, "matches")
+			end
+			for _, f in { "steals", "assists", "slamKos" } do
+				local n = (sum :: any)[f]
+				if n > 0 then
+					PlayerStats.add(player, f, n)
+				end
+			end
 			sum.coinPass = if sum.finished then s.coinPass else false
 			local item: Payout = { summary = sum, day = day }
 			if sum.coinPass == nil then

@@ -482,20 +482,48 @@ function MenuUi.start()
 		return b
 	end
 
+	-- Lifetime stats: level, XP and Relays from the progress profile, the rest from the server's lifetime
+	-- totals (PlayerStats mirrors them as BR_Life_<field> attributes). Two columns of six.
 	local function openStats()
-		local b = newBody("STATS", 222, 292)
-		local ls = player:FindFirstChild("leaderstats")
-		local y = 50
-		for _, name in { "Wins", "Goals", "K.O.s", "Blocks" } do
-			local v = ls and ls:FindFirstChild(name)
-			local value = if v and v:IsA("IntValue") then v.Value else 0
-			local l = text(b, string.upper(name), UDim2.fromOffset(140, 30), UDim2.fromOffset(22, y), Enum.Font.GothamBlack, nil, 16)
-			l.TextXAlignment = Enum.TextXAlignment.Left
-			local n = text(b, tostring(value), UDim2.fromOffset(100, 30), UDim2.new(1, -122, 0, y), Enum.Font.FredokaOne, Palette.CoreGold, 24)
-			n.TextXAlignment = Enum.TextXAlignment.Right
-			y += 34
+		local b = newBody("STATS", 320, 440)
+		local st = ProgressUi.state
+		local loaded = st ~= nil and st.loaded
+		local function life(field: string): number
+			local v = player:GetAttribute("BR_Life_" .. field)
+			return if type(v) == "number" then v else 0
 		end
-		local note = text(b, "This session. A block is a swing you parried.", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, y + 4), Enum.Font.GothamBold, nil, 11)
+		local hammers = 0
+		if loaded then
+			for id, has in st.owned do
+				local item = Config.Progress.Items[id]
+				if has and item and item.kind == "skin" then
+					hammers += 1
+				end
+			end
+		end
+		local rows = {
+			{ "LEVEL", if loaded then st.level else 0 },
+			{ "TOTAL XP", if loaded then st.xp else 0 },
+			{ "MATCHES", life("matches") },
+			{ "WINS", life("wins") },
+			{ "GOALS", life("goals") },
+			{ "RELAYS", if loaded then st.relays or 0 else 0 },
+			{ "K.O.s", life("kos") },
+			{ "STEALS", life("steals") },
+			{ "ASSISTS", life("assists") },
+			{ "SLAM K.O.s", life("slamKos") },
+			{ "BLOCKS", life("blocks") },
+			{ "HAMMERS", hammers },
+		}
+		for i, row in rows do
+			local col, line = (i - 1) // 6, (i - 1) % 6
+			local x, y = 22 + col * 206, 62 + line * 34
+			local l = text(b, row[1], UDim2.fromOffset(110, 30), UDim2.fromOffset(x, y), Enum.Font.GothamBlack, nil, 15)
+			l.TextXAlignment = Enum.TextXAlignment.Left
+			local n = text(b, ProgressUi.format(row[2]), UDim2.fromOffset(86, 30), UDim2.fromOffset(x + 104, y), Enum.Font.FredokaOne, Palette.CoreGold, 22)
+			n.TextXAlignment = Enum.TextXAlignment.Right
+		end
+		local note = text(b, "All time. A steal is a K.O. on the carrier; a block is a swing you parried.", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 62 + 6 * 34 + 6), Enum.Font.GothamBold, nil, 11)
 		note.TextTransparency = 0.3
 	end
 
@@ -567,13 +595,6 @@ function MenuUi.start()
 				end
 			end
 			local y = #st.quests * pitch
-			local fw = text(content, if st.firstWinUsed then "First win claimed. Back tomorrow!" else "First win today doubles coins and XP!",
-				UDim2.new(1, if narrow then -36 else -170, 0, 36), UDim2.fromOffset(18, y), Enum.Font.GothamBold, if st.firstWinUsed then nil else Palette.Orange, 13)
-			fw.TextXAlignment = Enum.TextXAlignment.Left
-			fw.TextWrapped = true
-			if narrow then
-				y += 38
-			end
 			if not st.rerolled then
 				local rb = button(content, "NEW QUESTS", UDim2.fromOffset(124, 48), UDim2.new(1, -146, 0, y + 2), Palette.Blue)
 				rb.TextSize = 14

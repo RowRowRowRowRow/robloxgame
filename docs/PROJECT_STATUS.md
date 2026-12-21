@@ -23,6 +23,12 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Rewards, stats and leaderboard, 2026-12-20 (Claude; Codex review pending, Codex was out of usage)
+- Daily reward day 5 is now a free Premium Case (opened from the case stand) instead of 250 coins; the blink day no longer says YOURS TO KEEP.
+- The quests panel no longer shows the first-win line. The RUSH LEGENDS board ranks LEVEL instead of goals (`BR_TopLevel_v1`); its footer just says "All-time leaders".
+- STATS is now lifetime: level, total XP, matches, wins, goals, Relays, K.O.s, steals, assists, slam K.O.s, blocks and hammers owned. New lifetime fields: matches, steals, assists, slamKos (counted from now on).
+- The 2x Coins game pass costs 249 Robux (was 149).
+
 ## Exclusive hammer tier, 2026-12-20 (Claude)
 
 - **Core Breaker, Rink Captain and Victory Lap now sit a visible tier above the Legendaries** (`client/ExclusiveFx`, `Config.HammerSkins.Fx.<id>`, textures from `art/scripts/exclusive_textures.py`). Each has an uploaded textured swing trail with a bright core ribbon, an idle aura (Core Breaker: beating gold core, containment halo, orbiting shell plates; Rink Captain: ice glint, snowflakes; Victory Lap: laurel rotor, glitter) with a mark under the holder's feet, its own slam burst, and a staged K.O. with 3D pieces: **Core Breach** (shell plates cage the hit, the core beats three times and breaches in a gold dome, scorch left behind), **Freeze Frame** (an ice block freezes the hit under two spotlights, cracks and bursts into chunks, snow and confetti, centre ice left behind), **Podium Finish** (a three-step podium, spotlights, a rising trophy, fireworks and ticker tape, a star plaque left behind). The killer alone sees an edge glow and the finisher's name. Core Breaker had no effects before. Legendary effects unchanged.
