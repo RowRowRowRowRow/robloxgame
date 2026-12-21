@@ -467,73 +467,6 @@ builders.skipper = function(head, s, trim, k, rate)
 	}
 end
 
--- Bake one shared, lit turbulence texture when the first Cloud Nine hammer appears.
--- A soft stock texture remains usable during warmup and on memory-limited clients.
-local vapor: Content? = nil
-local warming = false
-local function warmVapor()
-	if warming then
-		return
-	end
-	warming = true
-	task.spawn(function()
-		local ok, result = pcall(function()
-			local n = F.tempest.Eye.Resolution
-			local image = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(n,n) })
-			if not image then
-				return nil
-			end
-			local pixels = buffer.create(n*n*4)
-			local density: { number } = table.create(n*n,0)
-			local noise = math.noise
-			local function clamp(x: number): number
-				return math.clamp(x,0,1)
-			end
-			-- Warp the broad folds before cutting finer pockets into their edges.
-			for row = 0,n-1 do
-				local y = 2*row/n-1
-				for col = 0,n-1 do
-					local x = 2*col/n-1
-					local a = x+0.19*noise(x*2,y*2,3.7)
-					local b = y+0.19*noise(x*2,y*2,8.1)
-					local d = 0.73-math.sqrt(x*x+y*y)
-					local f, gain = 2.8,0.44
-					for k = 1,5 do
-						d += gain*noise(a*f,b*f,2.31*k)
-						f *= 2.09
-						gain *= 0.49
-					end
-					density[row*n+col+1] = d
-				end
-				if row%12 == 0 then
-					task.wait()
-				end
-			end
-			-- Compare neighbouring heights along the light direction at two scales.
-			for row = 4,n-5 do
-				for col = 4,n-5 do
-					local i = row*n+col+1
-					local d = density[i]
-					local slope = (density[i+n+1]-density[i-n-1])*2.4
-						+(density[i+4*n+3]-density[i-4*n-3])*1.35
-					local lum = math.floor(255*clamp(0.83+0.38*slope-0.16*d))
-					local edge = math.min(row,col,n-1-row,n-1-col)
-					local alpha = clamp((d+0.09)*3.4)*clamp((edge-4)/18)*0.86
-					buffer.writeu32(pixels,(i-1)*4,lum*65793+math.floor(255*alpha)*16777216)
-				end
-				if row%20 == 0 then
-					task.wait()
-				end
-			end
-			image:WritePixelsBuffer(Vector2.zero,Vector2.new(n,n),pixels)
-			return Content.fromObject(image)
-		end)
-		if ok then
-			vapor = result
-		end
-	end)
-end
-
 -- Soft, depth-tested light and vapour. Attach to terrain so neither a player's rig nor
 -- the physics solver moves them. The owner removes the attachment with its other pieces.
 local function sprite(parts: { Instance }, texture: string, shading: ColorSequence?)
@@ -547,9 +480,6 @@ local function sprite(parts: { Instance }, texture: string, shading: ColorSequen
 	image.Size = UDim2.fromScale(1, 1)
 	image.Image, image.Parent = texture, gui
 	if shading then
-		if vapor then
-			image.ImageContent = vapor
-		end
 		local gradient = Instance.new("UIGradient")
 		gradient.Rotation, gradient.Color, gradient.Parent = 90, shading, image
 	end
@@ -893,9 +823,6 @@ function SkinFx.dress(head: BasePart, id: string, firstPerson: boolean)
 	if not build or not style then
 		return
 	end
-	if id == "tempest" then
-		warmVapor()
-	end
 	local k = if firstPerson then F.ViewScale else F.WorldScale
 	local rate = if firstPerson then F.ViewRate else 1
 	local rig = build(head, style, trimOf(id, style), k, rate)
@@ -1223,7 +1150,6 @@ local contacts: { [string]: Contact } = {
 -- A waterspout of rolling spray feeds a layered storm bank, then blows out across the court.
 -- Only the floor estimate comes from the victim. All geometry lives in the contact budget.
 local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
-	warmVapor()
 	local c, b = F.tempest.Eye, F.tempest.Burst
 	local low, still = Performance.low(), ShieldFx.reducedMotion()
 	local v, up = Vector3.new, Vector3.yAxis
@@ -1262,10 +1188,10 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 	-- Light the tops of the billows and let the discharge catch their torn lower edges.
 	local sky = ColorSequence.new({
 		stop(0,white), stop(0.31,ice), stop(0.49,Config.Palette.Periwinkle),
-		stop(0.65,c.Deep:Lerp(c.Water,0.32)), stop(0.79,b.Rim), stop(1,white),
+		stop(0.65,c.Deep), stop(0.79,b.Rim), stop(1,white),
 	})
 	local surf = ColorSequence.new({
-		stop(0,ice), stop(0.27,white), stop(0.46,b.Rim), stop(0.61,c.Water), stop(0.84,c.Deep:Lerp(c.Water,0.38)), stop(1,ice),
+		stop(0,ice), stop(0.27,white), stop(0.46,b.Rim), stop(0.61,c.Water), stop(0.84,c.Deep), stop(1,ice),
 	})
 	for _ = 1, if low then c.LowClouds else c.Clouds do
 		table.insert(clouds, {
@@ -1326,7 +1252,7 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 			local width = c.Thickness*(0.72+0.52*u+0.14*curl)*open
 			local roll = 0.47*math.cos(a-yaw)+0.18*curl
 			local density = open*(1-fall+kick)
-			crest.mist(p,width*1.17,width*(0.54+0.2*kick),roll,white,1-density*0.76)
+			crest.mist(p,width*1.32,width*(0.63+0.2*kick),roll,white,1-density*0.94)
 			crest.whitecap(p+up*(width*0.12)+dir*width*0.24,width*0.92,width*0.32,
 				roll+0.12*curl,if i%3 == 0 then ice else b.Rim,1-density*(0.61+0.24*curl))
 		end
@@ -1335,10 +1261,10 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 			local dir = v(math.cos(a),0,math.sin(a))
 			local p = top+dir*c.Width*(0.76*open+after)+up*(math.sin(i*4)*0.51+after)
 			local size = c.Size*(1+0.2*math.cos(i*3))*open*swell
-			local roll = 0.46*math.sin(a*2+i)
+			local roll = 0.34*math.sin(a*2)
 			puff.shade(p-dir*0.66,size*1.28,size*0.86,a,c.Deep:Lerp(b.Rim,peak),1-open)
-			puff.billow(p+up*0.38+dir*0.48,size*1.17,size*0.92,roll,white,1-open*0.92)
-			puff.lip(p-up*0.73+dir*0.64,size*0.92,size*0.49,-roll,ice:Lerp(white,peak),1-open*0.76)
+			puff.billow(p+up*0.38+dir*0.48,size*1.32,size,roll,white,1-open)
+			puff.lip(p-up*0.73+dir*0.64,size,size*0.56,-roll,ice:Lerp(white,peak),1-open*0.94)
 		end
 		for i, bead in drops do
 			local u = (i*0.618 + turn/tau)%1
@@ -1354,8 +1280,8 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 		end
 		local energy = open*(1-fall)
 		local pulse = if still then 0 else rise*(0.5+0.5*math.sin(2*turn))^4
-		heart(top-up*1.35,c.Size,c.Size*0.54,0,ice,1-energy*(0.47+0.52*pulse))
-		corona(floor+up*(height+rise),c.Size*0.8,c.Size*1.4,0,b.Rim,1-energy*0.54)
+		heart(top-up*1.35,c.Size,c.Size*0.54,0,ice,1-energy*(0.39+0.48*pulse))
+		corona(floor+up*(height+rise),c.Size*0.8,c.Size*1.4,0,b.Rim,1-energy*0.48)
 		if not still and not low and t < c.Hold and wisps < math.floor(rise*c.Clouds) then
 			wisps += 1
 			emit(allowance, drift, c.LowClouds)

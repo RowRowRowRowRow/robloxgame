@@ -1338,7 +1338,7 @@ Config.HammerSkins = {
 			Eye = {
 				Open = 0.22, Rise = 0.68, Hold = 0.91, Hit = 1.04, Time = 1.95,
 				Floor = 2.9, MinFloor = 1.6, MaxFloor = 4,
-				Resolution = 192, Height = 3.55, Width = 2.62, Size = 4.45, Speed = 5.5,
+				Height = 3.45, Width = 2.65, Size = 5.2, Speed = 5.5,
 				Deep = paint.Gunmetal:Lerp(paint.Violet, 0.16), Water = paint.Blue:Lerp(paint.Gunmetal, 0.36),
 				Steps = 22, LowSteps = 10, Twist = 7.4, Thickness = 3.25, Pop = 0.32,
 				Clouds = 8, LowClouds = 4, Drops = 22, LowDrops = 8, Drop = 0.115,
