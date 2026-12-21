@@ -1277,6 +1277,44 @@ Config.HammerSkins = {
 		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Alpha = 0.16, Shade = 0.38 },
 		-- The shared K.O. flash plays first. A smaller echo follows the owner's returning grip.
 		Impact = { Spec = { 0.26, 0.5, 9, 84, -25 }, Count = 4 },
+		Finisher = {
+			Floor = 2.9, MinFloor = 1.6, MaxFloor = 4, Range = 11, Light = 1.35,
+			Glow = "rbxasset://textures/particles/explosion01_implosion_main.dds",
+			Layers = 16, LowLayers = 7, Haze = 3.65, Glint = 1.44, Flare = 6.4,
+			FadeIn = 0.24, Snap = 0.32, Flash = 0.22, CupSteps = 10,
+			Dust = { 0.38, 0.84, 6, 140, 2 }, DustCount = 19,
+			Flames = { 4.65, 0.98, 7.3, 34, 2.5 }, FlameCount = 32,
+			binary = {
+				Main = paint.Violet, Edge = paint.WarmWhite, Shade = paint.Gunmetal:Lerp(paint.Violet,0.09),
+				Time = 1.9, Rise = 0.52, Break = 1.08, Fade = 1.19, Speed = 5.2,
+				Count = 18, Low = 8, Radius = 3.65, Tilt = 0.43, Diameter = 3.02, Moon = 1.13, Throw = 6,
+				Burst = { 0.82, 0.76, 13, 165, 0 }, Sparks = 44,
+			},
+			kiln = {
+				Main = paint.Orange, Edge = paint.CoreGold, Shade = paint.Gunmetal:Lerp(paint.Orange,0.25),
+				Time = 1.96, Rise = 0.62, Break = 1.03, Fade = 1.24, Speed = 1.76,
+				Count = 10, Low = 6, Radius = 1.92, Height = 2.24, Width = 1.28,
+				Burst = { 2.5, 0.84, 8, 92, 1.2 }, Sparks = 26,
+			},
+			prism = {
+				Main = paint.Violet, Edge = paint.Periwinkle, Shade = paint.Gunmetal:Lerp(paint.Violet,0.3),
+				Time = 1.91, Rise = 0.51, Break = 1.05, Fade = 1.26, Speed = 2.65,
+				Count = 12, Low = 8, Radius = 5.25, Height = 3.35, Width = 1.26,
+				Burst = { 0.65, 0.75, 9, 110, 3 }, Sparks = 41,
+			},
+			skipper = {
+				Main = paint.Gunmetal:Lerp(paint.Blue,0.57), Edge = paint.Mint, Shade = paint.Gunmetal:Lerp(paint.Blue,0.12),
+				Time = 1.85, Rise = 0.5, Break = 0.87, Fade = 1.22, Speed = 2.4,
+				Count = 11, Low = 6, Radius = 3.56, Height = 6.38, Width = 1.74, Throw = 3.81, Arc = 2.25,
+				Burst = { 0.6, 0.9, 12, 140, -17 }, Sparks = 54,
+			},
+			victorylap = {
+				Main = paint.CoreGold:Lerp(paint.Orange,0.28), Edge = paint.CoreGold, Shade = paint.Violet:Lerp(paint.Gunmetal,0.65),
+				Time = 2.09, Rise = 0.55, Break = 1.24, Fade = 1.46, Speed = 2.6,
+				Count = 12, Low = 8, Radius = 3.48, Lift = 0.43, Height = 3.58,
+				Burst = { 0.59, 0.76, 11, 96, -9 }, Sparks = 34,
+			},
+		},
 		Finale = { Delay = 0.29, Rise = 0.21, Fade = 0.82, Time = 1.16 },
 		Signature = {
 			Delay = 0.27, Time = 0.79, EchoDelay = 0.51, EchoTime = 0.55,

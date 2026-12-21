@@ -1302,6 +1302,253 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 	table.insert(live, { started = now, finish = now+c.Time, step = step, parts = parts })
 end
 
+-- The hit is fixed in the arena. Only the initial yaw frames the reveal.
+-- Layer translucent material around a physical focal point, leaving play and the camera alone.
+local function finisher(pos: Vector3, id: string, camera: Camera, victim: Model?)
+	local c = F.Finisher
+	local theme = (c :: any)[id]
+	local style = S.Styles[id]
+	local low, still = Performance.low(), ShieldFx.reducedMotion()
+	local white = Config.Palette.WarmWhite
+	local gold, violet = Config.Palette.CoreGold, Config.Palette.Violet
+	local v, up, rot, at = Vector3.new, Vector3.yAxis, CFrame.Angles, CFrame.new
+	local _, yaw = camera.CFrame:ToOrientation()
+	local frame = at(pos)*rot(0,yaw,0)
+	local ground = c.Floor
+	local humanoid = victim and victim:FindFirstChildOfClass("Humanoid")
+	local root = victim and victim:FindFirstChild("HumanoidRootPart")
+	if humanoid and root and root:IsA("BasePart") and humanoid.HipHeight > 0 then
+		ground = math.clamp(humanoid.HipHeight+root.Size.Y/2,c.MinFloor,c.MaxFloor)
+	end
+	local origin = point(Workspace.Terrain,pos)
+	local parts: { Instance } = { origin }
+	local allowance = budget()
+	local main, edge, shade = theme.Main, theme.Edge, theme.Shade
+	local light = Instance.new("PointLight")
+	light.Range, light.Brightness, light.Color, light.Parent = c.Range, 0, main, origin
+	local stop = ColorSequenceKeypoint.new
+	local tint = ColorSequence.new({
+		stop(0,white), stop(0.28,edge), stop(0.48,main), stop(0.68,shade), stop(1,main),
+	})
+	local function shape(kind: Enum.PartType, material: Enum.Material, color: Color3)
+		local part = block("BR_Signature_"..id,Vector3.one,color)
+		part.Transparency, part.Shape, part.Material = 1, kind, material
+		table.insert(parts,part)
+		return part
+	end
+	local function place(part: Part, pose: CFrame, size: Vector3, opacity: number)
+		part.Size, part.CFrame = size, frame*pose
+		part.Transparency = 1-math.clamp(opacity,0,1)
+	end
+	local function smooth(x: number): number
+		local u = math.clamp(x,0,1)
+		return u*u*(3-2*u)
+	end
+	local haze, rays = {}, {}
+	for _ = 1, if low then c.LowLayers else c.Layers do
+		table.insert(haze, sprite(parts,TX.Smoke,tint))
+		table.insert(rays, sprite(parts,TX.Smoke))
+	end
+	local flash, halo = sprite(parts,TX.Star), sprite(parts,c.Glow)
+	local grit = emitter(origin,c.Dust,edge,main,TX.Star,1)
+	local burst = emitter(origin,theme.Burst,edge,main,if id == "kiln" then TX.Fire else TX.Star,1)
+	local accent: ((number) -> ())? = nil
+	if not still and not low then
+		emit(allowance,grit,c.DustCount)
+		if id == "victorylap" then
+			local _, update = victoryContact(origin,style,gold,F.WorldScale,true,camera,allowance)
+			accent = update
+		elseif id == "kiln" then
+			local jets = emitter(point(origin,-up*ground),c.Flames,gold,main,TX.Fire,1)
+			jets.LightEmission, jets.Brightness = 0.72, 2.6
+			jets.Rotation = NumberRange.new(-40,40)
+			emit(allowance,jets,c.FlameCount)
+		end
+	end
+	local rim = if id == "binary" then sprite(parts,c.Glow) else nil
+	local count = if low then theme.Low else theme.Count
+	local objects: { Part } = {}
+	local glints = {}
+	local ball, wedge, disk = Enum.PartType.Ball, Enum.PartType.Wedge, Enum.PartType.Cylinder
+	local metal, neon, glass = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Glass
+	local function add(kind: Enum.PartType, material: Enum.Material, color: Color3)
+		table.insert(objects,shape(kind,material,color))
+	end
+	if id == "binary" then
+		add(ball,Enum.Material.Slate,shade)
+		add(ball,Enum.Material.Marble,edge)
+		add(ball,Enum.Material.Marble,violet)
+	elseif id == "victorylap" then
+		-- A stepped, two-tone winner's cup, stem and plinth.
+		for i = 1, c.CupSteps do
+			add(disk,metal,if i == 1 then shade elseif i == c.CupSteps or i == 3 then main else main:Lerp(shade,0.46-0.018*i))
+		end
+		add(ball,neon,edge)
+	elseif id == "kiln" then
+		add(disk,Enum.Material.CorrodedMetal,shade)
+		add(disk,neon,main)
+	end
+	for i = 1,count do
+		table.insert(glints,sprite(parts,TX.Star))
+		if id == "prism" or id == "skipper" then
+			add(wedge,if id == "skipper" then Enum.Material.Ice else glass,main:Lerp(shade,0.35+(i%3)*0.23))
+			add(wedge,Enum.Material.Marble,if id == "prism" then violet:Lerp(style.Tail,(i%3)*0.32) else edge:Lerp(shade,0.28+(i%3)*0.16))
+		elseif id == "kiln" then
+			add(wedge,Enum.Material.CorrodedMetal,main)
+			add(wedge,metal,gold)
+		elseif id == "victorylap" then
+			add(wedge,metal,main:Lerp(shade,0.16+0.11*(i%3)))
+		else
+			add(ball,neon,if i%2 == 0 then edge else main)
+		end
+	end
+	local fired = false
+	local function step(age: number)
+		local t = if still then theme.Break*0.79 else age
+		local grow = smooth(t/theme.Rise)
+		local release = smooth((t-theme.Break)/(theme.Time-theme.Break))
+		local snap = 1-(1-math.min(1,release/c.Snap))^3
+		local fade = smooth(age/c.FadeIn)*(1-smooth((age-theme.Fade)/(theme.Time-theme.Fade)))
+		local spin = t*theme.Speed
+		local pulse = if still then 0 else math.max(0,1-math.abs(t-theme.Break)/c.Flash)^2
+		local radius = theme.Radius
+		local floor = -up*ground
+		if accent then
+			accent(age)
+		end
+		if not fired and not still and age >= theme.Break then
+			fired = true
+			emit(allowance,burst,theme.Sparks)
+			if id == "kiln" then
+				discharge(origin,id,style,1,allowance,camera)
+			end
+		end
+		light.Brightness = if still then 0 else c.Light*fade*(0.09+pulse)
+		-- Texture moves in depth. Each theme has its own flow and release.
+		for i, draw in haze do
+			local u = (i-1)/#haze
+			local a = u*tau+spin
+			local dir = v(math.cos(a),0,math.sin(a))
+			local wave = math.sin(i*2.4+spin)
+			local p, roll = Vector3.zero, 0
+			local w, h = c.Haze, c.Haze
+			if id == "binary" then
+				p = rot(0,0,theme.Tilt)*(dir*radius*(0.6+0.21*wave)*(1-snap)+up*wave*0.53)
+				p += dir*radius*release
+				roll, h = -theme.Tilt+0.23*wave, w*0.68
+			elseif id == "kiln" then
+				local f = (u+t*0.87)%1
+				p = floor+dir*radius*(0.31+0.45*f)+up*(ground+theme.Height)*f*grow
+				roll, w, h = -dir.X*0.46, w*0.83, h*(1.26+0.35*wave)
+			elseif id == "prism" then
+				local side = if i%2 == 0 then 1 else -1
+				p = v(side*radius*u*grow, (u*u*theme.Height-0.45)*grow+release*2, wave*0.68)
+				roll, h = -side*(0.35+0.52*u), w*0.88
+			elseif id == "skipper" then
+				p = floor+dir*radius*(grow*0.54+snap)+up*(0.58+wave*0.37+2*release)
+				w, h, roll = w*1.36,h*0.82,0.18*wave
+			else
+				local side = if i%2 == 0 then 1 else -1
+				p = floor+v(side*(0.43+u*radius*grow),u*(ground+theme.Height),-0.85+0.22*wave)
+				roll, w, h = side*0.52,w*0.6,h*1.43
+			end
+			local opacity = fade*(0.82+0.17*wave)
+			draw(frame*p,w,h,roll,white,1-opacity)
+			rays[i](frame*(p+up*h*0.16),w*0.84,h*0.43,roll,edge,1-opacity*0.65)
+		end
+		local core = grow*(1-release)
+		local hero = Vector3.zero
+		if id == "binary" then
+			-- Moons cross in front of and behind the eclipse, then rupture it.
+			local d = theme.Diameter*grow*(1-snap)
+			place(objects[1],at(0,0,0)*rot(0,spin,0),Vector3.one*d,fade)
+			if rim then
+				rim(frame*v(-0.48*d,0.16*d,0.27*d),d*1.25,d*1.2,0,edge,1-fade)
+			end
+			for j = 1,2 do
+				local a = spin+(j-1)*math.pi
+				local p = rot(0,0,theme.Tilt)*v(math.cos(a),0.43*math.sin(a),math.sin(a))*radius*(1-snap)
+				place(objects[1+j],at(p)*rot(0,-spin,0),Vector3.one*theme.Moon*core,fade*(1-snap))
+			end
+		elseif id == "kiln" then
+			hero = up*(-ground*(1-grow)+theme.Height*0.52*grow+release)
+			local base = at(hero)*rot(0,0,math.pi/2)
+			place(objects[1],base,v(0.54,radius*2,radius*2)*core,fade)
+			place(objects[2],base,v(0.18,radius*2.04,radius*2.04)*core,fade)
+		elseif id == "victorylap" then
+			hero = up*(-ground*(1-grow)+theme.Lift*grow+release)
+			for i = 1,c.CupSteps do
+				local u = (i-3)/(c.CupSteps-3)
+				local d = if i == 1 then 2.1 elseif i == 2 then 0.56 else 1.12+1.89*math.sqrt(u)
+				local y = if i == 1 then -1.69 elseif i == 2 then -1.1 else -0.54+u*1.64
+				local height = if i == 2 then 1.12 else 0.32
+				place(objects[i],at(hero+up*y*core)*rot(0,0,math.pi/2),v(height,d,d)*core,fade)
+			end
+			place(objects[c.CupSteps+1],at(hero+up*1.53*core),Vector3.one*0.88*core,fade)
+		end
+		for i, glint in glints do
+			local u = (i-1)/count
+			local a = tau*u
+			local side = if i%2 == 0 then 1 else -1
+			local tip = Vector3.zero
+			local strength = fade*grow
+			if id == "binary" then
+				local angle = a+spin*(1+0.21*side)
+				local r = radius*(0.57+0.48*u)*(1-snap)+release*theme.Throw
+				tip = rot(0,0,theme.Tilt)*v(math.cos(angle)*r,math.sin(angle*3)*0.28,math.sin(angle)*r)
+				place(objects[3+i],at(tip),Vector3.one*(0.05+0.12*u)*core,fade)
+			elseif id == "victorylap" then
+				local f = math.floor((i-1)/2)/(count/2-1)
+				local p = hero+v(side*(1.22+f*1.35),-0.51+f*f*1.81,-0.34)*core
+				local base = at(p)*rot(0,side*0.27,-side*(1.33-0.94*f))*rot(0,math.pi/2,0)
+				local length = (1.21-0.43*f)*core
+				place(objects[c.CupSteps+1+i],base*at(0,length/2,0),v(0.18,length,0.41*core),fade)
+				tip = base*(up*length)
+			else
+				local base, length, width = CFrame.identity, 0, 0
+				local first = 2*i-1
+				if id == "prism" then
+					-- The tips spread first, then both wings sweep overhead.
+					local f = math.floor((i-1)/2)/(count/2-1)
+					local unfold = smooth((t-theme.Rise*f*0.38)/theme.Rise)
+					local angle = (0.39+f*1.48)*unfold*(1-release*0.79)
+					local p = v(side*(0.15+f*0.62+release*1.28),-0.72+release*2.65-f*0.46,-0.57*f)
+					base = at(p)*rot(0,side*(0.56-unfold*0.42+release*0.82),-side*angle)
+					length = radius*(1-f*0.45)*unfold*(1-release*0.44)
+					width = theme.Width*(1-f*0.26)*unfold
+				elseif id == "skipper" then
+					local dir = v(math.cos(a),0,math.sin(a))
+					local frost = smooth((t-0.13*u)/theme.Rise)
+					local p = floor+dir*(radius*0.37+theme.Throw*release)+up*theme.Arc*4*release*(1-release)
+					base = at(p)*rot(0,-a,0)*rot(release*math.sin(i)*3,0,-0.14-u*0.44-release*2)
+					length = theme.Height*(0.72+0.28*math.cos(i*2.4))*frost*(1-0.62*snap)
+					width = theme.Width*frost*(1-0.45*release)
+				else
+					first += 2
+					local angle = a+spin
+					base = at(hero)*rot(0,angle,0)*at(radius*(0.86+release),0,0)*rot(0,0,-0.28-release)
+					length = theme.Height*(0.81+0.19*side)*core
+					width = theme.Width*core
+				end
+				for j = 0,1 do
+					local face = 2*j-1
+					local pose = base*at(face*width/4,length/2,0)*rot(0,-face*math.pi/2+0.21*face,0)
+					place(objects[first+j],pose,v(width*0.22,length,width*0.5),fade*(if j == 0 then 0.91 else 0.78))
+				end
+				tip = base*(up*length)
+			end
+			local shine = c.Glint*(0.86+0.34*math.sin(spin*2+i))
+			glint(frame*tip,shine,shine,a+spin,edge,1-strength*0.78)
+		end
+		local glow = radius*(1.32+pulse)
+		halo(frame*hero,glow,glow,0,main,1-fade*0.57)
+		flash(frame*hero,c.Flare*(1+pulse),c.Flare*0.45,0,white,1-fade*pulse)
+	end
+	local now = os.clock()
+	table.insert(live,{ started = now, finish = now+theme.Time, step = step, parts = parts })
+end
+
+
 -- Returns true when this skin has its own contact effect (HammerFx then skips its generic sparks).
 function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?, victim: Model?): boolean
 	local style = S.Styles[id]
@@ -1314,6 +1561,9 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?, 
 	end
 	if id == "tempest" and ko then
 		cloudNine(pos, victim, camera)
+		return true
+	elseif ko and (F.Finisher :: any)[id] then
+		finisher(pos, id, camera, victim)
 		return true
 	end
 	local trim, k = trimOf(id, style), F.WorldScale

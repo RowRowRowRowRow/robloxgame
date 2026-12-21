@@ -42,3 +42,9 @@ Check reduced motion, low cost, cleanup, run Lune, Selene and Rojo, record Studi
 ### Restore the softer Cloud Nine take
 - Restored SkinFx and Config exactly from CloudNineNimbus.rbxlx, the layered mist take between Flow and the custom texture tests. Original silent side, first-person and slow motion footage exported separately.
 - All 334 tests passed. Default Selene and Rojo clean. No lint definition changes needed. The user identified the take by appearance, so the comparison includes Cirrus and Silver for confirmation.
+
+### Five finishers using the Nimbus reference
+- Rowan requested the remaining five finishers including Split Orbit. SkinFx and Config add the eclipse, rising forge crown, unfolding violet wings, ice fracture and trophy reveal with layered shaded mist. No sound, gameplay or entitlement edits.
+- Compared the Nimbus effect and tuning to 9285692 and verified both unchanged. Studio capture sources matched the branch. Separate playable build and silent videos outside the checkout.
+- 334 Lune tests passed. Selene clean. Rojo build succeeded. Studio logged all five skins in side and first-person views, then both angles under forced low effects with reduced motion. No visible signature carried over before the next swing.
+- Physical mobile performance and multiplayer load remain untested. Victory Lap and Rink Captain still use the existing fallback hammer models. No disagreements.
