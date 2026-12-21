@@ -64,3 +64,43 @@ From the spawn looking +Z, +X is on the LEFT. The three bays ahead are within ab
    to patch. HTTP sync is blocked there, so patch scripts with `execute_luau`. Check spawn facing, walk every
    bay and wall for collision, both prompts, the practice portal, the board and podiums, and low spec.
 6. Update docs (PROJECT_STATUS, art-direction) and the `lobby-choice-codex-oval` memory, then commit and push.
+
+## Second read (2026-12-21, later): enough to model without rereading the code
+Still nothing modelled. Skip rereading `World.luau`, `ArtAssets.luau`, `Hall.luau` and `brlib.py`; the facts are here.
+
+**Axes and views (from halls.py's convention, after `loadDecor`'s half turn).** Blender X = Roblox X, Blender Y = Roblox -Z,
+Blender Z = Roblox Y. Model about the lobby origin. Spawn is Blender (0, 18, 0) looking toward -Y. Spawn camera: about
+(0, 28, 8) aimed at (0, -24, 7). Things that face the spawn face Blender +Y.
+
+**brlib calls.** `br.reset()`, `m = br.lib()`, `br.mat(name, hex, coat=, emit=, estr=)`, `br.coll(name)`,
+`br.box(size, loc, rot, bevel=)`, `br.cyl(r, depth, loc, rot, verts=, r2=)`, `br.sphere(r, loc, segs, rings)`,
+`br.band(r_out, r_in, h, loc, rot, verts=, a0=, a1=)`, `br.merge(*bms)`, `br.finish(bm, name, material, coll, weld=False)`,
+`br.stats(objs)` (tris), `br.export_fbx(path, objs)`, `br.world(top, bottom, strength)`, `br.area(loc, target, energy, size)`,
+`br.camera(loc, target, fov)`, `br.render(path, cam, res, samples=12)`. `br.ROOT` is `art/`. `featured_codex.py` has a
+`plate(points, y, depth, bevel)` polygon extruder and a `piece(name, look, *parts)` helper worth copying.
+
+**Looks that already exist in `FOUNDRY_LOOK`:** paint_orange/blue/white/violet/mint/pink/gold, dark, steel, brushed,
+brass, rubber, void, glow_gold/orange/blue/white/green/violet/pink/mint, concrete, panel, roof, ice, glass, chrome, vinyl.
+New ones (cream floor, navy) go there. An unknown look silently becomes steel. `glow_*` parts cast no shadow, others do
+(`loadDecor` sets CastShadow), so switch shadows off for the lobby set.
+
+**Sizes that must fit.**
+- Live board: 26.35 x 7.65 studs, centre 12.155 high, now facing -X at x=38.24. Podium tops 1/2/3 are 2.848, 2.355 and
+  1.913 high, 5.2 apart; name plaques are 5 x 1.4 and sit 3.5 in front. `buildBoard` uses `CFrame.lookAt(Centre, Centre +
+  Facing)`, so any facing works; `buildPodiums` was not read, check that it does too.
+- Case: pedestal 6.4 x 4.6, about 3.8 high, hammer floating above it, sign 7.4 wide at 7.4 high.
+- Captain stand: 15.9 x 14 x 8.1.
+- Practice portal: opening 10 wide x 7.5 high at x=-39, facing +X, trigger 3 deep.
+
+**Code that must change with the art.**
+- `World.dressVenues` hangs a clone of the bomb (`LobbyCore`) in the Crown: remove it.
+- `World.buildCases`: `CFrame.new(LOBBY_ORIGIN + offset)` is the only place the case is oriented. Its pedestal and base
+  collide already, so cases need no extra boxes.
+- `swapDressing` hides `HowTo` (30 x 10 x 1 at z=29) but leaves it colliding. With the leaderboard there, delete it or
+  move it, or there will be an invisible wall.
+- The Captain stand needs a collision box.
+- Lights today: 4 PointLights (`fillLights`, brightness 1.6, range 45) plus a SpotLight per hall lamp (6). Cutting these
+  for the lobby lowers glare without touching the arenas. `fillLights` is shared with practice.
+- `init.server.luau` runs `World.toneDown(lobby.model)` over everything in the lobby, including cases and board art.
+- `tests/run.luau` line 83 stubs `LobbyCollision = {}`; it only builds pitches, not the lobby. A lobby test is new work.
+- `tools/studio_patch.py <base-rev> <out.luau> src/x.luau:game.Path` makes the `execute_luau` patch for Studio.
