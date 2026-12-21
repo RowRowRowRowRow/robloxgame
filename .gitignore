@@ -11,3 +11,5 @@ docs/references/hud/games/
 # Codex run logs
 docs/briefs/.codex_*.log
 prototypes/**/*.mp4
+# Local secrets written by `elevenlabs onboard`
+/.env
