@@ -1,5 +1,5 @@
 --!strict
--- Legendary and Exclusive hammer skin effects, client only (ported from Codex's prototype in
+-- Legendary hammer skin effects (Exclusives: ExclusiveFx, dispatched from here), client only (ported from Codex's prototype in
 -- prototypes/skin_fx). Each dressed hammer head gets a rig: an idle aura, extras while its swing trail
 -- is on, and its own contact burst. A rig dies with its head. Tunables: Config.HammerSkins.Fx.
 local RunService = game:GetService("RunService")
@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Performance = require(script.Parent.Performance)
 local ShieldFx = require(script.Parent.ShieldFx)
 local KoFinishers = require(script.Parent.KoFinishers)
+local ExclusiveFx = require(script.Parent.ExclusiveFx)
 
 local SkinFx = {}
 local S = Config.HammerSkins
@@ -49,16 +50,6 @@ local function emitter(a: Attachment, spec: Spec, c0: Color3, c1: Color3, textur
 	return e
 end
 
--- Square paper confetti: tumbling, unlit, opaque until late in its life.
-local function paper(a: Attachment, spec: Spec, colour: Color3, k: number): ParticleEmitter
-	local e = emitter(a, spec, colour, colour, TX.Square, k)
-	e.Rotation, e.RotSpeed = NumberRange.new(-180, 180), NumberRange.new(-480, 480)
-	e.LightEmission, e.Brightness = 0, 1.35
-	e.Size = NumberSequence.new(spec[1] * k)
-	e.Transparency = NumberSequence.new({ key(0, 0), key(0.72, 0), key(1, 1) })
-	return e
-end
-
 -- A swing ribbon between two head attachments `offset` along the shaft, `width` apart.
 local function band(head: BasePart, offset: number, width: number, c0: Color3, c1: Color3): Trail
 	local a0 = point(head, Vector3.yAxis * (offset - width / 2))
@@ -89,18 +80,6 @@ local function block(name: string, size: Vector3, colour: Color3): Part
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
 	p.Parent = folder
 	return p
-end
-
-local function strip(a0: Attachment, a1: Attachment, c0: Color3, c1: Color3, life: number): Trail
-	local t = Instance.new("Trail")
-	t.Name = "BR_SkinFx"
-	t.Attachment0, t.Attachment1 = a0, a1
-	t.Enabled, t.FaceCamera, t.Lifetime = false, true, life
-	t.LightInfluence, t.LightEmission, t.Brightness = 0, 1, F.Brightness
-	t.Color, t.Transparency = ColorSequence.new(c0, c1), NumberSequence.new(0.05, 1)
-	t.WidthScale = NumberSequence.new({ key(0, 1), key(0.25, 0.62), key(0.5, 1), key(0.75, 0.55), key(1, 0) })
-	t.Parent = a0
-	return t
 end
 
 -- One contact's particle allowance (Config.HammerSkins.Fx.ContactCap), shared by its emitters. Requests
@@ -143,51 +122,6 @@ builders.kiln = function(head, s, trim, k, rate)
 		end,
 		stroke = function(on)
 			sparks.Enabled = on
-		end,
-	}
-end
-
--- Victory Lap: gold stars orbiting in a soft glow; braided gold ribbons and confetti on the swing.
-builders.victorylap = function(head, s, gold, k, rate)
-	local c = F.victorylap
-	local parts: { Instance } = {}
-	local orbits: { Attachment } = {}
-	for i = 1, c.Stars.Count do
-		local a = point(head, Vector3.zero)
-		local star = emitter(a, c.Stars.Spec, gold, gold, TX.Star, k)
-		star.LockedToPart, star.Rate, star.Enabled = true, c.Stars.Rate * rate, true
-		orbits[i] = a
-		table.insert(parts, a)
-	end
-	local source = point(head, Vector3.zero)
-	table.insert(parts, source)
-	local aura = emitter(source, c.Aura.Spec, gold, gold, TX.Smoke, k)
-	aura.Transparency = NumberSequence.new(c.Aura.Alpha, 1)
-	aura.LockedToPart, aura.Rate, aura.Enabled = true, c.Aura.Rate * rate, true
-	local shed: { ParticleEmitter } = {}
-	for i, colour in { gold, s.Tail, s.Head } do
-		shed[i] = paper(source, c.Flecks.Spec, colour, k)
-		shed[i].Rate = c.Flecks.Rate * rate / 3
-	end
-	local stars: { ParticleEmitter } = {}
-	for i, a in orbits do
-		stars[i] = a:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
-	end
-	return {
-		head = head, parts = parts,
-		step = function(now, show, still)
-			aura.Enabled = show
-			local spin = if still then 0 else now / c.Stars.Period
-			for i, a in orbits do
-				local angle = tau * (i / #orbits + spin)
-				a.Position = Vector3.new(math.cos(angle), 0.42 * math.sin(2 * angle), math.sin(angle)) * c.Stars.Radius * k
-				stars[i].Enabled = show
-			end
-		end,
-		stroke = function(on)
-			for _, e in shed do
-				e.Enabled = on
-			end
 		end,
 	}
 end
@@ -419,55 +353,6 @@ builders.tempest = function(head, s, _trim, k, rate)
 	}
 end
 
--- Rink Captain: frost mist and ice glints; parallel skate-blade ribbons, scratch sparks.
-builders.skipper = function(head, s, trim, k, rate)
-	local c = F.skipper
-	local parts: { Instance } = {}
-	local source = point(head, Vector3.zero)
-	table.insert(parts, source)
-	local mist = emitter(source, c.Mist.Spec, s.Seam, s.Seam, TX.Smoke, k)
-	mist.LockedToPart, mist.Rate, mist.Enabled = true, c.Mist.Rate * rate, true
-	mist.Transparency = NumberSequence.new(c.Mist.Alpha, 1)
-	local glints: { Attachment } = {}
-	local stars: { ParticleEmitter } = {}
-	for i = 1, c.Glints.Count do
-		local a = point(head, Vector3.zero)
-		local colour = if i % 3 == 0 then s.Tail else s.Seam
-		local star = emitter(a, c.Glints.Spec, colour, colour, TX.Star, k)
-		star.LockedToPart, star.Rate, star.Enabled = true, c.Glints.Rate * rate, true
-		glints[i], stars[i] = a, star
-		table.insert(parts, a)
-	end
-	local lane = c.Blades.Lane * k
-	local sparks: { ParticleEmitter } = {}
-	for i, colour in { trim, s.Seam } do
-		local side = i * 2 - 3
-		local at = point(head, Vector3.yAxis * side * lane)
-		table.insert(parts, at)
-		local scratch = emitter(at, c.Scratch.Spec, colour, colour, TX.Square, k)
-		scratch.Orientation, scratch.Squash = Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(0.8)
-		scratch.Rate = c.Scratch.Rate * rate
-		sparks[i] = scratch
-	end
-	return {
-		head = head, parts = parts,
-		step = function(now, show, still)
-			local t = if still then 0 else now
-			mist.Enabled = show
-			for i, a in glints do
-				local angle = tau * (i / #glints + t / c.Glints.Turn)
-				a.Position = orbit(angle, c.Glints.Radius, c.Glints.Depth, c.Glints.Bob * math.cos(3 * angle)) * k
-				stars[i].Enabled = show
-			end
-		end,
-		stroke = function(on)
-			for _, e in sparks do
-				e.Enabled = on
-			end
-		end,
-	}
-end
-
 -- Soft, depth-tested light and vapour. Attach to terrain so neither a player's rig nor
 -- the physics solver moves them. The owner removes the attachment with its other pieces.
 local function sprite(parts: { Instance }, texture: string, shading: ColorSequence?)
@@ -497,7 +382,7 @@ end
 
 -- Camera-relative launch directions, with depth, gravity and rotation in world space.
 -- Both visible faces of a shard meet along a real ridge, so the light changes as it turns.
-local function signature(id: string, parts: { Instance }, finale: boolean, grip: boolean)
+local function signature(id: string, parts: { Instance }, grip: boolean)
 	local c = F.Signature
 	local skin = (F :: any)[id]
 	local b = skin.Burst
@@ -505,8 +390,8 @@ local function signature(id: string, parts: { Instance }, finale: boolean, grip:
 	local trim = trimOf(id, style)
 	local white = Config.Palette.WarmWhite
 	local shade = style.Head:Lerp(Config.Palette.Gunmetal, c.Shade)
-	local rise = if finale then F.Finale.Rise / (F.Finale.Time - F.Finale.Delay) else c.Open
-	local fadeAt = if finale then (F.Finale.Fade - F.Finale.Delay) / (F.Finale.Time - F.Finale.Delay) else c.Fade
+	local rise = c.Open
+	local fadeAt = c.Fade
 	local count = if grip or Performance.low() then math.min(b.Count, c.LowCount) else b.Count
 	local solids: { Part } = {}
 	local sprites: { (Vector3, number, number, number, Color3, number) -> () } = {}
@@ -635,32 +520,6 @@ local function signature(id: string, parts: { Instance }, finale: boolean, grip:
 			local hit = b.Flare*charge*(1-drain)
 			glow(TX.Star, foot, hit*1.8, hit*0.6, 0, b.Rim, 0.04)
 			glow(TX.Star, foot, hit, hit, 0, white, 0.06)
-		elseif id == "victorylap" then
-			-- Spinning medals with inset faces. Each follows a different ballistic arc.
-			for i = 1, count do
-				local lane = (2*i-count-1)/(count-1)
-				local h = b.Toss*(1-0.48*math.abs(lane))
-				local p = Vector3.new(lane*1.7*ease, 4*h*t*(1-t)-t*t*0.8, 0.34*math.cos(i))
-				local coin = CFrame.new(p)*CFrame.Angles(0, math.pi/2 + b.Spin*tau*t + i, lane*ease)
-				local d = b.Diameter*(1-0.42*math.abs(lane))*open
-				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.2,d,d), trim:Lerp(Config.Palette.Gunmetal,b.Patina), 0)
-				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.22,d*0.79,d*0.79),
-					skin.Accent:Lerp(style.Head, b.Patina/2), 0)
-				piece(Enum.PartType.Cylinder, Enum.Material.Metal, coin, Vector3.new(d*0.24,d*0.51,d*0.51),
-					trim:Lerp(Config.Palette.Gunmetal, b.Patina), 0)
-				glow(TX.Star, p + Vector3.new(d*0.2,d*0.27,d*0.4), d, d, t+i, white, 0.05)
-			end
-		else
-			-- A radial ice fracture. Large shards shear away from a cold mist and tumble.
-			for i = 1, count do
-				local a = tau*i/count
-				local ray = Vector3.new(math.cos(a),math.sin(a),0.26*math.cos(i*2))
-				local p = ray*(0.11*open + release*c.Travel) - Vector3.yAxis*b.Gravity*release^2
-				local pose = CFrame.new(p)*CFrame.Angles(0,release*math.sin(i)*math.pi,a-math.pi/2+release*0.72)
-				local length = b.Reach * (0.78+0.22*math.cos(i*3)) * open * (1-release*0.4)
-				facet(pose, length, b.Width, shade:Lerp(style.Head,0.48), if i%3 == 0 then trim else style.Seam)
-				glow(TX.Star, pose * Vector3.new(0,length,0), 0.63, 0.63, a, white, 0.1)
-			end
 		end
 	end
 end
@@ -694,7 +553,7 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 	end
 	main.Transparency = NumberSequence.new({ key(0, c.TailAlpha), key(0.42, 0.38), key(0.76, 0.76), key(1, 1) })
 	main.LightEmission = c.Emission
-	seam.WidthScale = if id == "victorylap" or id == "tempest" then main.WidthScale else NumberSequence.new(1, 0)
+	seam.WidthScale = if id == "tempest" then main.WidthScale else NumberSequence.new(1, 0)
 	seam.LightEmission = main.LightEmission
 	seam.Brightness = main.Brightness
 	local axis = if view then Vector3.xAxis else Vector3.yAxis
@@ -708,7 +567,7 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 	local model = head:FindFirstAncestorOfClass("Model")
 	local handle = model and model:FindFirstChild("Handle", true)
 	local echoAt = math.huge
-	local echo = signature(id, rig.parts, false, true)
+	local echo = signature(id, rig.parts, true)
 	local stroke, step = rig.stroke, rig.step
 	local function position(u: number)
 		local t = if view then u^c.ViewPower else u
@@ -720,8 +579,6 @@ local function dressStroke(rig: Rig, id: string, k: number, view: boolean)
 			spread = 0.24 + 0.71*math.sin(t*math.pi)
 		elseif id == "kiln" then
 			spread = 0.4 + t*0.6
-		elseif id == "victorylap" then
-			spread = math.cos(t*math.pi)
 		end
 		place(main, base, -spread, shape.Width)
 		place(seam, base, spread, shape.Edge)
@@ -803,7 +660,7 @@ local function enhance(rig: Rig, id: string, k: number, view: boolean)
 end
 
 function SkinFx.has(id: string): boolean
-	return builders[id] ~= nil
+	return builders[id] ~= nil or ExclusiveFx.has(id)
 end
 
 local function drop(head: BasePart)
@@ -819,6 +676,10 @@ end
 -- Build (or rebuild) the rig on a hammer head. Called by HammerFx.dress on build and on skin change.
 function SkinFx.dress(head: BasePart, id: string, firstPerson: boolean)
 	drop(head)
+	if ExclusiveFx.has(id) then
+		rigs[head] = ExclusiveFx.rig(head, id, if firstPerson then F.ViewScale else F.WorldScale, firstPerson)
+		return
+	end
 	local build = builders[id]
 	local style = S.Styles[id]
 	if not build or not style then
@@ -953,74 +814,6 @@ local function kilnContact(origin: Attachment, s: Style, trim: Color3, k: number
 	return c.Hit.Spec[2], nil
 end
 
-local function victoryContact(origin: Attachment, s: Style, gold: Color3, k: number, ko: boolean, camera: Camera, b: Budget): (number, ((number) -> ())?)
-	local c = F.victorylap
-	local colours = { gold, s.Tail, s.Head }
-	if not ko then
-		emit(b, emitter(origin, c.Pop.Spec, s.Tail, s.Tail, TX.Star, k), c.Pop.Count)
-		for _, colour in colours do
-			emit(b, paper(origin, c.Puff.Spec, colour, k), c.Puff.Count)
-		end
-		return c.Puff.Spec[2], nil
-	end
-	local right, up = camera.CFrame.RightVector, Vector3.yAxis
-	-- Confetti cannons: two cones tilted apart, in the camera's plane.
-	for _, side in { -1, 1 } do
-		local nozzle = point(origin, right * side * 0.5)
-		nozzle.WorldCFrame = CFrame.fromMatrix(nozzle.WorldPosition, right, up) * CFrame.Angles(0, 0, math.rad(-side * c.Cannon.Tilt))
-		for _, colour in colours do
-			emit(b, paper(nozzle, c.Cannon.Spec, colour, k), c.Cannon.Count)
-		end
-	end
-	-- A firework ring a beat later, facing the camera.
-	local fireworks: { ParticleEmitter } = {}
-	local centre = up * c.Firework.Radius * k
-	for i = 1, if Performance.low() then 0 else c.Firework.Count do
-		local angle = tau * i / c.Firework.Count
-		local dir = right * math.cos(angle) + up * math.sin(angle)
-		local a = point(origin, centre + dir * c.Firework.Radius * k)
-		a.WorldCFrame = CFrame.fromMatrix(a.WorldPosition, right * math.sin(angle) - up * math.cos(angle), dir)
-		fireworks[i] = emitter(a, c.Firework.Spec, if i % 2 == 0 then gold else s.Tail, gold, TX.Star, k)
-	end
-	-- Streamers: paper strips thrown up and out, fluttering down.
-	local streamers: { { a: Attachment, b: Attachment } } = {}
-	for i = 1, c.Streamers.Count do
-		local a0, a1 = point(origin, Vector3.zero), point(origin, Vector3.zero)
-		local t = strip(a0, a1, if i % 2 == 0 then gold else s.Tail, gold, c.Streamers.Life)
-		t.LightEmission, t.Brightness = 0.25, 1.6
-		t.WidthScale = NumberSequence.new(1, 0.65)
-		t.Transparency = NumberSequence.new(0, 0.36)
-		t.Enabled = true
-		streamers[i] = { a = a0, b = a1 }
-	end
-	local popped = false
-	local n = c.Streamers.Count
-	local width = c.Streamers.Width * k
-	return math.max(c.Cannon.Spec[2], c.Streamers.Time), function(t: number)
-		if not popped and t >= c.Firework.Delay then
-			popped = true
-			for _, e in fireworks do
-				emit(b, e, 1)
-			end
-		end
-		local u = math.min(t / c.Streamers.Time, 1)
-		for i, pair in streamers do
-			local lane = (i - 1) / math.max(n - 1, 1) * 2 - 1
-			local wave = tau * (u * 2.5 + i / n)
-			local x = lane * c.Streamers.Span * (1 - (1 - u) ^ 2) + u * 0.43 * math.sin(wave)
-			local y = (c.Streamers.Rise + i % 3 * 2) * u * (1 - u) - u
-			local tip = (right * x + up * y) * k + camera.CFrame.LookVector * (0.52 * math.cos(wave))
-			local edge = (right + up * 0.35 * math.cos(wave)) * width / 2
-			pair.a.Position, pair.b.Position = tip - edge, tip + edge
-		end
-	end
-end
-
--- Contact effects: (origin, style, trim, scale, K.O.?, camera, budget) -> (seconds, step?, extra parts?)
-type Contact = (Attachment, Style, Color3, number, boolean, Camera, Budget) -> (number, ((number) -> ())?, { Instance }?)
-
--- The face points down local -Z. Two short tracks end at the same point,
--- then the same two parts break away across the face as chips.
 local function binaryContact(frame: CFrame, s: Style, trim: Color3, k: number, ko: boolean)
 	local c = F.binary.Mark
 	local delay = if ko then c.KoDelay else 0
@@ -1071,81 +864,12 @@ local function tempestContact(origin: Attachment, s: Style, _trim: Color3, k: nu
 	return c.Puff.Spec[2], nil
 end
 
-local function skipperContact(origin: Attachment, s: Style, trim: Color3, k: number, ko: boolean, camera: Camera, b: Budget)
-	local c = F.skipper
-	local low = Performance.low()
-	for _, colour in { trim, s.Seam } do
-		emit(b, paper(origin, c.Puff.Spec, colour, k), c.Puff.Count)
-	end
-	local right, up = camera.CFrame.RightVector, Vector3.yAxis
-	if ko then
-		for _, side in { -1, 1 } do
-			local nozzle = point(origin, right * side * 0.65 * k)
-			nozzle.WorldCFrame = CFrame.fromMatrix(nozzle.WorldPosition, right, up) * CFrame.Angles(0, 0, math.rad(-side * c.Cannon.Tilt))
-			for _, tint in { trim, s.Seam, s.Tail } do
-				emit(b, paper(nozzle, c.Cannon.Spec, tint, k), c.Cannon.Count)
-			end
-		end
-	end
-	local base = origin.WorldPosition
-	local ice: { Part } = {}
-	for i = 1, c.Shards.Count do
-		ice[i] = block("BR_SkinFxIce", c.Shards.Size * k, if i % 3 == 0 then s.Head else s.Seam)
-		ice[i].Shape = Enum.PartType.Wedge
-		ice[i].CFrame = CFrame.new(base)
-	end
-	local w = c.Wave
-	local fans: { { a: ParticleEmitter, b: ParticleEmitter } } = {}
-	if ko and not low then
-		local back = -camera.CFrame.LookVector * Vector3.new(1, 0, 1)
-		back = if back.Magnitude > 1e-3 then back.Unit else Vector3.xAxis
-		for i = 1, w.Fans do
-			local lane = 2 * (i - 1) / (w.Fans - 1) - 1
-			local seat = point(origin, (right * lane * w.Span + back * (lane * lane - 1.5)) * k) -- behind the impact
-			fans[i] = {
-				a = paper(seat, w.Salute, if i % 2 == 0 then trim else s.Seam, k),
-				b = emitter(seat, w.Flurry, s.Tail, s.Tail, TX.Star, k),
-			}
-		end
-	end
-	local nextFan = 1
-	local life = if ko
-		then math.max(c.Cannon.Spec[2], w.Start + w.Fans * w.Delay + w.Salute[2])
-		else math.max(c.Shards.Flight, c.Puff.Spec[2])
-	local spread = c.Shards.Spread * k
-	return life, function(t: number)
-		while nextFan <= #fans and t >= w.Start + (nextFan - 1) * w.Delay do
-			emit(b, fans[nextFan].a, w.Count)
-			emit(b, fans[nextFan].b, w.Stars)
-			nextFan += 1
-		end
-		if t < c.Shards.Flight then
-			local u = t / c.Shards.Flight
-			for i, shard in ice do
-				local angle = tau * i / #ice
-				local height = (5 + i % 4) * u * (1 - u) * k
-				local pos = base + Vector3.new(spread * (1 - (1 - u) ^ 2) * math.cos(angle), height, spread * (1 - (1 - u) ^ 2) * math.sin(angle))
-				shard.CFrame = CFrame.new(pos) * CFrame.Angles(0, -angle, -u * (2 + i % 3))
-				shard.Transparency = 0.14 + 0.86 * u ^ 2
-			end
-		elseif ice[1].Transparency < 1 then
-			for _, shard in ice do
-				shard.Transparency = 1
-			end
-		end
-	end, ice
-end
-
 local contacts: { [string]: Contact } = {
 	kiln = function(origin, s, trim, k, _ko, _camera, b)
 		return kilnContact(origin, s, trim, k, b)
 	end,
-	victorylap = function(origin, s, gold, k, ko, camera, b)
-		return victoryContact(origin, s, gold, k, ko, camera, b)
-	end,
 	prism = prismContact,
 	tempest = tempestContact,
-	skipper = skipperContact,
 }
 
 -- A waterspout of rolling spray feeds a layered storm bank, then blows out across the court.
@@ -1304,9 +1028,18 @@ local function cloudNine(pos: Vector3, victim: Model?, camera: Camera)
 end
 
 -- Returns true when this skin has its own contact effect (HammerFx then skips its generic sparks).
-function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?, victim: Model?): boolean
+-- `mine`: the local player landed it (Exclusive K.O.s show the killer a flourish).
+function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?, victim: Model?, mine: boolean?): boolean
 	local style = S.Styles[id]
 	local camera = Workspace.CurrentCamera
+	if ExclusiveFx.has(id) and camera then
+		if #live < (if Performance.low() then F.LowMaxActive else F.MaxActive) or (ko and mine) then
+			local duration, step, parts = ExclusiveFx.contact(pos, id, ko, victim, camera, mine == true)
+			local now = os.clock()
+			table.insert(live, { started = now, finish = now + duration, step = step, parts = parts })
+		end
+		return true
+	end
 	if (id ~= "binary" and not contacts[id]) or not style or not camera then
 		return false
 	end
@@ -1337,11 +1070,10 @@ function SkinFx.contact(pos: Vector3, id: string, ko: boolean, face: BasePart?, 
 	local b = budget()
 	local parts: { Instance } = { origin }
 	local c = F.Signature
-	local finale = ko and (F :: any)[id].Exclusive == true
 	local storm = if id == "tempest" then F.tempest.Burst else nil
-	local delay = if not ko then 0 elseif finale then F.Finale.Delay else c.Delay
-	local duration = if storm then storm.Duration elseif finale then F.Finale.Time - delay else c.Time
-	local mark = signature(id, parts, finale, false)
+	local delay = if not ko then 0 else c.Delay
+	local duration = if storm then storm.Duration else c.Time
+	local mark = signature(id, parts, false)
 	local life = delay + duration
 	local themed: ((number) -> ())? = nil
 	-- Low quality and reduced motion keep the mark without the surrounding debris.

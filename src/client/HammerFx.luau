@@ -1,5 +1,6 @@
 --!strict
 -- Client-only finishes, downstroke ribbons and server-confirmed contact effects.
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Workspace = game:GetService("Workspace")
 local Config = require(Shared.Config)
@@ -107,7 +108,7 @@ local function ribbon(head: BasePart, id: string, firstPerson: boolean): Trail
 	end
 	local style = styles[id]
 	local fx = (C.Fx :: any)[id]
-	paired[trail] = id == "binary" or (fx ~= nil and fx.Stroke ~= nil)
+	paired[trail] = id == "binary" or (fx ~= nil and (fx.Stroke ~= nil or fx.Paired == true))
 	local width = if fx and fx.TrailWidth then fx.TrailWidth else style.Width
 	-- Restore the defaults too, since changing skins reuses the same Trail.
 	trail.Color = ColorSequence.new(style.Seam, style.Tail)
@@ -203,7 +204,8 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: M
 	local hammer = attacker and attacker:FindFirstChild("Hammer")
 	local id = HammerFx.skin(hammer)
 	local head = if id == "binary" and hammer then hammer:FindFirstChild("Head", true) else nil
-	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil, victim) then
+	local mine = attacker ~= nil and Players.LocalPlayer ~= nil and attacker == Players.LocalPlayer.Character
+	if SkinFx.contact(pos, id, ko, if head and head:IsA("BasePart") then head else nil, victim, mine) then
 		return -- Legendary and Exclusive skins bring their own burst
 	end
 	local style = styles[id]

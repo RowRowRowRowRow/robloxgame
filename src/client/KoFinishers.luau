@@ -1,11 +1,10 @@
 --!strict
--- K.O. finishers for five Legendary/Exclusive hammers (Cloud Nine keeps its storm in SkinFx). Each one
--- draws from its own 2x2 texture atlas (art/scripts/finisher_textures.py) and has its own choreography:
+-- K.O. finishers for the Legendary hammers (Cloud Nine keeps its storm in SkinFx; Exclusives have their own
+-- tier in ExclusiveFx, which shares `kit`). Each one draws from its own 2x2 texture atlas
+-- (art/scripts/finisher_textures.py) and has its own choreography:
 --   binary     Split Orbit   two moons close into an eclipse; the corona rings out as star chips
 --   kiln       Kiln Crown    a furnace mouth opens, three stacks fire, the crown cracks into glazed shards
 --   prism      Sky Fold      glass facets unfold into a canopy, light pours through, they fly off as kites
---   skipper    Rink Captain  centre ice cracks, crystals burst up, the crowd wave throws confetti and snow
---   victorylap Victory Lap   a podium spotlight, a laurel wreath settles, champagne and streamers
 -- Everything is client-only, anchored in the arena at the hit, framed by the camera's yaw at the K.O.
 -- Tunables: Config.HammerSkins.Fx.Ko.
 local Workspace = game:GetService("Workspace")
@@ -46,8 +45,10 @@ local function window(t: number, a: number, b: number, c: number, d: number): nu
 	return smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)))
 end
 
--- One finisher's instances; everything is destroyed together when it ends.
-local function kit(atlas: string, parts: { Instance }, at: Vector3)
+-- One finisher's instances; everything is destroyed together when it ends. `atlas` is one 2x2 sheet, or a
+-- list of them: card/plate index n draws cell n % 4 of sheet n // 4 + 1.
+local function kit(atlas: string | { string }, parts: { Instance }, at: Vector3)
+	local sheets: { string } = if type(atlas) == "table" then atlas else { atlas :: string }
 	local folder = Instance.new("Folder")
 	folder.Name = "BR_KoFinisher"
 	folder.Parent = Workspace
@@ -60,8 +61,9 @@ local function kit(atlas: string, parts: { Instance }, at: Vector3)
 	anchor.Parent = folder
 
 	local function cell(image: ImageLabel, index: number)
-		image.Image = atlas
-		image.ImageRectOffset = Vector2.new((index % 2) * 512, (index // 2) * 512)
+		image.Image = sheets[index // 4 + 1]
+		local i = index % 4
+		image.ImageRectOffset = Vector2.new((i % 2) * 512, (i // 2) * 512)
 		image.ImageRectSize = Vector2.new(512, 512)
 		image.BackgroundTransparency = 1
 		image.Size = UDim2.fromScale(1, 1)
@@ -362,126 +364,8 @@ builds.prism = function(ctx, parts)
 	return c.Time, step
 end
 
--- Rink Captain ------------------------------------------------------------------------------------
-builds.skipper = function(ctx, parts)
-	local c = K.skipper
-	local k = kit(c.Atlas, parts, ctx.pos)
-	local crack, cheer = k.plate(0), k.plate(3)
-	local crystals = {}
-	for i = 1, if ctx.low then 4 else c.Crystals do
-		local n = if ctx.low then 4 else c.Crystals
-		table.insert(crystals, { draw = k.card(1), a = tau * i / n + rand(-0.2, 0.2), delay = (i % 3) * 0.05, scale = rand(0.8, 1.15) })
-	end
-	local flakes = {}
-	for _ = 1, if ctx.low then 6 else c.Flakes do
-		table.insert(flakes, k.card(2))
-	end
-	-- Pink and seafoam confetti: one emitter per colour (a ColorSequence runs over a particle's life).
-	local confetti: { ParticleEmitter } = {}
-	if not ctx.low and not ctx.still then
-		local a = Instance.new("Attachment")
-		a.Parent = k.anchor
-		a.WorldPosition = ctx.floor
-		for _, colour in { c.Pink, c.Seafoam } do
-			local e = Instance.new("ParticleEmitter")
-			e.Enabled, e.Texture = false, "rbxasset://textures/particles/SquareParticle.png"
-			e.Color = ColorSequence.new(colour)
-			e.Size = NumberSequence.new(0.28)
-			e.Lifetime = NumberRange.new(1.1, 1.6)
-			e.Speed = NumberRange.new(14, 22)
-			e.SpreadAngle = Vector2.new(35, 35)
-			e.Acceleration = -up * 22
-			e.Drag = 1.6
-			e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-400, 400)
-			e.LightInfluence, e.LightEmission = 0, 0.4
-			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.75, 0), NumberSequenceKeypoint.new(1, 1) })
-			e.EmissionDirection = Enum.NormalId.Top
-			e.Parent = a
-			table.insert(confetti, e)
-		end
-	end
-	local shattered = false
-	local function step(t: number)
-		local snap = outCubic(t / 0.14)
-		local melt = smooth((t - c.Time + 0.6) / 0.6)
-		crack(ctx.floor, c.Crack * snap, 0.3, 0.02 + 0.98 * melt)
-		local wave = clamp01((t - 0.25) / 0.9)
-		cheer(ctx.floor, 3 + c.Cheer * outCubic(wave), t * 2.2, if t < 0.25 then 1 else 0.1 + 0.9 * smooth((wave - 0.5) / 0.5))
-		-- Crystals punch up through the ice around the hit, hold a beat, then burst.
-		local burst = smooth((t - c.Shatter) / 0.08)
-		for _, cr in crystals do
-			local grow = outBack((t - 0.08 - cr.delay) / 0.25)
-			local h = c.Crystal * cr.scale * grow
-			local dir = ctx.right * math.cos(cr.a) + ctx.back * math.sin(cr.a)
-			local p = ctx.floor + dir * c.Ring + up * (h * 0.42)
-			cr.draw(p, h, h, math.cos(cr.a) * 0.25, WHITE, if h < 0.05 then 1 else 0.05 + 0.95 * burst)
-		end
-		if not shattered and t >= c.Shatter then
-			shattered = true
-			if not ctx.still then
-				for i, draw in flakes do
-					local a = tau * i / #flakes
-					local dir = ctx.right * math.cos(a) + ctx.back * math.sin(a)
-					k.throw(draw, ctx.floor + dir * c.Ring + up * 1.2, dir * rand(3, 7) + up * rand(8, 13), rand(0.9, 1.5), t, rand(1.0, 1.2), WHITE, 14, 1.8, 0.35)
-				end
-				for _, e in confetti do
-					e:Emit(c.Confetti // 2)
-				end
-			end
-		end
-		k.fly(t)
-		k.light.Color = Color3.fromRGB(150, 255, 230)
-		k.light.Brightness = K.Light * (1.4 * window(t, 0, 0.08, 0.2, 0.6) + 1.6 * window(t, c.Shatter - 0.02, c.Shatter + 0.04, c.Shatter + 0.1, c.Shatter + 0.5))
-	end
-	return c.Time, step
-end
-
--- Victory Lap -------------------------------------------------------------------------------------
-builds.victorylap = function(ctx, parts)
-	local c = K.victorylap
-	local k = kit(c.Atlas, parts, ctx.pos)
-	local spot, pool, wreath = k.card(2), k.plate(1), k.card(0)
-	local bubbles, ribbons = {}, {}
-	for _ = 1, if ctx.low then 8 else c.Bubbles do
-		table.insert(bubbles, k.card(1))
-	end
-	for _ = 1, if ctx.low then 4 else c.Ribbons do
-		table.insert(ribbons, k.card(3))
-	end
-	local popped = false
-	local function step(t: number)
-		local on = outCubic(t / 0.12)
-		local off = smooth((t - c.Time + 0.5) / 0.5)
-		local flicker = 1 - 0.08 * math.max(0, math.sin(t * 40)) * (1 - smooth(t / 0.3))
-		spot(ctx.floor + up * (c.Spot * 0.5), c.Spot * 0.45 * on, c.Spot * on, 0, WHITE, 1 - on * flicker * (1 - off) * 0.95)
-		pool(ctx.floor, 4 * on, 0, 1 - on * 0.35 * (1 - off))
-		-- The wreath sweeps in from above the camera, spins down and settles round the shoulders.
-		local land = outBack((t - 0.12) / 0.55)
-		local lift = smooth((t - c.Time + 0.7) / 0.7)
-		local size = c.Wreath * (2.4 - 1.4 * land) * (1 - 0.3 * lift)
-		local spin = (1 - land) * 2 * tau
-		local p = ctx.pos + up * (c.WreathHeight + (1 - land) * 5 + lift * 2.5) - ctx.back * 1.2
-		wreath(p, size, size, spin + 0.05 * math.sin(t * 3), WHITE, if t < 0.12 then 1 else 0.02 + 0.98 * lift)
-		if not popped and t >= c.Pop and not ctx.still then
-			popped = true
-			for i, draw in bubbles do
-				local side = if i % 2 == 0 then 1 else -1
-				local base = ctx.floor + ctx.right * side * 1.6 + up * 0.5
-				local vel = up * rand(9, 15) + ctx.right * side * rand(0.4, 2.2) + ctx.back * rand(-1, 1)
-				k.throw(draw, base, vel, rand(0.5, 1.0), t + i * 0.025, rand(0.9, 1.3), WHITE, 9, 0.8, 0.3)
-			end
-			for i, draw in ribbons do
-				local a = tau * i / #ribbons
-				local dir = ctx.right * math.cos(a) + ctx.back * math.sin(a)
-				k.throw(draw, ctx.pos + up * 3.5, dir * rand(2, 4) + up * rand(3, 6), rand(1.4, 2.0), t + 0.05, rand(1.1, 1.3), WHITE, 5, 1.4, 0.6)
-			end
-		end
-		k.fly(t)
-		k.light.Color = Color3.fromRGB(255, 220, 140)
-		k.light.Brightness = K.Light * (1.2 * on + 1.5 * window(t, 0.6, 0.67, 0.72, 1.1)) * (1 - off)
-	end
-	return c.Time, step
-end
+KoFinishers.kit = kit
+KoFinishers.ease = { clamp01 = clamp01, smooth = smooth, outCubic = outCubic, outBack = outBack, window = window }
 
 function KoFinishers.has(id: string): boolean
 	return builds[id] ~= nil and (K :: any)[id] ~= nil

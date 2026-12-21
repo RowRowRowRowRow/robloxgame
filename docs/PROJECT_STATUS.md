@@ -23,6 +23,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Exclusive hammer tier, 2026-12-20 (Claude)
+
+- **Core Breaker, Rink Captain and Victory Lap now sit a visible tier above the Legendaries** (`client/ExclusiveFx`, `Config.HammerSkins.Fx.<id>`, textures from `art/scripts/exclusive_textures.py`). Each has an uploaded textured swing trail with a bright core ribbon, an idle aura (Core Breaker: beating gold core, containment halo, orbiting shell plates; Rink Captain: ice glint, snowflakes; Victory Lap: laurel rotor, glitter) with a mark under the holder's feet, its own slam burst, and a staged K.O. with 3D pieces: **Core Breach** (shell plates cage the hit, the core beats three times and breaches in a gold dome, scorch left behind), **Freeze Frame** (an ice block freezes the hit under two spotlights, cracks and bursts into chunks, snow and confetti, centre ice left behind), **Podium Finish** (a three-step podium, spotlights, a rising trophy, fireworks and ticker tape, a star plaque left behind). The killer alone sees an edge glow and the finisher's name. Core Breaker had no effects before. Legendary effects unchanged.
+- Checked in a Studio playtest on a client-side stage: idle, swing trails, slams and each K.O. stage. Not checked: a real match K.O. between players, phones and low-spec devices, many Exclusives on screen at once.
+
 ## Hammer K.O. finishers, 2026-12-20 (Codex + Claude)
 
 - **Every Legendary and Exclusive hammer has its own K.O. finisher.** Cloud Nine keeps Codex's storm (`client/SkinFx`). The other five are in `client/KoFinishers`, each with its own uploaded texture sheet (`art/scripts/finisher_textures.py`): Split Orbit eclipse, Kiln Crown furnace and glazed shards, Sky Fold glass canopy that flies off as kites, Rink Captain centre-ice crack with crystals and pink/seafoam confetti, Victory Lap spotlight, laurel wreath and champagne. Tuning: `Config.HammerSkins.Fx.Ko`. Codex's swing trails and contact effects for these hammers came in with the same merge.

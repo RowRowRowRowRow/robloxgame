@@ -1277,7 +1277,7 @@ Config.HammerSkins = {
 		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Alpha = 0.16, Shade = 0.38 },
 		-- The shared K.O. flash plays first. A smaller echo follows the owner's returning grip.
 		Impact = { Spec = { 0.26, 0.5, 9, 84, -25 }, Count = 4 },
-		-- K.O. finishers (KoFinishers.luau), one per Legendary/Exclusive hammer except Cloud Nine (tempest.Eye).
+		-- K.O. finishers (KoFinishers.luau), one per Legendary hammer except Cloud Nine (tempest.Eye).
 		-- Atlas: a 2x2 sheet of 512px cells (art/scripts/finisher_textures.py). Times in seconds, sizes in studs.
 		-- Still: the frame held under reduced motion.
 		Ko = {
@@ -1293,16 +1293,7 @@ Config.HammerSkins = {
 			-- kite facet, light beam, kite with tail, flare
 			prism = { Atlas = "rbxassetid://136573946970316", Time = 2.1, Still = 0.8,
 				Facets = 9, Fan = 3.3, Radius = 3.6, Size = 3.3, Release = 1.15, Fly = 2.4, Kite = 3.2 },
-			-- ice crack (floor), crystal cluster, snowflake, crowd-wave ring (floor)
-			skipper = { Atlas = "rbxassetid://106709323329911", Time = 2.0, Still = 0.6,
-				Crack = 11, Cheer = 10, Crystals = 6, Crystal = 3.6, Ring = 2.4, Shatter = 0.72,
-				Flakes = 14, Confetti = 46, Pink = Color3.fromRGB(255, 143, 200),
-				Seafoam = paint.Mint },
-			-- laurel wreath, champagne bubble (also the spotlight pool), spotlight, streamers
-			victorylap = { Atlas = "rbxassetid://95182400305742", Time = 2.2, Still = 0.9,
-				Spot = 11, Wreath = 5.2, WreathHeight = 1.6, Pop = 0.62, Bubbles = 22, Ribbons = 8 },
 		},
-		Finale = { Delay = 0.29, Rise = 0.21, Fade = 0.82, Time = 1.16 },
 		Signature = {
 			Delay = 0.27, Time = 0.79, EchoDelay = 0.51, EchoTime = 0.55,
 			Radius = 2.6, EchoRadius = 0.71, Grip = 0.88, Lift = 0.38,
@@ -1322,19 +1313,42 @@ Config.HammerSkins = {
 			Sparks = { Spec = { 0.58, 0.47, 3.8, 120, -8 }, Rate = 40 },
 			Hit = { Spec = { 0.78, 1.08, 12, 104, -23 }, Count = 30 },
 		},
+		-- Exclusive tier (client/ExclusiveFx): a textured swing trail, an idle aura with a mark under the
+		-- holder's feet, a slam burst and a staged K.O. with 3D pieces, a floor mark that lingers and a
+		-- flourish only the killer sees. Atlas: two 2x2 sheets, cells 0-7 (art/scripts/exclusive_textures.py).
+		-- Times in seconds, sizes in studs. Mist and Glints also dress the featured stand page.
+		corebreaker = {
+			Accent = paint.CoreGold, Exclusive = true, Paired = true,
+			Atlas = { "rbxassetid://136143160518009", "rbxassetid://140552359932465" },
+			Trail = "rbxassetid://88006458721594", TrailWidth = { 1.25, 1.1, 0.8, 0.45, 0 },
+			Light = Color3.fromRGB(255, 190, 70), Hot = Color3.fromRGB(255, 244, 214),
+			Floor = 5.5, Orbit = 2.6, Beat = 1.15, Shards = 3, Brightness = 1.6,
+			-- shell plates converge into a cage, the core beats three times, then breaches
+			Ko = { Name = "CORE BREACH", Time = 2.9, Linger = 4, Close = 0.55, Breach = 1.45, Shards = 14,
+				Cage = 3, Core = 4.6, Flash = 16, Dome = 26, Blast = 22, Smoke = 10, Scorch = 11, Sparks = 70 },
+		},
+		skipper = {
+			Accent = paint.Mint, Exclusive = true, Paired = true,
+			Atlas = { "rbxassetid://75251693330469", "rbxassetid://121274222967226" },
+			Trail = "rbxassetid://136888248434950", TrailWidth = { 1.1, 1.1, 0.95, 0.6, 0 },
+			Light = Color3.fromRGB(150, 255, 225), Pink = Color3.fromRGB(255, 143, 200), Ice = Color3.fromRGB(120, 225, 215),
+			Deep = Color3.fromRGB(30, 110, 120),
+			Floor = 6, Orbit = 2.4, Brightness = 1.5,
+			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Alpha = 0.79 },
+			Glints = { Count = 7, Turn = 3.8 },
+			-- an ice block freezes the hit under two spotlights, cracks and bursts into chunks and confetti
+			Ko = { Name = "FREEZE FRAME", Time = 2.9, Linger = 3.8, Freeze = 0.55, Shatter = 1.25,
+				Block = Vector3.new(4.6, 7, 4.6), Chunks = 14, Rink = 15, Confetti = 80, Snow = 18 },
+		},
 		victorylap = {
-			Stroke = { Shape = { .9, 1, .95, .78, .52, 0 }, Width = .66, Edge = .39 },
-			Burst = { Count = 5, Toss = 1.38, Spin = 1.65, Diameter = 0.72, Patina = 0.64 },
-			Accent = paint.CoreGold, Exclusive = true,
-			TrailWave = true,
-			Stars = { Count = 6, Radius = 1.85, Period = 4, Spec = { 1.05, 0.48, 0, 0, 0 }, Rate = 5 },
-			Aura = { Spec = { 4.2, 0.75, 0, 0, 0 }, Rate = 7, Alpha = 0.83 },
-			Flecks = { Spec = { 0.24, 0.6, 3, 150, -9 }, Rate = 40 },
-			Pop = { Spec = { 1.38, 0.77, 8, 145, -13 }, Count = 19 },
-			Puff = { Spec = { 0.26, 1.05, 7, 100, -15 }, Count = 10 },
-			Cannon = { Spec = { 0.21, 1.42, 15, 24, -15 }, Count = 8, Tilt = 19 },
-			Firework = { Spec = { 1.65, 0.92, 2.8, 10, -4 }, Count = 24, Radius = 3.8, Delay = 0.38 },
-			Streamers = { Count = 3, Time = 1.13, Width = 0.32, Life = 0.29, Span = 6, Rise = 24 },
+			Accent = paint.CoreGold, Exclusive = true, Paired = true,
+			Atlas = { "rbxassetid://96229179075422", "rbxassetid://100519798037521" },
+			Trail = "rbxassetid://78413636859021", TrailWidth = { 1.2, 1.15, 1, 0.65, 0 },
+			Light = Color3.fromRGB(255, 215, 140), Navy = Color3.fromRGB(53, 41, 114), Brightness = 1.6,
+			Floor = 5.5, Orbit = 2.6, Leaves = 7,
+			-- a three-step podium rises under two spotlights, a trophy rises behind it, fireworks and ticker tape
+			Ko = { Name = "PODIUM FINISH", Time = 3.1, Linger = 3.6, Rise = 0.6, Trophy = 11,
+				Fireworks = 3, Tape = 30, Plaque = 12, Glitter = 60 },
 		},
 		-- Split Orbit: two moons circling the head in opposite directions; two tracks meet and split into chips.
 		binary = {
@@ -1386,21 +1400,6 @@ Config.HammerSkins = {
 			Rain = { Spec = { 0.135, 0.48, 0, 0, -18 }, Rate = 6 },
 			Mist = { Spec = { 1.64, 0.32, 0.75, 90, 1 }, Rate = 39, Alpha = 0.49 },
 			Puff = { Spec = { 1.28, 0.42, 5, 125, 0.6 }, Count = 8, Alpha = 0.74 },
-		},
-		-- Rink Captain (Exclusive): frost mist and ice glints; skate-blade trails; ice shards and confetti on a
-		-- hit; a K.O. adds a spray of fracturing ice and a wave of frost.
-		skipper = {
-			Stroke = { Shape = { 1, 1, .92, .8, .48, 0 }, Width = .39, Edge = .32 },
-			Burst = { Count = 9, Reach = 1.33, Width = 0.29, Gravity = 1.18 },
-			Accent = paint.Mint, Exclusive = true,
-			Mist = { Spec = { 2.25, 0.74, 0.42, 85, -1.6 }, Rate = 11, Alpha = 0.79 },
-			Glints = { Count = 7, Turn = 3.8, Radius = 1.43, Depth = 0.75, Bob = 0.54, Spec = { 0.87, 0.38, 0, 0, 0 }, Rate = 4 },
-			Blades = { Lane = 0.82 },
-			Scratch = { Spec = { 0.16, 0.29, 3, 135, -8 }, Rate = 54 },
-			Puff = { Spec = { 0.24, 0.78, 5.6, 83, -14 }, Count = 9 },
-			Shards = { Count = 10, Size = Vector3.new(0.38, 0.98, 0.26), Flight = 0.88, Spread = 4.9 },
-			Cannon = { Spec = { 0.16, 1.34, 13, 21, -16 }, Count = 3, Tilt = 22 },
-			Wave = { Fans = 7, Delay = 0.055, Start = 0.23, Span = 5.7, Salute = { 0.22, 0.88, 8.6, 16, -14 }, Count = 4, Flurry = { 1.2, 0.82, 6, 28, -8 }, Stars = 2 },
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
