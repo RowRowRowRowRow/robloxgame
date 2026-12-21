@@ -1277,43 +1277,30 @@ Config.HammerSkins = {
 		Arc = { Width = 1.18, ExclusiveWidth = 1.42, Alpha = 0.16, Shade = 0.38 },
 		-- The shared K.O. flash plays first. A smaller echo follows the owner's returning grip.
 		Impact = { Spec = { 0.26, 0.5, 9, 84, -25 }, Count = 4 },
-		Finisher = {
-			Floor = 2.9, MinFloor = 1.6, MaxFloor = 4, Range = 11, Light = 1.35,
-			Glow = "rbxasset://textures/particles/explosion01_implosion_main.dds",
-			Layers = 16, LowLayers = 7, Haze = 3.65, Glint = 1.44, Flare = 6.4,
-			FadeIn = 0.24, Snap = 0.32, Flash = 0.22, Focus = 13, LowFocus = 7,
-			Dust = { 0.38, 0.84, 6, 140, 2 }, DustCount = 19,
-			Flames = { 4.65, 0.98, 7.3, 34, 2.5 }, FlameCount = 32,
-			binary = {
-				Main = paint.Violet, Edge = paint.WarmWhite, Shade = paint.Gunmetal:Lerp(paint.Violet,0.09),
-				Time = 1.9, Rise = 0.52, Break = 1.08, Fade = 1.19, Speed = 5.2,
-				Count = 16, Low = 8, Width = 1.58, Sweep = 3.52, Radius = 3.65, Tilt = 0.43, Diameter = 3.02, Moon = 1.13, Throw = 6,
-				Burst = { 0.82, 0.76, 13, 165, 0 }, Sparks = 44,
-			},
-			kiln = {
-				Main = paint.Orange, Edge = paint.CoreGold, Shade = paint.Gunmetal:Lerp(paint.Orange,0.25),
-				Time = 1.96, Rise = 0.62, Break = 1.03, Fade = 1.24, Speed = 1.76,
-				Count = 10, Low = 6, Radius = 1.92, Height = 3.12, Width = 2.45,
-				Burst = { 2.5, 0.84, 8, 92, 1.2 }, Sparks = 26,
-			},
-			prism = {
-				Main = paint.Violet, Edge = paint.Periwinkle, Shade = paint.Gunmetal:Lerp(paint.Violet,0.3),
-				Time = 1.91, Rise = 0.51, Break = 1.05, Fade = 1.26, Speed = 2.65,
-				Count = 12, Low = 8, Radius = 5.25, Height = 3.35, Width = 1.98,
-				Burst = { 0.65, 0.75, 9, 110, 3 }, Sparks = 41,
-			},
-			skipper = {
-				Main = paint.Gunmetal:Lerp(paint.Blue,0.57), Edge = paint.Mint, Shade = paint.Gunmetal:Lerp(paint.Blue,0.12),
-				Time = 1.85, Rise = 0.5, Break = 0.87, Fade = 1.22, Speed = 2.4,
-				Count = 11, Low = 6, Radius = 3.56, Height = 6.38, Width = 2.42, Throw = 3.81, Arc = 2.25,
-				Burst = { 0.6, 0.9, 12, 140, -17 }, Sparks = 54,
-			},
-			victorylap = {
-				Main = paint.CoreGold:Lerp(paint.Orange,0.28), Edge = paint.CoreGold, Shade = paint.Violet:Lerp(paint.Gunmetal,0.65),
-				Time = 2.09, Rise = 0.55, Break = 1.24, Fade = 1.46, Speed = 2.6,
-				Count = 12, Low = 8, Radius = 3.48, Lift = 0.43, Height = 3.58, Width = 1.45,
-				Burst = { 0.59, 0.76, 11, 96, -9 }, Sparks = 34,
-			},
+		-- K.O. finishers (KoFinishers.luau), one per Legendary/Exclusive hammer except Cloud Nine (tempest.Eye).
+		-- Atlas: a 2x2 sheet of 512px cells (art/scripts/finisher_textures.py). Times in seconds, sizes in studs.
+		-- Still: the frame held under reduced motion.
+		Ko = {
+			Floor = 2.9, MinFloor = 1.6, MaxFloor = 4, Range = 12, Light = 1.6, Brightness = 1.6,
+			-- crescent moon, eclipse corona, four-point star, ring
+			binary = { Atlas = "rbxassetid://113297869991697", Time = 1.9, Still = 1.0,
+				Meet = 0.8, Hold = 1.45, Radius = 3.6, Turns = 1.6, Tilt = 0.35, Moon = 2.9,
+				Corona = 6.2, Ring = 12, Stars = 10, Chips = 14 },
+			-- furnace grate (floor), flame tongue, glazed shard, ember
+			kiln = { Atlas = "rbxassetid://98886560004378", Time = 2.0, Still = 0.85,
+				Fire = 1.05, Grate = 7.5, Stack = 6.2, StackRadius = 1.9,
+				Crown = 9, CrownRadius = 1.5, CrownHeight = 1.9, Shards = 10, Embers = 14 },
+			-- kite facet, light beam, kite with tail, flare
+			prism = { Atlas = "rbxassetid://136573946970316", Time = 2.1, Still = 0.8,
+				Facets = 9, Fan = 3.3, Radius = 3.6, Size = 3.3, Release = 1.15, Fly = 2.4, Kite = 3.2 },
+			-- ice crack (floor), crystal cluster, snowflake, crowd-wave ring (floor)
+			skipper = { Atlas = "rbxassetid://106709323329911", Time = 2.0, Still = 0.6,
+				Crack = 11, Cheer = 10, Crystals = 6, Crystal = 3.6, Ring = 2.4, Shatter = 0.72,
+				Flakes = 14, Confetti = 46, Pink = Color3.fromRGB(255, 143, 200),
+				Seafoam = paint.Mint },
+			-- laurel wreath, champagne bubble (also the spotlight pool), spotlight, streamers
+			victorylap = { Atlas = "rbxassetid://95182400305742", Time = 2.2, Still = 0.9,
+				Spot = 11, Wreath = 5.2, WreathHeight = 1.6, Pop = 0.62, Bubbles = 22, Ribbons = 8 },
 		},
 		Finale = { Delay = 0.29, Rise = 0.21, Fade = 0.82, Time = 1.16 },
 		Signature = {
