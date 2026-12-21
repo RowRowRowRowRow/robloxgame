@@ -23,6 +23,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Hammer K.O. finishers, 2026-12-20 (Codex + Claude)
+
+- **Every Legendary and Exclusive hammer has its own K.O. finisher.** Cloud Nine keeps Codex's storm (`client/SkinFx`). The other five are in `client/KoFinishers`, each with its own uploaded texture sheet (`art/scripts/finisher_textures.py`): Split Orbit eclipse, Kiln Crown furnace and glazed shards, Sky Fold glass canopy that flies off as kites, Rink Captain centre-ice crack with crystals and pink/seafoam confetti, Victory Lap spotlight, laurel wreath and champagne. Tuning: `Config.HammerSkins.Fx.Ko`. Codex's swing trails and contact effects for these hammers came in with the same merge.
+- The published place's scripts are patched to this commit; it still has to be saved and published. Checked: each finisher fires in a playtest without errors, and frame by frame in Studio. Not checked: a real match K.O. on another player, phones, low-spec devices.
+
 ## Hammer cases, 2026-12-16 (Claude)
 
 - **Hammers now come from cases** in the lobby instead of direct sale (`docs/systems/cases.md`): a Hammer Case (250 coins or earned) and a Premium Case (Robux only, 79 for now, off sale until published). Odds signs, E to open, a 7-second reel that can't be skipped (the Instant Spin pass, 109 Robux, skips it), one case at a time, duplicates pay coins, no pity.
