@@ -152,5 +152,9 @@ these colours, and whether the invisible case prompts (range 11) overlap at this
 - Render cost (SceneAnalysisService, desktop Studio, three stand-in avatars included): spawn view 64.5k triangles and
   126 draw calls, cases 41k / 71, Captain 49k / 92.
 - Studio's `screen_capture` leaves out AlwaysOnTop billboards, so the case sign and the prompts are missing from captures.
-- Not checked: frame rate on a real low-end device, and real winners on the podiums (nobody has a win yet). From the spawn
-  the intermission plate covers part of the board.
+- Checked in a third playtest with the saved values: the three plaques sit upright on the podium fronts.
+- Phone layout, simulated Galaxy A06 (800 x 360): the art and all three bays load, no console errors. The HUD hides
+  the lobby, though: from the spawn the intermission plate covers most of the board (on desktop, part of it), and the
+  left menu rail (302 px of a 705 px wide view) covers the cases and overlaps the thumbstick. Nothing changed yet:
+  moving the plate or the rail is Rowan's decision.
+- Not checked: frame rate on a real low-end device, and real winners on the podiums (nobody has a win yet).
