@@ -107,6 +107,16 @@ local function prizeCard(cell: Frame, stroke: UIStroke, color: Color3, tier: { t
 	end
 end
 
+-- The calendar panel's width: every day's card (prize days are wider) with 16 px margins.
+local CARD_W, PRIZE_W, CARD_GAP = 52, 88, 6
+function RewardUi.calendarWidth(): number
+	local w = 32 - CARD_GAP
+	for _, pay in C.Calendar do
+		w += (if pay.item or pay.case then PRIZE_W else CARD_W) + CARD_GAP
+	end
+	return math.max(w, 504)
+end
+
 local function calendar(b: Frame, claim: (number, number) -> ())
 	local cells = {}
 	local effects: { (number) -> () } = {}
@@ -116,10 +126,10 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		-- A Premium Case day shows as a prize card like an item day.
 		local case = if pay.case then C.Cases[pay.case] else nil
 		local prize = item ~= nil or case ~= nil
-		local w = if prize then 88 else 52
+		local w = if prize then PRIZE_W else CARD_W
 		local cell = K.box(b, "Day" .. i, K.NAVY)
 		K.at(cell, x, if prize then 70 else 86, w, if prize then 136 else 120)
-		x += w + 6
+		x += w + CARD_GAP
 		K.corner(cell, 10)
 		local stroke = K.stroke(cell, K.GOLD, 3)
 		local top = if prize then 10 else 5
@@ -200,10 +210,10 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		drawing:Disconnect()
 	end)
 	local day, step = -1, 0
-	local update = action(b, 315, 217, 172, "CLAIM", function()
+	local update = action(b, RewardUi.calendarWidth() - 189, 217, 172, "CLAIM", function()
 		claim(step, day)
 	end)
-	local info = label(b, "", 20, 213, 283, 60, 15, K.WHITE)
+	local info = label(b, "", 20, 213, RewardUi.calendarWidth() - 221, 60, 15, K.WHITE)
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.TextWrapped = true
 	-- Always name the next prize and how many claims away it is.

@@ -934,7 +934,7 @@ function MenuUi.start()
 			rewards("code", newBody("CODES", 240))
 		elseif key == "calendar" then
 			offerDaily = false -- seen this session
-			rewards(key, newBody("DAILY REWARDS", 300))
+			rewards(key, newBody("DAILY REWARDS", 300, RewardUi.calendarWidth()))
 		elseif key == "playtime" then
 			rewards(key, newBody("PLAYTIME REWARDS", RewardUi.playtimeHeight()))
 		end
