@@ -430,6 +430,14 @@ function ProgressUi.start()
 			if cue then
 				Fx.ui(cue)
 			end
+			-- Equipping an Exclusive hammer plays its equip cue (a confirmed change, not the first load).
+			local before = ProgressUi.state
+			local was = before and before.loaded and type(before.equipped) == "table" and before.equipped.skin
+			local now = type(snap.equipped) == "table" and snap.equipped.skin or nil
+			local sounds = if type(now) == "string" then (Config.HammerSkins.ExclusiveSounds :: any)[now] else nil
+			if was and now ~= was and sounds then
+				Fx.ui(sounds.Equip)
+			end
 			ProgressUi.state = snap
 			ProgressUi.changed:Fire()
 		end

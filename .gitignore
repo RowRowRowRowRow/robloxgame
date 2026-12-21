@@ -13,3 +13,7 @@ docs/briefs/.codex_*.log
 prototypes/**/*.mp4
 # Local secrets written by `elevenlabs onboard`
 /.env
+
+# Raw ElevenLabs takes (trimmed .ogg copies are tracked)
+assets/sfx/exclusive/
+assets/sfx/generated/

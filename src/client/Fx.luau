@@ -278,6 +278,12 @@ local function playMine(models: { any }, name: string, position: Vector3, speedM
 	end
 end
 
+-- An Exclusive hammer's own cues (Config.HammerSkins.ExclusiveSounds), or nil.
+local function exclusiveCues(hammer: Instance?): any
+	local id = if hammer then hammer:GetAttribute("BR_HammerSkin") else nil
+	return if typeof(id) == "string" then (Config.HammerSkins.ExclusiveSounds :: any)[id] else nil
+end
+
 -- Other players' own body sounds (Roblox's footsteps, jumps, landings) go in a silent group.
 local function muteOtherCharacters()
 	local silent = Instance.new("SoundGroup")
@@ -399,7 +405,9 @@ function Fx.ownSwing(slam: boolean)
 	local windup = if slam then Config.Combat.SlamWindup else Config.Combat.SwingWindup
 	ownSwingAt = os.clock()
 	ViewModel.swing(slam)
-	ownSwingSound = playSound("SwingWindup", root.Position, math.clamp(0.35 / windup, 0.8, 1.3), nil, true)
+	local cues = exclusiveCues(character and character:FindFirstChild("Hammer"))
+	local whoosh = if cues then cues.Swing else "SwingWindup"
+	ownSwingSound = playSound(whoosh, root.Position, math.clamp(0.35 / windup, 0.8, 1.3), nil, true)
 end
 
 -- Your own Bomb Bash, on the press (Input): the first-person shove.
@@ -1009,6 +1017,14 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			local killer = if typeof(extra.byUserId) == "number" then Players:GetPlayerByUserId(extra.byUserId) else nil
 			HammerFx.contact(pos, if killer then killer.Character else nil, true,
 				if typeof(model) == "Instance" and model:IsA("Model") then model else nil)
+			-- An Exclusive's staged K.O. has its own beats: flat for the killer and the victim, placed for the rest.
+			local cues = exclusiveCues(killer and killer.Character and killer.Character:FindFirstChild("Hammer"))
+			if cues then
+				local flat = killer == Players.LocalPlayer or isMe(model)
+				for _, beat in cues.Ko do
+					task.delay(beat[1], playSound, beat[2], pos, nil, nil, flat)
+				end
+			end
 			if killer == Players.LocalPlayer and killer.Character and model ~= killer.Character then
 				local hammer = killer.Character:FindFirstChild("Hammer")
 				if hammer and HammerFx.hasRecovery(HammerFx.skin(hammer)) then
@@ -1121,6 +1137,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 			HammerFx.contact(floorPos, attacker, false)
 		end
 		playMine({ if typeof(extra) == "table" then extra.model else nil }, "SlamImpact", pos)
+		local cues = if typeof(attacker) == "Instance" then exclusiveCues(attacker:FindFirstChild("Hammer")) else nil
+		if cues then
+			playMine({ attacker }, cues.Slam, pos)
+		end
 		local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and (root.Position - pos).Magnitude <= radius * 2.5 then
 			CameraController.shake(1.4, 0.35)
