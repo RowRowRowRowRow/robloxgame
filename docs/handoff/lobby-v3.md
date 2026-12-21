@@ -1,6 +1,7 @@
 # Lobby v3: "Follow the Fuse"
 
-Status 2026-12-21: code read and design written. Nothing modelled, uploaded or changed in code yet.
+Status 2026-12-21: modelled, rendered and exported (`art/scripts/lobby_v3.py`). Not uploaded, no game code changed.
+Where this doc's older sections differ from "The model" at the end, the model is right.
 
 ## What Rowan asked for
 - A new lobby made in Blender. The old layout is optional.
@@ -104,3 +105,32 @@ New ones (cream floor, navy) go there. An unknown look silently becomes steel. `
 - `init.server.luau` runs `World.toneDown(lobby.model)` over everything in the lobby, including cases and board art.
 - `tests/run.luau` line 83 stubs `LobbyCollision = {}`; it only builds pitches, not the lobby. A lobby test is new work.
 - `tools/studio_patch.py <base-rev> <out.luau> src/x.luau:game.Path` makes the `execute_luau` patch for Studio.
+
+## The model (2026-12-21): what to upload and wire
+Pictures: `art/renders/lobby_v3/spawn.png` and `plan.png`. The cases, avatars, Captain stand and board text in them are
+stand-ins, not in the export. Fast drafts: `blender.exe -b -P art/scripts/lobby_v3.py -- draft spawn plan` (about 30 s);
+full size takes minutes, so render only the views you need. Every run rewrites the exports and the collision file.
+
+| Set | File | Meshes / tris | Size (Roblox) | Centre from the lobby origin |
+|---|---|---|---|---|
+| Lobby | `art/exports/lobby/BR_LobbyV3.fbx` | 17 / 8,196 | 85.000, 36.500, 66.290 | -1.500, 18.250, 2.145 |
+| Hall | `art/exports/halls/BR_Hall_LobbyV3.fbx` | 5 / 1,252 | 112.000, 44.000, 92.000 | 0, 20, 0 |
+
+- One model replaces all pieces in `Config.Art.Lobby`, and one replaces `Halls.Lobby`. Dimensions the hall code uses are unchanged.
+- New looks for `FOUNDRY_LOOK` (SmoothPlastic): lobby_floor B9B4C6, lobby_wall 3D3F96, lobby_wave 6A70D8, lobby_roof 2B2C6B,
+  lobby_cream E9DFC9, lobby_navy 1E2350.
+- Collision: `art/exports/lobby/lobby_v3_collision.txt`, 28 rows in `LobbyCollision`'s format, to replace its whole `Lobby`
+  table. It includes the Captain stand. Cases collide by themselves. The 6-high room walls and the hall collide in code.
+- Lamps: two, `HallLobbyLamp1/2__glow_white`, so `Hall` makes two SpotLights instead of six.
+- The art lies up to 0.15 above the floor (lines, discs), with no collision.
+
+Positions in Roblox studs from the lobby origin (add 0,0,250 for world):
+- Board: Centre (0, 12.155, 22.4), Facing (0,0,-1), Size unchanged.
+- Podium tops 1/2/3: (0, 2.848, 17.5), (5.2, 2.355, 17.5), (-5.2, 1.913, 17.5), Facing (0,0,-1).
+- Cases: (20.49, 0, 16.64) and (29.51, 0, 9.36), 11.6 apart: the bay centre (25, 0, 13) plus and minus 5.8 along the line
+  square to the spawn direction. Front toward the spawn (0,0,-18).
+- Captain: At (-24, 0, 15), Face toward the spawn (0,0,-18).
+- Practice arch: opening about 10 x 7.6 at x=-39, unchanged.
+
+Not checked: in-game brightness, the code's own floor and walls showing under or beside the art, how `World.toneDown` treats
+these colours, and whether the invisible case prompts (range 11) overlap at this spacing.
