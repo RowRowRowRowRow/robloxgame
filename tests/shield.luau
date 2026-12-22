@@ -142,6 +142,8 @@ return function(suite, test, eq, near)
 	env.script = { Parent = client }
 	local shield = load("client/ShieldFx")
 	client.ShieldFx = shield
+	local exposed = false -- ExposedFx has the whole screen once the shield is gone
+	client.ExposedFx = { active = function() return exposed end }
 	shield.start(function()
 		sounds += 1
 	end)
@@ -452,6 +454,12 @@ return function(suite, test, eq, near)
 		eq(#glow:GetChildren(), 1)
 		near(glow.Glow.BackgroundTransparency, config.Carry.GlowCarry, 0.01)
 		eq(glow.Glow.Size.Y.Scale <= 0.2, true)
+		exposed = true
+		step(0)
+		eq(glow.Glow.BackgroundTransparency, 1)
+		exposed = false
+		step(0)
+		eq(glow.Glow.BackgroundTransparency < 1, true)
 		drop(m)
 		step(0)
 		eq(glow.Glow.BackgroundTransparency, 1)

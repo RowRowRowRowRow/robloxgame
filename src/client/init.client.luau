@@ -29,6 +29,7 @@ local CarryView = require(script.CarryView)
 local BombVisuals = require(script.BombVisuals)
 local Performance = require(script.Performance)
 local ShieldFx = require(script.ShieldFx)
+local ExposedFx = require(script.ExposedFx)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
@@ -67,5 +68,6 @@ ViewModel.start()
 CarryView.start()
 BombVisuals.start()
 ShieldFx.start(Fx.ui)
+ExposedFx.start() -- follows the shield's clock
 IntermissionUi.start()
 Input.start()

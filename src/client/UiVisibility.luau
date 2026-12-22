@@ -6,7 +6,7 @@ local State = require(script.Parent.State)
 
 local screens = {
 	BombRushHud = true, BombRushRoundStats = true, BombRushPops = true, BombRushRewards = true,
-	BR_ViewModelGui = true, BR_CarryGlow = true, CombatCues = true, ParryFlash = true, BR_GoalSweep = true,
+	BR_ViewModelGui = true, BR_CarryGlow = true, BR_Exposed = true, CombatCues = true, ParryFlash = true, BR_GoalSweep = true,
 } :: { [string]: boolean }
 
 local UiVisibility = {}

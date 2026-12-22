@@ -1189,6 +1189,88 @@ Config.ShieldFx = {
 	KickTime = 0.19,
 }
 
+-- The carrier's own screen once the shield is broken (client/ExposedFx, Rules/ExposedRules): the bomb's casing slams
+-- shut across the view like a camera iris, its light bursts through, and the leaves jam half open in the corners,
+-- one length of fuse burning down along each. Lengths are in ninths of the screen height. Art: art/scripts/iris.py.
+Config.ExposedFx = {
+	Enabled = true,
+	Art = { -- "" anywhere keeps the whole effect off
+		BodyL = "rbxassetid://103688731222299", BodyR = "rbxassetid://114921127218295",
+		SpillL = "rbxassetid://95259487814094", SpillR = "rbxassetid://96082535443958",
+		FuseL = "rbxassetid://123160590795534", FuseR = "rbxassetid://130232771351828",
+		Star = "rbxassetid://131312913503010", Glow = "rbxassetid://70403195697390", Ember = "rbxassetid://134447196867599", Debris = "rbxassetid://108198117831992",
+	},
+	Shell = Color3.fromRGB(23, 25, 48), -- the leaf images' flat outer colour, carried on past them
+	-- The break, in seconds: in, shut, blown open, then swinging back to jam.
+	Slam = 0.07,
+	Shut = 0.05, -- all the time the view is covered
+	Open = 0.2,
+	Settle = 0.55,
+	Stagger = 0.08, -- between the first leaf to jam and the last
+	Leave = 0.2, -- backing off the screen when you lose the bomb
+	Pinhole = 0.24,
+	TightBack = 1.3, -- closer in than this they overlap all the way round
+	Strain = 0.12, -- how far the light forces them before they give
+	OffScreen = 2.6, -- beyond the corner they face
+	SlamTwist = 40, -- degrees they turn through on the way in
+	ShutTwist = -10,
+	WideTwist = 15, -- past their resting place, when blown open
+	WideBack = 0.75,
+	CentreUp = 0.4, -- the iris shuts this far above the middle, on the bomb, clear of the fuse ring
+	-- At rest: two leaves to a corner, each reaching its bite past the corner it faces, jammed a few degrees out of line.
+	RestAngles = { 48, 75, 113, 140, 228, 255, 293, 320 },
+	Jam = { 0, 3, -2, 2, 0, 3, -3, 0 },
+	Bites = { 0.95, 0.35, 1.05, 1.1, 1, 0.35, 1.05, 1.15 },
+	Close = 0.9, -- how much further in they are when the fuse runs out
+	TouchBite = 0.72, -- on a phone, clear of the thumbs
+	Breath = 0.035, -- the slow drift of a jammed leaf
+	BreathRate = 1.9, -- radians/s
+	Clench = 0.16, -- how far they bite in on each beat of a low fuse
+	Lag = 0.35, -- how far they trail a turn of the camera: units per radian/s
+	LagMax = 0.3,
+	LagReturn = 9, -- per second
+	-- Light. The fuse on each leaf burns from one end to the other with the bomb's.
+	Gold = Color3.fromRGB(255, 204, 71), -- the lit fuse
+	SpillGold = Color3.fromRGB(255, 230, 148), -- its light on the casing: any deeper hides the ivory lip
+	BurnSpan = 7.5, -- its lit end runs this far either side of the leaf's middle, on a 16:9 screen
+	SpillRest = 0.5,
+	SpillLate = 0.95,
+	Afterglow = 0.8, -- seconds from the burst down to the resting light
+	FlashTime = 0.24, -- short: you have to see who hit you
+	Leak = 0.55, -- how much of the flash shows through before they give
+	FlashPeak = 0.8,
+	FlashSize = 13,
+	StarSize = 15,
+	LowTime = 4, -- seconds of fuse left when the gold starts to turn red
+	-- The bomb's bare light in the arena, behind your own body.
+	StarStuds = 18,
+	HeldStarStuds = 7, -- behind the ball in your hand, in first person
+	StarRest = 0.55,
+	StarLate = 0.95,
+	StarLevels = { 0.9, 0.7, 0.5 }, -- the star, its counter-star and the halo
+	HaloSize = 0.62,
+	StarSpin = 9, -- degrees/s
+	StarBrightness = 1.6,
+	-- What the camera does: over-exposed at the burst, stopped down, then level.
+	Exposure = 0.16,
+	StopDown = -0.07,
+	StopTime = 0.7,
+	Contrast = 0.07,
+	LateContrast = 0.16,
+	LateSaturation = -0.14,
+	Shake = 1.3, -- degrees, as they blow open
+	ShakeTime = 0.35,
+	-- Bolts and torn casing thrown at you.
+	Scraps = 14,
+	LowScraps = 6, -- on a weak device
+	ScrapSpeed = 17, -- units/s
+	ScrapGravity = 16,
+	ScrapSpin = 760, -- degrees/s
+	ScrapSize = 0.95,
+	ScrapGrow = 1.5, -- times larger by the end: they fly past you
+	ScrapTime = 0.62,
+}
+
 -- Client cosmetics only. Keep DangerRed exclusive to threats.
 local paint = Config.Palette
 Config.HammerSkins = {

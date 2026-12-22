@@ -21,6 +21,7 @@ local CameraController = require(script.Parent.CameraController)
 local BombVisuals = require(script.Parent.BombVisuals)
 local ArtTemplates = require(script.Parent.ArtTemplates)
 local ShieldFx = require(script.Parent.ShieldFx)
+local ExposedFx = require(script.Parent.ExposedFx)
 
 local C = Config.Carry
 local VM = Config.ViewModel
@@ -239,7 +240,7 @@ end
 
 local glowShown = false
 local function stepGlow(alive: boolean)
-	local on = carrying and alive
+	local on = carrying and alive and not ExposedFx.active() -- with the shield gone, the whole screen says it
 	if not on and not glowShown then
 		return
 	end
@@ -256,12 +257,8 @@ local function stepGlow(alive: boolean)
 	local bomb = BombVisuals.myCarriedBomb()
 	local burnt = 1 - BombVisuals.fuseShare(bomb)
 	local level = C.GlowCarry + (C.GlowLow - C.GlowCarry) * burnt * burnt
-	-- White-hot as you pick it up, and again as the shield breaks.
-	local shield = ShieldFx.get(player.Character)
+	-- White-hot as you pick it up.
 	local flash = 1 - easeOut(math.clamp((now - changedAt) / C.GlowSettle, 0, 1))
-	if shield and shield.hits == 0 and shield.hitAt then
-		flash = math.max(flash, 1 - easeOut(math.clamp((now - shield.hitAt) / C.GlowSettle, 0, 1)))
-	end
 	if ShieldFx.reducedMotion() then
 		flash = 0
 	end

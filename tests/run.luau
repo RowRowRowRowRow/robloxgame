@@ -3117,6 +3117,7 @@ end)
 
 require("./hammer-skins")(suite, test, eq, near)
 require("./shield")(suite, test, eq, near)
+require("./exposed")(suite, test, eq, near)
 
 suite("RewardCues")
 do
