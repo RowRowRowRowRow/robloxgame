@@ -153,4 +153,4 @@ def stills():
     shot("front", (0, 8.6, 2.2)); shot("side", (8.6, .6, 2.2)); shot("back", (0, -8.6, 2.2)); shot("top", (.5, 4.2, 8))
     shot("hero", (4.6, 6.8, 3.4), 900); shot("half", (4.6, 6.8, 3.4), 520, 7); shot("thumb", (3, 8, 3), 40)
 
-(game if GAME else stills)()
+if __name__ == "__main__": (game if GAME else stills)()

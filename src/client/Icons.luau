@@ -1,6 +1,6 @@
 --!strict
 -- The Bomb Rush icon set: name -> Roblox Image asset, plus a helper that makes an ImageLabel.
--- Art: art/ui/icons/ (ICONS.md). Core, swing and parry are ForgeGUI renders; the rest were drawn by Codex
+-- Art: art/ui/icons/ (ICONS.md). Swing and parry are ForgeGUI renders, core is rendered from the bomb model; the rest were drawn by Codex
 -- in the same style. Uploaded 2026-12-14 to the place owner's account from art/ui/icons/final/ (256 px).
 
 local Icons = {}
@@ -23,7 +23,7 @@ Icons.ids = {
 	mine = "rbxassetid://128661192304744",
 	lock = "rbxassetid://104400752087406",
 	-- Match
-	core = "rbxassetid://98981930427092",
+	core = "rbxassetid://124177057520756", -- the v3 bomb (art/scripts/bomb_icon.py)
 	goal = "rbxassetid://131835996170753",
 	ko = "rbxassetid://93470635504621",
 	steal = "rbxassetid://74526419993822",

@@ -20,7 +20,7 @@ Style rules (from `docs/art-direction.md` and the Concept C HUD brief):
 | | grapple | Grapple ability |
 | | shockwave | Shockwave ability |
 | | lock | Locked tile (padlock) |
-| Match | core | Energy core / bomb, possession |
+| Match | core | The bomb, possession. Since 2026-12-21 rendered from the v3 model: `art/scripts/bomb_icon.py`, straight to `final/` |
 | | goal | Goal ring / SCORE marker |
 | | ko | K.O. (kill feed, stats) |
 | | steal | Steal |
