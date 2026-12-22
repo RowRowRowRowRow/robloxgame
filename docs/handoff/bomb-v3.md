@@ -1,7 +1,7 @@
 # Bomb v3 "Slowburn": design and handoff (2026-12-21)
 
 Request (Rowan): improve the bomb model with Blender. Original, creative, AAA quality, instantly recognisable,
-easy to look at, fits the game's style. State: **modelled and rendered (order step 1); not exported, uploaded or wired yet.**
+easy to look at, fits the game's style. State: **modelled, uploaded (asset 119743943739002) and wired in the repo; not yet checked in Studio.**
 
 ## Why the current one fails
 Seen in `art/renders/ingame/bomb_v2_world.jpg` and `carry_v3_firstperson.jpg`: a sci-fi gimbal orb. It has no fuse,
@@ -50,8 +50,10 @@ Stills: `art/renders/bomb_v3/sheet.png` (front, side, back / top, 7 of 12 burnt,
 - **Changed from the design:** the fuse goes dark from the top down, the way a lit fuse burns into the ball. So `seg01` is
   the top segment and goes first, `seg12` the last. The winding is 2.5 turns, tilted 15 degrees with the collar and tail.
 - Mesh names are `<pivot>_<material>`: `seg01_glow` to `seg12_glow`, `spark_glow`, and `fixed_*`. In the `HV_GAME=1`
-  build the fixed ones should come out as `head_*`. That build is written but **has not been run**: check its names, triangles and
-  `bomb.json` first. The stills build has 16,874 triangles.
+  build they are `head_metal`, `head_paint`, `segNN_paint` and `spark_paint`: 15 meshes, 8,468 triangles. That build also
+  writes `src/shared/BombRig.luau`, the part table `ArtAssets.loadRigged` places the parts from.
+- In the game: `Fx` keeps the fuse seconds in the ball's client-side `BR_FuseLeft` attribute; `BombVisuals.poseArtBomb`
+  darkens the segments by it, flickers the burning one and turns the star to the camera. Practice bombs stay full.
 - Tried and dropped: segments standing proud of the ball (looked like a beehive) and a pad with a centre bolt (looked
   like an eye).
 - Could be better: a sliver of `seg` shows beside each grip pad. The star is thin seen edge-on, so turn it to the camera.

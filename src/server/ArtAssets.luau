@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local Rigs = require(ReplicatedStorage:WaitForChild("Shared").HammerRigs)
+local BombRig = require(ReplicatedStorage:WaitForChild("Shared").BombRig)
 
 local ArtAssets = {}
 
@@ -170,16 +171,6 @@ local function normalizeHammer(model: Model): boolean
 	return true
 end
 
-local function normalizeBomb(model: Model): boolean
-	local core = find(model, "Bomb_Core")
-	if not core then
-		return false
-	end
-	frame(model, core.Position, CFrame.identity, core)
-	core.Name = "Core"
-	return true
-end
-
 local function normalizeGoal(model: Model): boolean
 	local pad, hoop = find(model, "PadPlate"), find(model, "HoopFrame")
 	if not pad or not hoop then
@@ -238,7 +229,7 @@ local RIG_LOOK: { [string]: { any } } = {
 	team = { Color3.new(1, 1, 1), M.Neon, 0 }, teamcloth = { Color3.new(1, 1, 1), M.SmoothPlastic, 0 },
 }
 local function loadRigged(name: string, assetId: number, id: string): Model?
-	local rig = Rigs[id]
+	local rig = if id == "bomb" then BombRig else Rigs[id]
 	local container = InsertService:LoadAsset(assetId)
 	local model = Instance.new("Model")
 	model.Name = name
@@ -270,8 +261,15 @@ local function loadRigged(name: string, assetId: number, id: string): Model?
 	end
 	container:Destroy()
 	if found ~= wanted then
-		warn(("[BombRush] hammer %s has %d of %d parts; using the standard one"):format(name, found, wanted))
+		warn(("[BombRush] rigged %s has %d of %d parts; using the fallback look"):format(name, found, wanted))
 		return nil
+	end
+	if id == "bomb" then
+		local core = model:FindFirstChild("head_paint") :: BasePart
+		core.Name = "Core"
+		core.PivotOffset = core.CFrame:Inverse() -- the ball's centre
+		model.PrimaryPart = core
+		return model
 	end
 	-- The eyes start open (client/HammerMotion blinks them).
 	local lids = model:FindFirstChild("lids_paint") :: BasePart?
@@ -524,7 +522,7 @@ function ArtAssets.load()
 			end
 		end)
 	end
-	local props: { [string]: { any } } = { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, normalizeBomb }, Goal = { A.GoalId, normalizeGoal } }
+	local props: { [string]: { any } } = { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, nil, "bomb" }, Goal = { A.GoalId, normalizeGoal } }
 	if A.BarricadeId ~= 0 then
 		props.Barricade = { A.BarricadeId, normalizeBarricade }
 	end

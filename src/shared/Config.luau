@@ -642,7 +642,7 @@ Config.Art = {
 	Enabled = true,
 	FloorMaterial = "ArenaDeck", -- the floors' MaterialVariant in MaterialService (default.project.json; art/scripts/arena_floor.py)
 	ImportScale = 0.01, -- the FBX files import 100x too big (1 Blender unit read as 1 cm)
-	BombId = 118199499826886, -- v2 (2026-12-12 afternoon): closed riveted shell, ring B spins; v1 was 112634774465131
+	BombId = 119743943739002, -- v3 "Slowburn" (2026-12-21, art/scripts/bomb_v3.py); v2 was 118199499826886
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
 	BarricadeId = 84182550719866, -- art/scripts/barricade.py, built for Abilities.barricade Width 22, Height 8, Sunk 2 (14x6 was 90320826105258); 0 keeps the plain block
@@ -1091,8 +1091,8 @@ Config.SoundVariation = {
 
 Config.Highlight = {
 	BombOutline = Color3.fromRGB(255, 226, 120), -- core gold, lightened so the rim glows
-	BombOutlineThickness = 0.45, -- studs of glowing rim drawn around the bomb
-	BombOutlineBrightness = 2.5, -- >1 makes the unlit rim glow
+	BombOutlineThickness = 0.14, -- studs of glowing rim drawn around the bomb
+	BombOutlineBrightness = 1.3, -- >1 makes the unlit rim glow
 	-- The current carrier: drawn through walls so everyone can find the bomb holder, in their own
 	-- side's colour (lightened) with an electric-gold rim (the head marker was removed 2026-12-12).
 	CarrierFillLighten = 0.3, -- side colour toward white

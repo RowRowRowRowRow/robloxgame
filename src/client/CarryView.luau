@@ -569,7 +569,7 @@ local function step(dt: number)
 	bm:PivotTo(cam.CFrame * sway * CFrame.new(bob + rise) * ballCf)
 	if ballArt then
 		local fuse = BombVisuals.myCarriedBomb()
-		BombVisuals.poseArtBomb(ballArt, (bm.PrimaryPart :: BasePart).CFrame, os.clock(), fuse and fuse.Color, false, fuse ~= nil)
+		BombVisuals.poseArtBomb(ballArt, (bm.PrimaryPart :: BasePart).CFrame, os.clock(), fuse and fuse.Color, false, fuse ~= nil and fuse.Name == "Bomb", BombVisuals.fuseShare(fuse))
 	end
 end
 

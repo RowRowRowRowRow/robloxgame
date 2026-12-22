@@ -110,52 +110,88 @@ function BombVisuals.dressCFrames(centre: Vector3, facing: CFrame, diameter: num
 end
 
 ----------------------------------------------------------------------------
--- The art-sprint bomb (ArtTemplates "Bomb"): drawn in place of the plain ball, its equator ring (A)
--- spinning about the vertical and its inner ring (B) about X, and its core lit in the fuse colour. Also used by the first-person carry (CarryView).
+-- The art bomb (ArtTemplates "Bomb", art/scripts/bomb_v3.py): drawn in place of the plain ball. The fuse wound round
+-- it is the timer: its segments go dark one by one, seg01 first. Also used by the first-person carry (CarryView).
 
-export type ArtBomb = { model: Model, parts: { { part: BasePart, offset: CFrame, spin: string? } }, core: BasePart?, glows: { BasePart } }
+export type ArtBomb = {
+	model: Model,
+	parts: { { part: BasePart, offset: CFrame } },
+	segments: { BasePart }, -- in the order they burn
+	spark: BasePart?, -- the star on the tail; it turns to the camera
+}
 
-local BOMB_BASE = Color3.fromRGB(25, 25, 25) -- the server's ball colour (Fx blinks it while carried)
-local CORE_GOLD = Color3.fromRGB(255, 210, 63)
-local CORE_DIM = Color3.fromRGB(110, 82, 20)
+local BOMB_PARTS = 0
+for _ in require(Shared.BombRig).parts do
+	BOMB_PARTS += 1
+end
+local BURNT = Color3.fromRGB(70, 62, 90)
+local LIT = Color3.new(1, 1, 1) -- the gold is baked into the mesh
 
 -- A new copy scaled to `diameter` (studs), or nil before the server has the template.
 function BombVisuals.newArtBomb(diameter: number, parent: Instance): ArtBomb?
-	local m = ArtTemplates.clone("Bomb")
+	-- Its parts replicate one by one: wait for the whole fuse, or the copy would lack segments for good.
+	local template = ArtTemplates.get("Bomb")
+	local parts = 0
+	for _, d in if template then template:GetDescendants() else {} do
+		parts += if d:IsA("BasePart") then 1 else 0
+	end
+	local m = if parts >= BOMB_PARTS then ArtTemplates.clone("Bomb") else nil
 	if not m then
 		return nil
 	end
 	m:ScaleTo(m:GetScale() * diameter / 2.6)
 	local pivot = m:GetPivot()
-	local art: ArtBomb = { model = m, parts = {}, core = nil, glows = {} }
+	local art: ArtBomb = { model = m, parts = {}, segments = {}, spark = nil }
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CastShadow = false
-			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame), spin = if d.Name:find("RingA") then "A" elseif d.Name:find("RingB") then "B" else nil })
-			if d.Name == "Core" then
-				art.core = d
-			elseif d.Material == Enum.Material.Neon then
-				table.insert(art.glows, d)
+			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame) })
+			if d.Name:match("^seg%d") then
+				table.insert(art.segments, d)
+			elseif d.Name:match("^spark") then
+				art.spark = d
+				d.Material = Enum.Material.Neon
 			end
 		end
 	end
+	table.sort(art.segments, function(a, b)
+		return a.Name < b.Name
+	end)
 	m.Parent = parent
 	return art
 end
 
--- Place it at `cf` (the outer ring turning), lit in `fuse` (the server ball's blink colour; while
--- carried its dark phase dims the core, so the fuse blink shows).
-function BombVisuals.poseArtBomb(art: ArtBomb, cf: CFrame, now: number, fuse: Color3?, hidden: boolean, carried: boolean)
-	local spinA, spinB = CFrame.Angles(0, now * 1.6, 0), CFrame.Angles(now * -2.3, 0, 0)
-	local lit = if fuse and fuse ~= BOMB_BASE then fuse elseif carried then CORE_DIM else CORE_GOLD
+-- The share of the fuse left on a server ball (Fx keeps the attribute; practice bombs have no fuse and stay full).
+function BombVisuals.fuseShare(bomb: BasePart?): number
+	local left = bomb and bomb:GetAttribute("BR_FuseLeft")
+	return if typeof(left) == "number" then math.clamp(left / Config.Bomb.FuseDuration, 0, 1) else 1
+end
+
+-- Place it at `cf`. `share` of the fuse is lit; while `burning` its end flickers. `blink` is the server ball's colour,
+-- which Fx flashes red when the fuse is low.
+function BombVisuals.poseArtBomb(art: ArtBomb, cf: CFrame, now: number, blink: Color3?, hidden: boolean, burning: boolean, share: number)
 	for _, e in art.parts do
-		e.part.CFrame = if e.spin == "A" then cf * spinA * e.offset elseif e.spin == "B" then cf * spinB * e.offset else cf * e.offset
+		e.part.CFrame = cf * e.offset
 		e.part.LocalTransparencyModifier = if hidden then 1 else 0
 	end
-	if art.core and art.core.Color ~= lit then
-		art.core.Color = lit
-		for _, g in art.glows do
-			g.Color = lit
+	local cam = workspace.CurrentCamera
+	if art.spark and cam then
+		local at = art.spark.Position
+		if (cam.CFrame.Position - at).Magnitude > 0.05 then
+			art.spark.CFrame = CFrame.lookAt(at, cam.CFrame.Position) * CFrame.Angles(0, 0, math.sin(now * 5) * 0.25)
+		end
+	end
+	local n = #art.segments
+	local burnt = math.floor((1 - share) * n + 1e-3)
+	local lit = if blink == Config.Palette.DangerRed then blink else LIT
+	for i, seg in art.segments do
+		local on = i > burnt and not (burning and i == burnt + 1 and math.floor(now * 9) % 3 == 0)
+		local color, material = if on then lit else BURNT, if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		if seg.Color ~= color then
+			seg.Color = color
+		end
+		if seg.Material ~= material then
+			seg.Material = material
 		end
 	end
 end
@@ -405,7 +441,10 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	r.band.CFrame, r.emblem.CFrame = bandCf, emblemCf
 	r.band.Transparency = if drawBall and not r.art then 0 else 1
 	if r.art then
-		BombVisuals.poseArtBomb(r.art, CFrame.new(centre), now, b.Color, not drawBall, carried)
+		-- Carried: the grips stay at the carrier's hands. Otherwise a slow turn shows it off.
+		local look = b.CFrame.LookVector
+		local yaw = if carried then math.atan2(-look.X, -look.Z) else now * 0.6
+		BombVisuals.poseArtBomb(r.art, CFrame.new(centre) * CFrame.Angles(0, yaw, 0), now, b.Color, not drawBall, carried and b.Name == "Bomb", BombVisuals.fuseShare(b))
 	end
 	local emblemGuiInst = r.emblem:FindFirstChildOfClass("SurfaceGui")
 	if emblemGuiInst then

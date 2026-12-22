@@ -1457,6 +1457,7 @@ local function updateBomb()
 	ensureBombGui(bomb)
 	local b = State.bomb
 	local left = fuseLeft()
+	bomb:SetAttribute("BR_FuseLeft", left) -- on this client only: BombVisuals darkens the fuse by it
 	local visible = b ~= nil and (b.state == "Carried" or b.state == "Loose" or b.state == "AtCentre") and bomb.Transparency < 1
 	local gui, label = bombGui :: BillboardGui, bombLabel :: TextLabel
 	-- Not over your own carried bomb in first person: it would float in your face (the HUD has the fuse).
