@@ -73,6 +73,13 @@ end
 
 -- Placed things: the server's part is the plain shape; this adds the side-coloured lights. ----------
 
+-- Was it placed by someone we're playing against? (Not for a spectator, who has no side.)
+local function isEnemys(base: BasePart): boolean
+	local character = player.Character
+	local side = State.mySide() or (character and character:GetAttribute("BR_Side"))
+	return side ~= nil and base:GetAttribute("BR_Side") ~= side
+end
+
 local function dress(inst: Instance)
 	if not inst:IsA("BasePart") then
 		return
@@ -121,6 +128,11 @@ local function dress(inst: Instance)
 		else
 			kit.playSound("SlickSplat", at)
 		end
+	elseif kind == "mine" and isEnemys(base) then
+		-- All an enemy gets is a faint disc: no light, no tick, no ring.
+		base.Material, base.Transparency = Enum.Material.SmoothPlastic, AB.mine.EnemyFade
+		kit.playSound("MinePlace", at)
+		return
 	elseif kind == "mine" then
 		local dome = part(base, Vector3.one * 0.9, base.CFrame * CFrame.new(0.3, 0, 0), color, nil, Enum.PartType.Ball)
 		table.insert(lights, dome)
@@ -171,7 +183,9 @@ end
 
 local leash: { holder: BasePart, untilT: number }? = nil -- we are on someone's chain
 local chains: { [Model]: () -> () } = {} -- by victim: stop drawing it
-local flying: { [Model]: { pos: Vector3?, dir: Vector3, landed: Vector3? } } = {}
+-- Thrown hammers in the air, by thrower. back: seconds after the release that it is in the hand again.
+type Flight = { landed: Vector3?, back: number }
+local flying: { [Model]: Flight } = {}
 
 local handlers: { [string]: (Vector3, any) -> () } = {
 	abilityRefused = function(pos, info)
@@ -185,7 +199,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		local ghost = part(folder, Vector3.new(2, 5, 1.4), CFrame.new(to), P.Blue, Enum.Material.ForceField)
 		kit.ring(to - Vector3.yAxis * 2.7, P.Blue, 8, windup)
 		kit.burst(pos, P.Blue, 5, 1, windup)
-		kit.playSound("RewindCharge", pos, nil, nil, kit.isMe(info.model))
+		kit.playSound("RewindCharge", pos, nil, nil, kit.isMe(info.model), math.max(0, Config.Sounds.RewindCharge.length - windup))
 		task.delay(windup + 0.1, ghost.Destroy, ghost)
 	end,
 	rewind = function(pos, info)
@@ -356,13 +370,12 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		copy.Parent = folder
 		local dir: Vector3 = info.dir
 		local speed, range = num(info.speed, AB.throw.Speed), num(info.range, AB.throw.Range)
-		local back = num(info.back, AB.throw.Disarm)
-		local state: { pos: Vector3?, dir: Vector3, landed: Vector3? } = { pos = pos, dir = dir, landed = nil }
+		local state: Flight = { landed = nil, back = num(info.back, AB.throw.Disarm) }
 		flying[model] = state
 		local turnedAt: number? = nil
 		local turnedFrom = pos
 		animate(function(elapsed)
-			if elapsed >= back or not root.Parent then
+			if elapsed >= state.back or not root.Parent then
 				return false
 			end
 			local at: Vector3
@@ -370,7 +383,7 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				turnedAt, turnedFrom = elapsed, state.landed or pos + dir * range
 			end
 			if turnedAt then
-				local f = (elapsed - turnedAt) / math.max(back - turnedAt, 0.05)
+				local f = (elapsed - turnedAt) / math.max(state.back - turnedAt, 0.05)
 				at = turnedFrom:Lerp(root.Position, f * f) + Vector3.yAxis * (math.sin(f * math.pi) * 4)
 			else
 				at = pos + dir * (elapsed * speed)
@@ -398,6 +411,10 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 		end
 	end,
 	throwHit = function(pos, info)
+		local state = if info.attacker then flying[info.attacker] else nil
+		if state then
+			state.back = num(info.back, state.back) -- a hit brings it back sooner
+		end
 		kit.burst(pos, P.WarmWhite, 2, 8, 0.2)
 		local mine = kit.isMe(info.model) or kit.isMe(info.attacker)
 		kit.playSound("ThrowHit", pos, nil, nil, mine)
@@ -433,6 +450,11 @@ local handlers: { [string]: (Vector3, any) -> () } = {
 				end
 			end)
 		end
+	end,
+	padBreak = function(pos)
+		kit.burst(pos, P.WarmWhite, 1, 6, 0.2)
+		kit.ring(pos, P.WarmWhite, AB.pad.Radius * 2, 0.25)
+		kit.playSound("MineBreak", pos)
 	end,
 	mineBreak = function(pos)
 		kit.burst(pos, P.WarmWhite, 1, 5, 0.2)

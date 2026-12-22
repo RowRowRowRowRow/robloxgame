@@ -27,11 +27,13 @@ export type Tools = {
 type Placed = { kind: string, owner: Combatant, side: string, part: BasePart, dir: Vector3, armedAt: number, endsAt: number, last: { [Combatant]: number }, hp: number }
 -- An oil slick still spilling: a puddle every TrailSpacing studs its owner moves until `untilT`.
 type Spill = { owner: Combatant, model: Model?, untilT: number, last: Vector3, count: number }
-type Thrown = { owner: Combatant, side: string, pos: Vector3, dir: Vector3, left: number }
+type Thrown = { owner: Combatant, side: string, pos: Vector3, dir: Vector3, left: number, releasedAt: number }
 type Chain = { owner: Combatant, target: Combatant, ownerModel: Model?, targetModel: Model?, endsAt: number }
 type World = { placed: { Placed }, thrown: { Thrown }, chains: { Chain }, spills: { Spill }, steppedAt: number }
 
 local AB = Config.Abilities
+-- What an enemy hammer can break, and the cue when it does.
+local BREAK_CUE: { [string]: string } = { barricade = "barricadeBreak", mine = "mineBreak", pad = "padBreak" }
 
 local Abilities = {}
 
@@ -117,16 +119,21 @@ local function spot(match: any, c: Combatant, dir: Vector3, ahead: number, gap: 
 	return floor
 end
 
--- `keep`: leave the owner's earlier ones of this kind (an oil trail); else one at a time (a K.O. can
--- make the next one ready early).
-local function put(match: any, c: Combatant, kind: string, part: BasePart, dir: Vector3, now: number, keep: boolean?)
+-- `most`: how many of the owner's own may stand, the oldest going first (an oil trail: any number).
+-- By default as many as the ability has charges, or one (a K.O. can make the next one ready early).
+local function put(match: any, c: Combatant, kind: string, part: BasePart, dir: Vector3, now: number, most: number?)
 	local world = worldOf(match)
-	for i = #world.placed, 1, -1 do
-		if not keep and world.placed[i].kind == kind and world.placed[i].owner == c then
-			removeAt(world, i)
+	local spec = AB[kind]
+	local limit = most or spec.Charges or 1
+	local count = 1
+	for i = #world.placed, 1, -1 do -- newest first
+		if world.placed[i].kind == kind and world.placed[i].owner == c then
+			count += 1
+			if count > limit then
+				removeAt(world, i)
+			end
 		end
 	end
-	local spec = AB[kind]
 	part.Anchored = true
 	part.CanTouch = false
 	part:SetAttribute("BR_Kind", kind)
@@ -162,7 +169,7 @@ local function puddle(match: any, c: Combatant, floor: RaycastResult, radius: nu
 	if trail then
 		p:SetAttribute("BR_Trail", true)
 	end
-	put(match, c, "slick", p, Vector3.zero, now, true)
+	put(match, c, "slick", p, Vector3.zero, now, math.huge)
 	p:AddTag(AbilityMotion.SLICK_TAG)
 end
 
@@ -317,7 +324,7 @@ local function damage(world: World, d: Placed)
 	end
 	d.hp -= 1
 	if d.hp <= 0 then
-		tools.fx(if d.kind == "mine" then "mineBreak" else "barricadeBreak", d.part.Position, { color = d.owner.color })
+		tools.fx(BREAK_CUE[d.kind], d.part.Position, { color = d.owner.color })
 		removeAt(world, i)
 	else
 		d.part:SetAttribute("BR_Hp", d.hp) -- clients show the damage
@@ -345,14 +352,16 @@ local function throwHits(match: any, h: Thrown, target: Combatant, now: number)
 		tools.block(match, target, h.owner, now, Config.Combat.ParryStun)
 		return
 	end
-	local shielded = target.shieldHits > 0
 	match:endSkid(target, now, true)
-	if not shielded then
-		target:stun(now, S.Stun)
-		target:sendReadyAt("Recovery", target.stunnedUntil)
+	if target.shieldHits > 0 then
+		target:hitShield(now, true) -- the bomb stays in hand, as with a swing (Combat)
+		tools.fx("shieldHit", at, { model = target.model, attacker = h.owner.model, left = target.shieldHits })
 	end
+	target:stun(now, S.Stun)
+	target:sendReadyAt("Recovery", target.stunnedUntil)
 	target:applySlow(now, S.SlowTime, S.Slow)
-	tools.fx("throwHit", at, { model = target.model, attacker = h.owner.model, stun = if shielded then 0 else S.Stun })
+	h.owner:returnHammer(now, math.max(now, h.releasedAt + S.HitReturn))
+	tools.fx("throwHit", at, { model = target.model, attacker = h.owner.model, stun = S.Stun, back = S.HitReturn })
 end
 
 local function stepThrown(match: any, world: World, now: number, dt: number)
@@ -401,7 +410,7 @@ end
 function Abilities.use(match: any, c: Combatant, kind: string, dir: Vector3?, now: number): boolean
 	local root = c.root
 	local spec = AB[kind]
-	if not root or not c.cooldowns:ready("Dash", now) then
+	if not root or not c.cooldowns:ready("Dash", now) or (spec.Charges and not c.cooldowns:ready(kind, now)) then
 		return false
 	end
 	local aim = if dir and dir.Magnitude > 1e-3 then dir.Unit else facing(c)
@@ -475,7 +484,13 @@ function Abilities.use(match: any, c: Combatant, kind: string, dir: Vector3?, no
 		tools.fx("abilityRefused", root.Position, { model = c.model })
 		return false
 	end
-	c.cooldowns:use("Dash", now, spec.Cooldown)
+	if spec.Charges then -- counted on their own; the slot waits only once they are gone
+		c.cooldowns:useCharge(kind, now, spec.Cooldown, spec.Charges)
+		c.cooldowns:hold("Dash", c.cooldowns.readyAt[kind])
+		c:sendCharges(kind)
+	else
+		c.cooldowns:use("Dash", now, spec.Cooldown)
+	end
 	c:sendCooldown("Dash", now)
 	match:endSkid(c, now, true)
 	c.pendingAbility = pending
@@ -504,13 +519,13 @@ function Abilities.resolve(match: any, c: Combatant, pending: any, now: number)
 		c.cooldowns:hold("Swing", now + S.Disarm)
 		c:sendCooldown("Swing", now)
 		local from = root.Position
-		table.insert(worldOf(match).thrown, { owner = c, side = c.side, pos = from, dir = pending.dir, left = S.Range })
+		table.insert(worldOf(match).thrown, { owner = c, side = c.side, pos = from, dir = pending.dir, left = S.Range, releasedAt = now })
 		tools.fx("throw", from, { model = c.model, dir = pending.dir, speed = S.Speed, range = S.Range, back = S.Disarm })
 	end
 end
 
--- A hammer swing by `attacker` came down (not parried): hit the enemy barricades and mines it
--- reached (a mine breaks; a barricade takes Hits blows). `from`: where it was swung from, or a slam's
+-- A hammer swing by `attacker` came down (not parried): hit the enemy barricades, mines and launch pads
+-- it reached (a barricade takes Hits blows, the others one). `from`: where it was swung from, or a slam's
 -- landing point. Returns whether it hit any.
 function Abilities.strike(match: any, attacker: Combatant, from: Vector3): boolean
 	local world = worldOf(match)
@@ -519,7 +534,7 @@ function Abilities.strike(match: any, attacker: Combatant, from: Vector3): boole
 	local params = tools.arenaParams(match)
 	local broke: { Placed } = {}
 	for _, d in world.placed do
-		if d.side == attacker.side or (d.kind ~= "barricade" and d.kind ~= "mine") then
+		if d.side == attacker.side or not BREAK_CUE[d.kind] then
 			continue
 		end
 		local at = d.part.Position
@@ -579,7 +594,7 @@ local function stepPlaced(match: any, world: World, now: number)
 				d.last[c] = now
 				match:endSkid(c, now, true)
 				Abilities.slip(match, c, now)
-				c:knockback(now, d.dir * S.Forward + Vector3.new(0, S.Up, 0), S.Time)
+				c:knockback(now, d.dir * S.Forward + Vector3.new(0, S.Up, 0), S.Time, nil, Config.AntiCheat.ImpulseSlack)
 				-- In the air like after a wall kick: a swing is a slam, parry and dash wait for the landing.
 				c.wallKickAt = now
 				c.kickAirUntil = now + Config.WallKick.AirTime
@@ -591,6 +606,7 @@ local function stepPlaced(match: any, world: World, now: number)
 				if isTarget(match, d.owner, c, now) and AbilityRules.onDisc((c.root :: BasePart).Position, feetY(c), at, S.Radius, S.Height) then
 					match:endSkid(c, now, true)
 					c:rootInPlace(now, S.Root)
+					c:applySlow(now, S.Root + S.SlowTime, S.Slow) -- still limping for SlowTime once it lets go
 					tools.fx("mineSnap", at, { model = c.model, duration = S.Root })
 					removeAt(world, i)
 					break

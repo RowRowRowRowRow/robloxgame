@@ -511,6 +511,10 @@ function Hud.start()
 		local shown = if action == "Swing" and carrying and not cmb.CarrierCanSwing then "Bash" else action
 		local title = string.upper(if action == "Dash" then ProgressUi.abilityName() else shown)
 		local a: HudView.Ability = { id = action, title = title, key = Controls.label(action), state = "ready", left = 0, total = 0 }
+		local chargeTime = 0
+		if action == "Dash" then
+			a.charges, a.recharge, chargeTime = ProgressUi.charges(nowServer)
+		end
 		if action == "Dash" and carrying and not cmb.CarrierCanDash then
 			a.state = "locked"
 			return a
@@ -533,9 +537,13 @@ function Hud.start()
 			a.state, a.left, a.total = "missed", slowLeft, math.max(slowLeft, cdTotal.ParrySlow or slowLeft)
 			return a
 		end
-		local left = (State.cooldownReadyAt[shown] or 0) - nowServer
+		local readyAt = State.cooldownReadyAt[shown] or 0
+		if a.charges == 0 then
+			readyAt = math.max(readyAt, State.cooldownReadyAt[ProgressUi.active()] or 0)
+		end
+		local left = readyAt - nowServer
 		if left > 0.05 then
-			a.state, a.left, a.total = "cooldown", left, math.max(left, cdTotal[shown] or left)
+			a.state, a.left, a.total = "cooldown", left, math.max(left, if a.charges then chargeTime else cdTotal[shown] or left)
 		end
 		return a
 	end

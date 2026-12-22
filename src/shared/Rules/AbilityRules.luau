@@ -65,7 +65,7 @@ local SPECIAL: { [string]: (a: any, c: any) -> (string, string, string, string) 
 		return "RANGE", studs(a.Range), "SLOWS FOR", seconds(a.SlowTime)
 	end,
 	mine = function(a)
-		return "ARMS IN", seconds(a.Arm), "ROOTS FOR", seconds(a.Root)
+		return "CHARGES", number(a.Charges), "ROOTS FOR", seconds(a.Root)
 	end,
 }
 

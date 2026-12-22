@@ -405,6 +405,8 @@ type Tile = {
 	lock: ImageLabel,
 	bar: Frame,
 	barFill: Frame,
+	count: Frame,
+	countText: TextLabel,
 	lastState: string,
 	popAt: number,
 }
@@ -439,6 +441,16 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 	local fill = K.box(track, "Fill", WHITE)
 	fill.Size = UDim2.fromScale(0, 1)
 	K.corner(fill, 2)
+	-- Charges left, on the icon's shoulder (only for an ability that has them).
+	local count = K.box(p.face, "Charges", WHITE)
+	K.at(count, 92, 38, 26, 26) -- under the padlock
+	count.ZIndex = 5
+	count.Visible = false
+	K.corner(count, 13)
+	K.stroke(count, NAVY, 2)
+	local countText = K.text(count, "Text", K.HEAVY, 17, NAVY)
+	countText.Size = UDim2.fromScale(1, 1)
+	countText.ZIndex = 5
 	-- The input hint, a white key cap over the top-right corner.
 	local key = K.box(holder, "Key", WHITE)
 	key.AnchorPoint = Vector2.new(1, 0)
@@ -457,7 +469,7 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 	keyText.AutomaticSize = Enum.AutomaticSize.X
 	keyText.ZIndex = 5
 	key.Size = UDim2.fromOffset(0, 20)
-	return { p = p, scale = scale, icons = icons, verb = verb, key = key, keyText = keyText, secs = secs, lock = lock, bar = track, barFill = fill, lastState = "", popAt = -1 }
+	return { p = p, scale = scale, icons = icons, verb = verb, key = key, keyText = keyText, secs = secs, lock = lock, bar = track, barFill = fill, count = count, countText = countText, lastState = "", popAt = -1 }
 end
 
 local function buildTiles(parent: Instance)
@@ -496,7 +508,14 @@ local function updateTile(t: Tile, a: HudView.Ability, now: number)
 	t.verb.Text = if st == "missed" then "MISSED" elseif st == "off" then a.title .. " OFF" else a.title
 	t.verb.TextColor3 = if st == "missed" then RED else ink
 	t.secs.Visible = cooling
-	t.bar.Visible = cooling
+	local charges, recharge = a.charges, a.recharge
+	t.count.Visible = charges ~= nil
+	t.countText.Text = tostring(charges or "")
+	t.bar.Visible = cooling or recharge ~= nil
+	if not cooling and recharge then -- usable, with a charge still on its way back
+		t.barFill.Size = UDim2.fromScale(recharge, 1)
+		t.barFill.BackgroundColor3 = WHITE
+	end
 	if cooling then
 		t.secs.Text = ("%.1f"):format(a.left)
 		t.secs.TextColor3 = if st == "missed" then RED elseif st == "recovering" then K.ORANGE else WHITE

@@ -62,9 +62,15 @@ local function setup(kind, d)
 		c:resetCombatState()
 		c:unprotect()
 		c.cooldowns:reset("Dash")
+		c.cooldowns:reset("mine")
 		c.cooldowns:reset("Swing")
 		c.cooldowns:reset("Parry")
 		forced[c] = nil
+	end
+	for _, p in match:arenaModel():GetChildren() do
+		if p:HasTag("BR_Placed") then
+			p:Destroy() -- the match forgets it on its next step (an old mine would catch the foe)
+		end
 	end
 	me:teleport(now(), O, O + X)
 	foe:teleport(now(), O + X * (d or 12), O)
@@ -77,6 +83,22 @@ local function find(name)
 end
 local function flatDist(a, b)
 	return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+-- Put `c` on the bomb until it has held it a while: teleporting a carrier trips the anti-cheat's sampled
+-- check, which drops the bomb.
+local function giveBomb(c)
+	local since = now()
+	local untilT = since + 8
+	while now() < untilT do
+		if match:carrier() ~= c then
+			since = now()
+			c:teleport(now(), match.bombPart.Position + Vector3.new(0, 2, 0))
+		elseif now() - since > 0.8 then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return false
 end
 local function check(name, fn)
 	local ok, err = pcall(fn)
@@ -105,13 +127,13 @@ check("barricade", function()
 	Combat.swing(match, me, X, now())
 	task.wait(0.6)
 	report("barricade blocks its owner's swing and stays", foe:isValid() and find("Barricade") ~= nil)
-	Combat.swing(match, foe, -X, now())
-	task.wait(0.6)
-	report("an enemy hammer breaks it and hits nobody behind", me:isValid() and find("Barricade") == nil, "recovering " .. tostring(foe:isRecovering(now())))
-	setup("barricade", 30)
-	Combat.dash(match, me, X, now())
-	task.wait(3.3)
-	report("barricade expires", find("Barricade") == nil)
+	for i = 1, AB.barricade.Hits do
+		report("barricade stands before blow " .. i, find("Barricade") ~= nil)
+		foe.cooldowns:reset("Swing")
+		Combat.swing(match, foe, -X, now())
+		task.wait(0.6)
+	end
+	report("enemy hammers break it and hit nobody behind", me:isValid() and find("Barricade") == nil, "recovering " .. tostring(foe:isRecovering(now())))
 	local goal = match:goalPads()[1].center
 	me:teleport(now(), goal + Vector3.new(0, 3, 0))
 	me.cooldowns:reset("Dash")
@@ -139,6 +161,29 @@ check("pad", function()
 		air = air or me:isSlamAirborne(now())
 	end
 	report("pad launches its owner into slam range", top > 10 and air, ("rose %.1f, slam %s"):format(top, tostring(air)))
+	setup("pad", 14)
+	Combat.dash(match, me, X, now())
+	Combat.swing(match, foe, -X, now())
+	task.wait(0.5)
+	report("an enemy swing breaks a pad", find("LaunchPad") == nil)
+	-- The player carries the bomb over an enemy pad: thrown at the carrier's own speed cap.
+	for i = 1, 5 do
+		setup(nil, 40)
+		local got = giveBomb(me)
+		forced[foe] = "pad"
+		foe:teleport(now(), me:position() - X * AB.pad.Ahead, me:position()) -- it lands under them
+		task.wait(0.1)
+		local from, high, kept, far = me:position() - Vector3.new(0, 3, 0), 0, got, 0
+		Combat.dash(match, foe, X, now())
+		foe:teleport(now(), O + X * 40)
+		for _ = 1, 45 do
+			task.wait(0.03)
+			high, far = math.max(high, me:position().Y - from.Y - 3), flatDist(me:position(), from)
+			kept = kept and match:carrier() == me
+		end
+		report("the carrier rides a pad and keeps the bomb, " .. i, kept and high > 10, ("had it %s, rose %.1f, went %.1f"):format(tostring(got), high, far))
+		match:dropBomb(now())
+	end
 end)
 check("tether", function()
 	setup("tether", 10)
@@ -196,6 +241,20 @@ check("slick", function()
 	-- 4.6-6.6 at a steady frame rate. A bot told to stop brakes until the constraint bites, so stalls cost it.
 	report("slick: an enemy coasts", slid > 1.5, ("%.1f studs in 0.5 s"):format(slid))
 	report("slick: its owner doesn't", not me.root:FindFirstChild("AbilityVelocity"))
+	me:teleport(now(), O + Vector3.new(0, 0, 0.5))
+	setup("slick", 40)
+	Combat.dash(match, me, X, now())
+	for i = 1, 8 do
+		me.root.CFrame += X * 3.2
+		task.wait(0.05)
+	end
+	local widest = 0
+	for _, p in match:arenaModel():GetChildren() do
+		if p.Name == "OilSlick" and p:GetAttribute("BR_Trail") then
+			widest = math.max(widest, p.Size.Y / 2)
+		end
+	end
+	report("slick: the trail is as wide as set", widest == AB.slick.TrailRadius, widest)
 end)
 check("throw", function()
 	setup("throw", 25)
@@ -209,14 +268,34 @@ check("throw", function()
 	end
 	report("throw staggers and slows", used and slowed and stunned and foe:isValid(), "hammer hidden " .. hidden)
 	report("no swing without a hammer", not Combat.swing(match, me, X, now()))
-	task.wait(1.3)
-	report("the hammer comes back", me.hammerBackAt == 0 and me.model.Hammer:FindFirstChildWhichIsA("BasePart", true).Transparency == 0 and Combat.swing(match, me, X, now()))
+	task.wait(0.5)
+	report("a hit brings the hammer back early", me.hammerBackAt == 0 and me.model.Hammer:FindFirstChildWhichIsA("BasePart", true).Transparency == 0 and Combat.swing(match, me, X, now()))
 	setup("throw", 25)
 	Combat.dash(match, me, X, now())
 	task.wait(0.4)
 	Combat.parry(match, foe, now())
 	task.wait(0.25)
 	report("throw is parried", me:isStunned(now()) and foe:abilitySpeed(now()) == 1)
+	setup("throw", 25)
+	Combat.dash(match, me, -X, now())
+	task.wait(1.4)
+	report("a miss doesn't", me.hammerBackAt > 0 and not me.cooldowns:ready("Swing", now()))
+	setup(nil, 25)
+	local got = giveBomb(foe)
+	foe:teleport(now(), O + X * 40, O)
+	forced[me] = "throw"
+	task.wait(0.3)
+	local shield = foe.shieldHits
+	Combat.dash(match, me, X, now())
+	local broke, dazed = false, false
+	for _ = 1, 30 do
+		task.wait(0.03)
+		broke = broke or foe.shieldHits == 0
+		dazed = dazed or foe:isStunned(now())
+	end
+	report("a throw from 40 breaks the carrier's shield and stuns", got and shield > 0 and broke and dazed and match:carrier() == foe,
+		("shield %d, broke %s, stunned %s, still carrying %s"):format(shield, tostring(broke), tostring(dazed), tostring(match:carrier() == foe)))
+	match:dropBomb(now())
 	setup("barricade", 8)
 	foe:teleport(now(), O + X * 16, O)
 	Combat.dash(match, me, X, now())
@@ -234,6 +313,22 @@ check("mine", function()
 	report("mine waits to arm", not foe:isRooted(now()) and find("SnareMine") ~= nil)
 	task.wait(0.8)
 	report("mine roots", foe.rootedUntil > 0 and find("SnareMine") == nil and not Combat.dash(match, foe, X, now()) , ("left %.2f"):format(foe.rootedUntil - now()))
+	task.wait(math.max(0, foe.rootedUntil - now()) + 0.15)
+	local limp = foe:abilitySpeed(now())
+	task.wait(AB.mine.SlowTime)
+	report("then slows for a moment", limp == AB.mine.Slow and foe:abilitySpeed(now()) == 1, limp)
+	setup("mine", 40)
+	local set = 0
+	for i = 1, 4 do
+		me:teleport(now(), O + Vector3.new(0, 0, i * 6))
+		task.wait(0.1)
+		set += if Combat.dash(match, me, X, now()) then 1 else 0
+	end
+	local standing = 0
+	for _, p in match:arenaModel():GetChildren() do
+		standing += if p.Name == "SnareMine" then 1 else 0
+	end
+	report("three mines in a row, not four", set == 3 and standing == 3 and me.cooldowns:remaining("Dash", now()) > 14, ("set %d, standing %d, next in %.1f"):format(set, standing, me.cooldowns:remaining("Dash", now())))
 	setup("mine", 14)
 	Combat.dash(match, me, X, now())
 	me:teleport(now(), O - X * 12)

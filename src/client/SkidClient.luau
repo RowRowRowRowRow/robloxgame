@@ -337,11 +337,10 @@ function SkidClient.start()
 					SkidClient.stop(true) -- landed without the slide key: the chain is broken
 				else
 					local inAir = SkidClient.isAirborne()
-					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, inAir)
-					-- Across an enemy oil slick a skid speeds up instead of slowing.
-					if not inAir and AbilityMotion.slickUnder(root, humanoid, character and character:GetAttribute("BR_Side") :: string?) then
-						speed = math.min(speed + Config.Abilities.slick.SkidGain * dt, if carrier then cfg.CarrierMaxSpeed else cfg.MaxSpeed)
-					end
+					-- Across an enemy oil slick a skid can barely turn.
+					local oiled = not inAir and AbilityMotion.slickUnder(root, humanoid, character and character:GetAttribute("BR_Side") :: string?)
+					speed, dir = MovementRules.skidStep(speed, dir, wantedDir(humanoid), dt, carrier, cfg, inAir,
+						if oiled then Config.Abilities.slick.Grip else nil)
 					if not at and MovementRules.skidOver(speed, os.clock() - startedAt, cfg, carrier, inAir) then
 						SkidClient.stop(true)
 					else

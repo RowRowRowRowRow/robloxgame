@@ -47,6 +47,7 @@ end
 
 -- One frame. dir and wantDir are unit { X, Z }; wantDir may be nil (keep going straight).
 -- Turning towards wantDir is limited by the turn rate and costs speed; friction then bleeds speed.
+-- grip: on oil, the most sideways studs/s per second a turn may add (Config.Abilities.slick.Grip).
 function MovementRules.skidStep(
 	speed: number,
 	dir: Dir,
@@ -54,7 +55,8 @@ function MovementRules.skidStep(
 	dt: number,
 	isCarrier: boolean,
 	cfg: SkidConfig,
-	airborne: boolean?
+	airborne: boolean?,
+	grip: number?
 ): (number, Dir)
 	local newDir = dir
 	local turned = 0
@@ -65,6 +67,9 @@ function MovementRules.skidStep(
 		local rate = if airborne
 			then (if isCarrier then cfg.CarrierAirTurnRate else cfg.AirTurnRate)
 			else (if isCarrier then cfg.CarrierTurnRate else cfg.TurnRate)
+		if grip then
+			rate = math.min(rate, grip / math.max(speed, 1))
+		end
 		turned = math.min(math.abs(angle), rate * dt)
 		if turned > 0 then
 			local a = if angle >= 0 then turned else -turned

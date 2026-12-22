@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 local Fx = require(script.Parent.Fx)
 local ProgressRules = require(Shared.Rules.ProgressRules)
+local CombatRules = require(Shared.Rules.CombatRules)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local RewardCues = require(Shared.Rules.RewardCues)
@@ -75,6 +76,18 @@ end
 function ProgressUi.abilityName(): string
 	local item = C.Items[ProgressUi.active()]
 	return if item then item.tile or item.name else "Dash"
+end
+-- Charges left on the equipped ability at server time `now`, how far along the next one is (0..1, nil
+-- when full) and the seconds each takes. nil: it has no charges.
+function ProgressUi.charges(now: number): (number?, number?, number)
+	local id = ProgressUi.active()
+	local spec = (Config.Abilities :: any)[id]
+	if not spec or not spec.Charges then
+		return nil, nil, 0
+	end
+	-- 0.05: the HUD calls a cooldown done that much early, and clocks differ a little.
+	local left, nextIn = CombatRules.chargesLeft(State.cooldownReadyAt[id] or 0, now + 0.05, spec.Cooldown, spec.Charges)
+	return left, if nextIn > 0 then 1 - nextIn / spec.Cooldown else nil, spec.Cooldown
 end
 
 -- A thousands-separated number ("1,500").

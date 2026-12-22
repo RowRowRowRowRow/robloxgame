@@ -359,6 +359,7 @@ Config.AntiCheat = {
 	-- (29 studs/s) doesn't drop the bomb; a teleport into a goal from midfield still does.
 	CarrierFrameMaxGap = 0.5,
 	ImpulseGrace = 0.5, -- bounded time for replication and momentum after forced velocity
+	ImpulseSlack = 8, -- studs/s of room for a launch pad's throw: positions arrive in bursts, and it throws the carrier at exactly its cap
 	SampleInterval = 0.25,
 	StrikesToFlag = 3,
 }
@@ -1028,7 +1029,7 @@ Config.Sounds = {
 	ParryMiss = { id = "rbxassetid://129449256628476", volume = 0.45, speed = 1, pitchJitter = 0.04, volumeJitter = 0, maxDuration = 0.5 }, -- your parry caught nothing
 	-- 2026-12-17: the seven newer abilities (ElevenLabs takes by Rowan, trimmed to each ability's timing;
 	-- sources and IDs in assets/sfx/ability-ids.md). Played from client/AbilityFx.
-	RewindCharge = { id = "rbxassetid://98583737907619", volume = 0.45, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- reversed swell over the 0.3 s wind-up
+	RewindCharge = { id = "rbxassetid://98583737907619", volume = 0.45, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35, length = 0.3 }, -- reversed swell, length s to its peak: only its end plays, to peak as the wind-up does
 	Rewind = { id = "rbxassetid://128975481216781", volume = 0.6, speed = 1, pitchJitter = 0.04, volumeJitter = 0.06, maxDuration = 0.22 }, -- tape snaps back: you arrive
 	BarricadeUp = { id = "rbxassetid://106563807758040", volume = 0.7, speed = 1, pitchJitter = 0.03, volumeJitter = 0.06, maxDuration = 0.8 }, -- scrap wall grinds up out of the floor
 	BarricadeHit = { id = "rbxassetid://93472422703690", volume = 0.6, speed = 1, pitchJitter = 0.06, volumeJitter = 0.08, maxDuration = 0.22 }, -- a blow it survived
@@ -1758,15 +1759,15 @@ Config.Progress = {
 		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a big steel wall: 12 s or 3 hammer hits.",
 			role = "DEFEND", detail = "Raise a steel wall in front of you that blocks everyone. Enemies can jump it or break it with their hammers. It can't go up beside a goal." },
 		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air.",
-			role = "MOVE", detail = "Drop a pad that throws anyone who steps on it high into the air, perfect for setting up a slam. Enemies can use it too." },
+			role = "MOVE", detail = "Drop a pad that throws anyone who steps on it high into the air, perfect for setting up a slam. Anyone can ride it, even the bomb carrier. An enemy hammer hit breaks it." },
 		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s.",
 			role = "CONTROL", detail = "Chain the enemy in your sights so they can't get away from you. You walk slower while it holds. A parry or a dash breaks it, but a bomb carrier can do neither." },
 		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill a trail of oil: enemies slide and can't turn.",
-			role = "CONTROL", detail = "Spill a trail of oil behind you as you run. Enemies on it can barely steer, but one who skids across it speeds up." },
+			role = "CONTROL", detail = "Spill a trail of oil behind you as you run. Enemies on it can barely steer, running or skidding." },
 		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range.",
-			role = "CONTROL", detail = "Hurl your hammer in a straight line. It staggers and slows the first enemy it hits (a shielded carrier is only slowed). It can be parried, and you can't swing until it's back." },
-		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy.",
-			role = "TRAP", detail = "Plant a mine that roots the first enemy to step on it. A rooted enemy can still fight back, and an enemy hammer hit destroys the mine." },
+			role = "CONTROL", detail = "Hurl your hammer in a straight line. It stuns and slows the first enemy it hits and breaks a bomb carrier's shield. A hit brings it back sooner. It can be parried, and you can't swing until it's back." },
+		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant hidden mines that root enemies. 3 charges.",
+			role = "TRAP", detail = "Plant up to three mines that enemies can barely see. Each roots the first enemy to come close, then slows them. A rooted enemy can still fight back, and an enemy hammer hit destroys a mine." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
 		ember = { kind = "skin", name = "Ember", rarity = "Rare", case = true, blurb = "Molten seams and a fire trail." },
 		frost = { kind = "skin", name = "Frost", rarity = "Rare", case = true, blurb = "Ice-blue head and a frost trail." },
@@ -1874,8 +1875,9 @@ Config.Abilities = {
 	blink = { Cooldown = 9, Breaks = true, Windup = 0, Distance = 19, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
 	-- Grapple: hook the first wall or floor within Range along your aim (at most MaxPitch up or down, and
 	-- at most MaxRise studs above you: playtest 2026-12-13, aimed straight up it hooked the dressing and
-	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown.
-	grapple = { Cooldown = 10, Aim = "look", Breaks = true, Range = 30, Speed = 70, Lift = 6, MaxTime = 0.5, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
+	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown. MaxTime
+	-- must cover Range / Speed, or a long hook drops you short.
+	grapple = { Cooldown = 10, Aim = "look", Breaks = true, Range = 45, Speed = 70, Lift = 6, MaxTime = 0.65, MissCooldown = 1, MaxPitch = 40, MaxPitchDown = 60, MaxRise = 10 },
 	-- Shockwave: a floor-ring wind-up, then enemies within Radius (and Height) are pushed back: no K.O.,
 	-- no stun, and a carrier keeps the bomb. A K.O. doesn't refresh it (Radius was 8 until 2026-12-15).
 	shockwave = { Cooldown = 12, ResetOnKO = false, Windup = 0.25, Radius = 22, Height = 8, PushSpeed = 60, PushTime = 0.3, Lift = 18 }, -- ~18 studs of push. 2026-12-16: 42/0.2/5 (~8 studs) -> 48/0.25/7 (Codex) -> this (still too weak)
@@ -1886,35 +1888,40 @@ Config.Abilities = {
 
 	-- Rewind: after Windup (a ghost shows where), back to where you were Age seconds ago. MinAge: too
 	-- soon after a spawn there is nowhere to go.
-	rewind = { Cooldown = 12, Windup = 0.3, Age = 2, MinAge = 0.5, SampleEvery = 0.1, Breaks = true },
+	rewind = { Cooldown = 10, Windup = 0.15, Age = 2, MinAge = 0.5, SampleEvery = 0.1, Breaks = true },
 	-- Barricade: a solid wall Ahead studs in front. Blocks everyone; jumpable (a jump clears ~9 studs).
 	-- Hits enemy hammer blows (a swing or a thrown hammer that reaches it) break it. Bodies within
 	-- PushPad of it are nudged off as it rises. The model (Config.Art.BarricadeId) is built at this
 	-- Width and Height. 2026-12-16: 10x4 for 3 s, one hit -> 14x6 for 4 s (Codex) -> this.
-	barricade = { Cooldown = 18, ResetOnKO = false, Aim = "flat", Duration = 12, Hits = 3, Ahead = 7, Width = 22, Height = 8, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 12, -- GoalGap > Width / 2, so even side-on it misses the ring
+	barricade = { Cooldown = 16, ResetOnKO = false, Aim = "flat", Duration = 12, Hits = 3, Ahead = 7, Width = 22, Height = 8, Depth = 1, PushPad = 1.2, PushSpeed = 26, PushTime = 0.12, GoalGap = 12, -- GoalGap > Width / 2, so even side-on it misses the ring
 		Sunk = 2, -- studs of it below the floor, so there is no gap on a ramp
 		BotHop = 3, -- a bot walking at it jumps from this close
 	},
-	-- Launch pad: anyone who steps on it, enemies too, is thrown up and the way it points, and may slam.
-	pad = { Cooldown = 14, Aim = "flat", Duration = 6, Ahead = 4, Radius = 3, Height = 1.5, Up = 52, Forward = 28, Time = 0.16, Again = 1, GoalGap = 3 },
+	-- Launch pad: anyone who steps on it, enemies and the carrier too, is thrown up and the way it
+	-- points, and may slam. An enemy swing that reaches it breaks it. Up stays under Presses.RiseSpeed
+	-- and Forward within AntiCheat.CarrierMaxSpeed, or a launched carrier drops the bomb.
+	pad = { Cooldown = 14, Aim = "flat", Duration = 6, Ahead = 4, Radius = 3, Height = 1.5, Up = 55, Forward = 40, Time = 0.16, Again = 1, GoalGap = 3 },
 	-- Tether: the enemy nearest the crosshair within HalfAngle and Range can't get further than Leash
 	-- from you. You walk at HolderSpeed. Their parry or dash ability breaks it; so do a stun, a K.O. or
 	-- you taking the bomb. PullMax stays under the carrier's anti-cheat cap. Snap: so far out (studs) it breaks.
 	tether = { Cooldown = 13, ResetOnKO = false, Aim = "target", Windup = 0.2, Range = 20, HalfAngle = math.rad(14), Duration = 2, Leash = 12, PullGain = 6, PullMax = 26, HolderSpeed = 0.6, MissCooldown = 4, Snap = 40 },
-	-- Oil slick: enemies on it steer at Grip studs/s per second (walking normally turns at once). An
-	-- enemy skid across it gains SkidGain studs/s per second, up to the skid's own cap.
+	-- Oil slick: enemies on it steer at Grip studs/s per second (walking normally turns at once), and so
+	-- does an enemy skid across it, which gains no speed from the oil.
 	slick = { Cooldown = 12, ResetOnKO = false, Duration = 6, Radius = 7, Height = 2,
 		-- then a trail: for TrailTime s a TrailRadius puddle every TrailSpacing studs you move (each lasts Duration)
-		TrailTime = 4, TrailRadius = 4, TrailSpacing = 3, TrailMax = 30,
+		TrailTime = 4, TrailRadius = 8, TrailSpacing = 3, TrailMax = 30,
 		TrailReach = 1.5, -- feet at most this far above the floor (no oil from the air)
 		TrailJump = 12, -- moved further than this in a frame: a teleport, the trail restarts there
-		Grip = 16, MaxSpeed = 40, CarrierMaxSpeed = 29, SkidGain = 22, Color = Color3.fromRGB(16, 14, 22) },
-	-- Hammer throw: straight, stopped by walls. Staggers (Stun) and slows the first enemy; a shielded
-	-- carrier is only slowed. Parryable. You have no hammer for Disarm seconds.
-	throw = { Cooldown = 14, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 35, Speed = 85, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.3, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5 },
-	-- Snare mine: armed after Arm seconds, roots the first enemy on it (they can still swing and parry).
-	-- Any enemy swing that reaches it destroys it.
-	mine = { Cooldown = 16, ResetOnKO = false, Arm = 1, Duration = 30, Radius = 2.8, Height = 2, Root = 0.8 },
+		Grip = 10, MaxSpeed = 40, CarrierMaxSpeed = 29, Color = Color3.fromRGB(16, 14, 22) },
+	-- Hammer throw: straight, stopped by walls. Staggers (Stun) and slows the first enemy, and breaks a
+	-- carrier's shield. Parryable. You have no hammer for Disarm seconds, or HitReturn if it hits someone
+	-- (both from the release; HitReturn must cover Range / Speed).
+	throw = { Cooldown = 12, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 45, Speed = 120, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.5, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5, HitReturn = 0.75 },
+	-- Snare mine: armed after Arm seconds, roots the first enemy on it (they can still swing and parry),
+	-- then slows them to Slow for SlowTime. Any enemy swing that reaches it destroys it. Charges: how many
+	-- you can set in a row (and have standing); they come back one at a time, one per Cooldown.
+	-- EnemyFade: its transparency on enemy screens, where it doesn't blink or tick either.
+	mine = { Cooldown = 16, Charges = 3, ResetOnKO = false, Arm = 1, Duration = 30, Radius = 5, Height = 2, Root = 0.8, Slow = 0.6, SlowTime = 0.5, EnemyFade = 0.93 },
 }
 
 return Config

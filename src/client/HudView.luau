@@ -20,6 +20,8 @@ export type Ability = {
 	state: AbilityState,
 	left: number, -- seconds until usable (0 when ready, locked or off)
 	total: number, -- the cooldown's full length, for a recovering fill (>= left; 0 when not cooling)
+	charges: number?, -- uses left, for an ability that has charges ("ready" while there is one)
+	recharge: number?, -- 0..1: how far the next charge is along (nil when full)
 }
 
 export type Score = {

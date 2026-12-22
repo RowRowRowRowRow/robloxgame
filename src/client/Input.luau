@@ -358,9 +358,31 @@ function Input.start()
 
 	ContextActionService:SetTitle("BR_Swing", "SWING")
 	ContextActionService:SetTitle("BR_Parry", "PARRY")
-	ContextActionService:SetTitle("BR_Dash", string.upper(ProgressUi.abilityName()))
-	ProgressUi.changed.Event:Connect(function()
-		ContextActionService:SetTitle("BR_Dash", string.upper(ProgressUi.abilityName()))
+	-- The ability's name, with its charges left if it has them (touch has no HUD tiles).
+	local titles = 0
+	local function titleAbility()
+		titles += 1
+		local this = titles
+		local title = string.upper(ProgressUi.abilityName())
+		local charges, recharge, duration = ProgressUi.charges(Workspace:GetServerTimeNow())
+		if charges then
+			title ..= " " .. charges
+			if recharge then
+				task.delay((1 - recharge) * duration + 0.05, function()
+					if titles == this then
+						titleAbility()
+					end
+				end)
+			end
+		end
+		ContextActionService:SetTitle("BR_Dash", title)
+	end
+	titleAbility()
+	ProgressUi.changed.Event:Connect(titleAbility)
+	State.changed.Event:Connect(function(kind: string)
+		if kind == "cooldown" then
+			titleAbility()
+		end
 	end)
 	ContextActionService:SetTitle("BR_Skid", "SKID")
 	-- These are our four CAS buttons. Leave Roblox's jump and movement controls alone.

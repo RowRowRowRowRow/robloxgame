@@ -504,7 +504,7 @@ local function resolveSwings(match: MatchContext, now: number)
 		local result = outcomes[i]
 		local origin = (attacker.root :: BasePart).Position
 		local isBash = attacker.swingKind == "bash"
-		-- A hammer that comes down breaks the enemy barricades and mines in reach (the hits were
+		-- A hammer that comes down breaks the enemy barricades, mines and pads in reach (the hits were
 		-- decided above, so nobody behind a barricade is hit by the swing that breaks it).
 		local broke = not isBash and result.outcome ~= "parried" and Abilities.strike(match, attacker, attacker.swingOrigin or origin)
 		if result.outcome == "parried" then
@@ -905,10 +905,15 @@ function Combat.bash(match: MatchContext, c: Combatant, lookDir: Vector3?, now: 
 	return true
 end
 
--- Make `c`'s dash ready now, and tell its player.
+-- Make `c`'s dash ready now (with all its charges, if the ability in the slot has them), and tell its player.
 function Combat.refreshDash(c: Combatant, now: number)
 	c.cooldowns:reset("Dash")
 	c:sendCooldown("Dash", now)
+	local kind = Combat.abilityOf(c)
+	if AB[kind] and AB[kind].Charges then
+		c.cooldowns:reset(kind)
+		c:sendCharges(kind)
+	end
 end
 
 -- A hammer K.O. by `killer`: its dash is ready again (Config.Combat.DashResetOnKO), unless the ability

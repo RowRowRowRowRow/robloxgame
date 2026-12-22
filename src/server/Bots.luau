@@ -505,11 +505,10 @@ local function stepSkid(match: any, c: Combatant, brain: Brain, t: number)
 	local wantDir = if offset.Magnitude > 0 then offset.Unit else nil
 	local cfg = Config.Skid
 	local dt = t - skid.lastStepAt
-	skid.speed, skid.dir = MovementRules.skidStep(skid.speed, skid.dir, wantDir, t - skid.lastStepAt, false, cfg)
+	local oiled = c.humanoid and AbilityMotion.slickUnder(root, c.humanoid, c.side) -- as client/SkidClient
+	skid.speed, skid.dir = MovementRules.skidStep(skid.speed, skid.dir, wantDir, dt, false, cfg, nil,
+		if oiled then Config.Abilities.slick.Grip else nil)
 	skid.lastStepAt = t
-	if c.humanoid and AbilityMotion.slickUnder(root, c.humanoid, c.side) then -- as client/SkidClient
-		skid.speed = math.min(skid.speed + Config.Abilities.slick.SkidGain * dt, cfg.MaxSpeed)
-	end
 	if MovementRules.skidOver(skid.speed, t - c.skidStartedAt, cfg)
 		or (match.pitch.graph and (offset.Magnitude < Config.Bots.SnapDistance
 			or not safe(root.Position, Vector3.new(skid.dir.X, 0, skid.dir.Z) * Config.Presses.LookAhead))) then

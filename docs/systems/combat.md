@@ -122,16 +122,20 @@ Bots still use Dash. Not yet measured with two humans or on touch.
 
 ## Seven more dash-slot abilities (2026-12-16)
 
-`server/Abilities.luau` (called by Combat), pure maths in `Rules/AbilityRules.luau`, the two that move a body in `shared/AbilityMotion.luau`, visuals and the client half in `client/AbilityFx.luau`, numbers in `Config.Abilities`. Each costs 1,500 coins (the daily free trial was removed 2026-12-18). Carriers can't use them; bots still only use Dash, but are affected by all of them. Everything placed goes with a goal, the end of play or its owner leaving; one per owner.
+`server/Abilities.luau` (called by Combat), pure maths in `Rules/AbilityRules.luau`, the two that move a body in `shared/AbilityMotion.luau`, visuals and the client half in `client/AbilityFx.luau`, numbers in `Config.Abilities`. Each costs 1,500 coins (the daily free trial was removed 2026-12-18). Carriers can't use them; bots still only use Dash, but are affected by all of them. Everything placed goes with a goal, the end of play or its owner leaving; one per owner (mines: one per charge).
+
+**Charges** (`Config.Abilities.<id>.Charges`): uses are spent one at a time and come back one at a time, one per Cooldown. There is no counter: `Cooldowns.useCharge` moves a ready time kept under the ability's own id, and `CombatRules.chargesLeft` reads the count off it on both sides (`Combatant.sendCharges`). The shared "Dash" slot only waits once they are gone. A goal refills them all. The HUD tile shows the count and the next charge's progress; the touch button shows it in its title.
+
+**Rowan's retune, 2026-12-22:** the numbers above. The carrier's speed cap (40) equals the pad's forward speed, so a pad's throw gets `AntiCheat.ImpulseSlack` 8 studs/s of room in the anti-cheat (at most ~5 studs a launch). Checked in Studio with the updated `tools/playtest/abilities_check.server.luau`: the carrier rode a pad 5 times out of 5 with the bomb (up ~21 studs, 13 forward standing still), a throw from 40 studs broke the shield, the hammer was back 0.79 s after release, three key presses set three mines and the fourth was refused. Not checked live: steering a skid on oil (unit-tested), touch, two humans.
 
 | Ability | Cooldown | Refreshed by a K.O. | Does | Counter |
 |---|---|---|---|---|
-| Rewind | 12 s | yes | after 0.3 s, back to where you were 2 s ago | a ghost shows the spot |
-| Barricade | 14 s | no | solid 10 x 4 stud wall for 3 s | jump it; one enemy hammer breaks it; not near a goal |
-| Launch Pad | 14 s | yes | throws anyone ~18 studs up, slam ready | enemies can use it |
+| Rewind | 10 s | yes | after 0.15 s, back to where you were 2 s ago | a ghost shows the spot |
+| Barricade | 16 s | no | solid 22 x 8 stud wall for 12 s | jump it; three enemy hammer blows break it; not near a goal |
+| Launch Pad | 14 s | yes | throws anyone up (55 studs/s) and forward (40), slam ready; the bomb carrier can ride it, but not place it | enemies can use it; one enemy hammer breaks it |
 | Tether | 13 s | no | enemy within 20 studs is held to 12 for 2 s; you walk at 60% | parry, dash, or stun the holder |
-| Oil Slick | 12 s | no | enemies steer slowly on it for 5 s | jump it; an enemy skid across it speeds up |
-| Hammer Throw | 14 s | no | 35 studs: 0.3 s stun and 1.5 s at 60% speed, no K.O. | parry; no swing for 1.5 s; a shielded carrier is only slowed |
-| Snare Mine | 16 s | no | arms in 1 s, roots for 0.8 s (30 s life) | any enemy swing in reach destroys it |
+| Oil Slick | 12 s | no | 4 s of 8-stud puddles behind you, 6 s each; enemies steer at 10 studs/s per second on it, walking or skidding | jump it |
+| Hammer Throw | 12 s | no | 45 studs at 120 studs/s: 0.5 s stun and 1.5 s at 60% speed, no K.O.; breaks a carrier's shield (the bomb stays) | parry; no swing for 1.5 s after a miss, 0.75 s after a hit |
+| Snare Mine | 16 s a charge, 3 charges | no | arms in 1 s, roots within 5 studs for 0.8 s, then 0.5 s at 60% speed (30 s life, 3 standing) | any enemy swing in reach destroys it; enemies see only a faint disc |
 
 Checked in Studio with `tools/playtest/abilities_check.server.luau` (28 checks; bots standing still, the player as user and victim). **Not balanced and not played by two humans:** the numbers are first guesses. Trust model: the chain and oil run on the victim's own client, like knockback and the skid, so a modified client can ignore them (Codex review; accepted for now).

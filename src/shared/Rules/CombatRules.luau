@@ -307,9 +307,33 @@ function Cooldowns.use(self: Cooldowns, key: string, now: number, duration: numb
 	return true
 end
 
+-- An ability with charges: each use spends one, and they come back one at a time, one per `duration`.
+-- The ready time alone says how many are left (chargesLeft): give it a key of its own.
+function Cooldowns.useCharge(self: Cooldowns, key: string, now: number, duration: number, max: number): boolean
+	if not self:ready(key, now) then
+		return false
+	end
+	self.readyAt[key] = math.max(self.readyAt[key] or 0, now - (max - 1) * duration) + duration
+	return true
+end
+
+-- Charges left at `now` for a ready time set by useCharge, and the seconds until the next one is back
+-- (0 when full).
+function CombatRules.chargesLeft(readyAt: number, now: number, duration: number, max: number): (number, number)
+	local left = math.clamp(math.floor((now - readyAt) / duration) + 1, 0, max)
+	return left, if left >= max then 0 else readyAt + left * duration - now
+end
+
 -- Not ready before `untilT`, whatever it was (a thrown hammer can't be swung). Never shortens.
 function Cooldowns.hold(self: Cooldowns, key: string, untilT: number)
 	self.readyAt[key] = math.max(self.readyAt[key] or 0, untilT)
+end
+
+-- A hold until `from` ends at `untilT` instead (a throw that hit comes back early). Any other wait stands.
+function Cooldowns.release(self: Cooldowns, key: string, from: number, untilT: number)
+	if self.readyAt[key] == from then
+		self.readyAt[key] = math.min(from, untilT)
+	end
 end
 
 function Cooldowns.reset(self: Cooldowns, key: string)

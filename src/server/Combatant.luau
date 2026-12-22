@@ -372,6 +372,16 @@ function Combatant.throwHammer(self: Combatant, backAt: number)
 	self:_styleHammer()
 end
 
+-- A throw that hit comes back at `backAt`, sooner than a miss: in the hand, and free to swing.
+function Combatant.returnHammer(self: Combatant, now: number, backAt: number)
+	if backAt >= self.hammerBackAt then
+		return -- already back in the hand (a respawn), or due sooner
+	end
+	self.cooldowns:release("Swing", self.hammerBackAt, backAt)
+	self.hammerBackAt = backAt
+	self:sendCooldown("Swing", now)
+end
+
 function Combatant.updateHammer(self: Combatant, now: number)
 	if self.hammerBackAt > 0 and now >= self.hammerBackAt then
 		self.hammerBackAt = 0
@@ -604,10 +614,10 @@ function Combatant._setShield(self: Combatant, hits: number)
 	end
 end
 
--- A hammer hit on the shield: it loses a hit and the carrier is safe for a moment. Breaking it (the
--- last hit) also slows the carrier.
-function Combatant.hitShield(self: Combatant, now: number)
-	self:_setShield(math.max(0, self.shieldHits - 1))
+-- A hammer hit on the shield: it loses a hit (all of them with `breaks`: a thrown hammer) and the
+-- carrier is safe for a moment. Breaking it (the last hit) also slows the carrier.
+function Combatant.hitShield(self: Combatant, now: number, breaks: boolean?)
+	self:_setShield(if breaks then 0 else math.max(0, self.shieldHits - 1))
 	self.shieldGraceUntil = now + Config.Bomb.ShieldGrace
 	if self.shieldHits <= 0 then
 		self.shieldSlowUntil = now + Config.Bomb.ShieldBreakSlow
@@ -621,7 +631,9 @@ end
 -- Slows from abilities. The stronger one wins while both run; they don't stack with the others either
 -- (abilitySpeed is one more multiplier the lowest of which applies).
 function Combatant.applySlow(self: Combatant, now: number, duration: number, multiplier: number)
-	if now < self.slowUntil and self.slowTo < multiplier then
+	if now < self.slowUntil
+		and (self.slowTo < multiplier or (self.slowTo == multiplier and self.slowUntil >= now + duration))
+	then
 		return
 	end
 	self.slowUntil = now + duration
@@ -910,8 +922,9 @@ function Combatant.stun(self: Combatant, now: number, duration: number)
 	self.stunnedUntil = math.max(self.stunnedUntil, now + duration)
 end
 
--- stop: a lunge, which ends without carrying its velocity on (Knockback.apply).
-function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number, stop: boolean?)
+-- stop: a lunge, which ends without carrying its velocity on (Knockback.apply). slack: studs/s of extra
+-- room in the anti-cheat, for a push at the carrier's own cap.
+function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, duration: number, stop: boolean?, slack: number?)
 	local root = self.root
 	if not root then
 		return
@@ -922,7 +935,7 @@ function Combatant.knockback(self: Combatant, now: number, velocity: Vector3, du
 	table.insert(self.acImpulses, {
 		startedAt = now,
 		endsAt = now + duration + AC.ImpulseGrace,
-		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude + (slack or 0),
 	})
 	local player = self.player
 	if player then
@@ -982,6 +995,12 @@ function Combatant.sendCooldown(self: Combatant, action: string, now: number)
 	if player then
 		CooldownRemote:FireClient(player, action, now + self.cooldowns:remaining(action, now))
 	end
+end
+
+-- An ability's charges, under its own id: its ready time as it is, even when it has passed, because how
+-- long ago says how many are left (CombatRules.chargesLeft).
+function Combatant.sendCharges(self: Combatant, ability: string)
+	self:sendReadyAt(ability, self.cooldowns.readyAt[ability] or 0)
 end
 
 -- Same remote with an explicit time, for states that aren't cooldowns ("Recovery": whiff or parried stun).
