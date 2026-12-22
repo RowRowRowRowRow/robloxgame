@@ -10,7 +10,7 @@ Icons.ids = {
 	swing = "rbxassetid://75439990654140",
 	parry = "rbxassetid://96916133175069",
 	dash = "rbxassetid://140048387448669",
-	bash = "rbxassetid://87914022004712",
+	bash = "rbxassetid://104915864317847",
 	blink = "rbxassetid://83036281286009",
 	grapple = "rbxassetid://110636457442299",
 	shockwave = "rbxassetid://96805846421537",
@@ -26,7 +26,7 @@ Icons.ids = {
 	core = "rbxassetid://124177057520756", -- the v3 bomb (art/scripts/bomb_icon.py)
 	goal = "rbxassetid://131835996170753",
 	ko = "rbxassetid://93470635504621",
-	steal = "rbxassetid://74526419993822",
+	steal = "rbxassetid://77594484129937",
 	relay = "rbxassetid://111585720939288",
 	-- Progression
 	coin = "rbxassetid://94812900844653",

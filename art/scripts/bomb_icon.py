@@ -1,6 +1,7 @@
 """The HUD's bomb icon (Icons "core"): the bomb v3 model with a shorter tail and a bigger spark, lit for small sizes, with
 the icon set's navy outline (art/ui/icons/ICONS.md). Run: python art/scripts/bomb_icon.py
-It renders through Blender, then writes art/ui/icons/final/core.png (256 px)."""
+It renders through Blender, then writes art/ui/icons/final/core.png (256 px) and replica/codex/bomb.png (1024 px), the bomb in the Bash and Steal icons:
+run `render.ps1 -Bomb` after it."""
 import sys, subprocess, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve(); RAW = Path(tempfile.gettempdir())/"bomb_icon_raw.png"
@@ -19,7 +20,7 @@ def render():
     br.world("#93A4E8", "#2C2F66", .45); t = Vector((0, 0, .2))
     br.area((4, 6, 6), t, 420, 2.5); br.area((-6, 3, 1), t, 300, 3, (.55, .7, 1)); br.area((5, -2, -2), t, 260, 3, (1, .7, .4))
     sc.render.engine = "CYCLES"; sc.cycles.samples = 32; sc.cycles.use_denoising = True; sc.render.film_transparent = True
-    sc.view_settings.view_transform = "Standard"; sc.render.resolution_x = sc.render.resolution_y = 768; sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"; sc.render.resolution_x = sc.render.resolution_y = 1100; sc.render.image_settings.color_mode = "RGBA"
     sc.camera = br.camera((-.6, 9, 1.9), (.15, 0, .55), 28); sc.render.filepath = str(RAW); bpy.ops.render.render(write_still=True)
 
 def finish():
@@ -31,8 +32,9 @@ def finish():
     for _ in range(4): g = g.filter(ImageFilter.MaxFilter(11))
     g = g.filter(ImageFilter.GaussianBlur(5)).point(lambda v: max(0, min(255, (v-100)*5)))
     out = Image.new("RGBA", im.size, "#0B1020"); out.putalpha(g); out.alpha_composite(im); out = out.crop(out.getbbox())
-    k = 246/max(out.size); out = out.resize((round(out.width*k), round(out.height*k)), Image.LANCZOS)
-    im = Image.new("RGBA", (256, 256)); im.alpha_composite(out, ((256-out.width)//2, (256-out.height)//2)); im.save(HERE.parents[1]/"ui/icons/final/core.png")
+    for name, size in (("final/core", 256), ("replica/codex/bomb", 1024)):   # bomb.png: the Bash and Steal icons (render.ps1 -Bomb)
+        k = size*.96/max(out.size); o = out.resize((round(out.width*k), round(out.height*k)), Image.LANCZOS)
+        im = Image.new("RGBA", (size, size)); im.alpha_composite(o, ((size-o.width)//2, (size-o.height)//2)); im.save(HERE.parents[1]/f"ui/icons/{name}.png")
 
 if "bpy" in sys.modules or "blender" in Path(sys.executable).name.lower() or "--in-blender" in sys.argv: render()
 else:
