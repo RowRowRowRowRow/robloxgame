@@ -1,7 +1,7 @@
 # Bomb v3 "Slowburn": design and handoff (2026-12-21)
 
 Request (Rowan): improve the bomb model with Blender. Original, creative, AAA quality, instantly recognisable,
-easy to look at, fits the game's style. State: **modelled, uploaded (asset 119743943739002) and wired in the repo; not yet checked in Studio.**
+easy to look at, fits the game's style. State: **modelled, uploaded (asset 119743943739002) and in the game; checked in Studio.**
 
 ## Why the current one fails
 Seen in `art/renders/ingame/bomb_v2_world.jpg` and `carry_v3_firstperson.jpg`: a sci-fi gimbal orb. It has no fuse,
@@ -58,3 +58,9 @@ Stills: `art/renders/bomb_v3/sheet.png` (front, side, back / top, 7 of 12 burnt,
   like an eye).
 - Could be better: a sliver of `seg` shows beside each grip pad. The star is thin seen edge-on, so turn it to the camera.
 - The tail tip is 3.08 studs above the ball's centre: check it against the FuseGui number and the first-person view.
+
+## Studio check (2026-12-21, published place, scripts patched in Edit)
+- On the ground, first-person carry, carried by a bot, low fuse: all correct, no errors. Dark segments followed
+  `1 - left / 18`, plus the flickering one; under 4 s the lit ones blink red.
+- `Config.Highlight.BombOutlineThickness` went from 0.45 to 0.14 and `BombOutlineBrightness` from 2.5 to 1.3.
+- The HUD's small bomb icon still shows the old bomb. Phones not tested.

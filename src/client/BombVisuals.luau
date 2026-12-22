@@ -125,7 +125,7 @@ for _ in require(Shared.BombRig).parts do
 	BOMB_PARTS += 1
 end
 local BURNT = Color3.fromRGB(70, 62, 90)
-local LIT = Color3.new(1, 1, 1) -- the gold is baked into the mesh
+local LIT = Color3.fromRGB(255, 205, 150) -- over the gold baked into the mesh; plain white glows lemon
 
 -- A new copy scaled to `diameter` (studs), or nil before the server has the template.
 function BombVisuals.newArtBomb(diameter: number, parent: Instance): ArtBomb?
