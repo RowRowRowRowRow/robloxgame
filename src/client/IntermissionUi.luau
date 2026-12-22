@@ -1,8 +1,9 @@
 --!strict
 -- Top-centre lobby countdown. A slanted timer tile ticks beside the title and optional
 -- map name. The fuse drains on server time and turns red with the tile at three seconds.
--- ChatClear positions the root independently of the ribbon's entrance animation.
+-- It sits at the very top edge of the screen, between Roblox's buttons and the top bar (`place`).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,7 +19,9 @@ local IntermissionUi = {}
 local player = Players.LocalPlayer
 local P = Config.Palette
 
-local TOP, WIDTH, HEIGHT = 8, 404, 88
+local TOP, WIDTH, HEIGHT = 2, 404, 88
+local GAP = 10 -- to the buttons on either side
+local MAX_TALL, MIN_SCALE = 0.15, 0.5 -- at most this much of the screen's height, so the lobby stays in view
 local SLANT = 0.34
 local RED_AT = 3
 local STEEL = P.Gunmetal:Lerp(P.WarmWhite, 0.18)
@@ -82,13 +85,42 @@ local function label(parent: Instance, name: string, font: Font, size: number, c
 	return t
 end
 
+-- Centre the ribbon on the screen's top edge, as large as fits between Roblox's own buttons on the left and our
+-- top bar (client/TopBar) on the right. If it reaches below the top bar it also keeps clear of the chat window.
+local function place(playerGui: Instance, gui: ScreenGui, root: GuiObject, scale: UIScale)
+	local screen = gui.AbsoluteSize
+	local middle = gui.AbsolutePosition.X + screen.X / 2
+	local inset = GuiService.TopbarInset
+	local half = math.min(screen.X / 2, middle - inset.Min.X)
+	local bar = playerGui:FindFirstChild("BombRushTopBar")
+	local strip = bar and bar:FindFirstChild("Strip")
+	if strip and strip:IsA("GuiObject") then
+		local left = strip.AbsolutePosition.X
+		local hint = strip:FindFirstChild("MouseHint")
+		if hint and hint:IsA("TextLabel") and hint.Visible then
+			left = math.min(left, hint.AbsolutePosition.X + hint.AbsoluteSize.X - hint.TextBounds.X)
+		end
+		half = math.min(half, left - middle)
+	end
+	local k = math.min(1, 2 * (half - GAP) / WIDTH, screen.Y * MAX_TALL / HEIGHT)
+	local above = (inset.Max.Y - TOP) / HEIGHT -- this size stays level with the top bar
+	local chat = if k > above then ChatClear.corner(playerGui) else nil
+	if chat then
+		k = math.min(k, math.max(above, 2 * (middle - chat.X - GAP) / WIDTH))
+	end
+	root.Position = UDim2.new(0.5, 0, 0, TOP)
+	scale.Scale = math.max(k, MIN_SCALE)
+end
+
 function IntermissionUi.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BombRushIntermission"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.Enabled = false
-	gui.Parent = player:WaitForChild("PlayerGui")
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- up beside Roblox's top buttons, clear of notches
+	local playerGui = player:WaitForChild("PlayerGui")
+	gui.Parent = playerGui
 
 	local root = box(gui, "Root", P.Gunmetal, 0, 0, WIDTH, HEIGHT)
 	root.BackgroundTransparency = 1
@@ -171,7 +203,7 @@ function IntermissionUi.start()
 			shown = -1
 			return
 		end
-		ChatClear.place(gui, root, rootScale, WIDTH, TOP)
+		place(playerGui, gui, root, rootScale)
 
 		if shown == -1 then
 			enter:Cancel()
