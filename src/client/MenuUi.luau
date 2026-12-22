@@ -37,7 +37,7 @@ local ProgressRemote = Net.event("Progress_Request")
 local MenuUi = {}
 
 local RAIL_W = 292
-local DOCK_W, DOCK_H = 782, 108 -- the lobby row on a big screen: the plates, then five pads
+local LOBBY_TOP = 0.46 -- the lobby block starts this far down the screen: below the leaderboard and its podiums
 local PANEL_W, PANEL_H = 504, 296
 local TITLE_ICONS = {
 	["COIN SHOP"] = "coin",
@@ -204,23 +204,13 @@ function MenuUi.start()
 		b.NextSelectionUp, b.NextSelectionDown = up, down
 		b.NextSelectionLeft, b.NextSelectionRight = left, right
 	end
-	local function arrange(w: number, fold: boolean, short: boolean, wide: boolean)
+	local function arrange(w: number, fold: boolean, short: boolean)
 		local top, plus = bar.buttons[1], buttons.coins
 		local ability, locker, quests, practice, afk = buttons.abilities, buttons.locker, buttons.quests, buttons.practice, buttons.afk
-		badge.layout(fold and not wide, if short or wide then RAIL_W else w)
+		badge.layout(fold, if short then RAIL_W else w)
 		links(plus, top, ability, locker, if short then ability else top)
-		if wide then
-			for i, key in { "locker", "quests", "practice", "afk", "abilities" } do
-				pad(key, RAIL_W + 10 + (i - 1) * 98, 0, 88, DOCK_H, if key == "abilities" then 74 else 54, 17, true)
-			end
-			links(plus, top, top, top, locker)
-			links(locker, top, top, plus, quests)
-			links(quests, top, top, locker, practice)
-			links(practice, top, top, quests, afk)
-			links(afk, top, top, practice, ability)
-			links(ability, top, top, afk, top)
-		elseif short then
-			-- Two rows: the lobby row on phones and small windows, or very little space under chat.
+		if short then
+			-- Two rows: the lobby on phones and tablets, or very little space under chat.
 			pad("abilities", 302, 0, w - 302, 100, 70, 17, true)
 			pad("locker", 0, 56, 65, 44, 31, 12, true)
 			pad("quests", 75, 56, 65, 44, 26, 13, true)
@@ -308,20 +298,19 @@ function MenuUi.start()
 	local flexible, narrow = false, false
 	local reflow: (() -> ())? = nil
 	local lastWidth, lastHeight, lastPractice = 0, 0, false
-	-- In the lobby the menu is a row along the bottom, so the leaderboard on the left stays in view. In practice
-	-- (the ability tiles are down there) and on narrow screens it is a block at the left edge.
+	-- A block at the middle left. In the lobby it stays off the leaderboard: with a mouse or gamepad it starts below
+	-- the podiums, and on touch it is a row along the bottom (in practice the ability tiles are down there).
 	local function fitRail(s: Vector2, bottom: number)
 		local available = math.max(0, s.Y - bottom - 14)
 		local touch = UserInputService.TouchEnabled
 		local leaving = State.inPractice()
-		local wide = not leaving and not touch and s.X >= DOCK_W + 220 and s.Y >= 600 and available >= DOCK_H + 16
-		local dock = wide or (not leaving and s.X >= 640 and available >= 116)
+		local dock = touch and not leaving and s.X >= 640 and available >= 116
 		local fold = available < 324 or s.X < 700 or s.Y < 460 or (touch and s.Y < 600)
-		local short = not wide and (dock or (available < 172 and s.X >= 430))
-		local w = if wide then DOCK_W elseif short then 404 else math.min(RAIL_W, s.X - 28)
-		local h = if wide then DOCK_H elseif short then 100 elseif fold then 156 else 308
+		local short = dock or (available < 172 and s.X >= 430)
+		local w = if short then 404 else math.min(RAIL_W, s.X - 28)
+		local h = if short then 100 elseif fold then 156 else 308
 		if w ~= lastWidth or h ~= lastHeight or leaving ~= lastPractice then
-			arrange(w, fold or short, short, wide)
+			arrange(w, fold or short, short)
 			lastPractice = leaving
 			captions.practice.Text = if leaving then "LEAVE PRACTICE" else "PRACTICE"
 			icons.practice.Visible = not leaving or not fold
@@ -336,16 +325,18 @@ function MenuUi.start()
 			lastWidth, lastHeight = w, h
 		end
 		local visible = math.min(available, h + 16)
-		if dock then
-			local x = 9
-			if touch then -- between Roblox's thumbstick and its jump button (bigger on tablets)
-				local jump = if math.min(s.X, s.Y) <= 500 then 105 else 180
-				x = math.max((s.X - w - 10) / 2, math.min(220, s.X - jump - w - 10))
-			end
+		if dock then -- between Roblox's thumbstick and its jump button (bigger on tablets)
+			local jump = if math.min(s.X, s.Y) <= 500 then 105 else 180
+			local x = math.max((s.X - w - 10) / 2, math.min(220, s.X - jump - w - 10))
 			CoreKit.at(rail, math.floor(x), s.Y - visible, w + 10, visible)
 			return
 		end
-		local y = math.clamp(math.floor((s.Y - visible) / 2), bottom + 6, math.max(bottom + 6, s.Y - visible - 8))
+		local top = (s.Y - visible) / 2
+		if not touch and not leaving then
+			local above = gui.AbsolutePosition.Y + GuiService.TopbarInset.Max.Y -- the top bar's strip over this gui
+			top = math.max(top, (s.Y + above) * LOBBY_TOP - above)
+		end
+		local y = math.clamp(math.floor(top), bottom + 6, math.max(bottom + 6, s.Y - visible - 8))
 		CoreKit.at(rail, 9, y, w + 10, visible)
 	end
 
