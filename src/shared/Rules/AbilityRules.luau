@@ -62,7 +62,7 @@ local SPECIAL: { [string]: (a: any, c: any) -> (string, string, string, string) 
 		return "SPILLS FOR", seconds(a.TrailTime), "LASTS", seconds(a.Duration)
 	end,
 	throw = function(a)
-		return "RANGE", studs(a.Range), "SLOWS FOR", seconds(a.SlowTime)
+		return "RANGE", studs(a.Range), "ON A HIT", seconds(a.HitCooldown)
 	end,
 	mine = function(a)
 		return "CHARGES", number(a.Charges), "ROOTS FOR", seconds(a.Root)

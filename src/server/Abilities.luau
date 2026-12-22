@@ -27,7 +27,7 @@ export type Tools = {
 type Placed = { kind: string, owner: Combatant, side: string, part: BasePart, dir: Vector3, armedAt: number, endsAt: number, last: { [Combatant]: number }, hp: number }
 -- An oil slick still spilling: a puddle every TrailSpacing studs its owner moves until `untilT`.
 type Spill = { owner: Combatant, model: Model?, untilT: number, last: Vector3, count: number }
-type Thrown = { owner: Combatant, side: string, pos: Vector3, dir: Vector3, left: number, releasedAt: number }
+type Thrown = { owner: Combatant, side: string, pos: Vector3, dir: Vector3, left: number, releasedAt: number, cooldownTill: number }
 type Chain = { owner: Combatant, target: Combatant, ownerModel: Model?, targetModel: Model?, endsAt: number }
 type World = { placed: { Placed }, thrown: { Thrown }, chains: { Chain }, spills: { Spill }, steppedAt: number }
 
@@ -361,6 +361,8 @@ local function throwHits(match: any, h: Thrown, target: Combatant, now: number)
 	target:sendReadyAt("Recovery", target.stunnedUntil)
 	target:applySlow(now, S.SlowTime, S.Slow)
 	h.owner:returnHammer(now, math.max(now, h.releasedAt + S.HitReturn))
+	h.owner.cooldowns:release("Dash", h.cooldownTill, h.cooldownTill - (S.Cooldown - S.HitCooldown))
+	h.owner:sendCooldown("Dash", now)
 	tools.fx("throwHit", at, { model = target.model, attacker = h.owner.model, stun = S.Stun, back = S.HitReturn })
 end
 
@@ -519,7 +521,7 @@ function Abilities.resolve(match: any, c: Combatant, pending: any, now: number)
 		c.cooldowns:hold("Swing", now + S.Disarm)
 		c:sendCooldown("Swing", now)
 		local from = root.Position
-		table.insert(worldOf(match).thrown, { owner = c, side = c.side, pos = from, dir = pending.dir, left = S.Range, releasedAt = now })
+		table.insert(worldOf(match).thrown, { owner = c, side = c.side, pos = from, dir = pending.dir, left = S.Range, releasedAt = now, cooldownTill = c.cooldowns.readyAt.Dash or 0 })
 		tools.fx("throw", from, { model = c.model, dir = pending.dir, speed = S.Speed, range = S.Range, back = S.Disarm })
 	end
 end

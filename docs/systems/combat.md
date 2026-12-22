@@ -116,7 +116,7 @@ Blink, Grapple and Shockwave replace Dash for players who own one (`Config.Abili
 | Grapple | floor 15-20 deg down: 13-15 studs; level at a wall: 25 studs with a 4-stud rise; straight up hooked the dressing and flew 42 studs high | MaxPitch 40 up (60 down), hooks over MaxRise 10 studs above you are misses (1 s penalty) |
 | Shockwave 55 | push applied, but a bot ended up ~17+ studs away (bots also move fast) | PushSpeed 42 (verified: 42 studs/s push, 14 up) |
 
-**2026-12-15 (Rowan):** Blink is now an instant server teleport of 19 studs (`Combatant.hop`; no wind-up, `blinkOffset` walks the path in 1-stud steps, so it stops at walls and ledges and climbs ramps; the anti-cheat baselines move with the hop, which earns no extra allowance; checked at ~300 ms lag: one server jump, no stale snap-back, and a blink onto the bomb keeps it). Shockwave's radius is 20 (was 8) and a K.O. no longer refreshes it (`ResetOnKO = false`); a goal still does.
+**2026-12-15 (Rowan):** Blink is now an instant server teleport of 19 studs (22 since 2026-12-22) (`Combatant.hop`; no wind-up, `blinkOffset` walks the path in 1-stud steps, so it stops at walls and ledges and climbs ramps; the anti-cheat baselines move with the hop, which earns no extra allowance; checked at ~300 ms lag: one server jump, no stale snap-back, and a blink onto the bomb keeps it). Shockwave's radius is 20 (was 8) and a K.O. no longer refreshes it (`ResetOnKO = false`); a goal still does.
 
 Bots still use Dash. Not yet measured with two humans or on touch.
 
@@ -133,9 +133,9 @@ Bots still use Dash. Not yet measured with two humans or on touch.
 | Rewind | 10 s | yes | after 0.15 s, back to where you were 2 s ago | a ghost shows the spot |
 | Barricade | 16 s | no | solid 22 x 8 stud wall for 12 s | jump it; three enemy hammer blows break it; not near a goal |
 | Launch Pad | 14 s | yes | throws anyone up (55 studs/s) and forward (40), slam ready; the bomb carrier can ride it, but not place it | enemies can use it; one enemy hammer breaks it |
-| Tether | 13 s | no | enemy within 20 studs is held to 12 for 2 s; you walk at 60% | parry, dash, or stun the holder |
+| Tether | 13 s | no | enemy within 30 studs is held to 12 for 2 s; you walk at 60% | parry, dash, or stun the holder |
 | Oil Slick | 12 s | no | 4 s of 8-stud puddles behind you, 6 s each; enemies steer at 10 studs/s per second on it, walking or skidding | jump it |
-| Hammer Throw | 12 s | no | 45 studs at 120 studs/s: 0.5 s stun and 1.5 s at 60% speed, no K.O.; breaks a carrier's shield (the bomb stays) | parry; no swing for 1.5 s after a miss, 0.75 s after a hit |
+| Hammer Throw | 12 s, 6 s if it hits someone (both from the press) | no | 45 studs at 120 studs/s: 0.5 s stun and 1.5 s at 60% speed, no K.O.; breaks a carrier's shield (the bomb stays) | parry; no swing for 1.5 s after a miss, 0.75 s after a hit |
 | Snare Mine | 9 s a charge, 3 charges | no | arms in 1 s, roots within 5 studs for 0.8 s, then 0.5 s at 50% speed (30 s life, 3 standing) | any enemy swing in reach destroys it; enemies see only a faint disc |
 
 Checked in Studio with `tools/playtest/abilities_check.server.luau` (28 checks; bots standing still, the player as user and victim). **Not balanced and not played by two humans:** the numbers are first guesses. Trust model: the chain and oil run on the victim's own client, like knockback and the skid, so a modified client can ignore them (Codex review; accepted for now).

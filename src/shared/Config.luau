@@ -1872,7 +1872,7 @@ Config.Abilities = {
 	-- Blink: an instant teleport of Distance studs (stops at walls). No invulnerability. Until 2026-12-15
 	-- it was a 0.15 s shimmer and a fast push (16 nominal, ~19 studs measured; Dash lands ~16).
 	-- Its path is walked in StepLength pieces, climbing at most StepHeight in each; HeadHeight is above the root.
-	blink = { Cooldown = 9, Breaks = true, Windup = 0, Distance = 19, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
+	blink = { Cooldown = 9, Breaks = true, Windup = 0, Distance = 22, StepLength = 1, StepHeight = 1.5, HeadHeight = 1.7 },
 	-- Grapple: hook the first wall or floor within Range along your aim (at most MaxPitch up or down, and
 	-- at most MaxRise studs above you: playtest 2026-12-13, aimed straight up it hooked the dressing and
 	-- flew 42 studs high) and reel in at Speed with a little Lift. A miss costs MissCooldown. MaxTime
@@ -1904,7 +1904,7 @@ Config.Abilities = {
 	-- Tether: the enemy nearest the crosshair within HalfAngle and Range can't get further than Leash
 	-- from you. You walk at HolderSpeed. Their parry or dash ability breaks it; so do a stun, a K.O. or
 	-- you taking the bomb. PullMax stays under the carrier's anti-cheat cap. Snap: so far out (studs) it breaks.
-	tether = { Cooldown = 13, ResetOnKO = false, Aim = "target", Windup = 0.2, Range = 20, HalfAngle = math.rad(14), Duration = 2, Leash = 12, PullGain = 6, PullMax = 26, HolderSpeed = 0.6, MissCooldown = 4, Snap = 40 },
+	tether = { Cooldown = 13, ResetOnKO = false, Aim = "target", Windup = 0.2, Range = 30, HalfAngle = math.rad(14), Duration = 2, Leash = 12, PullGain = 6, PullMax = 26, HolderSpeed = 0.6, MissCooldown = 4, Snap = 40 },
 	-- Oil slick: enemies on it steer at Grip studs/s per second (walking normally turns at once), and so
 	-- does an enemy skid across it, which gains no speed from the oil.
 	slick = { Cooldown = 12, ResetOnKO = false, Duration = 6, Radius = 7, Height = 2,
@@ -1915,8 +1915,9 @@ Config.Abilities = {
 		Grip = 10, MaxSpeed = 40, CarrierMaxSpeed = 29, Color = Color3.fromRGB(16, 14, 22) },
 	-- Hammer throw: straight, stopped by walls. Staggers (Stun) and slows the first enemy, and breaks a
 	-- carrier's shield. Parryable. You have no hammer for Disarm seconds, or HitReturn if it hits someone
-	-- (both from the release; HitReturn must cover Range / Speed).
-	throw = { Cooldown = 12, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 45, Speed = 120, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.5, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5, HitReturn = 0.75 },
+	-- (both from the release; HitReturn must cover Range / Speed). A throw that hits someone costs
+	-- HitCooldown instead of Cooldown (both from the press); a miss, a wall or a parry costs all of it.
+	throw = { Cooldown = 12, HitCooldown = 6, ResetOnKO = false, Aim = "target", Windup = 0.25, Range = 45, Speed = 120, Radius = 2.2, BodyHalf = 2, MaxPitch = math.rad(40), Stun = 0.5, Slow = 0.6, SlowTime = 1.5, Disarm = 1.5, HitReturn = 0.75 },
 	-- Snare mine: armed after Arm seconds, roots the first enemy on it (they can still swing and parry),
 	-- then slows them to Slow for SlowTime. Any enemy swing that reaches it destroys it. Charges: how many
 	-- you can set in a row (and have standing); they come back one at a time, one per Cooldown.

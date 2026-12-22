@@ -329,7 +329,8 @@ function Cooldowns.hold(self: Cooldowns, key: string, untilT: number)
 	self.readyAt[key] = math.max(self.readyAt[key] or 0, untilT)
 end
 
--- A hold until `from` ends at `untilT` instead (a throw that hit comes back early). Any other wait stands.
+-- A wait until `from` ends at `untilT` instead (a throw that hit). Any other wait stands: one that was
+-- reset or started again meanwhile.
 function Cooldowns.release(self: Cooldowns, key: string, from: number, untilT: number)
 	if self.readyAt[key] == from then
 		self.readyAt[key] = math.min(from, untilT)
