@@ -24,6 +24,7 @@ local ProgressRules = require(Shared.Rules.ProgressRules)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local RewardCues = require(Shared.Rules.RewardCues)
+local LevelBadge = require(script.Parent.LevelBadge)
 
 local Palette = Config.Palette
 local C = Config.Progress
@@ -143,6 +144,7 @@ function ProgressUi.badge(parent: Instance)
 		local ready = s and s.loaded
 		local warning = if not ready then "Loading..." elseif s.offline or not s.saving then "Not saving" else nil
 		lv.Text = if ready then (if folded then "LV " else "LEVEL ") .. s.level else "LV –"
+		LevelBadge.letter(lv, if ready then s.level else 1)
 		balance.Text = if ready then fmt(s.coins) else "–"
 		status.Text = warning or (if folded then "XP" else ("%d / %d XP"):format(s.xpInto, s.xpNeed))
 		status.TextColor3 = if warning then K.ORANGE else K.WHITE
@@ -322,6 +324,7 @@ local function showReport(report: any)
 	y += 8
 	local lvLabel = text(panel, "LV " .. report.levelBefore, UDim2.fromOffset(70, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.CoreGold, 20)
 	lvLabel.TextXAlignment = Enum.TextXAlignment.Left
+	LevelBadge.letter(lvLabel, report.levelBefore)
 	local _, fill = bar(panel, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(90, y + 5))
 	-- The bar runs from where this match began to where it ends (the report carries both totals).
 	local endFrac = xpFraction(report.xpAfter or 0)
@@ -338,8 +341,12 @@ local function showReport(report: any)
 			unlock = unlock or r.unlock == "abilityPick"
 		end
 		local won = if earned == 0 then "" elseif earned == 1 then "+1 FREE CASE" else ("+%d FREE CASES"):format(earned)
+		local style = LevelBadge.style(report.levelAfter)
+		if style ~= LevelBadge.style(report.levelBefore) then
+			won = (if won == "" then "" else won .. "  ") .. "NEW BADGE: " .. style.name
+		end
 		local words = if #report.rewards == 0 then won
-			else ("LEVEL UP! LV %d  +%d coins%s%s"):format(report.levelAfter, coins, if earned > 0 then "  " .. won else "", if unlock then "  /  Free pick" else "")
+			else ("LEVEL UP! LV %d  +%d coins%s%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "", if unlock then "  /  Free pick" else "")
 		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
 		levelUp.Visible = false
 	end
@@ -383,6 +390,7 @@ local function showReport(report: any)
 			if level ~= lv then
 				level = lv
 				lvLabel.Text = "LV " .. lv
+				LevelBadge.letter(lvLabel, lv)
 				Fx.ui("LevelUp")
 			end
 			local from = if lv == report.levelBefore then startFrac else 0

@@ -10,7 +10,7 @@ Hammers come from cases, not direct sale (Rowan, 2026-12-16). Abilities are stil
 
 - The rarity is rolled first, then a hammer evenly within it, so adding a hammer lowers the chance of the others in its rarity.
 - No pity, boosts or guarantees. A duplicate pays coins only, always less than a Hammer Case costs.
-- Free Hammer Cases: 3 once per profile, 1 per level gained, 1 a day for finishing all three quests.
+- Free Hammer Cases: 3 once per profile, 1 for reaching each of levels 2 to 5 (`FreeLevelMax`; later levels pay coins only, Rowan 2026-12-21), 1 a day for finishing all three quests.
 
 ## Roblox's paid random item rules
 

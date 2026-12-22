@@ -117,6 +117,17 @@ function ProgressRules.level(cfg: any, xp: number): (number, number, number)
 	end
 end
 
+-- The place in `list` (ordered by `at`, the first at level 1) of the last milestone reached at `level`.
+function ProgressRules.milestone(list: { any }, level: number): number
+	local found = 1
+	for i, m in list do
+		if level >= m.at then
+			found = i
+		end
+	end
+	return found
+end
+
 -- The reward for reaching `level`: coins, and an unlock name on the special levels (cfg.Unlocks).
 function ProgressRules.levelReward(cfg: any, level: number): (number, string?)
 	local coins = math.min(cfg.LevelCoinsBase + cfg.LevelCoinsStep * level, cfg.LevelCoinsCap)
@@ -588,7 +599,9 @@ local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level
 	for lv = before + 1, after do
 		local c, unlock = ProgressRules.levelReward(cfg, lv)
 		p.coins += c
-		p.cases.free += freeCases(cfg, "FreePerLevel")
+		if cfg.Cases and lv <= cfg.Cases.FreeLevelMax then
+			p.cases.free += freeCases(cfg, "FreePerLevel")
+		end
 		if unlock == "abilityPick" and p.picked then
 			unlock = nil -- used at an earlier unlock level
 		end

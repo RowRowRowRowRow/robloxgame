@@ -198,11 +198,49 @@ return function(suite, test, eq, near)
 		eq((Progress.claimQuest(cfg, p, #p.daily.quests)), true)
 		eq(p.cases.free, cfg.Cases.FreePerQuests)
 		eq(p.daily.casePaid, true)
+		p.xp = cfg.FirstLevelXp - 1
 		local report = Progress.applyMatch(cfg, p, summary(), 10, 1)
+		assert(#report.rewards > 0 and report.levelAfter <= cfg.Cases.FreeLevelMax)
 		eq(report.cases, #report.rewards)
 		eq(Progress.normalize(cfg, p).daily.casePaid, true)
 		Progress.rollDay(cfg, p, 11, 1)
 		eq(p.daily.casePaid, false)
+	end)
+
+	test("a level gives a case up to FreeLevelMax, then coins only", function()
+		local p = fresh()
+		p.cases.free, p.xp, p.coins = 0, 0, 0
+		local last = cfg.Cases.FreeLevelMax
+		local need = 0
+		for lv = 1, last + 1 do
+			need += Progress.xpToNext(cfg, lv)
+		end
+		Progress.rollDay(cfg, p, 10, 1)
+		local q = p.daily.quests[1]
+		q.done, q.claimed, q.coins, q.xp = true, false, 0, need -- one claim crosses every level up to last + 2
+		local ok, rewards = Progress.claimQuest(cfg, p, 1)
+		eq(ok, true)
+		eq((Progress.level(cfg, p.xp)), last + 2)
+		eq(#(rewards :: any), last + 1)
+		eq(p.cases.free, last - 1) -- levels 2 to last
+		local coins = 0
+		for lv = 2, last + 2 do
+			coins += (Progress.levelReward(cfg, lv))
+		end
+		eq(p.coins, coins)
+	end)
+
+	test("level styles start at 1, rise, and each has its own font", function()
+		local list, fonts = config.LevelStyles, {}
+		eq(list[1].at, 1)
+		for i, style in list do
+			assert(i == 1 or style.at > list[i - 1].at)
+			eq(Progress.milestone(list, style.at), i)
+			eq(Progress.milestone(list, style.at - 1), math.max(1, i - 1))
+			assert(not fonts[tostring(style.font)])
+			fonts[tostring(style.font)] = true
+		end
+		eq(Progress.milestone(list, 9999), #list)
 	end)
 
 	test("a Robux Exclusive listing grants its item once and never clashes with another product", function()

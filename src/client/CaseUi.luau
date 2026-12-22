@@ -335,7 +335,7 @@ function CaseUi.show(kind: string, note: string?)
 
 	local loaded = state ~= nil and state.loaded
 	local text = note or (if loaded and not paidAllowed()
-		then "Paid cases aren't available for your account. Level up and finish daily quests for free Hammer Cases."
+		then "Paid cases aren't available for your account. Claim all your daily quests for a free Hammer Case."
 		else "The same odds for everyone, every time." .. (if rounded then " Probabilities are rounded; the total of those shown may not equal 100%." else ""))
 	label(p, text, K.BOLD, 13, if note then K.GOLD else K.DIM, 24, H - 100, W - 48, 32)
 	local pay, words = CaseUi.offer(kind)

@@ -184,6 +184,7 @@ local function send(player: Player)
 		local state = snapshot(s)
 		if s.loaded then
 			PlayerStats.setLevel(player, state.level) -- this server's RUSH LEGENDS level column
+			player:SetAttribute("BR_Level", state.level) -- the badge by their name (client/Nameplates)
 		end
 		StateRemote:FireClient(player, state)
 	end

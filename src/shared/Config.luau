@@ -1447,6 +1447,30 @@ Config.Telemetry = {
 }
 
 -- Progression (docs/PROGRESSION_COMPARISON.md; Rules/ProgressRules, Rules/RelayRules, server/Progress):
+-- How a level looks beside a name (client/LevelBadge), by milestone: the last entry whose `at` is reached. Each
+-- one is meant to look clearly cooler than the one before. from/to: the lettering, edge and fins, top to bottom;
+-- back: the plate. sheen: a light sweeps the plate; pulse: the edge glows; fins: bars on each side; sparks: how
+-- many float up; crown; rainbow: cycling colours; heavy: the font's boldest weight. In a match only the lettering, plate and sheen show.
+local function levelStyle(at: number, name: string, font: Enum.Font, size: number, from: string, to: string, back: string, extra: { [string]: any }?)
+	local e = extra or {}
+	return {
+		at = at, name = name, font = font, size = size,
+		from = Color3.fromHex(from), to = Color3.fromHex(to), back = Color3.fromHex(back),
+		plate = at > 1, sheen = e.sheen == true, pulse = e.pulse == true, rainbow = e.rainbow == true, crown = e.crown == true, heavy = e.heavy == true,
+		fins = (e.fins or 0) :: number, sparks = (e.sparks or 0) :: number,
+	}
+end
+Config.LevelStyles = {
+	levelStyle(1, "ROOKIE", Enum.Font.GothamBold, 15, "F2EBDD", "C9C2B4", "252C38"),
+	levelStyle(5, "LIT FUSE", Enum.Font.FredokaOne, 17, "D8FFF4", "4FECCB", "17443F"),
+	levelStyle(10, "SPARK", Enum.Font.Bangers, 20, "FFF3B0", "FFC21F", "4A3208", { sheen = true }),
+	levelStyle(20, "LIVE WIRE", Enum.Font.Michroma, 15, "E6FBFF", "4DB8FF", "10305C", { sheen = true, pulse = true }),
+	levelStyle(30, "BLAST", Enum.Font.LuckiestGuy, 18, "FFE25A", "FF6A1F", "5A1808", { sheen = true, pulse = true, fins = 1 }),
+	levelStyle(50, "DETONATOR", Enum.Font.PermanentMarker, 19, "FFC2F0", "B06BFF", "35105E", { sheen = true, pulse = true, fins = 2, sparks = 3 }),
+	levelStyle(75, "MELTDOWN", Enum.Font.GrenzeGotisch, 24, "F4FFC2", "7CFF3D", "123D12", { heavy = true, sheen = true, pulse = true, fins = 2, sparks = 5, crown = true }),
+	levelStyle(100, "BIG BANG", Enum.Font.Sarpanch, 20, "FFFFFF", "FFD23F", "14101F", { heavy = true, sheen = true, pulse = true, fins = 3, sparks = 8, crown = true, rainbow = true }),
+}
+
 -- XP and levels, coins, the match payout, first win of the day (x2), daily quests, the shop. Real players only, saved in their own DataStore record (Store, keyed u_<userId>).
 Config.Progress = {
 	Enabled = true,
@@ -1600,7 +1624,7 @@ Config.Progress = {
 	-- show before paying, and players PolicyService restricts can only open earned cases.
 	Cases = {
 		FreeStart = 3, -- once per profile
-		FreePerLevel = 1,
+		FreePerLevel = 1, FreeLevelMax = 5, -- reaching levels 2 to 5 also gives a case; later levels pay coins only
 		FreePerQuests = 1, -- all three daily quests done, once a day
 		PolicyTries = 5,
 		PolicyRetry = 3, -- seconds, times the attempt

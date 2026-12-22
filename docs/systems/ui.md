@@ -95,6 +95,13 @@ The server records the day, friend count and 2x Coins pass decision with each ma
 
 In-match pops show base action pay for everyone. Pass owners see a separate **2x coins** row in REWARDS for one extra copy of base coins. A first win worth 50 base coins with two friends pays 50 base + 50 first win + 20 friends + 50 pass = **170 coins** before quests and levels. The pass leaves XP and all other rewards unchanged. [Ownership checks and timing](../proposals/gamepasses.md#match-payouts) run on the server.
 
+## Level badges and name tags
+
+- `client/Nameplates` puts one tag over every player (and bots in play): the level badge, then the name. You see your own in the lobby only. Tags are full size within 22 studs of the camera and shrink to 0.55 with distance (0.8 in play). `BR_Level` on the Player comes from `server/Progress`. Bots have no badge.
+- `client/LevelBadge` draws the badge. `Config.LevelStyles` holds the milestones, each with its own font and clearly cooler than the last: 1 Rookie (plain), 5 Lit Fuse (plate), 10 Spark (sheen), 20 Live Wire (pulsing edge), 30 Blast (fins), 50 Detonator (sparks), 75 Meltdown (crown), 100 Big Bang (rainbow). In a match only the lettering, plate and sheen show. Reduced motion and distance over 70 studs stop the movement.
+- The same lettering is on the menu's level plate and the REWARDS card, which says NEW BADGE when a match crosses a milestone.
+- Checked in Studio (2026-12-21) with stand-in bodies for every milestone, the REWARDS card with a made-up report, and practice. Not checked: other real players, badges in a real match, phones.
+
 ## Left rail and coin shop
 
 - `ProgressUi.badge` draws a level plate with a green XP bar above a separate 292 × 60 coin plate. The balance scales to fit and keeps thousands separators. The green plus at the right opens COIN SHOP.
