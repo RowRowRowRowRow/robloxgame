@@ -107,11 +107,21 @@ In-match pops show base action pay for everyone. Pass owners see a separate **2x
 ## Left rail and coin shop
 
 - `ProgressUi.badge` draws a level plate with a green XP bar above a separate 292 × 60 coin plate. The balance scales to fit and keeps thousands separators. The green plus at the right opens COIN SHOP.
-- ABILITIES uses the active ability icon on a 150 × 132 pad. Try today's ability, keep it with the level 10 free pick, buy it with coins, or equip an owned ability. LOCKER above QUESTS on the left contains only hammer skins. The two smaller pads below control practice and AFK.
+- ABILITIES uses the active ability icon on a 150 × 132 pad. It opens the [abilities window](#abilities-window). LOCKER above QUESTS on the left contains only hammer skins. The two smaller pads below control practice and AFK.
 - The gold-outlined **2x Coins** card above the four [coin packs](../PROGRESSION_COMPARISON.md#coin-packs) explains the one-time permanent pass. On narrow screens the button moves below the description. `Progress_State.coinPass` comes from the server. An owner sees OWNED. A player awaiting confirmation cannot start another pass purchase.
 - Each open requests current Robux prices from [MarketplaceService](https://create.roblox.com/docs/reference/engine/classes/MarketplaceService#GetProductInfoAsync). OFF SALE retains the price if Roblox returned one. PRICE UNAVAILABLE retries after two seconds and again four seconds later. Zero IDs show COMING SOON. These states disable checkout, as does a loading or unsaved profile. The shop uses the pass prompt for 2x Coins and the developer product prompt for packs. Balances always follow the server snapshot.
 - **Lobby position** (2026-12-21, `fitRail` in `MenuUi`): the menu must not cover the leaderboard. On desktop Rowan wants it at the middle left, not in a row at the bottom: the usual block, starting 46% down the screen (`LOBBY_TOP`), just below the podiums. On phones and tablets it is a 404 × 100 row at the bottom, between the thumbstick and the jump button. In practice, and on touch screens under 640 px wide, it is centred at the left edge. Seen in Studio at 1920 × 1080, a small window and a Galaxy A06; positions only at 1366 × 768 and on an iPad.
 - On short or narrow screens the plates share a row. On short landscape phones the four smaller pads also share a row. The rail scrolls if the remaining space is too shallow for the fold. Every rail hit area stays at least 44 × 44. Gamepad Down from the top strip reaches the plus, then ABILITIES. Left reaches the other pads.
+
+## Abilities window
+
+- **Grid** (`AbilityShop` for the data, `AbilityShopCodex` for the drawing): the ticket at a tile's foot is a status only (EQUIPPED, OWNED or the price). With too few coins the art goes dark behind a padlock. A press on any tile opens that ability's page.
+- **Page** (`AbilityDetail`, in the same window): name, role, the icon beside a looping diagram, `detail` from `Config.Progress.Items`, and four facts from `AbilityRules.facts`, which reads the live tunables. The arrows step through the shop. Back, or B on a gamepad, returns to the same place in the grid. X closes the window.
+- **Buy bar**, always on screen at the foot: BUY and the price, then BUYING... until a snapshot shows the ability is owned (4 s at most), UNLOCKED!, then EQUIP. With too few coins: an orange NOT ENOUGH COINS tag, a coin bar, the locked price with how many more you need, and GET COINS, which opens the coin shop. The server decides every purchase. A refusal shows its reason above the button.
+- **Diagrams** (`AbilityDemo.mount(parent, id, w, h) -> stop`): one loop per ability, drawn with frames. You are orange, enemies are blue. With reduced motion each holds one still frame.
+- A new snapshot repaints only the buy bar. Under 340 px of window height the role moves beside the name and the stage shrinks, so a phone held sideways still shows the whole description.
+- There is no free ability pick since 2026-12-22 (it was at level 10). Abilities picked before then stay owned.
+- Checked in Studio (2026-12-22) with made-up balances: every state at 1920 x 1080, in a small window and on an iPhone 13 held sideways, and 594 combinations of ability, state and window size for cut-off text. Not checked: gamepad navigation, a purchase that really spends coins, a real phone.
 
 ## Hammer locker
 

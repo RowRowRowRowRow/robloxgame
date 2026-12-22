@@ -1,50 +1,50 @@
 --!strict
--- The abilities page as data: one Card per ability, sorted by coin price (cheapest first, Config
--- order breaking ties), with the action each card's button runs. AbilityShopCodex draws it (chosen
--- 2026-12-18 over a Claude variant; comparison shot in art/ui/ability-shop/).
+-- The abilities as data: one Card per ability, sorted by coin price (cheapest first, Config order
+-- breaking ties). AbilityShopCodex draws the grid (chosen 2026-12-18 over a Claude variant; comparison
+-- shot in art/ui/ability-shop/) and AbilityDetail the page a tile opens, where buying happens.
 --
 -- The skin is a module with one function:
 --   build(content: ScrollingFrame, cards: { Card }, opts: Opts) -> number
 -- It fills `content` (already cleared, full panel width, scrolls on Y) and returns the canvas height.
--- It must not touch remotes: every button calls card.run (nil = not pressable).
+-- Each tile is a frame named after its ability, holding a button named "Main" that calls opts.open(id).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local ProgressUi = require(script.Parent.ProgressUi)
-local CaseUi = require(script.Parent.CaseUi)
 local Icons = require(script.Parent.Icons)
 
 local ProgressRemote = Net.event("Progress_Request")
+local items: { [string]: any } = Config.Progress.Items
 
-export type Status = "loading" | "equipped" | "owned" | "pick" | "buy" | "short" | "source"
+-- "short": for sale, but not enough coins yet. "source": never sold; label says where it comes from.
+export type Status = "loading" | "equipped" | "owned" | "buy" | "short" | "source"
 
 export type Card = {
 	id: string,
 	name: string, -- full name ("Launch Pad")
 	short: string, -- tile name ("Pad")
-	blurb: string,
+	role: string, -- "MOVE", "CONTROL"...
+	detail: string, -- two or three sentences for its page
 	icon: string, -- rbxassetid
 	price: number, -- 0 = free / starter
 	status: Status,
-	label: string, -- what the main button says: "EQUIPPED", "EQUIP", "FREE PICK", "1,500", "DAY 7"...
+	label: string, -- the status in words: "EQUIPPED", "OWNED", "1,500", "DAY 7"...
 	coinsShort: number, -- coins still needed (status "short")
-	run: (() -> ())?, -- main button; nil = not pressable
 }
 
 export type Opts = {
 	narrow: boolean, -- panel under 444 px wide (phones)
 	width: number, -- content width in px
-	coins: number,
-	pickLevel: number?, -- set when a free pick is waiting
+	open: (id: string) -> (),
 }
 
 local AbilityShop = {}
 
 -- Ability ids by price, cheapest first; ties keep Config.Progress.AbilityOrder.
 function AbilityShop.order(): { string }
-	local items, order = Config.Progress.Items, Config.Progress.AbilityOrder
+	local order = Config.Progress.AbilityOrder
 	local rank = {}
 	for i, id in order do
 		rank[id] = i
@@ -60,59 +60,48 @@ function AbilityShop.order(): { string }
 	return ids
 end
 
-function AbilityShop.cards(): ({ Card }, { coins: number, pickLevel: number? })
-	local st = ProgressUi.state
-	local loaded = st ~= nil and st.loaded == true
-	local out: { Card } = {}
-	for _, id in AbilityShop.order() do
-		local item = Config.Progress.Items[id]
-		local owned = loaded and st.owned and st.owned[id] == true
-		local current = loaded and st.active == id
-		local card: Card = {
-			id = id,
-			name = item.name,
-			short = item.tile or item.name,
-			blurb = item.blurb,
-			icon = Icons.ids[id] or Icons.ids.dash,
-			price = item.price or 0,
-			status = "loading",
-			label = "...",
-			coinsShort = 0,
-		}
-		if loaded then
-			if current and owned then
-				card.status, card.label = "equipped", "EQUIPPED"
-			elseif owned then
-				card.status, card.label = "owned", "EQUIP"
-				card.run = function()
-					ProgressRemote:FireServer("equip", id)
-				end
-			elseif st.canPick then
-				card.status, card.label = "pick", "FREE PICK"
-				card.run = function()
-					ProgressRemote:FireServer("pick", id)
-				end
-			elseif item.source then
-				card.status, card.label = "source", item.source
-			elseif item.price then
-				local short = item.price - st.coins
-				card.label = ProgressUi.format(item.price)
-				if short > 0 then
-					card.status, card.coinsShort = "short", short
-					card.run = function()
-						CaseUi.needCoins(short, true)
-					end
-				else
-					card.status = "buy"
-					card.run = function()
-						ProgressRemote:FireServer("buy", id)
-					end
-				end
-			end
+function AbilityShop.card(id: string): Card
+	local item, st = items[id], ProgressUi.state
+	local card: Card = {
+		id = id,
+		name = item.name,
+		short = item.tile or item.name,
+		role = item.role,
+		detail = item.detail,
+		icon = Icons.ids[id] or Icons.ids.dash,
+		price = item.price or 0,
+		status = "loading",
+		label = "...",
+		coinsShort = 0,
+	}
+	if not st or not st.loaded then
+		return card
+	elseif st.owned[id] and st.active == id then
+		card.status, card.label = "equipped", "EQUIPPED"
+	elseif st.owned[id] then
+		card.status, card.label = "owned", "OWNED"
+	elseif item.source then
+		card.status, card.label = "source", item.source
+	elseif item.price then
+		card.status, card.label = "buy", ProgressUi.format(item.price)
+		if st.coins < item.price then
+			card.status, card.coinsShort = "short", item.price - st.coins
 		end
-		table.insert(out, card)
 	end
-	return out, { coins = if loaded then st.coins else 0, pickLevel = if loaded and st.canPick then st.pickLevel else nil }
+	return card
+end
+
+function AbilityShop.cards(): { Card }
+	local out = {}
+	for i, id in AbilityShop.order() do
+		out[i] = AbilityShop.card(id)
+	end
+	return out
+end
+
+-- All the client may ask for. The server checks the price and ownership and answers with a snapshot.
+function AbilityShop.request(action: "buy" | "equip", id: string)
+	ProgressRemote:FireServer(action, id)
 end
 
 -- The skin MenuUi draws with.

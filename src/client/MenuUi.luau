@@ -28,6 +28,7 @@ local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local PassArt = require(script.Parent.PassArt)
 local AbilityShop = require(script.Parent.AbilityShop)
+local AbilityDetail = require(script.Parent.AbilityDetail)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -297,6 +298,7 @@ function MenuUi.start()
 	local panelClose: TextButton? = nil
 	local flexible, narrow = false, false
 	local reflow: (() -> ())? = nil
+	local subpage: AbilityDetail.Page? = nil -- a page over the panel's own content: B goes back from it first
 	local lastWidth, lastHeight, lastPractice = 0, 0, false
 	-- A block at the middle left. In the lobby it stays off the leaderboard: with a mouse or gamepad it starts below
 	-- the podiums, and on touch it is a row along the bottom (in practice the ability tiles are down there).
@@ -383,7 +385,9 @@ function MenuUi.start()
 			if not drop then
 				if flexible then
 					pw = math.clamp(w, 280, pw)
-					ph = math.clamp(h, if openKey == "locker" then Config.HammerSkins.Showcase.MinHeight else 156, ph)
+					local least = if openKey == "locker" then Config.HammerSkins.Showcase.MinHeight
+						elseif openKey == "abilities" then AbilityDetail.MIN_HEIGHT else 156
+					ph = math.clamp(h, least, ph)
 				end
 				k = math.max(if not UserInputService.TouchEnabled then 0.1 elseif flexible then 1 else 0.75, math.min(1.15, w / pw, h / ph))
 				panelScale.Scale = k
@@ -408,6 +412,9 @@ function MenuUi.start()
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
 	local function selectIn(container: Instance)
 		if not Controls.gamepad() or not container.Parent then
+			return
+		elseif subpage then
+			subpage.focus()
 			return
 		end
 		local skin = container:FindFirstChild("SelectedSkin", true)
@@ -441,6 +448,10 @@ function MenuUi.start()
 			GuiService.SelectedObject = nil
 		end
 		rewards(nil, nil)
+		if subpage then
+			subpage.stop()
+			subpage = nil
+		end
 		openKey = nil
 		panelClose, reflow = nil, nil
 		panel.Visible = false
@@ -559,8 +570,8 @@ function MenuUi.start()
 		return content
 	end
 
-	local function openProgress(key: string)
-		local b = newBody(string.upper(key), if key == "abilities" then 452 else 332, nil, true)
+	local function openQuests()
+		local b = newBody("QUESTS", 332, nil, true)
 		local content = scrolling(b, 66)
 		local pitch = 60
 		local function row(y: number, name: string, blurb: string, nameColor: Color3?, icon: string): Frame
@@ -634,15 +645,7 @@ function MenuUi.start()
 			local selected = selectionIn(content)
 			content:ClearAllChildren()
 			pitch = if narrow then 114 else 60
-			if key == "quests" then
-				questRows()
-			else
-				local cards, info = AbilityShop.cards()
-				content.CanvasSize = UDim2.fromOffset(0, AbilityShop.skin().build(content, cards, {
-					narrow = narrow, width = (if panel.Size.X.Offset > 0 then panel.Size.X.Offset else panelW) - 6,
-					coins = info.coins, pickLevel = info.pickLevel,
-				}))
-			end
+			questRows()
 			if selected then
 				selectIn(b)
 			end
@@ -652,6 +655,79 @@ function MenuUi.start()
 		local conn = ProgressUi.changed.Event:Connect(fill)
 		b.Destroying:Once(function()
 			conn:Disconnect()
+		end)
+	end
+
+	-- The grid of abilities, and the page a tile opens over it (AbilityDetail). The grid stays underneath,
+	-- so going back finds it where you left it.
+	local function openAbilities()
+		local b = newBody("ABILITIES", AbilityDetail.HEIGHT, nil, true)
+		local close = panelClose :: TextButton
+		local list = scrolling(b, 66)
+		local width, stale = 0, false
+		local open: (string) -> ()
+		local function tileButton(id: string): GuiObject?
+			local tile = list:FindFirstChild(id)
+			return tile and tile:FindFirstChild("Main") :: GuiObject?
+		end
+		local function fill()
+			if not b.Parent then
+				return
+			elseif subpage then
+				stale = true -- drawn again on the way back
+				return
+			end
+			local selected = GuiService.SelectedObject
+			local tile = if selected and selected:IsDescendantOf(list) then selected.Parent else nil
+			stale, width = false, panel.Size.X.Offset
+			list:ClearAllChildren()
+			list.CanvasSize = UDim2.fromOffset(0, AbilityShop.skin().build(list, AbilityShop.cards(), {
+				narrow = width < 444, width = width - 6, open = open,
+			}))
+			if tile then
+				GuiService.SelectedObject = tileButton(tile.Name)
+			end
+		end
+		local function showGrid(on: boolean)
+			for _, child in b:GetChildren() do
+				if child:IsA("GuiObject") and child ~= close then
+					child.Visible = on
+				end
+			end
+		end
+		open = function(first)
+			showGrid(false)
+			subpage = AbilityDetail.mount(b, panel, close, first, function()
+				local id = if subpage then subpage.stop() else first
+				subpage = nil
+				showGrid(true)
+				if stale or width ~= panel.Size.X.Offset then
+					fill()
+				end
+				local tile = list:FindFirstChild(id)
+				if id ~= first and tile and tile:IsA("GuiObject") then -- stepped to another one: bring its tile into view
+					local k = panel.AbsoluteSize.X / panel.Size.X.Offset
+					local top = tile.Position.Y.Offset - 9
+					local foot = top + tile.Size.Y.Offset + 18 - (panel.Size.Y.Offset - 72)
+					list.CanvasPosition = Vector2.new(0, math.max(0, math.min(math.max(list.CanvasPosition.Y / k, foot), top)) * k)
+				end
+				if Controls.gamepad() then
+					GuiService.SelectedObject = tileButton(id)
+				end
+			end, function()
+				activate("coins")
+			end)
+		end
+		fill()
+		local conn = ProgressUi.changed.Event:Connect(fill)
+		local sized = panel:GetPropertyChangedSignal("Size"):Connect(function()
+			if width ~= panel.Size.X.Offset then
+				fill()
+			end
+		end)
+		b.Destroying:Once(function()
+			conn:Disconnect()
+			sized:Disconnect()
 		end)
 	end
 
@@ -942,8 +1018,10 @@ function MenuUi.start()
 				closePanel()
 				CaseUi.show("hammer")
 			end)
-		elseif key == "abilities" or key == "quests" then
-			openProgress(key)
+		elseif key == "abilities" then
+			openAbilities()
+		elseif key == "quests" then
+			openQuests()
 		elseif key == "coins" then
 			openCoins()
 		elseif key == "codes" then
@@ -1015,7 +1093,11 @@ function MenuUi.start()
 		if inputState ~= Enum.UserInputState.Begin or not State.menuOpen then
 			return Enum.ContextActionResult.Pass -- B is slide during play
 		end
-		closePanel()
+		if subpage then
+			subpage.back()
+		else
+			closePanel()
+		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
 

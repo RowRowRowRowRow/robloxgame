@@ -1,8 +1,10 @@
 --!strict
--- A rack of core sockets. The slanted ticket at the foot carries the main action.
+-- A rack of core sockets. The slanted ticket at the foot is the ability's status; a press anywhere on
+-- the tile opens its page (AbilityDetail).
 local Shop = require(script.Parent.AbilityShop)
 local K = require(script.Parent.CoreKit)
 local Icons = require(script.Parent.Icons)
+local ShieldFx = require(script.Parent.ShieldFx)
 
 local Skin = {}
 local GAP = 14
@@ -19,56 +21,48 @@ local function label(parent: Instance, value: string, font: Font, size: number, 
 	limit.Parent = t
 end
 
--- Keep the hit area stationary as the visible plate moves.
-local function bind(b: TextButton, run: (() -> ())?, plate: K.Plate, tint: Color3)
-	b.Selectable = run ~= nil
-	b.Interactable = run ~= nil
-	b.Active = run ~= nil
-	if not run then
-		return
-	end
-	b.Activated:Connect(run)
-	local origin = plate.root.Position
+-- The tile lifts and lights up; its hit area stays put.
+local function bind(hit: TextButton, run: () -> (), panel: K.Panel)
+	hit.Activated:Connect(run)
+	local rest = panel.stroke.Color
 	local selected = false
 	local function update()
-		local down = b.GuiState == Enum.GuiState.Press
-		local focus = selected or b.GuiState == Enum.GuiState.Hover
-		local lift = if down then 3 elseif focus then -2 else 0
-		plate.root.Position = origin + UDim2.fromOffset(0, lift)
-		K.paint(plate, if down then tint:Lerp(K.NAVY, 0.15) elseif focus then tint:Lerp(K.WHITE, 0.24) else tint)
+		local down = hit.GuiState == Enum.GuiState.Press
+		local focus = down or selected or hit.GuiState == Enum.GuiState.Hover
+		local lift = if ShieldFx.reducedMotion() or not focus then 0 elseif down then 2 else -3
+		panel.root.Position = UDim2.fromOffset(0, lift)
+		panel.stroke.Color = if focus then K.WHITE else rest
 	end
-	b:GetPropertyChangedSignal("GuiState"):Connect(update)
-	b.SelectionGained:Connect(function()
+	hit:GetPropertyChangedSignal("GuiState"):Connect(update)
+	hit.SelectionGained:Connect(function()
 		selected = true
 		update()
 	end)
-	b.SelectionLost:Connect(function()
+	hit.SelectionLost:Connect(function()
 		selected = false
 		update()
 	end)
 end
 
-local function colors(card: Shop.Card): (Color3, Color3)
-	local status = card.status
+-- The ticket's colour and ink.
+local function colors(status: Shop.Status): (Color3, Color3)
 	if status == "equipped" then
 		return K.GREEN, K.NAVY
-	elseif not card.run then
-		return K.LOCKED, K.DIM
-	elseif status == "pick" then
-		return K.ORANGE, K.NAVY
 	elseif status == "owned" then
 		return K.BLUE, K.NAVY
 	elseif status == "buy" then
 		return K.GOLD, K.NAVY
-	elseif status == "short" then
-		return K.STEEL, K.GOLD:Lerp(K.DIM, 0.45)
+	elseif status == "loading" then
+		return K.LOCKED, K.DIM
 	end
 	return K.STEEL, K.WHITE
 end
 
-local function tile(content: ScrollingFrame, card: Shop.Card, x: number, y: number, w: number, h: number)
-	local active = card.status == "equipped"
-	local panel = K.panel(content, card.id, x, y, w, h, K.CARD, 13, 7)
+local function tile(content: ScrollingFrame, card: Shop.Card, open: (string) -> (), x: number, y: number, w: number, h: number)
+	local active, short = card.status == "equipped", card.status == "short"
+	local slot = K.box(content, card.id)
+	K.at(slot, x, y, w, h + K.LIP)
+	local panel = K.panel(slot, "Tile", 0, 0, w, h, K.CARD, 13, 7)
 	local face = panel.face
 	if active then
 		panel.stroke.Color = K.GREEN
@@ -93,21 +87,25 @@ local function tile(content: ScrollingFrame, card: Shop.Card, x: number, y: numb
 	icon.Image = card.icon
 	K.at(icon, -3, -3, size + 6, size + 6)
 	icon.Parent = socket
+	if short then -- out of reach: the art goes dark behind a lock, the price below stays bright
+		icon.ImageColor3 = K.DIM:Lerp(K.STEEL, 0.4)
+		local lock = math.floor(size * 0.46)
+		K.icon(face, "lock", lock, UDim2.fromOffset((w + size) / 2 - lock * 0.8, top + size - lock))
+	end
 	label(face, card.short, K.ROUND, 19, K.WHITE, 4, h - ACTION - 21, w - 8, 22)
 
-	local tint, ink = colors(card)
+	local tint, ink = colors(card.status)
 	local ticket = K.plate(face, "Ticket", 0, h - ACTION + 7, w, 26, tint)
-	local price = card.status == "buy" or card.status == "short"
+	local price = card.status == "buy" or short
 	if price then
-		local coin = Icons.image(ticket.face, "coin", 21, UDim2.fromOffset(11, 3))
-		coin.ImageTransparency = if card.status == "short" then 0.32 else 0
+		Icons.image(ticket.face, "coin", 21, UDim2.fromOffset(11, 3)).ImageTransparency = if short then 0.32 else 0
 	end
 	local left = if price then 33 else 10
-	local text = if card.status == "pick" then "FREE PICK" else card.label
-	label(ticket.face, text, K.HEAVY, if price then 16 else 14, ink, left, 2, w - left - 10, 22)
+	label(ticket.face, card.label, K.HEAVY, if price then 16 else 14, ink, left, 2, w - left - 10, 22)
 
-	local main = K.hit(panel.root, "Main")
-	bind(main, card.run, ticket, tint)
+	bind(K.hit(slot, "Main"), function()
+		open(card.id)
+	end, panel)
 end
 
 function Skin.build(content: ScrollingFrame, cards: { Shop.Card }, opts: Shop.Opts): number
@@ -117,16 +115,11 @@ function Skin.build(content: ScrollingFrame, cards: { Shop.Card }, opts: Shop.Op
 	local w = pitch - GAP
 	local h = math.floor(w * 0.72) + ACTION + 28
 	local y = 9
-	if opts.pickLevel then
-		local note = "Pick one free ability at level " .. opts.pickLevel .. "!"
-		label(content, note, K.BOLD, 16, K.ORANGE, 7, y, width - 14, 22)
-		y += 32
-	end
 	local rowHeight = h + K.LIP + GAP
 	for i, card in cards do
 		local col = (i - 1) % columns
 		local row = math.floor((i - 1) / columns)
-		tile(content, card, GAP / 2 + col * pitch, y + row * rowHeight, w, h)
+		tile(content, card, opts.open, GAP / 2 + col * pitch, y + row * rowHeight, w, h)
 	end
 	return y + math.ceil(#cards / columns) * rowHeight
 end

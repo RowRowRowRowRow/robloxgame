@@ -2027,7 +2027,6 @@ local PCFG = {
 	Playtime = { { seconds = 300, coins = 5, xp = 10 }, { seconds = 900, coins = 10, xp = 15 }, { seconds = 1800, coins = 15, xp = 20 } },
 	FirstLevelXp = 100, LevelBase = 150, LevelStep = 35, LevelCap = 1200,
 	LevelCoinsBase = 50, LevelCoinsStep = 10, LevelCoinsCap = 500,
-	Unlocks = { [5] = "abilityPick" },
 	Pay = {
 		finish = { coins = 20, xp = 60 }, win = { coins = 30, xp = 40 },
 		ko = { coins = 5, xp = 10, cap = 6 }, steal = { coins = 5, xp = 10, cap = 3 },
@@ -2174,12 +2173,10 @@ test("level curve: one match to level 2, then rising steps, capped", function()
 	eq(lv, 3); eq(into, 10); eq(need, 185)
 end)
 
-test("level rewards grow and cap; level 5 unlocks the ability pick", function()
-	local c, u = ProgressRules.levelReward(PCFG, 2)
-	eq(c, 70); eq(u, nil)
-	c, u = ProgressRules.levelReward(PCFG, 5)
-	eq(c, 100); eq(u, "abilityPick")
-	eq((ProgressRules.levelReward(PCFG, 80)), 500)
+test("level rewards grow and cap", function()
+	eq(ProgressRules.levelReward(PCFG, 2), 70)
+	eq(ProgressRules.levelReward(PCFG, 5), 100)
+	eq(ProgressRules.levelReward(PCFG, 80), 500)
 end)
 
 test("an unfinished match pays nothing", function()
@@ -2500,7 +2497,7 @@ test("reroll replaces unfinished quests once a day", function()
 	eq(ProgressRules.reroll(PCFG, p, 3), false)
 end)
 
-test("shop: buy needs coins, can't buy twice; the level-5 pick is free once", function()
+test("shop: buy needs coins, can't buy twice", function()
 	local p = ProgressRules.new(PCFG)
 	local ok, why = ProgressRules.buy(PCFG, p, "blink")
 	eq(ok, false); eq(why, "coins")
@@ -2511,13 +2508,13 @@ test("shop: buy needs coins, can't buy twice; the level-5 pick is free once", fu
 	eq(ok, false); eq(why, "owned")
 	ok, why = ProgressRules.buy(PCFG, p, "dash")
 	eq(ok, false); eq(why, "unknown")
-	ok, why = ProgressRules.pick(PCFG, p, "grapple")
-	eq(ok, false); eq(why, "level")
-	p.xp = 100000
-	ok = ProgressRules.pick(PCFG, p, "grapple")
-	eq(ok, true); eq(p.coins, 500)
-	ok, why = ProgressRules.pick(PCFG, p, "ember")
-	eq(ok, false); eq(why, "unknown")
+end)
+
+test("an old profile with a used free pick keeps the ability and drops the field", function()
+	local p = ProgressRules.normalize(PCFG, { picked = true, owned = { grapple = true }, equipped = { ability = "grapple" } })
+	eq(p.owned.grapple, true)
+	eq(p.equipped.ability, "grapple")
+	eq((p :: any).picked, nil)
 end)
 
 test("equip: owned items only", function()
@@ -2770,17 +2767,6 @@ test("the live calendar and playtime rows are sound", function()
 		day += row.coins
 	end
 	eq(day, 265)
-end)
-
-test("an unlock already used isn't announced again", function()
-	for _, used in { false, true } do
-		local p = ProgressRules.new(PCFG)
-		p.picked = used
-		p.xp = 100 + 150 + 185 + 220 - 1 -- one XP short of level 5
-		local report = ProgressRules.applyMatch(PCFG, p, summary({}), 100, 1)
-		eq(report.levelAfter, 5)
-		eq(report.rewards[1].unlock, if used then nil else "abilityPick")
-	end
 end)
 
 test("codes trim and fold, receipts survive rollover and rejoin", function()
@@ -3252,6 +3238,45 @@ do
 		end
 		eq(#C.AbilityOrder, 11)
 		assert(cfg.Abilities.tether.PullMax < cfg.AntiCheat.CarrierMaxSpeed and cfg.Abilities.pad.Up < cfg.Presses.RiseSpeed, "a forced carrier trips the anti-cheat")
+	end)
+	test("every ability has a detail page", function()
+		local luau, fs = require("@lune/luau"), require("@lune/fs")
+		local cfg = luau.load(fs.readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) :: any })()
+		for _, id in cfg.Progress.AbilityOrder do
+			local item = cfg.Progress.Items[id]
+			assert(item.detail and item.detail ~= "" and item.role and item.role ~= "", id .. " has no copy")
+			local facts = A.facts(cfg.Combat, cfg.Abilities, id)
+			eq(#facts, 4)
+			eq(facts[1].label, "COOLDOWN")
+			eq(facts[4].label, "K.O. RESET")
+			for _, f in facts do
+				assert(f.label ~= "" and f.value ~= "", id .. " has an empty fact")
+			end
+		end
+	end)
+	test("facts read the tunables", function()
+		local combat = { DashCooldown = 8.0, DashResetOnKO = true, DashInvulnerability = 0.12, DashDuration = 0.18 }
+		local abilities = {
+			blink = { Cooldown = 9, Distance = 19, Windup = 0 },
+			shockwave = { Cooldown = 12, Radius = 22, Windup = 0.25, ResetOnKO = false },
+			barricade = { Cooldown = 18, Duration = 12, Hits = 3, ResetOnKO = false },
+		}
+		local function line(id: string, c: any): string
+			local out = {}
+			for _, f in A.facts(c, abilities, id) do
+				table.insert(out, f.label .. "=" .. f.value)
+			end
+			return table.concat(out, ", ")
+		end
+		eq(line("dash", combat), "COOLDOWN=8 s, DODGE=0.12 s, BURST=0.18 s, K.O. RESET=YES")
+		eq(line("blink", combat), "COOLDOWN=9 s, RANGE=19 studs, WIND-UP=NONE, K.O. RESET=YES")
+		eq(line("shockwave", combat), "COOLDOWN=12 s, RADIUS=22 studs, WIND-UP=0.25 s, K.O. RESET=NO")
+		eq(line("barricade", combat), "COOLDOWN=18 s, LASTS=12 s, BREAKS IN=3 HITS, K.O. RESET=NO")
+		local off = table.clone(combat)
+		off.DashResetOnKO = false
+		eq(line("blink", off), "COOLDOWN=9 s, RANGE=19 studs, WIND-UP=NONE, K.O. RESET=NO")
+		eq(#A.facts(combat, abilities, "nope"), 0)
+		eq(#A.facts(combat, abilities, "mine"), 0) -- known, but no tunables here
 	end)
 	test("a held cooldown never shortens", function()
 		local cd = CombatRules.Cooldowns.new()

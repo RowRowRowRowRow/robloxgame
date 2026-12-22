@@ -21,7 +21,6 @@ export type Profile = {
 	coins: number,
 	owned: { [string]: boolean },
 	equipped: { ability: string, skin: string },
-	picked: boolean, -- the free level-up ability pick has been used
 	daily: Daily,
 	calendarDay: number, -- UTC day last paid, independent of the rotating daily block
 	calendarStep: number, -- last paid step, zero for a new profile
@@ -61,7 +60,7 @@ export type Report = {
 	levelAfter: number,
 	xpBefore: number, -- total XP before and after (the client animates the bar from these)
 	xpAfter: number,
-	rewards: { { level: number, coins: number, unlock: string? } },
+	rewards: { { level: number, coins: number } },
 	quests: { { kind: string, coins: number, xp: number } }, -- quests finished by this match
 	firstWin: boolean,
 	cases: number, -- free Hammer Cases earned (levels, all daily quests)
@@ -128,10 +127,9 @@ function ProgressRules.milestone(list: { any }, level: number): number
 	return found
 end
 
--- The reward for reaching `level`: coins, and an unlock name on the special levels (cfg.Unlocks).
-function ProgressRules.levelReward(cfg: any, level: number): (number, string?)
-	local coins = math.min(cfg.LevelCoinsBase + cfg.LevelCoinsStep * level, cfg.LevelCoinsCap)
-	return coins, cfg.Unlocks[level]
+-- The coins for reaching `level`.
+function ProgressRules.levelReward(cfg: any, level: number): number
+	return math.min(cfg.LevelCoinsBase + cfg.LevelCoinsStep * level, cfg.LevelCoinsCap)
 end
 
 -- Profiles -------------------------------------------------------------------------------------------
@@ -155,7 +153,6 @@ function ProgressRules.new(cfg: any): Profile
 		coins = 0,
 		owned = owned,
 		equipped = { ability = cfg.DefaultAbility, skin = cfg.DefaultSkin },
-		picked = false,
 		daily = newDaily(-1),
 		calendarDay = -1,
 		calendarStep = 0,
@@ -303,7 +300,6 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 		return p
 	end
 	p.xp, p.coins, p.relays = num(raw.xp), num(raw.coins), num(raw.relays)
-	p.picked = raw.picked == true
 	if type(raw.owned) == "table" then
 		for id, has in raw.owned do
 			if has == true and cfg.Items[id] then
@@ -590,22 +586,19 @@ local function total(lines: { Line }): (number, number)
 end
 
 -- Add coins and XP to a profile, granting every level crossed. Returns the level rewards.
-local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level: number, coins: number, unlock: string? } }
+local function grant(cfg: any, p: Profile, coins: number, xp: number): { { level: number, coins: number } }
 	local before = ProgressRules.level(cfg, p.xp)
 	p.coins += coins
 	p.xp += xp
 	local after = ProgressRules.level(cfg, p.xp)
 	local rewards = {}
 	for lv = before + 1, after do
-		local c, unlock = ProgressRules.levelReward(cfg, lv)
+		local c = ProgressRules.levelReward(cfg, lv)
 		p.coins += c
 		if cfg.Cases and lv <= cfg.Cases.FreeLevelMax then
 			p.cases.free += freeCases(cfg, "FreePerLevel")
 		end
-		if unlock == "abilityPick" and p.picked then
-			unlock = nil -- used at an earlier unlock level
-		end
-		table.insert(rewards, { level = lv, coins = c, unlock = unlock })
+		table.insert(rewards, { level = lv, coins = c })
 	end
 	return rewards
 end
@@ -783,7 +776,7 @@ end
 
 -- Collect a finished quest's coins and XP (quest `index` in today's list). Claiming the last of
 -- today's quests also gives the once-a-day free case. Returns ok and the level rewards.
-function ProgressRules.claimQuest(cfg: any, p: Profile, index: number): (boolean, { { level: number, coins: number, unlock: string? } }?)
+function ProgressRules.claimQuest(cfg: any, p: Profile, index: number): (boolean, { { level: number, coins: number } }?)
 	local q = p.daily.quests[index]
 	if not q or not q.done or q.claimed then
 		return false, nil
@@ -829,32 +822,6 @@ function ProgressRules.buy(cfg: any, p: Profile, id: string): (boolean, string?)
 	end
 	p.coins -= item.price
 	p.owned[id] = true
-	return true, nil
-end
-
--- The free ability pick (cfg.Unlocks "abilityPick" level): take one ability for nothing, once.
-function ProgressRules.pick(cfg: any, p: Profile, id: string): (boolean, string?)
-	local item = cfg.Items[id]
-	if not item or item.kind ~= "ability" or not item.price then
-		return false, "unknown"
-	end
-	if p.picked then
-		return false, "picked"
-	end
-	if p.owned[id] then
-		return false, "owned"
-	end
-	local need: number? = nil
-	for lv, unlock in cfg.Unlocks do
-		if unlock == "abilityPick" then
-			need = lv
-		end
-	end
-	if need and ProgressRules.level(cfg, p.xp) < need then
-		return false, "level"
-	end
-	p.owned[id] = true
-	p.picked = true
 	return true, nil
 end
 

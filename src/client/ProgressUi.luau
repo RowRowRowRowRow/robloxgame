@@ -335,10 +335,8 @@ local function showReport(report: any)
 	local earned = report.cases or 0
 	if #report.rewards > 0 or earned > 0 then
 		local coins = 0
-		local unlock = false
 		for _, r in report.rewards do
 			coins += r.coins
-			unlock = unlock or r.unlock == "abilityPick"
 		end
 		local won = if earned == 0 then "" elseif earned == 1 then "+1 FREE CASE" else ("+%d FREE CASES"):format(earned)
 		local style = LevelBadge.style(report.levelAfter)
@@ -346,7 +344,7 @@ local function showReport(report: any)
 			won = (if won == "" then "" else won .. "  ") .. "NEW BADGE: " .. style.name
 		end
 		local words = if #report.rewards == 0 then won
-			else ("LEVEL UP! LV %d  +%d coins%s%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "", if unlock then "  /  Free pick" else "")
+			else ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "")
 		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
 		levelUp.Visible = false
 	end

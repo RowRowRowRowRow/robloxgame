@@ -12,6 +12,82 @@ local function length(x: number, z: number): number
 	return math.sqrt(x * x + z * z)
 end
 
+-- The detail page --------------------------------------------------------------------------------
+
+export type Fact = { label: string, value: string }
+
+local function number(n: number): string
+	return (string.format("%.2f", n):gsub("%.?0+$", ""))
+end
+
+local function seconds(n: number): string
+	return number(n) .. " s"
+end
+
+local function studs(n: number): string
+	return number(n) .. " studs"
+end
+
+local function windup(n: number): string
+	return if n == 0 then "NONE" else seconds(n)
+end
+
+-- The two facts that set each ability apart: a = its Config.Abilities entry, c = Config.Combat.
+local SPECIAL: { [string]: (a: any, c: any) -> (string, string, string, string) } = {
+	dash = function(_, c)
+		return "DODGE", seconds(c.DashInvulnerability), "BURST", seconds(c.DashDuration)
+	end,
+	blink = function(a)
+		return "RANGE", studs(a.Distance), "WIND-UP", windup(a.Windup)
+	end,
+	grapple = function(a)
+		return "RANGE", studs(a.Range), "ON A MISS", seconds(a.MissCooldown)
+	end,
+	shockwave = function(a)
+		return "RADIUS", studs(a.Radius), "WIND-UP", windup(a.Windup)
+	end,
+	rewind = function(a)
+		return "GOES BACK", seconds(a.Age), "WIND-UP", windup(a.Windup)
+	end,
+	barricade = function(a)
+		return "LASTS", seconds(a.Duration), "BREAKS IN", number(a.Hits) .. (if a.Hits == 1 then " HIT" else " HITS")
+	end,
+	pad = function(a)
+		return "LASTS", seconds(a.Duration), "AREA", studs(a.Radius)
+	end,
+	tether = function(a)
+		return "RANGE", studs(a.Range), "HOLDS", seconds(a.Duration)
+	end,
+	slick = function(a)
+		return "SPILLS FOR", seconds(a.TrailTime), "LASTS", seconds(a.Duration)
+	end,
+	throw = function(a)
+		return "RANGE", studs(a.Range), "SLOWS FOR", seconds(a.SlowTime)
+	end,
+	mine = function(a)
+		return "ARMS IN", seconds(a.Arm), "ROOTS FOR", seconds(a.Root)
+	end,
+}
+
+-- Four facts about ability `id`, read from the tunables so the page never drifts from the game.
+-- combat = Config.Combat, abilities = Config.Abilities (Dash's numbers are in combat). {}: unknown.
+function AbilityRules.facts(combat: any, abilities: any, id: string): { Fact }
+	local special = SPECIAL[id]
+	local spec = abilities[id]
+	if not special or (id ~= "dash" and not spec) then
+		return {}
+	end
+	local label2, value2, label3, value3 = special(spec, combat)
+	-- As Combat.onKO: the dash switch, unless the ability opts out.
+	local reset = combat.DashResetOnKO and not (spec and spec.ResetOnKO == false)
+	return {
+		{ label = "COOLDOWN", value = seconds(if id == "dash" then combat.DashCooldown else spec.Cooldown) },
+		{ label = label2, value = value2 },
+		{ label = label3, value = value3 },
+		{ label = "K.O. RESET", value = if reset then "YES" else "NO" },
+	}
+end
+
 -- Rewind ------------------------------------------------------------------------------------------
 
 -- Remember where someone was, at most every `every` seconds, for the last `keep` seconds. One older

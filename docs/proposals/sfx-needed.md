@@ -84,7 +84,7 @@ The whiff payload currently lacks attack kind. Keep one replacement until the se
 | P2 | Payout rows including quest completion share UIClick | .10 | Count-up pulse | Single short porcelain bead tick, pitchable |
 | P2 | Quest complete, row only | .30 | Milestone | Paper stamp then a rounded rising bell |
 | P3 | XP fill, no independent cue | .33 | Progress | Smooth quiet rising synth bead, no endpoint |
-| P3 | Unlock or free pick, level or button only | .28 | Item available | Small case latch opens with a satin shimmer |
+| P3 | Unlock, level or button only | .28 | Item available | Small case latch opens with a satin shimmer |
 | P2 | Calendar, playtime or code success, no result sound | .29 | Confirm saved gift | Soft packet opens with two light token taps |
 | P2 | Shop buy, click only | .24 | Confirm server purchase | Felt pouch closes over a single metal disc |
 | P3 | Equip or trial change, click at most | .14 | Selection fitted | Compact buckle seats with a low snap |

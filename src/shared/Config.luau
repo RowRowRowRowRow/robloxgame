@@ -1483,11 +1483,10 @@ Config.Progress = {
 	LevelBase = 150,
 	LevelStep = 35,
 	LevelCap = 1200,
-	-- Each level pays min(LevelCoinsBase + LevelCoinsStep x level, LevelCoinsCap) coins; some unlock more.
+	-- Each level pays min(LevelCoinsBase + LevelCoinsStep x level, LevelCoinsCap) coins.
 	LevelCoinsBase = 50,
 	LevelCoinsStep = 10,
 	LevelCoinsCap = 500,
-	Unlocks = { [10] = "abilityPick" }, -- level 10: one ability free (5 until day 2 began giving Blink)
 	-- The match payout (finished matches only). Action rows are capped per match (cap) and together at
 	-- ActionCoinCap / ActionXpCap, so a lopsided match can't be farmed; bot K.O.s pay BotKoFactor.
 	Pay = {
@@ -1660,20 +1659,32 @@ Config.Progress = {
 		},
 	},
 	-- The shop. kind "ability" (takes the dash slot) or "skin" (hammer look); no price = not for sale;
+	-- role, detail: an ability's page in the shop (its numbers come from AbilityRules.facts);
 	-- case = true: comes from cases.
 	Items = {
-		dash = { kind = "ability", name = "Dash", blurb = "A quick burst. Brief invulnerability." },
-		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way, instantly." },
-		grapple = { kind = "ability", name = "Grapple", price = 1500, blurb = "Hook a wall or floor and reel in." },
-		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back." },
+		dash = { kind = "ability", name = "Dash", blurb = "A quick burst. Brief invulnerability.",
+			role = "MOVE", detail = "Burst the way you're moving. Hammers pass straight through you for the first instant, so a well-timed dash dodges a swing." },
+		blink = { kind = "ability", name = "Blink", price = 1500, blurb = "Teleport a short way, instantly.",
+			role = "MOVE", detail = "Vanish and reappear further along the way you're moving. It's instant, but walls stop you and nothing protects you when you land." },
+		grapple = { kind = "ability", name = "Grapple", price = 1500, blurb = "Hook a wall or floor and reel in.",
+			role = "MOVE", detail = "Fire a hook at the wall or floor you're aiming at and get reeled in fast. If you miss, it's ready again almost at once." },
+		shockwave = { kind = "ability", name = "Shockwave", price = 1500, blurb = "Stamp: push everyone near you back.",
+			role = "CONTROL", detail = "Stamp the ground and shove the enemies around you away. Nobody is knocked out and a carrier keeps the bomb, but it clears a path." },
 		-- tile: a shorter name for the HUD tile and the touch button.
-		rewind = { kind = "ability", name = "Rewind", price = 1500, blurb = "Snap back to where you were 2 s ago." },
-		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a big steel wall: 12 s or 3 hammer hits." },
-		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air." },
-		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s." },
-		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill a trail of oil: enemies slide and can't turn." },
-		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range." },
-		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy." },
+		rewind = { kind = "ability", name = "Rewind", price = 1500, blurb = "Snap back to where you were 2 s ago.",
+			role = "ESCAPE", detail = "Snap back to where you stood a moment ago. Swing in, then be gone. A ghost marks the spot first, so enemies can see it coming." },
+		barricade = { kind = "ability", name = "Barricade", price = 1500, blurb = "Raise a big steel wall: 12 s or 3 hammer hits.",
+			role = "DEFEND", detail = "Raise a steel wall in front of you that blocks everyone. Enemies can jump it or break it with their hammers. It can't go up beside a goal." },
+		pad = { kind = "ability", name = "Launch Pad", tile = "Pad", price = 1500, blurb = "Drop a pad that throws anyone into the air.",
+			role = "MOVE", detail = "Drop a pad that throws anyone who steps on it high into the air, perfect for setting up a slam. Enemies can use it too." },
+		tether = { kind = "ability", name = "Tether", price = 1500, blurb = "Chain an enemy to you for 2 s.",
+			role = "CONTROL", detail = "Chain the enemy in your sights so they can't get away from you. You walk slower while it holds. A parry or a dash breaks it, but a bomb carrier can do neither." },
+		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill a trail of oil: enemies slide and can't turn.",
+			role = "CONTROL", detail = "Spill a trail of oil behind you as you run. Enemies on it can barely steer, but one who skids across it speeds up." },
+		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range.",
+			role = "CONTROL", detail = "Hurl your hammer in a straight line. It staggers and slows the first enemy it hits (a shielded carrier is only slowed). It can be parried, and you can't swing until it's back." },
+		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant a mine that roots an enemy.",
+			role = "TRAP", detail = "Plant a mine that roots the first enemy to step on it. A rooted enemy can still fight back, and an enemy hammer hit destroys the mine." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
 		ember = { kind = "skin", name = "Ember", rarity = "Rare", case = true, blurb = "Molten seams and a fire trail." },
 		frost = { kind = "skin", name = "Frost", rarity = "Rare", case = true, blurb = "Ice-blue head and a frost trail." },

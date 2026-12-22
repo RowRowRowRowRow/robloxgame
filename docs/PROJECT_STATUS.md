@@ -62,7 +62,8 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Rowan's feedback, 2026-12-15
 
 - **Carrier:** shield kept, speed 1.15x (was 1.3x). A broken shield gives 0.2 s of safety (was 0.6 s) and slows the carrier to 0.7x walking speed for 1.2 s; Bomb Bash still works. Not yet playtested. Slide and wall-kick caps are unchanged.
-- **Level badges** (2026-12-21, docs/systems/ui.md): levels show beside names, with eight styles that change at levels 10, 25, 50, 100, 250, 500 and 1000. Level-up cases stop after level 5; the free ability at level 10 stays.
+- **Ability pages** (2026-12-22, docs/systems/ui.md): the free ability pick is gone. Pressing an ability opens its own page with a looping diagram, a longer description, its real numbers and a big buy button, and it's obvious when you can't afford it. Gamepad navigation and a purchase that spends real coins are not checked yet.
+- **Level badges** (2026-12-21, docs/systems/ui.md): levels show beside names, with eight styles that change at levels 10, 25, 50, 100, 250, 500 and 1000. Level-up cases stop after level 5. The free ability at level 10 was removed on 2026-12-22.
 - **Lobby v4, the bomb workshop** (2026-12-21, docs/handoff/lobby-v4.md): v3's lines and bays in a bigger room (112 x 72) with
   the bays further apart, a panelled floor, scaffolding round the bomb, a giant hammer and hammer line, rink sticks, dummies,
   racks, bunting and lights. Art `art/scripts/lobby_v4.py`; sizes in `Config.LobbyRoom`. Not checked on a real phone.

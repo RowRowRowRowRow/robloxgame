@@ -86,7 +86,6 @@ local REASONS: { [string]: string } = {
 	coins = "Not enough coins yet.",
 	level = "You need a higher level for that.",
 	owned = "You already own that.",
-	picked = "You've already used your free pick.",
 	claiming = "Your daily reward is already delivering that.",
 	notsaved = "Your progress isn't being saved right now, so the shop is closed. Try again soon.",
 	loading = "Your progress is still loading.",
@@ -137,12 +136,6 @@ local function snapshot(s: Session): any
 		local def = C.Quests[q.kind]
 		table.insert(quests, { label = def and def.label or q.kind, progress = q.progress, target = q.target, coins = q.coins, xp = q.xp, done = q.done, claimed = q.claimed })
 	end
-	local pickLevel = 0
-	for lv, unlock in C.Unlocks do
-		if unlock == "abilityPick" then
-			pickLevel = lv
-		end
-	end
 	return {
 		level = level,
 		xp = p.xp,
@@ -167,8 +160,6 @@ local function snapshot(s: Session): any
 		calendarStep = p.calendarStep,
 		rerolled = p.daily.rerolled,
 		firstWinUsed = p.daily.firstWin,
-		canPick = not p.picked and level >= pickLevel,
-		pickLevel = pickLevel,
 		loaded = s.loaded,
 		settings = s.profile.settings,
 		saving = s.saving and not s.saveFailed,
@@ -886,7 +877,7 @@ function Progress.setTrial(player: Player, id: string?)
 	end
 end
 
--- Requests from the client (validated in init.server.luau): "buy" / "pick" / "equip" an item id,
+-- Requests from the client (validated in init.server.luau): "buy" / "equip" an item id,
 -- "reroll" today's quests, "claimquest" a finished quest (id = its index), or "sync" (send the snapshot).
 function Progress.request(player: Player, action: string, id: string?): (boolean, string?)
 	local s = sessions[player]
@@ -902,15 +893,13 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 		why = "loading"
 	else
 		advance(player, s)
-		local spends = action == "buy" or action == "pick" or action == "reroll" or action == "claimquest"
+		local spends = action == "buy" or action == "reroll" or action == "claimquest"
 		if spends and not s.saving and not noAccess then
 			why = "notsaved" -- never spend what we can't save
-		elseif (action == "buy" or action == "pick") and s.claim and s.claim.item == id then
+		elseif action == "buy" and s.claim and s.claim.item == id then
 			why = "claiming" -- a daily reward is already delivering it
 		elseif action == "buy" and id then
 			ok, why = ProgressRules.buy(C, s.profile, id)
-		elseif action == "pick" and id then
-			ok, why = ProgressRules.pick(C, s.profile, id)
 		elseif action == "equip" and id then
 			ok = ProgressRules.equip(C, s.profile, id)
 		elseif action == "reroll" then
