@@ -573,7 +573,7 @@ Config.ViewModel = {
 -- Bomb Bash, drops, goals). The bomb's look in the world, the carrier's colour and head marker, and
 -- the first-person carry view (client/CarryView, client/BombVisuals). Sizes in studs, times in s.
 Config.Carry = {
-	CarrierColor = Color3.fromRGB(255, 140, 0), -- the carrier's first-person arms and drop sparks
+	CarrierColor = Color3.fromRGB(255, 140, 0), -- drop sparks, and the first-person arms without a side
 	EmblemImage = "", -- your emblem ("rbxassetid://..."); "" draws the built-in one (EmblemText in a ring)
 	EmblemText = "B",
 	EmblemColor = Color3.fromRGB(255, 221, 0), -- bright yellow
@@ -611,6 +611,7 @@ Config.Carry = {
 	CarryBobAmount = 0.13, -- studs up/down per step at walking speed
 	CarrySwayAmount = 0.05, -- studs sideways
 	CarryBobRate = 8, -- radians/s at walking speed
+	CarryRoll = 0.05, -- radians the ball rolls in the hand with each step
 	TurnLag = 1.2, -- times the hammer's turn lag
 	-- The Bomb Bash in first person (the rules are Config.Bash): the ball pulls back, then rams forward
 	-- at the crosshair landing on the server's resolve (Bash.Windup), holds, and drops back.
@@ -621,18 +622,13 @@ Config.Carry = {
 	ImpactRings = 3,
 	ImpactSparks = 30,
 	ImpactShake = 1.2, -- degrees
-	-- An electric glow round the screen edges while you carry: a bright flash on pickup that settles,
-	-- flickering, with quick crackles and a thin hot inner edge.
-	GlowPeak = 0.2, -- edge transparency at the pickup flash (0 opaque, 1 none)
-	GlowCarry = 0.6, -- edge transparency while carrying (0.8 until 2026-12-11)
+	-- The bomb's own light on the foot of the screen: a flash on pickup, then a low warm glow that grows
+	-- as the fuse burns down (2026-12-21; it was an orange haze round all four edges).
+	GlowPeak = 0.45, -- transparency at the very edge: at the pickup flash (0 opaque, 1 none)
+	GlowCarry = 0.86, -- on a full fuse
+	GlowLow = 0.6, -- on the last of it
 	GlowSettle = 0.6, -- seconds from the flash to the carry glow
-	GlowWidth = 0.22, -- of the screen height, each edge
-	GlowFlicker = 0.04, -- random transparency jitter each frame, per edge (0.12 felt too busy)
-	CrackleRate = 1.5, -- crackles per second, per edge (on average)
-	CrackleStrength = 0.4, -- how much brighter a crackle flashes
-	CrackleTime = 0.07,
-	GlowCoreColor = Color3.fromRGB(255, 236, 140), -- the hot inner edge and crackles (yellow-white)
-	GlowCoreWidth = 0.3, -- of the glow band
+	GlowHeight = 0.16, -- of the screen height
 }
 
 -- The art-sprint models (art/, docs/ART_SPRINT_REPORT.md), uploaded as Model assets and loaded at
@@ -643,6 +639,7 @@ Config.Art = {
 	FloorMaterial = "ArenaDeck", -- the floors' MaterialVariant in MaterialService (default.project.json; art/scripts/arena_floor.py)
 	ImportScale = 0.01, -- the FBX files import 100x too big (1 Blender unit read as 1 cm)
 	BombId = 119743943739002, -- v3 "Slowburn" (2026-12-21, art/scripts/bomb_v3.py); v2 was 118199499826886
+	GuardId = 125733937982616, -- the carrier's shield (2026-12-21, art/scripts/blast_guard.py); 0 uses plain slabs
 	HammerId = 108258368970977, -- the orange one; team colours are painted on at use
 	GoalId = 119103228089827, -- the orange one
 	BarricadeId = 84182550719866, -- art/scripts/barricade.py, built for Abilities.barricade Width 22, Height 8, Sunk 2 (14x6 was 90320826105258); 0 keeps the plain block
@@ -950,10 +947,15 @@ end
 
 -- Cosmetic carry pose (client-only): the carrier hugs the heavy bomb in both arms.
 Config.CarryPose = {
-	ShoulderAngle = math.rad(70), -- both arms pitched forward round the bomb
-	ArmsIn = math.rad(15), -- arms turned in so the hands press the bomb's sides
-	ElbowAngle = math.rad(10), -- forearms bent a little up under it
-	WaistLean = math.rad(8), -- upper body leans back against the weight
+	-- Elbows bent, a hand flat on each of the bomb's ivory grips.
+	ShoulderAngle = math.rad(50), -- upper arms pitched forward
+	ArmsIn = math.rad(-4), -- negative opens the elbows out round the ball
+	ElbowAngle = math.rad(37),
+	WaistLean = math.rad(7), -- upper body leans back against the weight
+	-- Its weight: the upper body, bomb and all, rolls and dips with each step at walking speed.
+	StepRate = 8, -- radians/s
+	StepRoll = math.rad(2.6),
+	StepDip = math.rad(2.2),
 	BlendTime = 0.2, -- seconds to raise or lower the arms
 	-- Bomb Bash shoulder ram (client-only, on the waist, over the carry pose): load (twist away and
 	-- rock back), ram (twist the shoulder in and drive forward), hold, recover. Seconds from the press.
@@ -1105,7 +1107,8 @@ Config.Highlight = {
 	-- The current carrier: drawn through walls so everyone can find the bomb holder, in their own
 	-- side's colour (lightened) with an electric-gold rim (the head marker was removed 2026-12-12).
 	CarrierFillLighten = 0.3, -- side colour toward white
-	CarrierFillTransparency = 0.3,
+	CarrierFillTransparency = 0.3, -- only through walls (client/ShieldFx clears it while you can see them)
+	SideFillTransparency = 0.75, -- everyone else
 	CarrierOutline = Color3.fromRGB(255, 226, 120), -- electric gold
 	-- Electric arcs crackling around the carrier (client BombVisuals): a few thin glowing beams
 	-- between random points on the body, re-rolled every ArcInterval. Cheap: no lights, no particles.
@@ -1141,49 +1144,47 @@ Config.Palette = {
 	IvoryPaint = Color3.fromRGB(168, 162, 150), -- hammer ivory: WarmWhite washes out under the arena lights and bloom
 }
 
--- Four jaws lock round the core. Their gold rails tear away on the last hit.
+-- The carrier's shield, the Blast Guard (client/ShieldFx, art/scripts/blast_guard.py): three pieces of the
+-- bomb's casing worn on the back and shoulders, knocked off by the last hit.
 Config.ShieldFx = {
 	DropWait = 0.06, -- attribute cleared without a cue: allow the carrier tag to follow
-	Radius = 4.5, -- leave room for the carried core even in profile
-	JawSize = Vector3.new(1.28, 2.6, 0.76),
-	Tilt = math.rad(17),
-	Hover = 0.09,
-	HoverRate = 3,
-	RimOff = 0.84, -- outline transparency, leaving the team fill through walls
+	-- Pickup: each plate slides in from outside and latches.
+	LatchTime = 0.2,
+	LatchGap = 0.06, -- between plates
+	LatchReach = 1.3, -- studs out from the body
+	LatchFlash = 0.2, -- seconds its fuse stays white-hot after latching
+	ArtRetry = 0.5, -- seconds between looks for the art model while it is still replicating
+	-- The gold fuse on each plate: alive while the shield holds.
+	CellLit = Color3.fromRGB(255, 205, 150), -- the bomb's own lit fuse (over the gold baked into the mesh)
+	CellLow = Color3.fromRGB(226, 160, 104),
+	CellDead = Color3.fromRGB(70, 62, 90),
+	BreathRate = 2.4, -- radians/s
+	-- The carrier's highlight. In sight: a thin rim and no fill, so the suit and bomb keep their colours.
+	-- Behind a wall: Highlight.CarrierFillTransparency.
+	RimSeen = 0.35,
+	RimOff = 0.84, -- outline transparency once the shield is gone
+	FillRate = 9, -- how fast the fill follows, per second
+	LookEvery = 0.12, -- seconds between line-of-sight checks
 	HitTime = 0.18, -- a charge spent with at least one left
-	HitRecoil = 0.24,
-	BreakTime = 0.72,
-	PinchTime = 0.07,
-	ThrowSpeed = 26, -- studs/s sideways
-	Lift = 17, -- studs/s for the upper jaws
-	LowerLift = 4,
+	HitRecoil = 0.14, -- studs the plates jolt inward
+	-- The break.
+	BreakTime = 0.95,
+	FlashTime = 0.07, -- the fuses flash white, then go dead
+	PinchTime = 0.07, -- the HUD plate's punch
+	ThrowSpeed = 15, -- studs/s out from the body
+	ThrowAhead = 7, -- and forward, for the shoulder plates (they tumble past the carrier's own view)
+	Lift = 13, -- studs/s up
 	Gravity = 86,
-	Bounce = 0.36,
-	Floor = -1.75, -- height of a plate's centre relative to the root at the hit
-	Spin = math.rad(410), -- radians/s
-	Drag = 0.45,
-	CableTime = 0.23,
-	CableWidth = 0.22,
-	FadeStart = 0.65, -- fraction of flight
-	-- The split clamp follows the body while the actual plates fly free.
-	BracketSize = Vector2.new(15.2, 5.8), -- open span in studs
-	BracketMin = 0.19, -- minimum width in screen heights
-	BracketSnap = 0.18, -- seconds from impact to fully open
-	BracketFade = 0.4, -- start of the fade, in seconds
-	CatchSize = Vector3.new(0.74, 1.52, 0.4), -- each half of a bare catch
-	CatchRadius = 3.35,
-	CatchDrop = 0.55, -- how far the empty catches sag during the slow
-	EdgeReach = 0.235, -- maximum inward reach on each side, in screen widths
-	ShoulderReach = 0.07, -- keep the world split visible over the shoulder
-	EdgeHeight = 0.32, -- each half, in screen heights
-	EdgeTilt = 11, -- degrees
-	EdgeTurn = 24,
-	EdgeTravel = 0.12,
-	EdgeRelease = 0.14, -- hold the split for a beat before throwing it out
-	EdgeGlow = 0.55, -- fraction of the normal carry glow while locked
+	Bounce = 0.32,
+	Floor = 2.6, -- a fallen plate's middle, below the root
+	Spin = math.rad(420), -- radians/s
+	Drag = 1.6, -- per second
+	FadeStart = 0.7, -- fraction of BreakTime
+	Sparks = 9, -- per plate
+	SparkLife = NumberRange.new(0.18, 0.42),
 	HudPunch = 1.42, -- peak scale of the SHIELD BROKEN plate
 	HudSettle = 0.31,
-	NearFade = 2, -- hide flying parts close to the camera
+	NearFade = 2, -- hide the plates when the camera is this close
 	Kick = Vector3.new(0.12, -0.48, 0.32),
 	KickTime = 0.19,
 }

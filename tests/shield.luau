@@ -99,7 +99,7 @@ return function(suite, test, eq, near)
 	local net = {
 		event = function() return { OnClientEvent = signal("cue") } end,
 	}
-	local shared = { Config = config, Net = net, Rules = { ShieldRules = Rules } }
+	local shared = { Config = config, Net = net, Rules = { ShieldRules = Rules }, GuardRig = load("shared/GuardRig") }
 	local services = {
 		ReplicatedStorage = { WaitForChild = function() return shared end },
 		Players = { LocalPlayer = player }, Workspace = world, GuiService = motion,
@@ -112,6 +112,7 @@ return function(suite, test, eq, near)
 		},
 	}
 	local fp, kicks, sounds = false, 0, 0
+	r.implementMethod("Model", "GetPivot", function() return r.CFrame.identity end)
 	local client: any = {
 		CameraController = {
 			isFirstPersonActive = function() return fp end,
@@ -120,6 +121,15 @@ return function(suite, test, eq, near)
 		State = { settings = { shake = true } },
 		BombVisuals = { setHideOwn = function() end },
 	}
+	-- The art plates come from the server; here the plain slabs stand in for them.
+	client.ArtTemplates = { clone = function() return nil end, get = function() return nil end, tint = function() end }
+	client.BombVisuals.myCarriedBomb = function() return nil end
+	client.BombVisuals.fuseShare = function() return 1 end
+	local wall: any = nil -- what a sight line runs into
+	env.RaycastParams = { new = function() return {} end }
+	r.implementMethod("Workspace", "Raycast", function()
+		return if wall then { Instance = wall } else nil
+	end)
 	env.game = {
 		GetService = function(_, name) return services[name] end,
 	}
@@ -162,41 +172,129 @@ return function(suite, test, eq, near)
 	end
 	local function step(dt)
 		now += dt
-		steps.BR_Shield()
+		steps.BR_Shield(dt)
 		steps.BR_CarryView(dt)
 	end
-	local function pixels(studs: number, depth: number)
-		return studs * cam.ViewportSize.Y / (2 * depth * math.tan(math.rad(cam.FieldOfView) / 2))
+	local NAME = "BR_BlastGuard"
+	local function parts(rig): { any }
+		local list = {}
+		for _, p in rig:GetChildren() do
+			if p.Name ~= "GuardSparks" then
+				table.insert(list, p)
+			end
+		end
+		return list
 	end
-	test("root arriving late, disabled collisions, dropped before tag replication and reuse", function()
+	local function sparks(): number
+		local n, rig = 0, world:FindFirstChild(NAME)
+		for _, p in if rig then rig:GetChildren() else {} do
+			n += if p.Name == "GuardSparks" then p.ParticleEmitter:GetAttribute("Emitted") else 0
+		end
+		return n
+	end
+	local function lit(rig): number
+		local n = 0
+		for _, p in parts(rig) do
+			n += if p.Material == r.Enum.Material.Neon then 1 else 0
+		end
+		return n
+	end
+	local function out(p): number
+		local at = p.CFrame.Position
+		return math.sqrt(at.X * at.X + at.Z * at.Z)
+	end
+	local SETTLED = fx.LatchTime + 2 * fx.LatchGap + 0.25
+	test("root arriving late, disabled collisions, dropped before tag replication", function()
 		local m = body(1)
 		player.Character = m
 		step(0)
-		eq(world:FindFirstChild("BR_CoreClamps"), nil)
+		eq(m:FindFirstChild(NAME), nil)
 		addRoot(m)
-		step(0)
-		local rig = world.BR_CoreClamps
-		for _, p in rig:GetChildren() do
+		step(SETTLED)
+		local rig = m[NAME]
+		eq(#parts(rig), 6)
+		eq(lit(rig), 3)
+		for _, p in parts(rig) do
 			eq(p.Anchored, true)
 			eq(p.CanCollide or p.CanQuery or p.CanTouch or p.CastShadow, false)
+			eq(p.Transparency, 0)
 		end
 		m:SetAttribute("BR_Shield", nil)
 		step(0)
 		drop(m)
 		step(1)
 		eq(shield.get(m), nil)
-		eq(rig.Parent, nil)
+		eq(m:FindFirstChild(NAME), nil)
 		eq(kicks + sounds, 0)
 		local bot = body(nil)
 		addRoot(bot)
 		step(0)
-		eq(world.BR_CoreClamps, rig)
-		eq(rig.Socket.Split.Enabled, false)
-		eq(rig.Jaw.Transparency, 1)
-		eq(rig.Cut.Transparency, 0)
+		eq(bot:FindFirstChild(NAME), nil) -- already bare: nothing to wear, nothing to break
+		eq(world:FindFirstChild(NAME), nil)
 		near(bot.SideHighlight.OutlineTransparency, fx.RimOff)
 		drop(bot)
 		eq(bot.SideHighlight.OutlineTransparency, 0)
+	end)
+	test("plates stay close to the body, clear of the bomb, and lean with it", function()
+		local bot = body(1)
+		addRoot(bot)
+		step(0)
+		step(SETTLED)
+		for _, p in parts(bot[NAME]) do
+			local at = p.CFrame.Position
+			eq(out(p) < 2.6, true)
+			eq(at.Z > bomb.CarryOffset.Position.Z + 1.3, true)
+		end
+		local before = parts(bot[NAME])[1].CFrame.Position
+		bot.HumanoidRootPart.CFrame = r.CFrame.Angles(0.3, 0, 0)
+		step(0)
+		eq((parts(bot[NAME])[1].CFrame.Position - before).Magnitude > 0.2, true)
+		drop(bot)
+	end)
+	test("the art model replaces the slabs if it arrives mid-carry", function()
+		local bot = body(1)
+		addRoot(bot)
+		step(0)
+		eq(#parts(bot[NAME]), 6)
+		local art = r.Instance.new("Model")
+		for name, spec in shared.GuardRig.parts do
+			local p = r.Instance.new("Part")
+			p.Name, p.Size, p.CFrame, p.Parent = name, spec.size, r.CFrame.new(spec.at), art
+			p:SetAttribute("BR_RigPart", name)
+		end
+		art.PrimaryPart = art.back_paint
+		local old = client.ArtTemplates
+		client.ArtTemplates.get = function() return art end
+		client.ArtTemplates.clone = function() return art:Clone() end
+		step(fx.ArtRetry + 0.01)
+		step(SETTLED)
+		eq(#parts(bot[NAME]), 9)
+		eq(lit(bot[NAME]), 3)
+		drop(bot)
+		old.get, old.clone = function() return nil end, function() return nil end
+	end)
+	test("the body fill shows only through walls, and a drop restores the server's look", function()
+		local bot = body(1)
+		addRoot(bot)
+		player.Character = r.Instance.new("Model")
+		local rim, H = bot.SideHighlight, config.Highlight
+		step(0)
+		near(rim.FillTransparency, 1)
+		near(rim.OutlineTransparency, fx.RimSeen)
+		eq(rim.DepthMode, r.Enum.HighlightDepthMode.Occluded)
+		wall = r.Instance.new("Part")
+		wall.Name, wall.Transparency = "Barrier", 1 -- the arena's invisible bounds hide nothing
+		step(1)
+		near(rim.FillTransparency, 1)
+		wall.Name = "PressBed" -- the invisible collision under visible art does
+		step(1)
+		step(1)
+		near(rim.FillTransparency, H.CarrierFillTransparency, 0.01)
+		eq(rim.DepthMode, r.Enum.HighlightDepthMode.AlwaysOnTop)
+		wall = nil
+		drop(bot)
+		near(rim.FillTransparency, H.SideFillTransparency)
+		eq(rim.DepthMode, r.Enum.HighlightDepthMode.Occluded)
 	end)
 	test("a break that beats the carrier tag still plays, a stale one doesn't", function()
 		local k, n = kicks, sounds
@@ -235,49 +333,36 @@ return function(suite, test, eq, near)
 		eq(sounds, n)
 		drop(bot)
 	end)
-	test("first-person break switches views mid-flight and a pickup cancels both views", function()
+	test("first person hides the worn plates, shows them knocked off, and a pickup starts afresh", function()
 		local m = body(2)
 		addRoot(m)
 		player.Character, fp = m, true
 		step(0)
+		eq(m:FindFirstChild(NAME), nil)
 		m:SetAttribute("BR_Shield", 1)
 		events.cue("shieldHit", r.Vector3.zero, { model = m, left = 1 })
 		step(0)
 		eq(kicks + sounds, 0)
-		eq(gui.BR_CarryGlow.Clamp.Visible, true)
-		step(fx.HitTime + 0.01)
-		eq(gui.BR_CarryGlow.Clamp.Visible, false)
 		events.cue("shieldHit", r.Vector3.zero, { model = m, left = 0 })
 		m:SetAttribute("BR_Shield", nil)
 		step(0)
 		eq(kicks, 1)
 		eq(sounds, 1)
-		eq(gui.BR_CarryGlow.Clamp.Visible, true)
-		eq(world:FindFirstChild("BR_CoreClamps"), nil)
-		fp = false
-		step(fx.PinchTime + fx.CableTime / 2)
-		local rig = world.BR_CoreClamps
-		eq(rig.Lead.Transparency < 1 and math.abs(rig.Jaw.CFrame.Position.X) > fx.Radius, true)
-		eq(rig.Socket.Split.Enabled, true)
-		local shoulder = gui.BR_CarryGlow.Clamp.Size.X.Offset
+		eq(m:FindFirstChild(NAME), nil)
+		eq(world:FindFirstChild(NAME) ~= nil, true)
 		local impact = shield.get(m).hitAt
-		fp = true
-		step(0)
-		eq(rig.Parent, nil)
-		eq(gui.BR_CarryGlow.Clamp.Size.X.Offset > shoulder, true)
-		eq(shield.get(m).hitAt, impact)
 		fp = false
-		step(0)
-		eq(rig.Socket.Split.Enabled, true)
+		step(0.2)
+		eq(shield.get(m).hitAt, impact)
+		eq(lit(world[NAME]), 0)
 		drop(m)
+		eq(world:FindFirstChild(NAME), nil)
 		m:SetAttribute("BR_Shield", 2)
 		m:AddTag("BombCarrier")
 		events.pickup(m)
 		step(0)
-		eq(rig.Lead.Transparency, 1)
-		eq(rig.Cut.Transparency, 1)
-		eq(rig.Socket.Split.Enabled, false)
-		eq(gui.BR_CarryGlow.Clamp.Visible, false)
+		step(SETTLED)
+		eq(lit(m[NAME]), 3)
 		eq(shield.get(m).hitAt, nil)
 		drop(m)
 	end)
@@ -288,205 +373,88 @@ return function(suite, test, eq, near)
 		bot.HumanoidRootPart:Destroy()
 		bot:SetAttribute("BR_Shield", nil)
 		step(0)
-		eq(world:FindFirstChild("BR_CoreClamps"), nil)
+		eq(bot:FindFirstChild(NAME), nil)
 		addRoot(bot)
 		step(1)
 		eq(shield.get(bot).hits, 0)
 		eq(shield.get(bot).hitAt, nil)
-		eq(world.BR_CoreClamps.Cut.Transparency, 0)
+		eq(world:FindFirstChild(NAME), nil)
 		drop(bot)
 	end)
-	test("a locked jaw clears the bomb in profile, exposed hips keep two outlined chevrons at 40 studs", function()
+	test("the break throws every plate clear, one sound, then leaves the body bare; a K.O. clears it", function()
 		local bot = body(1)
 		addRoot(bot)
-		cam.ViewportSize = r.Vector2.new(1920, 1080)
-		cam.CFrame = r.CFrame.new(0, 0, 14)
-		step(0)
-		local rig = world.BR_CoreClamps
-		eq(rig.Socket.Split.Enabled, false)
-		eq(rig.Jaw.Size.X >= 1 and rig.Jaw.Size.Y >= 2.5, true)
-		eq(rig.Rail.Size.X >= 0.45 and rig.Rail.Material ~= r.Enum.Material.Neon, true)
-		local extent = (fx.JawSize.X * math.cos(fx.Tilt) + fx.JawSize.Y * math.sin(fx.Tilt)) / 2
-		eq(fx.Radius - fx.Hover - fx.HitRecoil - extent > math.abs(bomb.CarryOffset.Position.Z) + 1.3, true)
-		cam.CFrame = r.CFrame.new(0, 0, 40)
-		bot:SetAttribute("BR_Shield", nil)
-		step(0)
-		step(fx.DropWait + 0.01)
-		local lowY = rig.Catch.CFrame.Position.Y
-		step(bomb.ShieldBreakSlow)
-		eq(rig.Socket.Split.Enabled, false)
-		eq(rig.Jaw.Transparency, 1)
-		eq(rig.Catch.CFrame.Position.Y > lowY, true)
-		local cuts = 0
-		for _, p in rig:GetChildren() do
-			if p.Name == "Cut" then
-				eq(p.Transparency, 0)
-				eq(p.Color, config.Palette.CoreGold)
-				eq(pixels(p.Size.X, 40) >= 7 and pixels(p.Size.Y, 40) >= 22, true)
-				cuts += 1
-			end
-		end
-		eq(cuts, 4)
-		eq(rig.Catch.Color, config.Palette.Gunmetal)
-		drop(bot)
-	end)
-	test("attacker sees four released plates at 60 studs and hears one break, then the K.O. clears it", function()
-		local bot = body(1)
-		addRoot(bot)
-		cam.CFrame = r.CFrame.new(0, 0, 60)
-		cam.ViewportSize = r.Vector2.new(1920, 1080)
 		local before = sounds
 		step(0)
+		step(SETTLED)
 		local cue = { model = bot, left = 0, attacker = player.Character }
 		events.cue("shieldHit", r.Vector3.zero, cue)
 		bot:SetAttribute("BR_Shield", nil)
 		step(0)
-		local rig = world.BR_CoreClamps
-		local split = rig.Socket.Split
-		eq(split.Enabled and not split.AlwaysOnTop and split.LightInfluence == 0, true)
-		local start = split.Size.X.Scale
+		local rig = world[NAME]
+		eq(lit(rig), 3) -- the white flash
 		events.cue("shieldHit", r.Vector3.zero, cue)
 		step(fx.BreakTime / 2)
-		eq(split.Size.X.Scale > start and split.Size.X.Scale >= 3 * 4, true)
-		eq(pixels(split.Size.X.Scale, 60) >= 200 and pixels(split.Size.Y.Scale, 60) >= 75, true)
-		eq(#split:GetChildren(), 16)
-		for _, bar in split:GetChildren() do
-			eq(bar.BackgroundTransparency, 0)
-			eq(bar.BackgroundColor3, if bar.ZIndex == 2 then config.Palette.CoreGold else config.Palette.Gunmetal)
+		eq(lit(rig), 0)
+		for _, p in parts(rig) do
+			eq(out(p) > 4, true)
+			eq(p.CFrame.Position.Y >= -fx.Floor - 1, true)
+			eq(p.Transparency, 0)
 		end
-		local released = 0
-		for _, p in rig:GetChildren() do
-			if p.Name == "Jaw" then
-				local at = p.CFrame.Position
-				eq(math.abs(at.X) > split.Size.X.Scale / 2 and at.Y >= fx.Floor, true)
-				eq(p.Material ~= r.Enum.Material.Neon, true)
-				eq(p.Color, config.Palette.Gunmetal)
-				eq(p.Transparency, 0)
-				released += 1
-			end
-		end
-		eq(released, 4)
-		eq(rig.Rail.Color, config.Palette.CoreGold)
-		local width = pixels(split.Size.X.Scale, 60)
-		cam.CFrame = r.CFrame.new(0, 0, 120)
-		cam.FieldOfView = config.Camera.FieldOfView + 8
-		step(0)
-		near(pixels(split.Size.X.Scale, 120), width, 0.01)
-		cam.CFrame = r.CFrame.new(0, 0, 60)
-		cam.FieldOfView = config.Camera.FieldOfView
 		eq(sounds - before, 1)
+		eq(sparks(), 3 * fx.Sparks)
+		step(fx.BreakTime)
+		eq(world:FindFirstChild(NAME), nil)
+		near(bot.SideHighlight.OutlineTransparency, fx.RimOff)
 		bot.Humanoid.Health = 0
 		step(0)
-		eq(world:FindFirstChild("BR_CoreClamps"), nil)
 		eq(shield.get(bot), nil)
 		drop(bot)
 	end)
-	test("LowSpec keeps the full span while dropping the leads and pins", function()
-		local bot = body(1)
-		addRoot(bot)
-		player:SetAttribute("LowSpec", true)
-		step(0)
-		bot:SetAttribute("BR_Shield", nil)
-		events.cue("shieldHit", r.Vector3.zero, { model = bot, left = 0 })
-		step(0)
-		step(fx.BracketSnap + 0.01)
-		local rig = world.BR_CoreClamps
-		eq(rig.Pin.Transparency == 1 and rig.Lead.Transparency == 1, true)
-		eq(rig.Rail.Transparency == 0 and rig.Jaw.Transparency == 0, true)
-		eq(rig.Socket.Split.Enabled and pixels(rig.Socket.Split.Size.X.Scale, 60) >= 200, true)
-		eq(math.abs(rig.Jaw.CFrame.Position.X) > fx.Radius, true)
-		player:SetAttribute("LowSpec", false)
-		drop(bot)
-	end)
-	test("reduced motion keeps the split readable without throwing, low spec hides the pins", function()
+	test("low spec throws fewer sparks; reduced motion fades the plates where they sit", function()
 		local m = body(1)
 		addRoot(m)
 		player.Character = m
 		motion.ReducedMotionEnabled = true
-		player:SetAttribute("LowSpec", true)
-		local before = kicks
+		local k = kicks
 		step(0)
-		local rig = world.BR_CoreClamps
-		local pose = rig.Jaw.CFrame
-		eq(rig.Pin.Transparency, 1)
+		local pose = parts(m[NAME])[1].CFrame
 		m:SetAttribute("BR_Shield", nil)
 		step(0)
 		step(fx.BreakTime / 2)
-		eq(rig.Jaw.CFrame, pose)
-		eq(rig.Socket.Split.Enabled, true)
-		eq(pixels(rig.Socket.Split.Size.X.Scale, 60) >= 200, true)
-		eq(rig.Lead.Transparency, 1)
-		eq(kicks, before)
-		eq(gui.BR_CarryGlow.Clamp.Visible, true)
+		eq(parts(world[NAME])[1].CFrame, pose)
+		eq(parts(world[NAME])[1].Transparency > 0.3, true)
+		eq(kicks, k)
+		eq(sparks(), 0)
 		step(fx.BreakTime)
-		eq(rig.Jaw.Transparency, 1)
-		eq(rig.Socket.Split.Enabled, false)
-		eq(rig.Cut.Transparency, 0)
-		eq(gui.BR_CarryGlow.Clamp.Visible, false)
+		eq(world:FindFirstChild(NAME), nil)
 		drop(m)
 		motion.ReducedMotionEnabled = false
+		player:SetAttribute("LowSpec", true)
+		m = body(1)
+		addRoot(m)
+		step(0)
+		m:SetAttribute("BR_Shield", nil)
+		step(0)
+		step(fx.DropWait + 0.01)
+		eq(sparks() > 0 and sparks() < 3 * fx.Sparks, true)
 		player:SetAttribute("LowSpec", false)
+		drop(m)
 	end)
-
-	test("first-person hooks reach past the menu at the top and bottom and leave the centre clear", function()
+	test("the carry glow is one band at the foot of the screen, under the HUD, gone on a drop", function()
+		local m = body(1)
+		addRoot(m)
+		player.Character = m
+		step(0)
+		step(2)
 		local glow = gui.BR_CarryGlow
 		eq(glow.DisplayOrder < 0, true)
-		for _, size in { r.Vector2.new(1641, 659), r.Vector2.new(1920, 1080), r.Vector2.new(568, 280), r.Vector2.new(360, 640) } do
-			cam.ViewportSize = size
-			for _, mode in { "full", "low", "still" } do
-				local m = body(1)
-				addRoot(m)
-				player.Character, fp = m, true
-				player:SetAttribute("LowSpec", mode == "low")
-				motion.ReducedMotionEnabled = mode == "still"
-				step(0)
-				m:SetAttribute("BR_Shield", nil)
-				events.cue("shieldHit", r.Vector3.zero, { model = m, left = 0 })
-				step(0)
-				local last = 0
-				for _, age in { 0, 0.1, 0.24, 0.4, 0.6 } do
-					step(age - last)
-					last = age
-					local count = 0
-					for _, plate in glow:GetChildren() do
-						if plate.Name ~= "Clamp" then
-							continue
-						end
-						count += 1
-						local w, h = plate.Size.X.Offset, plate.Size.Y.Offset
-						local angle = math.abs(math.rad(plate.Rotation))
-						local edge = plate.Position.X
-						local x = if edge.Scale == 0 then edge.Offset else -edge.Offset
-						local reach = (x + (w * math.cos(angle) + h * math.sin(angle)) / 2) / size.X
-						eq(plate.Visible and reach <= 0.25, true)
-						if age == 0.1 or mode == "still" then
-							near(reach, fx.EdgeReach, 0.005)
-							eq(reach >= 0.2, true)
-							eq(plate.BackgroundColor3, config.Palette.Gunmetal)
-							eq(plate.Rail.BackgroundColor3, config.Palette.CoreGold)
-							eq(plate.Rail.Size.X.Scale * w >= size.X * 0.03, true)
-							eq(plate.Pin.Visible, mode == "full")
-							if size.X == 1641 then
-								-- The practice menu covers y=246..495 in the supplied wide view.
-								local hook = plate.Hook
-								local y = size.Y / 2 + plate.Position.Y.Offset
-									+ (hook.Position.Y.Scale - 0.5) * h * math.cos(angle)
-									+ (hook.Position.X.Scale - 0.5) * w * math.sin(math.rad(plate.Rotation))
-								eq(y < 246 or y > 495, true)
-							end
-						elseif age >= 0.4 then
-							eq(reach < 0.06, true)
-						end
-					end
-					eq(count, 4)
-				end
-				step(fx.BreakTime - last + 0.01)
-				eq(glow.Clamp.Visible, false)
-				drop(m)
-			end
-		end
-		fp, motion.ReducedMotionEnabled = false, false
-		player:SetAttribute("LowSpec", false)
+		eq(#glow:GetChildren(), 1)
+		near(glow.Glow.BackgroundTransparency, config.Carry.GlowCarry, 0.01)
+		eq(glow.Glow.Size.Y.Scale <= 0.2, true)
+		drop(m)
+		step(0)
+		eq(glow.Glow.BackgroundTransparency, 1)
 	end)
 
 	suite("Shield HUD")

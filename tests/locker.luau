@@ -25,7 +25,7 @@ return function(suite, test, eq)
 	end
 	local resize, poses, calls = signal(), {}, {}
 	r.implementMethod("Frame", "GetPropertyChangedSignal", function() return resize end)
-	r.implementMethod("Model", "GetPivot", function() return r.CFrame.identity end)
+	pcall(r.implementMethod, "Model", "GetPivot", function() return r.CFrame.identity end) -- tests/shield registers the same one first
 	r.implementMethod("Model", "PivotTo", function(model, cf)
 		local key = model:GetDebugId()
 		poses[key] = cf

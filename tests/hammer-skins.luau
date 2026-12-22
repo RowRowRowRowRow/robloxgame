@@ -85,7 +85,10 @@ return function(suite, test, eq, near)
 	env.task = { delay = function(_, callback) table.insert(pending, callback) end }
 	local clears, particles = 0, 0
 	r.implementMethod("Trail", "Clear", function() clears += 1 end)
-	r.implementMethod("ParticleEmitter", "Emit", function(_, n) particles += n end)
+	r.implementMethod("ParticleEmitter", "Emit", function(e, n)
+		particles += n
+		e:SetAttribute("Emitted", n) -- read by tests/shield too: a method can be registered only once
+	end)
 	local fx = loadModule("client/HammerFx")
 	local locker = require("../src/shared/Rules/LockerRules")
 	local progress = cfg.Progress

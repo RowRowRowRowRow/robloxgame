@@ -429,7 +429,7 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 			outline.Enabled = not (mineHidden or popping)
 		end
 		if rim then
-			rim.Enabled = not (mineHidden or popping)
+			rim.Enabled = ground and not popping -- in the hands the bomb needs no halo
 		end
 	end
 	local drawBall = shown and not mineHidden
@@ -441,10 +441,9 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	r.band.CFrame, r.emblem.CFrame = bandCf, emblemCf
 	r.band.Transparency = if drawBall and not r.art then 0 else 1
 	if r.art then
-		-- Carried: the grips stay at the carrier's hands. Otherwise a slow turn shows it off.
-		local look = b.CFrame.LookVector
-		local yaw = if carried then math.atan2(-look.X, -look.Z) else now * 0.6
-		BombVisuals.poseArtBomb(r.art, CFrame.new(centre) * CFrame.Angles(0, yaw, 0), now, b.Color, not drawBall, carried and b.Name == "Bomb", BombVisuals.fuseShare(b))
+		-- Carried: it leans with the body, so the grips stay in the carrier's hands. Otherwise a slow turn shows it off.
+		local turn = if carried then b.CFrame.Rotation else CFrame.Angles(0, now * 0.6, 0)
+		BombVisuals.poseArtBomb(r.art, CFrame.new(centre) * turn, now, b.Color, not drawBall, carried and b.Name == "Bomb", BombVisuals.fuseShare(b))
 	end
 	local emblemGuiInst = r.emblem:FindFirstChildOfClass("SurfaceGui")
 	if emblemGuiInst then

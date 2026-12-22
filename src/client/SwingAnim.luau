@@ -423,7 +423,7 @@ end
 -- `hold`: replace the Animator's pose instead of adding to it, so the arms stay locked on the bomb
 -- while walking, jumping or skidding.
 type Posed = { joint: Joint, pitch: number, yaw: number, hold: boolean, waist: boolean }
-type Carry = { weight: number, joints: { Posed } }
+type Carry = { weight: number, joints: { Posed }, root: BasePart?, phase: number, walk: number }
 local carrying: { [Model]: Carry } = {}
 
 -- Bomb Bash rams in progress: os.clock() each started.
@@ -489,7 +489,7 @@ local function findCarryRig(model: Model): Carry?
 	if #joints == 0 then
 		return nil
 	end
-	return { weight = 0, joints = joints }
+	return { weight = 0, joints = joints, root = model:FindFirstChild("HumanoidRootPart") :: BasePart?, phase = 0, walk = 0 }
 end
 
 local function stepCarry(dt: number)
@@ -531,6 +531,15 @@ local function stepCarry(dt: number)
 				bashStartedAt[model] = nil
 			end
 		end
+		-- The bomb's weight: a roll to each side and a dip on each step, eased in and out with speed.
+		local v = if entry.root then entry.root.AssemblyLinearVelocity else Vector3.zero
+		local grounded = math.abs(v.Y) < 4
+		local pace = if grounded then math.clamp(Vector3.new(v.X, 0, v.Z).Magnitude / Config.Movement.WalkSpeed, 0, 1.3) else 0
+		entry.walk += (pace - entry.walk) * (1 - math.exp(-8 * dt))
+		entry.phase += dt * C.StepRate * math.max(entry.walk, 0.2)
+		local heft = entry.walk * k
+		local dip = -math.abs(math.sin(entry.phase)) * C.StepDip * heft
+		local roll = CFrame.Angles(0, 0, math.sin(entry.phase) * C.StepRoll * heft)
 		for _, p in entry.joints do
 			if p.hold then
 				local held = CFrame.Angles(0, p.yaw, 0) * CFrame.Angles(p.pitch, 0, 0)
@@ -540,7 +549,10 @@ local function stepCarry(dt: number)
 			else
 				local extraPitch = if p.waist then bashPitch else 0
 				local extraYaw = if p.waist then bashYaw else 0
-				local rotation = CFrame.Angles(0, p.yaw * k + extraYaw, 0) * CFrame.Angles(p.pitch * k + extraPitch, 0, 0)
+				local rotation = CFrame.Angles(0, p.yaw * k + extraYaw, 0) * CFrame.Angles(p.pitch * k + extraPitch + (if p.waist then dip else 0), 0, 0)
+				if p.waist then
+					rotation *= roll
+				end
 				poseWith(p.joint, function(base)
 					return rotation * base
 				end)

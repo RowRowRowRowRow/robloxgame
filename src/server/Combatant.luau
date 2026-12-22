@@ -325,7 +325,7 @@ function Combatant._styleHighlight(self: Combatant)
 	else
 		highlight.FillColor = self.color
 		highlight.OutlineColor = self.color
-		highlight.FillTransparency = 0.75
+		highlight.FillTransparency = Config.Highlight.SideFillTransparency
 		highlight.OutlineTransparency = 0
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	end

@@ -4,7 +4,7 @@
 -- centre of the screen stays clear. Picking the bomb up drops the hammer out of view, then the ball
 -- rises in (losing it plays the reverse). Your Bomb Bash rams the ball itself forward at the
 -- crosshair, landing on the server's resolve (Config.Bash.Windup); a lock-on ring tightens round an
--- enemy in reach. The warm screen rim and its clamps fail when the shield breaks.
+-- enemy in reach. The bomb lights the foot of the screen, brighter as its fuse burns down.
 -- The rules are untouched: the server still decides pickups, drops and every bash.
 -- Tune it in Config.Carry.
 
@@ -57,11 +57,12 @@ end
 -- The ball with the right hand under it, built round its own origin and moved with PivotTo.
 
 local ballModel: Model? = nil
+local ballColor: Color3? = nil -- the gauntlet's side colour
 local ballArt: BombVisuals.ArtBomb? = nil -- the art-sprint bomb, when the server has it
 
 -- The ball at the origin, emblem toward +Z (the camera); the right hand cradles it from below, its
 -- fingers round the lower-left side (the side you see), the forearm off the bottom-right corner.
-local function buildBall(): Model
+local function buildBall(color: Color3): Model
 	local m = Instance.new("Model")
 	m.Name = "BR_CarryBall"
 	local d = C.BallDiameter
@@ -85,12 +86,12 @@ local function buildBall(): Model
 		local turn = C.CradleTurn
 		local wrist = CFrame.Angles(turn.X, 0, 0) * CFrame.Angles(0, turn.Y, 0)
 		cradle:PivotTo(CFrame.new(-(wrist * (C.CradleTarget * k))) * wrist)
-		ArtTemplates.tint(cradle, C.CarrierColor)
+		ArtTemplates.tint(cradle, color)
 		cradle.Name = "RightCradle"
 		cradle.Parent = m
 		return m
 	end
-	part("RightPalm", Vector3.new(0.62, 0.2, 0.7), C.CarrierColor, Enum.Material.Metal, m,
+	part("RightPalm", Vector3.new(0.62, 0.2, 0.7), color, Enum.Material.Metal, m,
 		CFrame.new(r * 0.1, -r - 0.06, 0.2) * CFrame.Angles(0, 0, math.rad(-10)))
 	for i, deg in { -160, -140, -120, -100 } do
 		local a = math.rad(deg)
@@ -98,8 +99,8 @@ local function buildBall(): Model
 		part("RightFinger" .. i, Vector3.new(0.15, 0.42, 0.15), GUNMETAL, Enum.Material.Metal, m, CFrame.new(pos) * CFrame.Angles(0, 0, a))
 	end
 	local cuffCf = CFrame.new(r * 0.75, -r - 0.45, 0.75) * CFrame.Angles(math.rad(-35), 0, math.rad(25))
-	part("RightCuff", Vector3.new(0.5, 0.14, 0.5), C.CarrierColor, Enum.Material.Neon, m, cuffCf)
-	part("RightForearm", Vector3.new(0.46, 2.4, 0.46), C.CarrierColor, Enum.Material.Metal, m, cuffCf * CFrame.new(0, -1.25, 0))
+	part("RightCuff", Vector3.new(0.5, 0.14, 0.5), color, Enum.Material.Neon, m, cuffCf)
+	part("RightForearm", Vector3.new(0.46, 2.4, 0.46), color, Enum.Material.Metal, m, cuffCf * CFrame.new(0, -1.25, 0))
 	part("RightPlate", Vector3.new(0.5, 1.2, 0.2), GUNMETAL, Enum.Material.Metal, m, cuffCf * CFrame.new(0, -0.8, 0.22))
 	return m
 end
@@ -196,188 +197,77 @@ local function ballIn(): number
 end
 
 ----------------------------------------------------------------------------
--- The screen-edge glow while you carry.
+-- The bomb's light on the foot of the screen while you carry.
 
-type Edge = { frame: Frame, core: Frame, vertical: boolean, crackleAt: number }
-local glowEdges: { Edge } = {}
-local S, P = Config.ShieldFx, Config.Palette
+local P = Config.Palette
+local glowFrame: Frame? = nil
 
--- The same four jaws as the world shield, seen from inside the clamps.
-type Jaw = { side: number, half: number, plate: Frame, rail: Frame, hook: Frame, detail: { Frame } }
-local jaws: { Jaw } = {}
-
-local function buildJaws(gui: ScreenGui)
-	table.clear(jaws)
-	for _, side in { -1, 1 } do
-		for _, half in { -1, 1 } do
-			local plate = Instance.new("Frame")
-			plate.Name, plate.BorderSizePixel, plate.BackgroundColor3 = "Clamp", 0, P.Gunmetal
-			plate.AnchorPoint = Vector2.new(0.5, 0.5)
-			plate.Visible = false
-			plate.Parent = gui
-			-- Mirror the hooked gold edge, bevel and recessed pin across the split.
-			local function piece(name: string, x: number, y: number, w: number, h: number, color: Color3): Frame
-				local f = Instance.new("Frame")
-				f.Name, f.BorderSizePixel, f.BackgroundColor3 = name, 0, color
-				f.AnchorPoint = Vector2.new(0.5, 0.5)
-				f.Position = UDim2.fromScale(0.5 - side * x, 0.5 + half * y)
-				f.Size = UDim2.fromScale(w, h)
-				f.Parent = plate
-				return f
-			end
-			local bevel = piece("Bevel", 0, 0.36, 0.94, 0.2, P.Gunmetal:Lerp(P.WarmWhite, 0.14))
-			local rail = piece("Rail", 0.37, 0, 0.16, 0.86, P.CoreGold)
-			local hook = piece("Hook", 0.13, 0.35, 0.32, 0.16, P.CoreGold)
-			local seam = piece("Seam", 0.21, -0.1, 0.025, 0.6, P.CoreGold)
-			local pin = piece("Pin", 0.05, -0.26, 0.1, 0.1, P.CoreGold)
-			pin.Rotation = 45
-			table.insert(jaws, { side = side, half = half, plate = plate, rail = rail, hook = hook, detail = { bevel, pin, seam } })
-		end
-	end
-end
-
-local function stepJaws(view: Vector2, age: number, broken: boolean, still: boolean, fp: boolean)
-	local duration = if broken then S.BreakTime else S.HitTime
-	if age >= duration then
-		for _, j in jaws do
-			j.plate.Visible = false
-		end
-		return
-	end
-	local low = still or player:GetAttribute("LowSpec") == true
-	local k = if broken then math.clamp((age - S.EdgeRelease) / (duration - S.EdgeRelease), 0, 1) else 0
-	local spread = if still or not broken then 0 else easeOut(k)
-	local pinch = if still then 1 else easeOut(math.clamp(age / S.PinchTime, 0, 1))
-	local fade = if broken then k * k else math.clamp(age / duration, 0, 1)
-	local w = view.X * (if fp then S.EdgeReach else S.ShoulderReach)
-	local h = view.Y * S.EdgeHeight
-	local angle = S.EdgeTilt + (if low then 0 else spread * S.EdgeTurn)
-	-- Place by the innermost rotated corner. Even a tall phone keeps its middle half clear.
-	local cos, sin = math.cos(math.rad(angle)), math.sin(math.rad(angle))
-	local reach = if broken then w * (0.68 + 0.32 * pinch) * (1 - spread) else w * 0.24
-	local x = reach - (w * cos + h * sin) / 2
-	local y = (h * cos + w * sin) / 2 + view.Y * (0.01 + S.EdgeTravel * spread)
-	for _, j in jaws do
-		local plate, side, half = j.plate, j.side, j.half
-		plate.Visible = true
-		plate.Size = UDim2.fromOffset(w, h)
-		plate.Position = UDim2.new((side + 1) / 2, -side * x, 0.5, half * y)
-		plate.Rotation = side * half * angle
-		plate.BackgroundTransparency = fade
-		j.rail.BackgroundTransparency, j.hook.BackgroundTransparency = fade, fade
-		for _, f in j.detail do
-			f.Visible = not low
-			f.BackgroundTransparency = fade
-		end
-	end
-end
-
-local function glowGui(): { Edge }
+local function glowGui(): Frame?
 	local pg = player:FindFirstChildOfClass("PlayerGui")
 	if not pg then
-		return {}
+		return nil
 	end
-	if #glowEdges > 0 and glowEdges[1].frame.Parent and glowEdges[1].frame.Parent.Parent == pg then
-		return glowEdges
+	if glowFrame and glowFrame.Parent and glowFrame.Parent.Parent == pg then
+		return glowFrame
 	end
-	table.clear(glowEdges)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BR_CarryGlow"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -1 -- under the HUD, including its fuse and touch controls
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	if Config.Bomb.ShieldHits > 0 then
-		buildJaws(gui)
-	end
-	-- One frame per edge, opaque at the edge and fading inward (the gradient's 0 end is the edge).
-	for _, e in {
-		{ anchor = Vector2.new(0.5, 1), pos = UDim2.fromScale(0.5, 1), rot = -90 }, -- bottom
-		{ anchor = Vector2.new(0.5, 0), pos = UDim2.fromScale(0.5, 0), rot = 90 }, -- top
-		{ anchor = Vector2.new(0, 0.5), pos = UDim2.fromScale(0, 0.5), rot = 0 }, -- left
-		{ anchor = Vector2.new(1, 0.5), pos = UDim2.fromScale(1, 0.5), rot = 180 }, -- right
-	} do
-		local f = Instance.new("Frame")
-		f.AnchorPoint = e.anchor
-		f.Position = e.pos
-		f.BackgroundColor3 = C.CarrierColor
-		f.BackgroundTransparency = 1
-		f.BorderSizePixel = 0
-		local g = Instance.new("UIGradient")
-		g.Rotation = e.rot
-		g.Transparency = NumberSequence.new(0, 1)
-		g.Parent = f
-		f.Parent = gui
-		-- The hot inner edge: a thinner, brighter band along the same edge.
-		local core = Instance.new("Frame")
-		core.AnchorPoint = e.anchor
-		core.Position = e.pos
-		core.BackgroundColor3 = C.GlowCoreColor
-		core.BackgroundTransparency = 1
-		core.BorderSizePixel = 0
-		local cg = g:Clone()
-		cg.Parent = core
-		core.Parent = gui
-		table.insert(glowEdges, { frame = f, core = core, vertical = e.rot == 0 or e.rot == 180, crackleAt = -math.huge })
-	end
+	local f = Instance.new("Frame")
+	f.Name = "Glow"
+	f.AnchorPoint = Vector2.new(0.5, 1)
+	f.Position = UDim2.fromScale(0.5, 1)
+	f.Size = UDim2.fromScale(1, C.GlowHeight)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	local g = Instance.new("UIGradient") -- brightest at the edge, falling away softly
+	g.Rotation = -90
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.35, 0.55),
+		NumberSequenceKeypoint.new(0.7, 0.88),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Parent = f
+	f.Parent = gui
 	gui.Parent = pg
-	return glowEdges
-end
-
--- Edge transparency now (1 = none): a flash on pickup settling to the carry glow; off when not carrying.
-local function glowLevel(alive: boolean): number
-	if not carrying or not alive then
-		return 1
-	end
-	local k = math.clamp((os.clock() - changedAt) / C.GlowSettle, 0, 1)
-	return C.GlowPeak + (C.GlowCarry - C.GlowPeak) * easeOut(k)
+	glowFrame = f
+	return f
 end
 
 local glowShown = false
-local function stepGlow(cam: Camera?, alive: boolean, dt: number, fp: boolean)
-	local level = glowLevel(alive)
-	if level >= 1 and not glowShown then
+local function stepGlow(alive: boolean)
+	local on = carrying and alive
+	if not on and not glowShown then
 		return
 	end
-	glowShown = level < 1
-	local edges = glowGui()
-	local view = if cam then cam.ViewportSize else Vector2.new(1, 1)
-	local band = C.GlowWidth * view.Y
-	local coreBand = band * C.GlowCoreWidth
+	glowShown = on
+	local f = glowGui()
+	if not f then
+		return
+	end
+	if not on then
+		f.BackgroundTransparency = 1
+		return
+	end
 	local now = os.clock()
+	local bomb = BombVisuals.myCarriedBomb()
+	local burnt = 1 - BombVisuals.fuseShare(bomb)
+	local level = C.GlowCarry + (C.GlowLow - C.GlowCarry) * burnt * burnt
+	-- White-hot as you pick it up, and again as the shield breaks.
 	local shield = ShieldFx.get(player.Character)
-	local still = ShieldFx.reducedMotion()
-	local broken = shield ~= nil and shield.hits == 0
-	local age = if alive and carrying and shield and shield.hitAt then now - shield.hitAt else math.huge
-	stepJaws(view, age, broken, still, fp)
-	if broken then
-		level = 1 -- the hot rim dies with the clamps
-	elseif level < 1 and (shield or still) then
-		level = 1 - (1 - (if still then C.GlowCarry else level)) * S.EdgeGlow
+	local flash = 1 - easeOut(math.clamp((now - changedAt) / C.GlowSettle, 0, 1))
+	if shield and shield.hits == 0 and shield.hitAt then
+		flash = math.max(flash, 1 - easeOut(math.clamp((now - shield.hitAt) / C.GlowSettle, 0, 1)))
 	end
-	for _, e in edges do
-		if e.vertical then
-			e.frame.Size = UDim2.new(0, band, 1, 0)
-			e.core.Size = UDim2.new(0, coreBand, 1, 0)
-		else
-			e.frame.Size = UDim2.new(1, 0, 0, band)
-			e.core.Size = UDim2.new(1, 0, 0, coreBand)
-		end
-		if level >= 1 or shield or still then
-			e.frame.BackgroundTransparency = level
-			e.core.BackgroundTransparency = math.min(level + 0.15, 1)
-			continue
-		end
-		-- Electric: a jitter every frame, and now and then a crackle (a quick bright flash).
-		if math.random() < C.CrackleRate * dt then
-			e.crackleAt = now
-		end
-		local crackle = math.clamp(1 - (now - e.crackleAt) / C.CrackleTime, 0, 1)
-		local jitter = (math.random() * 2 - 1) * C.GlowFlicker
-		local t = math.clamp(level + jitter - crackle * C.CrackleStrength, 0, 1)
-		e.frame.BackgroundTransparency = t
-		e.core.BackgroundTransparency = math.clamp(t + 0.15 - crackle * 0.3, 0, 1)
+	if ShieldFx.reducedMotion() then
+		flash = 0
 	end
+	local low = bomb ~= nil and bomb.Color == P.DangerRed -- Fx blinks the ball when the fuse is low
+	f.BackgroundColor3 = (if low then P.DangerRed else P.CoreGold):Lerp(P.WarmWhite, flash * 0.6)
+	f.BackgroundTransparency = level + (C.GlowPeak - level) * flash
 end
 
 ----------------------------------------------------------------------------
@@ -517,7 +407,7 @@ local function step(dt: number)
 	local fp = camera ~= nil and CameraController.isFirstPersonActive()
 	local alive = humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
 	local inPlay = character ~= nil and character:FindFirstChild("Hammer") ~= nil -- in a match or practice
-	stepGlow(camera, alive, dt, fp)
+	stepGlow(alive)
 	BombVisuals.setHideOwn(fp and carrying) -- the real ball on your body would sit in your face
 	local amount = ballIn()
 	if not (fp and alive and inPlay) or amount <= 0 then
@@ -532,8 +422,14 @@ local function step(dt: number)
 		ballModel:Destroy() -- the art-sprint bomb has arrived: swap to it
 		ballModel = nil
 	end
+	local side = if character then character:GetAttribute("BR_Color") else nil
+	local color = if typeof(side) == "Color3" then side else C.CarrierColor
+	if ballModel and ballColor ~= color then
+		ballModel:Destroy()
+		ballModel = nil
+	end
 	if not ballModel then
-		ballModel = buildBall()
+		ballModel, ballColor = buildBall(color), color
 	end
 	local bm = ballModel :: Model
 	bm.Parent = folder
@@ -566,7 +462,8 @@ local function step(dt: number)
 	local sway = CFrame.Angles(-lag.Y * 0.6 * C.TurnLag, -lag.X * 0.6 * C.TurnLag, 0)
 	-- In from below (pickup) or out of the bottom (losing it).
 	local rise = Vector3.new(0, -(1 - amount) * 2.4, 0)
-	bm:PivotTo(cam.CFrame * sway * CFrame.new(bob + rise) * ballCf)
+	local roll = CFrame.Angles(math.abs(math.sin(bobPhase)) * C.CarryRoll * walk, 0, -math.sin(bobPhase) * C.CarryRoll * walk)
+	bm:PivotTo(cam.CFrame * sway * CFrame.new(bob + rise) * ballCf * roll)
 	if ballArt then
 		local fuse = BombVisuals.myCarriedBomb()
 		BombVisuals.poseArtBomb(ballArt, (bm.PrimaryPart :: BasePart).CFrame, os.clock(), fuse and fuse.Color, false, fuse ~= nil and fuse.Name == "Bomb", BombVisuals.fuseShare(fuse))

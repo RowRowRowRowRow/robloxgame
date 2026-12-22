@@ -11,6 +11,7 @@
 --           "Head" is the head shell (SwingAnim's trail).
 --   Bomb:   pivot at the ball's centre (PrimaryPart "Core").
 --   Goal:   pivot at the pad's centre on the floor, the hoop toward -X (the end wall).
+--   BlastGuard: pivot at the wearer's UpperTorso centre, front -Z (client/ShieldFx).
 --   Barricade: pivot on the floor under the wall's centre, width along X (server/Abilities).
 -- Team-coloured parts carry the attribute "BR_Team" ("paint" or "glow"): paint them with
 -- ArtAssets.tint.
@@ -22,6 +23,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local Rigs = require(ReplicatedStorage:WaitForChild("Shared").HammerRigs)
 local BombRig = require(ReplicatedStorage:WaitForChild("Shared").BombRig)
+local GuardRig = require(ReplicatedStorage:WaitForChild("Shared").GuardRig)
 
 local ArtAssets = {}
 
@@ -229,7 +231,7 @@ local RIG_LOOK: { [string]: { any } } = {
 	team = { Color3.new(1, 1, 1), M.Neon, 0 }, teamcloth = { Color3.new(1, 1, 1), M.SmoothPlastic, 0 },
 }
 local function loadRigged(name: string, assetId: number, id: string): Model?
-	local rig = if id == "bomb" then BombRig else Rigs[id]
+	local rig = if id == "bomb" then BombRig elseif id == "guard" then GuardRig else Rigs[id]
 	local container = InsertService:LoadAsset(assetId)
 	local model = Instance.new("Model")
 	model.Name = name
@@ -269,6 +271,12 @@ local function loadRigged(name: string, assetId: number, id: string): Model?
 		core.Name = "Core"
 		core.PivotOffset = core.CFrame:Inverse() -- the ball's centre
 		model.PrimaryPart = core
+		return model
+	end
+	if id == "guard" then
+		local back = model:FindFirstChild("back_paint") :: BasePart
+		back.PivotOffset = back.CFrame:Inverse() -- the torso's centre
+		model.PrimaryPart = back
 		return model
 	end
 	-- The eyes start open (client/HammerMotion blinks them).
@@ -535,6 +543,9 @@ function ArtAssets.load()
 	local props: { [string]: { any } } = { Hammer = { A.HammerId, normalizeHammer }, Bomb = { A.BombId, nil, "bomb" }, Goal = { A.GoalId, normalizeGoal } }
 	if A.BarricadeId ~= 0 then
 		props.Barricade = { A.BarricadeId, normalizeBarricade }
+	end
+	if A.GuardId ~= 0 then
+		props.BlastGuard = { A.GuardId, nil, "guard" }
 	end
 	if A.HammerCoreBreakerId ~= 0 then
 		props.HammerCoreBreaker = { A.HammerCoreBreakerId, nil, "corebreaker" }
