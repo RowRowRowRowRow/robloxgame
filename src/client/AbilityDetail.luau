@@ -42,10 +42,10 @@ local BARE, LINED = 6, 32 -- a plate's top in the bar, without and with a line a
 local WIDE = 444 -- from this window width the words stand beside the button
 local NEST = 17 -- how far two slanted plates' boxes overlap to leave an even gap between their faces
 
--- Each stage takes the main colour of its icon. Neighbours in the shop always differ.
+-- Each stage takes a colour that suits its icon. Neighbours in the shop (cheapest first) always differ.
 local TINTS: { [string]: Color3 } = {
-	dash = K.BLUE, blink = K.VIOLET, grapple = K.BLUE, shockwave = K.ORANGE, rewind = K.BLUE, barricade = K.ORANGE,
-	pad = K.BLUE, tether = K.GOLD, slick = K.VIOLET, throw = K.BLUE, mine = K.ORANGE,
+	dash = K.BLUE, blink = K.VIOLET, grapple = K.VIOLET, shockwave = K.ORANGE, rewind = K.BLUE, barricade = K.ORANGE,
+	pad = K.BLUE, tether = K.GOLD, slick = K.VIOLET, throw = K.ORANGE, mine = K.ORANGE,
 }
 
 export type Page = {
