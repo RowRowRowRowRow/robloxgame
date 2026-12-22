@@ -27,7 +27,7 @@ Icons.ids = {
 	goal = "rbxassetid://131835996170753",
 	ko = "rbxassetid://93470635504621",
 	steal = "rbxassetid://77594484129937",
-	relay = "rbxassetid://111585720939288",
+	relay = "rbxassetid://109026078598186",
 	-- Progression
 	coin = "rbxassetid://94812900844653",
 	level = "rbxassetid://84084173797523",
@@ -52,10 +52,10 @@ Icons.ids = {
 	-- Modes (keys are Config.Modes ids)
 	FFA = "rbxassetid://100092040320159",
 	Team2 = "rbxassetid://95328328924785",
-	Team4 = "rbxassetid://95365962667426",
+	Team4 = "rbxassetid://86091884931593",
 	-- Awards
 	mvp = "rbxassetid://91567256728608",
-	finisher = "rbxassetid://90431168504849",
+	finisher = "rbxassetid://115555508691976",
 	kaboom = "rbxassetid://77115097062708",
 } :: { [string]: string }
 

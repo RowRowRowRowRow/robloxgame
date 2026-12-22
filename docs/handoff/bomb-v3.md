@@ -63,6 +63,6 @@ Stills: `art/renders/bomb_v3/sheet.png` (front, side, back / top, 7 of 12 burnt,
 - On the ground, first-person carry, carried by a bot, low fuse: all correct, no errors. Dark segments followed
   `1 - left / 18`, plus the flickering one; under 4 s the lit ones blink red.
 - `Config.Highlight.BombOutlineThickness` went from 0.45 to 0.14 and `BombOutlineBrightness` from 2.5 to 1.3.
-- The HUD's bomb icon (`Icons.ids.core`) is rendered from this model by `art/scripts/bomb_icon.py`. The `bash` and
-  `steal` icons use the same render (`replica/codex/render.ps1 -Bomb`). Still the old core, tiny: `relay`, `mode_4teams`,
-  `finisher`, `codex`. Phones not tested.
+- The HUD's bomb icon (`Icons.ids.core`) is rendered from this model by `art/scripts/bomb_icon.py`. The `bash`,
+  `steal`, `relay`, `mode_4teams`, `finisher` and `codex` icons use the same render (`replica/codex/render.ps1 -Bomb`).
+  `codex` is not used in the game, so it was not uploaded. Phones not tested.

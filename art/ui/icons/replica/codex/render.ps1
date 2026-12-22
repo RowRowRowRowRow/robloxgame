@@ -231,15 +231,17 @@ function ResizeIcon($icon,$size){
     return [System.Windows.Media.Imaging.TransformedBitmap]::new($icon,[System.Windows.Media.ScaleTransform]::new($ratio,$ratio))
 }
 if ($Bomb) {
-    # Bash and Steal with the v3 bomb (bomb.png, from art/scripts/bomb_icon.py) in place of the drawn core.
+    # Every icon that shows the bomb, with the v3 bomb (bomb.png, from art/scripts/bomb_icon.py) in place of the drawn core.
     $bombArt=[System.Windows.Media.Imaging.BitmapFrame]::Create([Uri](Join-Path $PSScriptRoot 'bomb.png'),'None','OnLoad')
-    function EnergyCore($x,$y,$s=1,$angle=0,$fuse=$true){
+    function EnergyCore([double]$x,[double]$y,[double]$s=1,$angle=0,$fuse=$true){
         if ($angle -gt 0) { $s*=.93; $y+=9 }   # Steal: room for the tail under the top edge
+        if (!$fuse) { $y+=26*$s; $s*=.78 }   # small bombs: centre the ball and tail together
         Place $x $y $s $angle
         $dc.DrawImage($bombArt,[System.Windows.Rect]::new(-160,-200,324,324))   # the ball's centre on 0,0
         $dc.Pop()
     }
-    foreach ($name in 'bash','steal') {
+    . "$PSScriptRoot/topbar.ps1"
+    foreach ($name in 'bash','steal','relay','mode_4teams','finisher','codex') {
         SaveBitmap (ResizeIcon (RenderIcon $name) 256) "../../final/$name"
     }
     return
