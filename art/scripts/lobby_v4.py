@@ -1,10 +1,11 @@
 # Lobby v4, "Follow the Fuse", dressed (docs/handoff/lobby-v4.md): the workshop where the giant bomb is being built.
-# Painted fuse lines leave the spawn and each end in one colour-blocked bay. Blue: the leaderboard bomb in its
-# scaffolding. Gold: the cases and the hammer line. Pink: the Rink Captain stand. Violet: the practice arch.
+# Painted fuse lines leave the spawn and each end in one colour-blocked bay. Gold, in the middle: the cases under
+# a giant hammer. Blue, on the left: the leaderboard bomb in its scaffolding, turned to the spawn. Pink: the Rink Captain stand. Violet: the practice arch.
 # Axes: Blender X = Roblox X, Blender Y = Roblox -Z, Z up; the lobby origin is 0,0,0. From the spawn you look
 # toward -Y, so +X is on the left. All geometry of one look is one mesh.
 # Writes art/exports/lobby/BR_LobbyV4.fbx, art/exports/halls/BR_Hall_LobbyV4.fbx, the collision boxes
 # (src/server/LobbyCollision.luau's format) to art/exports/lobby/lobby_v4_collision.txt, and renders.
+import contextlib
 import math
 import os
 import random
@@ -35,10 +36,11 @@ for key, colour in LOOKS.items():
 RX, RY = 56, 36                      # the room's half sizes (Config.LobbyRoom)
 HX, HY, H = 68, 48, 40               # the hall's inner faces (Config.Halls.Lobby)
 SPAWN = (0, 22)
-BOARD_AT, BOARD_SIZE = (0, -28, 12.155), (26.35, 7.65)  # the live screen (Config.Lifetime.Board)
+BOARD_AT, BOARD_SIZE = (0, -28, 12.155), (26.35, 7.65)  # the live screen, before `at_board` moves it
 PODIUMS = [(0, 2.848), (5.2, 2.355), (-5.2, 1.913)]     # x and height of places 1, 2, 3
 PODIUM_Y = -23
-CASES, CAPTAIN = (36, -11), (-36, -13)  # bay centres
+CASES, CAPTAIN = (0, -16), (-36, -13)  # bay centres
+BOARD_SPOT = (34, -15)  # where the screen's middle stands; it faces the spawn
 ARCH_Y = 10
 BAY_R = 12
 bins = {"Lobby": {}, "Hall": {}}
@@ -63,10 +65,31 @@ def put(at, yaw, looks):
 
 def solid(note, loc, size, yaw=0.0):
     """A collision box: Blender centre and size, turned `yaw` about up."""
+    boxes.append((note, tuple(loc), size, yaw))
+
+
+def box_row(note, loc, size, yaw):
     x, y, z = loc
     c, s = math.cos(yaw), math.sin(yaw)
     row = (x, z, -y, c, 0, -s, 0, 1, 0, size[0], size[2], size[1])
-    boxes.append("\t\t{ " + ", ".join("%.3f" % (v + 0.0) for v in row) + " }, -- " + note)
+    return "\t\t{ " + ", ".join("%.3f" % (round(v, 3) + 0.0) for v in row) + " }, -- " + note
+
+
+@contextlib.contextmanager
+def at_board():
+    """What is built inside (about the screen at BOARD_AT, facing +Y) is moved to BOARD_SPOT and turned to the spawn."""
+    before, n = {k: len(v) for k, v in bins[group].items()}, len(boxes)
+    yield
+    for look, parts in bins[group].items():
+        for bm in parts[before.get(look, 0):]:
+            br._xf(bm, to_board(0, 0), (0, 0, yaw_to_spawn(BOARD_SPOT)))
+    for i in range(n, len(boxes)):
+        note, (x, y, z), size, yaw = boxes[i]
+        boxes[i] = (note, to_board(x, y, z), size, yaw + yaw_to_spawn(BOARD_SPOT))
+
+
+def to_board(x, y, z=0.0):
+    return local(BOARD_SPOT, yaw_to_spawn(BOARD_SPOT), x, y - BOARD_AT[1], z)
 
 
 def prism(points, z, depth, bevel=0.0):
@@ -193,8 +216,8 @@ def fuse_line(look, points, radius=5):
 
 
 SX, SY = SPAWN
-fuse_line("paint_blue", [(0, SY - 5), (0, -13)])
-fuse_line("paint_gold", [(2.4, SY - 4.4), (2.4, 9), (18, 0), (27, -5.6)])
+fuse_line("paint_gold", [(0, SY - 5), (0, -6)])
+fuse_line("paint_blue", [(2.4, SY - 4.4), (2.4, 9), (15, 0), (23, -5)])
 fuse_line("paint_pink", [(-2.4, SY - 4.4), (-2.4, 9), (-18, 0), (-27, -7)])
 fuse_line("paint_violet", [(-4.8, SY), (-30, SY), (-44, ARCH_Y), (-50, ARCH_Y)])
 add("lobby_navy", disc(6.2, .15, SPAWN, 40))
@@ -310,15 +333,17 @@ def bay(name, look, at):
 # ---------------------------------------------------------------- gold: the cases, under a giant hammer
 bay("Cases", "paint_gold", CASES)
 yw = yaw_to_spawn(CASES)
-at = local(CASES, yw, 0, -15.2)[:2]
-put(at, yw, {
+at = local(CASES, yw, 0, -15.4)[:2]
+hammer = {
     "lobby_navy": [cyl(3.4, 1.4, (0, 0, .7), verts=12, r2=2.8), cyl(1.05, 3.4, (0, 0, 9.4), verts=10)],
     "lobby_wood": [cyl(.8, 13, (0, 0, 7), verts=10)],
     "paint_orange": [box((9.6, 5, 5), (0, 0, 15.4), bevel=.6, seg=1)],
     "paint_gold": [box((1.3, 5.5, 5.5), (sx * 3.4, 0, 15.4), bevel=.25, seg=1) for sx in (-1, 1)] + [cyl(1.3, .6, (0, 0, 18.1), verts=10)],
-    "lobby_cream": [cyl(1.6, .3, (0, 2.6, 15.4), (PI / 2, 0, 0), verts=16)]})
-solid("giant hammer", (*at, 6.5), (3.6, 3.6, 13), yw)
-for dx, dy, size, turn in ((-13.6, -8, 4, .2), (-14.6, -3.8, 3, -.3), (13.9, -9, 4.2, -.15)):
+    "lobby_cream": [cyl(1.6, .3, (0, 2.6, 15.4), (PI / 2, 0, 0), verts=16)]}
+K = 1.4
+put(at, yw, {look: [br._xf(b, scale=(K, K, K)) for b in parts] for look, parts in hammer.items()})
+solid("giant hammer", (*at, 9), (6.4, 6.4, 18), yw)
+for dx, dy, size, turn in ((-11.5, -15.5, 4, .2), (-15.6, -16.2, 3, -.3), (10.4, -15.6, 4, -.15)):
     p = local(CASES, yw, dx, dy)[:2]
     if abs(p[0]) < RX - 2.5 and abs(p[1]) < RY - 2.5:
         top = crate(p, size, yw + turn)
@@ -376,84 +401,91 @@ put(p, yw + .9, {"lobby_wood": [box((6.4, 1.8, .4), (0, 0, 2)), box((6.4, .35, 1
 solid("bench", (*p, 1.1), (6.4, 1.8, 2.2), yw + .9)
 
 # ---------------------------------------------------------------- blue: the leaderboard bomb in its scaffolding
-BALL, SQUASH, BALL_AT = 15.5, .42, Vector((0, -35, 13.6))
+with at_board():
+    BALL, SQUASH, BALL_AT = 15.5, .42, Vector((0, -35, 13.6))
 
 
-def on_ball(az, el, grow=0.0):
-    """A point on the bomb: az from straight ahead toward +X, el up from its middle (degrees)."""
-    a, e, r = math.radians(az), math.radians(el), BALL + grow
-    return BALL_AT + Vector((r * math.cos(e) * math.sin(a), r * SQUASH * math.cos(e) * math.cos(a), r * math.sin(e)))
+    def on_ball(az, el, grow=0.0):
+        """A point on the bomb: az from straight ahead toward +X, el up from its middle (degrees)."""
+        a, e, r = math.radians(az), math.radians(el), BALL + grow
+        return BALL_AT + Vector((r * math.cos(e) * math.sin(a), r * SQUASH * math.cos(e) * math.cos(a), r * math.sin(e)))
 
 
-def strip(points):
-    """Two rows of points on the ball, joined."""
-    bm = bmesh.new()
-    rows = [[bm.verts.new(p) for p in row] for row in points]
-    for a, b in zip(rows, rows[1:]):
-        bm.faces.new((a[0], a[1], b[1], b[0]))
-    return bm
+    def strip(points):
+        """Two rows of points on the ball, joined."""
+        bm = bmesh.new()
+        rows = [[bm.verts.new(p) for p in row] for row in points]
+        for a, b in zip(rows, rows[1:]):
+            bm.faces.new((a[0], a[1], b[1], b[0]))
+        return bm
 
 
-ball = br._xf(sphere(BALL, segs=36, rings=18), BALL_AT, scale=(1, SQUASH, 1))
-bmesh.ops.bisect_plane(ball, geom=ball.verts[:] + ball.edges[:] + ball.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
-top = BALL_AT.z + BALL
-add("lobby_navy", ball, cyl(4.7, 3, (0, BALL_AT.y, top + .2), verts=28, bevel=.5))
-for az0, az1, half in ((22, 50, 3.2), (56, 62, 3.2)):  # the cartoon highlight
-    rows = []
-    for i in range(13):
-        t = i / 12
-        w = half * math.sqrt(max(.0, 1 - (2 * t - 1) ** 6)) + .15
-        rows.append([on_ball(az0 + (az1 - az0) * t, 49 + s * w, .14) for s in (-1, 1)])
-    add("lobby_cream", strip(rows))
-for az in (-62, -20, 20, 62):  # plate seams and bolts
-    add("lobby_wall", strip([[on_ball(az + s * .9 / max(.25, math.cos(math.radians(el))), el, .1) for s in (-1, 1)] for el in range(22, 71, 6)]))
-    for el in (26, 38, 62):
-        for s in (-1, 1):
-            add("brushed", sphere(.32, on_ball(az + s * 3.4 / math.cos(math.radians(el)), el, .05), 5, 3))
-rows = [[on_ball(az, e, .16) for e in (32, 46)] for az in range(-48, -29, 3)]  # an orange patch still being bolted on
-add("paint_orange", strip(rows))
-add("lobby_cream", *[sphere(.34, on_ball(a, e, .15), 6, 4) for a in (-46, -32) for e in (34, 44)])
+    ball = br._xf(sphere(BALL, segs=36, rings=18), BALL_AT, scale=(1, SQUASH, 1))
+    bmesh.ops.bisect_plane(ball, geom=ball.verts[:] + ball.edges[:] + ball.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
+    top = BALL_AT.z + BALL
+    add("lobby_navy", ball, cyl(4.7, 3, (0, BALL_AT.y, top + .2), verts=28, bevel=.5))
+    for az0, az1, half in ((22, 50, 3.2), (56, 62, 3.2)):  # the cartoon highlight
+        rows = []
+        for i in range(13):
+            t = i / 12
+            w = half * math.sqrt(max(.0, 1 - (2 * t - 1) ** 6)) + .15
+            rows.append([on_ball(az0 + (az1 - az0) * t, 49 + s * w, .14) for s in (-1, 1)])
+        add("lobby_cream", strip(rows))
+    for az in (-62, -20, 20, 62):  # plate seams and bolts
+        add("lobby_wall", strip([[on_ball(az + s * .9 / max(.25, math.cos(math.radians(el))), el, .1) for s in (-1, 1)] for el in range(22, 71, 6)]))
+        for el in (26, 38, 62):
+            for s in (-1, 1):
+                add("brushed", sphere(.32, on_ball(az + s * 3.4 / math.cos(math.radians(el)), el, .05), 5, 3))
+    rows = [[on_ball(az, e, .16) for e in (32, 46)] for az in range(-48, -29, 3)]  # an orange patch still being bolted on
+    add("paint_orange", strip(rows))
+    add("lobby_cream", *[sphere(.34, on_ball(a, e, .15), 6, 4) for a in (-46, -32) for e in (34, 44)])
 
-x, y, z = BOARD_AT
-bw, bh = BOARD_SIZE
-add("paint_blue", box((bw + 2.4, 3.4, bh + 2.4), (x, y - 1.95, z), bevel=.8), band(5.2, 4.4, .9, (0, BALL_AT.y, top - .4), verts=28),
-    *[box((5, 4.6, h - .3), (px, PODIUM_Y, (h - .3) / 2), bevel=.25, seg=1) for px, h in PODIUMS])
-add("lobby_navy", disc(13, .15, (0, PODIUM_Y + .4), 44), *[cyl(.34, .3, (sx * (bw / 2 + .55), y - .2, z + sz * (bh / 2 + .5)), (PI / 2, 0, 0), verts=8) for sx in (-1, 0, 1) for sz in (-1, 1)])
-add("paint_blue", disc(12.4, .18, (0, PODIUM_Y + .4), 44))
-add("lobby_cream", band(11.7, 11.2, .06, (0, PODIUM_Y + .4, .19), verts=44), *[box((5.2, 4.8, .4), (px, PODIUM_Y, h - .2), bevel=.12, seg=1) for px, h in PODIUMS])
-add("void", box((bw + .3, .3, bh + .3), (x, y - .2, z), bevel=.1, seg=1))
-for sx in (-1, 1):  # bulbs along the frame's top
-    add("lobby_navy", *[box((.35, 1, 3), (sx * 9, y - .8, z + bh / 2 + 2))])
-fuse = rounded([(0, top + 1), (0, top + 4.6), (6, top + 5.4), (9.5, top + 4)], 2.4, 6)
-for a, b in zip(fuse, fuse[1:]):
-    add("lobby_cream", rod((a.x, BALL_AT.y, a.y), (b.x, BALL_AT.y, b.y), .8, 10))
-add("paint_orange", upright(star(10, top + 3.8, 3.7, 1.9, 8), BALL_AT.y - .4, .8))
-add("glow_gold", upright(star(10, top + 3.8, 2.2, 1.2, 8, .2), BALL_AT.y + .5, .5))
+    x, y, z = BOARD_AT
+    bw, bh = BOARD_SIZE
+    add("paint_blue", box((bw + 2.4, 3.4, bh + 2.4), (x, y - 1.95, z), bevel=.8), band(5.2, 4.4, .9, (0, BALL_AT.y, top - .4), verts=28),
+        *[box((5, 4.6, h - .3), (px, PODIUM_Y, (h - .3) / 2), bevel=.25, seg=1) for px, h in PODIUMS])
+    add("lobby_navy", disc(13, .15, (0, PODIUM_Y + .4), 44), *[cyl(.34, .3, (sx * (bw / 2 + .55), y - .2, z + sz * (bh / 2 + .5)), (PI / 2, 0, 0), verts=8) for sx in (-1, 0, 1) for sz in (-1, 1)])
+    add("paint_blue", disc(12.4, .18, (0, PODIUM_Y + .4), 44))
+    add("lobby_cream", band(11.7, 11.2, .06, (0, PODIUM_Y + .4, .19), verts=44), *[box((5.2, 4.8, .4), (px, PODIUM_Y, h - .2), bevel=.12, seg=1) for px, h in PODIUMS])
+    add("void", box((bw + .3, .3, bh + .3), (x, y - .2, z), bevel=.1, seg=1))
+    for sx in (-1, 1):  # bulbs along the frame's top
+        add("lobby_navy", *[box((.35, 1, 3), (sx * 9, y - .8, z + bh / 2 + 2))])
+    fuse = rounded([(0, top + 1), (0, top + 4.6), (6, top + 5.4), (9.5, top + 4)], 2.4, 6)
+    for a, b in zip(fuse, fuse[1:]):
+        add("lobby_cream", rod((a.x, BALL_AT.y, a.y), (b.x, BALL_AT.y, b.y), .8, 10))
+    add("paint_orange", upright(star(10, top + 3.8, 3.7, 1.9, 8), BALL_AT.y - .4, .8))
+    add("glow_gold", upright(star(10, top + 3.8, 2.2, 1.2, 8, .2), BALL_AT.y + .5, .5))
 
-for s in (-1, 1):  # scaffold towers
-    cx, cy, wx, wy, levels = s * 20.2, -31, 2.7, 2.5, (7.5, 15, 22.5)
-    posts = [(cx + a * wx, cy + b * wy) for a in (-1, 1) for b in (-1, 1)]
-    add("steel", *[rod((px, py, 0), (px, py, 25.5), .24) for px, py in posts])
-    add("lobby_navy", *[box((1.1, 1.1, .3), (px, py, .15)) for px, py in posts])
-    lo = 0
-    for i, lv in enumerate(levels):
-        add("lobby_wood", *[box((1.7, 2 * wy + 1, .3), (cx + k * 1.85, cy, lv)) for k in (-1, 0, 1)])
-        add("paint_orange", *[rod((cx - wx, cy + b * wy, lv + 2.4), (cx + wx, cy + b * wy, lv + 2.4), .18) for b in (-1, 1)])
-        add("steel", rod((cx - wx, cy + wy, lo + .3), (cx + wx, cy + wy, lv - .2), .15), rod((cx + wx, cy + wy, lo + .3), (cx - wx, cy + wy, lv - .2), .15))
-        lo = lv
-    add("paint_orange", *[rod((cx - s * 3.3, cy + 1.6 * b - .2, 0), (cx - s * 3.3, cy + 1.6 * b - .2, 24), .16) for b in (-.5, .5)])
-    add("paint_orange", *[rod((cx - s * 3.3, cy - 1, k * 1.5), (cx - s * 3.3, cy + .6, k * 1.5), .12, 4) for k in range(1, 16)])
-    put((cx, cy, levels[1] + .15), 0, {"lobby_navy": [cyl(1, 1.9, (.6, .4, .95), verts=10)], "paint_blue": [cyl(1.08, .6, (.6, .4, 1), verts=10)]})
-    put((cx, cy, levels[0] + .15), .2 * s, {"paint_gold": [box((2.6, 1.5, 1.3), (0, .8, .65), bevel=.1, seg=1)], "lobby_navy": [box((1, .3, .3), (0, .8, 1.5))]})
-    solid("scaffold", (cx, cy, 12), (6, 5.6, 24))
-    # confetti cannons beside the podiums
-    aim = move(cyl(1.15, 4.4, verts=14, r2=1.5), (0, 0, 0))
-    br._xf(aim, (0, 0, 2.5), (-.75, 0, 0))
-    ring = [br._xf(band(1.75, 1.2, .5, (0, 0, k), verts=14), (0, 0, 2.5), (-.75, 0, 0)) for k in (1.9, -.2)]
-    yy = -s * -.35
-    put((s * 10.6, PODIUM_Y + 1, 0), yy, {"paint_blue": [aim], "lobby_cream": ring, "lobby_navy": [cyl(1.4, .5, (k * 1.6, 0, 1.4), (0, PI / 2, 0), verts=14) for k in (-1, 1)] + [box((3, 1, .7), (0, -.2, 1.2))],
-                                              "paint_orange": [cyl(.5, .6, (k * 1.6, 0, 1.4), (0, PI / 2, 0), verts=8) for k in (-1, 1)]})
-    solid("confetti cannon", (s * 10.6, PODIUM_Y + 1, 1.7), (3.8, 3.4, 3.4), yy)
+    for s in (-1, 1):  # scaffold towers
+        cx, cy, wx, wy, levels = s * 20.2, -31, 2.7, 2.5, (7.5, 15, 22.5)
+        posts = [(cx + a * wx, cy + b * wy) for a in (-1, 1) for b in (-1, 1)]
+        add("steel", *[rod((px, py, 0), (px, py, 25.5), .24) for px, py in posts])
+        add("lobby_navy", *[box((1.1, 1.1, .3), (px, py, .15)) for px, py in posts])
+        lo = 0
+        for i, lv in enumerate(levels):
+            add("lobby_wood", *[box((1.7, 2 * wy + 1, .3), (cx + k * 1.85, cy, lv)) for k in (-1, 0, 1)])
+            add("paint_orange", *[rod((cx - wx, cy + b * wy, lv + 2.4), (cx + wx, cy + b * wy, lv + 2.4), .18) for b in (-1, 1)])
+            add("steel", rod((cx - wx, cy + wy, lo + .3), (cx + wx, cy + wy, lv - .2), .15), rod((cx + wx, cy + wy, lo + .3), (cx - wx, cy + wy, lv - .2), .15))
+            lo = lv
+        add("paint_orange", *[rod((cx - s * 3.3, cy + 1.6 * b - .2, 0), (cx - s * 3.3, cy + 1.6 * b - .2, 24), .16) for b in (-.5, .5)])
+        add("paint_orange", *[rod((cx - s * 3.3, cy - 1, k * 1.5), (cx - s * 3.3, cy + .6, k * 1.5), .12, 4) for k in range(1, 16)])
+        put((cx, cy, levels[1] + .15), 0, {"lobby_navy": [cyl(1, 1.9, (.6, .4, .95), verts=10)], "paint_blue": [cyl(1.08, .6, (.6, .4, 1), verts=10)]})
+        put((cx, cy, levels[0] + .15), .2 * s, {"paint_gold": [box((2.6, 1.5, 1.3), (0, .8, .65), bevel=.1, seg=1)], "lobby_navy": [box((1, .3, .3), (0, .8, 1.5))]})
+        solid("scaffold", (cx, cy, 12), (6, 5.6, 24))
+        # confetti cannons beside the podiums
+        aim = move(cyl(1.15, 4.4, verts=14, r2=1.5), (0, 0, 0))
+        br._xf(aim, (0, 0, 2.5), (-.75, 0, 0))
+        ring = [br._xf(band(1.75, 1.2, .5, (0, 0, k), verts=14), (0, 0, 2.5), (-.75, 0, 0)) for k in (1.9, -.2)]
+        yy = -s * -.35
+        put((s * 10.6, PODIUM_Y + 1, 0), yy, {"paint_blue": [aim], "lobby_cream": ring, "lobby_navy": [cyl(1.4, .5, (k * 1.6, 0, 1.4), (0, PI / 2, 0), verts=14) for k in (-1, 1)] + [box((3, 1, .7), (0, -.2, 1.2))],
+                                                  "paint_orange": [cyl(.5, .6, (k * 1.6, 0, 1.4), (0, PI / 2, 0), verts=8) for k in (-1, 1)]})
+        solid("confetti cannon", (s * 10.6, PODIUM_Y + 1, 1.7), (3.8, 3.4, 3.4), yy)
+    for px, h in PODIUMS:
+        solid("podium", (px, PODIUM_Y, h / 2), (5.2, 4.8, h))
+    x, y, z = BOARD_AT
+    solid("bomb, below the screen", (0, -32.9, 3.5), (22, 5.8, 7))
+    solid("screen", (x, y - 1.95, z), (bw + 2.4, 3.4, bh + 2.4))
+    solid("bomb top", (0, BALL_AT.y, 24), (22, 8, 12))
 
 # ---------------------------------------------------------------- violet: the practice arch (opening 10 x 7.5, facing +X)
 AX = -RX + 1.4
@@ -504,18 +536,15 @@ spool((-14, 25.5))
 spool((-18.4, 27.6), "paint_orange", 1.8, 2.2)
 spool((14, 25.5), "paint_orange")
 spool((18.6, 27.4), r=1.8, h=2.2)
-for p in ((26.5, -31.5), (-26.5, -31.5), (51.5, -31.5), (-51.5, -31.5), (38, RY - 4), (-38, RY - 4), (-51.5, -1.2)):
+for p in ((-20, -31.5), (-51.5, -31.5), (38, RY - 4), (-38, RY - 4), (-51.5, -1.2)):
     topiary(p)
-toolbox((33, -32.8), 0, "paint_blue")
 crate((-33, -32.6), 4, .1)
 crate((-33.2, -32.6), 2.6, .5, 4 * .82)
 barrel((-37.4, -33))
-barrel((37.6, -33))
-barrel((52.6, -3.5), "paint_gold")
-barrel((52.4, 0), "paint_gold")
+toolbox((-27.4, -33), 0, "paint_blue")
 
 # light strings on posts along the side and back walls
-posts = [(-RX + .8, -RY + .8), (-RX + .8, -2.6)], [(-RX + .8, 30), (-20, RY - .7), (0, RY - .7), (22, RY - .7), (RX - .8, RY - .7)], [(RX - .8, 1.6), (RX - .8, -17), (RX - .8, -RY + .8)], [(-26, -RY + .7), (-41, -RY + .7), (-RX + .8, -RY + .8)], [(26, -RY + .7), (41, -RY + .7), (RX - .8, -RY + .8)]
+posts = [(-RX + .8, -RY + .8), (-RX + .8, -2.6)], [(-RX + .8, 30), (-20, RY - .7), (0, RY - .7), (22, RY - .7), (RX - .8, RY - .7)], [(-17, -RY + .7), (-36, -RY + .7), (-RX + .8, -RY + .8)]
 seen = set()
 for chain in posts:
     for p in chain:
@@ -547,27 +576,29 @@ add("hall_wall", *[box(s, p) for s, p in (
     ((4, 2 * HY, H + 2), (HX + 2, 0, H / 2 - 1)), ((4, 2 * HY, H + 2), (-HX - 2, 0, H / 2 - 1)))])
 
 
-def wave(length, base, height, n):
-    pts, step = [(-length / 2, 0)], length / n
-    for i in range(n):
-        c = -length / 2 + step * (i + .5)
-        pts += [(c - step / 2 * math.cos(PI * k / 8), base + height * math.sin(PI * k / 8)) for k in range(9)]
-    return pts + [(length / 2, 0)]
-
-
-burst = [(x, min(max(z, 0), H - .5)) for x, z in star(0, 15, 46, 28, 11)]
-add("lobby_wave", upright(burst, -HY + .5, .5), *on_back(upright(wave(2 * HX, 12, 5, 7), -HY + .5, .5)),
-    *[b for s in (-1, 1) for b in on_side(s, upright(wave(2 * HY, 12, 5, 5), -HX + .5, .5))])
+# Light panelling up to a thick rail. The rail stands proud and covers the join: a thin wavy panel here
+# flickered in game (Roblox simplified its curve and left slivers of its top edge).
+DADO = 13
+burst = bmesh.new()
+rays = [burst.verts.new((x, z, 0)) for x, z in star(0, 17, 44, 25, 11)]
+hub = burst.verts.new((0, 17, 0))
+for a, b in zip(rays, rays[1:] + rays[:1]):
+    burst.faces.new((hub, b, a))
+for z, up in ((DADO, -1), (H - .5, 1)):  # cut off below the rail and above the eaves
+    bmesh.ops.bisect_plane(burst, geom=burst.verts[:] + burst.edges[:] + burst.faces[:], plane_co=(0, z, 0), plane_no=(0, up, 0), clear_outer=True)
+add("lobby_wave", br._xf(burst, (0, -HY + 1, 0), (PI / 2, 0, PI)),  # one flat sheet a stud off the wall, no edges to catch light
+    *[box((2 * HX, 1.2, DADO), (0, s * (HY - .6), DADO / 2)) for s in (-1, 1)], *[box((1.2, 2 * HY, DADO), (s * (HX - .6), 0, DADO / 2)) for s in (-1, 1)])
+add("lobby_navy", *[box((2 * HX, 2.6, 1.4), (0, s * (HY - 1.3), DADO)) for s in (-1, 1)], *[box((2.6, 2 * HY, 1.4), (s * (HX - 1.3), 0, DADO)) for s in (-1, 1)])
 ROOF_Y = (-32, -11, 11, 32)
 add("lobby_roof", box((2 * HX + 8, 2 * HY + 8, 2), (0, 0, H + 1)))
 for y0 in ROOF_Y:  # columns and lattice beams
-    add("lobby_roof", *[box((1.6, 2.6, H), (s * (HX - .8), y0, H / 2)) for s in (-1, 1)], box((2 * HX, 1, .9), (0, y0, H - 4.6)), box((2 * HX, 1.6, .9), (0, y0, H - .6)))
+    add("lobby_roof", *[box((2, 2.6, H), (s * (HX - 1), y0, H / 2)) for s in (-1, 1)], box((2 * HX, 1, .9), (0, y0, H - 4.6)), box((2 * HX, 1.6, .9), (0, y0, H - .6)))
     n = 17
     for i in range(n):
         x0, x1 = -HX + 2 * HX * i / n, -HX + 2 * HX * (i + 1) / n
         add("lobby_roof", rod((x0, y0, H - (4.5 if i % 2 else .8)), (x1, y0, H - (.8 if i % 2 else 4.5)), .3, 4))
 for sx in (-1, 1):
-    add("lobby_roof", *[box((2.6, 1.4, H), (sx * kx, s * (HY - .7), H / 2)) for kx in (46,) for s in (-1, 1)])
+    add("lobby_roof", *[box((2.6, 2, H), (sx * 46, s * (HY - 1), H / 2)) for s in (-1, 1)])
     # pipes, a fan and cloth banners on the side walls
     for zz, look, r in ((33, "steel", .8), (30.6, "paint_orange", .55)):
         add(look, rod((sx * (HX - 2.3), -HY, zz), (sx * (HX - 2.3), HY, zz), r, 8))
@@ -606,16 +637,16 @@ add("lobby_print", *on_back(box((9.2, .2, 3.8), (11, P, bz + 2.6))))
 add("lobby_cream", *on_back(*[box((.35, .26, 3.8), (11 + s * 3, P, bz + 2.6)) for s in (-1, 1)]))
 
 # the overhead crane: a beam on the roof trusses carrying a bomb and a hammer head
-CY = -23
+CY = -30  # behind the bomb's fuse
 add("paint_orange", box((2 * HX - 4, 1.7, 1.8), (0, CY, 34)))
-add("lobby_navy", *[box((3, 2.6, 1.4), (s * 27, CY, 32.6)) for s in (-1, 1)], *[box((1.4, 2.4, 2.8), (s * (HX - 2.4), CY, 34)) for s in (-1, 1)],
+add("lobby_navy", *[box((3, 2.6, 1.4), (s * 13, CY, 32.6)) for s in (-1, 1)], *[box((1.4, 2.4, 2.8), (s * (HX - 2.4), CY, 34)) for s in (-1, 1)],
     *[box((1.1, 1.74, 1.84), (k * 9, CY, 34)) for k in range(-6, 7)])
-add("steel", *[rod((s * 27 + q, CY, 32), (s * 27 + q * 1.6, CY, 27.4), .14, 5) for s in (-1, 1) for q in (-.8, .8)])
-add("lobby_navy", sphere(3.3, (27, CY, 22.6), 18, 11), cyl(1.3, 1.1, (27, CY, 26.1), verts=12))
-add("paint_gold", cyl(3.42, .9, (27, CY, 22.6), verts=20), cyl(1.45, .4, (27, CY, 26.5), verts=12))
-add("paint_violet", box((8, 3.8, 3.8), (-27, CY, 24), (0, .06, .25), bevel=.5, seg=1))
-add("brushed", *[box((1, 4.1, 4.1), (-27 + s * 2.7 * math.cos(.25), CY + s * 2.7 * math.sin(.25), 24 - s * .16), (0, .06, .25)) for s in (-1, 1)])
-add("lobby_navy", box((3, 2, 1.6), (-27, CY, 26.6)))
+add("steel", *[rod((s * 13 + q, CY, 32), (s * 13 + q * 1.6, CY, 27.4), .14, 5) for s in (-1, 1) for q in (-.8, .8)])
+add("lobby_navy", sphere(3.3, (13, CY, 22.6), 18, 11), cyl(1.3, 1.1, (13, CY, 26.1), verts=12))
+add("paint_gold", cyl(3.42, .9, (13, CY, 22.6), verts=20), cyl(1.45, .4, (13, CY, 26.5), verts=12))
+add("paint_violet", box((8, 3.8, 3.8), (-13, CY, 24), (0, .06, .25), bevel=.5, seg=1))
+add("brushed", *[box((1, 4.1, 4.1), (-13 + s * 2.7 * math.cos(.25), CY + s * 2.7 * math.sin(.25), 24 - s * .16), (0, .06, .25)) for s in (-1, 1)])
+add("lobby_navy", box((3, 2, 1.6), (-13, CY, 26.6)))
 
 # bunting across the hall
 CLOTH = ("cloth_gold", "cloth_blue", "cloth_pink", "cloth_violet")
@@ -632,12 +663,6 @@ add("lobby_roof", *[cyl(5.4, 1.4, (lx, ly, 35.4), verts=20, r2=3.4) for lx, ly i
 add("lobby_navy", *[rod((lx, ly, 36), (lx, ly, H), .4, 6) for lx, ly in LAMPS])
 
 # ---------------------------------------------------------------- collision of the fixed pieces
-for px, h in PODIUMS:
-    solid("podium", (px, PODIUM_Y, h / 2), (5.2, 4.8, h))
-x, y, z = BOARD_AT
-solid("bomb, below the screen", (0, -32.9, 3.5), (22, 5.8, 7))
-solid("screen", (x, y - 1.95, z), (bw + 2.4, 3.4, bh + 2.4))
-solid("bomb top", (0, BALL_AT.y, 24), (22, 8, 12))
 for s in (-1, 1):
     solid("arch post", (AX, ARCH_Y + s * 6.4, 4), (3.4, 2.6, 8))
 solid("arch top", (AX, ARCH_Y, 9.1), (3.4, 15.4, 3))
@@ -666,11 +691,14 @@ for g, path in (("Lobby", os.path.join(out, "BR_LobbyV4.fbx")), ("Hall", os.path
         print("   ", o.name, br.stats([o]))
     br.export_fbx(path, objs)
 with open(os.path.join(out, "lobby_v4_collision.txt"), "w", newline="\r\n") as f:
-    f.write("\n".join(boxes) + "\n")
+    f.write("\n".join(box_row(*b) for b in boxes) + "\n")
 print("boxes", len(boxes), flush=True)
 
 # ---------------------------------------------------------------- stand-ins for the renders only
 rc = br.coll("RenderOnly")
+for what, q in (("board", BOARD_AT), *(("podium %d" % (i + 1), (px, PODIUM_Y, h)) for i, (px, h) in enumerate(PODIUMS))):
+    q = to_board(*q)
+    print(what, "Vector3.new(%.3f, %.3f, %.3f)" % (q[0], q[2], 250 - q[1]))
 
 
 def prop(look, *parts):
@@ -688,12 +716,12 @@ for sd in (-1, 1):
     prop("paint_pink", move(cyl(.4, 7.3, (sd * 5, 0, 4.65)), CAPTAIN, yaw))
 prop("lobby_cream", move(box((13, 8, 1.15), (0, 0, .575), bevel=.2), CAPTAIN, yaw))
 prop("void", move(box((12, 2.4, 2.1), (0, -.3, 8.95), bevel=.3), CAPTAIN, yaw))
-for px, h in PODIUMS + [(3, 0)]:  # avatars; one stands on the floor for scale
-    yy = PODIUM_Y if h else 4
-    prop("paint_orange", box((2, 1, 2), (px, yy, h + 3), bevel=.1), box((1.2, 1.2, 1.2), (px, yy, h + 4.6), bevel=.3))
-    prop("lobby_navy", box((2, 1, 2), (px, yy, h + 1), bevel=.1))
+BY = yaw_to_spawn(BOARD_SPOT)
+for q in [to_board(px, PODIUM_Y, h) for px, h in PODIUMS] + [(3, 4, 0)]:  # avatars; one stands on the floor for scale
+    prop("paint_orange", move(box((2, 1, 2), (0, 0, 3), bevel=.1), q, BY), move(box((1.2, 1.2, 1.2), (0, 0, 4.6), bevel=.3), q, BY))
+    prop("lobby_navy", move(box((2, 1, 2), (0, 0, 1), bevel=.1), q, BY))
 for col in (8.4, 0, -8.4):
-    prop("lobby_cream", *[box((6.5, .1, .7), (col, BOARD_AT[1], BOARD_AT[2] + 1.4 - 1.5 * k)) for k in range(3)])
+    prop("lobby_cream", *[move(box((6.5, .1, .7), (col, 0, BOARD_AT[2] + 1.4 - 1.5 * k)), (*BOARD_SPOT, 0), BY) for k in range(3)])
 
 br.world("#C9CCE8", "#8E90B8", .6)
 for lx, ly in LAMPS:

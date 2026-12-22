@@ -693,7 +693,7 @@ Config.Art = {
 	-- practice origin (-250, 0, 250). Display only: World.dressVenues lays it over the code-built rooms, whose
 	-- floors, walls, spawn, triggers and prompts stay as they are.
 	Lobby = {
-		{ name = "LobbyV4", id = 85402096565862, size = Vector3.new(114.45, 36.6, 78.56), centre = Vector3.new(-0.175, 18.3, 2.23) }, -- v3 was 77627877966352
+		{ name = "LobbyV4", id = 132484964669925, size = Vector3.new(114.45, 36.6, 74.1), centre = Vector3.new(-0.175, 18.3, 0) }, -- v3 was 77627877966352
 	},
 	Practice = {
 		{ name = "Training", id = 85620996612092, -- v2 (2026-12-13): without the DASH/SPAR/SCORE words
@@ -704,7 +704,7 @@ Config.Art = {
 	Halls = {
 		Rect = { name = "Rect", id = 95938108591434, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
 		Plus = { name = "Plus", id = 78132613651814, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
-		Lobby = { name = "Lobby", id = 80759929573534, size = Vector3.new(144, 44, 104), centre = Vector3.new(0, 20, 0) }, -- v3 was 110257708168302
+		Lobby = { name = "Lobby", id = 126017981959193, size = Vector3.new(144, 44, 104), centre = Vector3.new(0, 20, 0) }, -- v3 was 110257708168302
 		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
 	-- The first-person gauntlets (gear v3, orange; team colour painted on): hammer grip, left and
@@ -873,12 +873,12 @@ Config.Lifetime = {
 	RefreshInterval = 300, -- seconds between reads of the global top lists (this server's own stats show live)
 	DrawDelay = 0.25, -- seconds; stat changes this close together share one redraw of the board
 	BoardRows = 3,
-	-- On the leaderboard's screen (Config.Art.Lobby; world positions: lobby origin 0,0,250; it faces the spawn, -Z):
+	-- On the leaderboard's screen (Config.Art.Lobby; world positions: lobby origin 0,0,250; it faces the spawn):
 	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).
 	Board = {
-		Centre = Vector3.new(0, 12.155, 278),
+		Centre = Vector3.new(34, 12.155, 265),
 		Size = Vector2.new(26.35, 7.65),
-		Facing = Vector3.new(0, 0, -1),
+		Facing = Vector3.new(-34, 0, -37).Unit,
 		Zones = {
 			kos = { 0.03, 0.05, 0.3, 0.74 },
 			wins = { 0.35, 0.05, 0.3, 0.74 },
@@ -893,8 +893,8 @@ Config.Lifetime = {
 	Podiums = {
 		Field = "wins",
 		Unit = "WINS",
-		Spots = { Vector3.new(0, 2.848, 273), Vector3.new(5.2, 2.355, 273), Vector3.new(-5.2, 1.913, 273) },
-		Facing = Vector3.new(0, 0, -1),
+		Spots = { Vector3.new(30.617, 2.848, 261.318), Vector3.new(34.446, 2.355, 257.8), Vector3.new(26.788, 1.913, 264.837) },
+		Facing = Vector3.new(-34, 0, -37).Unit,
 		PlaqueSize = Vector2.new(4.7, 1.4),
 		PlaqueOffset = 2.65, -- just proud of the podium's front face
 		PlaqueHeight = 0.98,
@@ -1628,8 +1628,8 @@ Config.Progress = {
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
 			-- Far off (up to Title studs) only the name shows; the odds sign takes over within Sign.
 			Title = 90, TitleSize = Vector2.new(10.5, 1.8),
-			At = { hammer = Vector3.new(32.08, 0, 15.28), premium = Vector3.new(39.92, 0, 6.72) },
-			Face = Vector3.new(-36, 0, -33), -- a direction, from the middle of the pair to the spawn
+			At = { hammer = Vector3.new(-5.8, 0, 16), premium = Vector3.new(5.8, 0, 16) },
+			Face = Vector3.new(0, 0, -1), -- a direction, from the middle of the pair to the spawn
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each
 			DetailsKey = Enum.KeyCode.R, DetailsPad = Enum.KeyCode.ButtonR3,
 		},

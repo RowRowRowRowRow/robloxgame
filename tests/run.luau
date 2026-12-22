@@ -93,10 +93,10 @@ do
 		for kind, at in P.Cases.Stand.At do
 			clear(kind .. " case", at.X, at.Z, 3.2)
 		end
-		local ends = { board = r.Vector3.new(0, 0, 16), captain = P.Featured.At, cases = (P.Cases.Stand.At.hammer + P.Cases.Stand.At.premium) / 2, practice = room.PracticeEntry }
+		local ends = { board = cfg.Lifetime.Podiums.Spots[1] - hall.origin, captain = P.Featured.At, cases = (P.Cases.Stand.At.hammer + P.Cases.Stand.At.premium) / 2, practice = room.PracticeEntry }
 		for name, goal in ends do
-			for i = 0, 10 do -- stop short of the Captain's own stand
-				local t = i / 10 * (if name == "captain" then 0.75 else 1)
+			for i = 0, 10 do -- stop short of the podiums and the Captain's own stand
+				local t = i / 10 * (if name == "captain" or name == "board" then 0.75 else 1)
 				local at = room.Spawn + (goal - room.Spawn) * t
 				clear("the way to " .. name, at.X, at.Z, 1.5)
 			end

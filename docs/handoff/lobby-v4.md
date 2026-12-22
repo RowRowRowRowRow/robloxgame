@@ -93,3 +93,13 @@ shadows, no white Neon. v3 measured 64.5k triangles and 126 draw calls from the 
   body, the practice door. The first load of a new mesh took several seconds, once.
 - Not checked: a real phone or low-end device, the case and Captain prompts at the new spots, winners on the podiums, and
   the no-art fallback at the new size.
+
+## Swap and wall fix (2026-12-21, later; wins over "As built")
+- Rowan asked for the cases in the middle and the leaderboard on the left. Cases (-5.8 / 5.8, 0, 16) facing -Z under a 1.4x
+  giant hammer; board centre (34, 12.155, 15), turned to the spawn. In the script the bomb is built inside `with at_board():`,
+  and each run prints the world positions for `Config.Lifetime` (board, podiums).
+- Rowan also reported texture glitches where the hall walls change from navy to lighter blue. Cause: a thin wavy panel, whose
+  curve Roblox simplified, leaving slivers of its top edge. Now flat panelling to 13 studs with a thick rail over the join,
+  and the starburst is one flat sheet a stud off the wall. Avoid thin curved overlays and level faces on big hall meshes.
+- Uploaded: lobby 132484964669925 (32,282 tris), hall 126017981959193 (8,894). The ids under "As built" are now unused.
+- Checked in Studio: views, live board, wall join, clear ways to all bays, podiums and hammer solid, no script errors.
