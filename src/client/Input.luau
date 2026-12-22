@@ -17,6 +17,7 @@ local CameraController = require(script.Parent.CameraController)
 local Fx = require(script.Parent.Fx)
 local SkidClient = require(script.Parent.SkidClient)
 local SwingAnim = require(script.Parent.SwingAnim)
+local TouchControls = require(script.Parent.TouchControls)
 local WallKick = require(script.Parent.WallKick)
 
 local SwingRemote = Net.event("Combat_Swing")
@@ -234,10 +235,10 @@ end
 
 -- Hold to skid (touch: tap to toggle). A press starts a skid, or continues a slide-jump chain when
 -- held through a landing or pressed just after it; a release ends a skid on the ground.
-local function onSkid(_: string, inputState: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
-	-- Toggle for a touch press (the on-screen button), by the input itself: the preferred device can
-	-- change between a press and its release.
-	local toggle = input.UserInputType == Enum.UserInputType.Touch
+local function onSkid(action: string, inputState: Enum.UserInputState, _: InputObject): Enum.ContextActionResult
+	-- Toggle for the on-screen button, by where the press came from: the preferred device can change
+	-- between a press and its release. (One thumb slides and jumps, so it can't also hold the button.)
+	local toggle = action == "Touch"
 	if inputState ~= Enum.UserInputState.Begin then
 		if not toggle then
 			SkidClient.release() -- no-op when not skidding; mid-air the landing decides
@@ -336,12 +337,18 @@ function Input.start()
 		end
 	end)
 
-	-- Device buttons stay mounted. Rebind just the desktop inputs, preserving the
+	-- The gamepad's buttons are fixed. Rebind just the desktop inputs, preserving the
 	-- original Begin/End handlers (including slide release and carrier Bash).
-	ContextActionService:BindAction("BR_Swing", onSwing, true, Enum.KeyCode.ButtonR2)
-	ContextActionService:BindAction("BR_Parry", onParry, true, Enum.KeyCode.ButtonL2)
-	ContextActionService:BindAction("BR_Dash", onDash, true, Enum.KeyCode.ButtonX)
-	ContextActionService:BindAction("BR_Skid", onSkid, true, Enum.KeyCode.ButtonB)
+	ContextActionService:BindAction("BR_Swing", onSwing, false, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("BR_Parry", onParry, false, Enum.KeyCode.ButtonL2)
+	ContextActionService:BindAction("BR_Dash", onDash, false, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction("BR_Skid", onSkid, false, Enum.KeyCode.ButtonB)
+	-- Touch screens: our own buttons (client/TouchControls), drawn from the HUD's view.
+	for id, handler in { Swing = onSwing, Parry = onParry, Dash = onDash, Skid = onSkid } do
+		TouchControls.onPress(id, function(inputState, input)
+			(handler :: any)("Touch", inputState, input)
+		end)
+	end
 	local function bindDesktop()
 		local key = Controls.input
 		ContextActionService:BindAction("BR_SwingKeys", onSwing, false, key("Swing"))
@@ -355,70 +362,6 @@ function Input.start()
 			bindDesktop()
 		end
 	end)
-
-	ContextActionService:SetTitle("BR_Swing", "SWING")
-	ContextActionService:SetTitle("BR_Parry", "PARRY")
-	-- The ability's name, with its charges left if it has them (touch has no HUD tiles).
-	local titles = 0
-	local function titleAbility()
-		titles += 1
-		local this = titles
-		local title = string.upper(ProgressUi.abilityName())
-		local charges, recharge, duration = ProgressUi.charges(Workspace:GetServerTimeNow())
-		if charges then
-			title ..= " " .. charges
-			if recharge then
-				task.delay((1 - recharge) * duration + 0.05, function()
-					if titles == this then
-						titleAbility()
-					end
-				end)
-			end
-		end
-		ContextActionService:SetTitle("BR_Dash", title)
-	end
-	titleAbility()
-	ProgressUi.changed.Event:Connect(titleAbility)
-	State.changed.Event:Connect(function(kind: string)
-		if kind == "cooldown" then
-			titleAbility()
-		end
-	end)
-	ContextActionService:SetTitle("BR_Skid", "SKID")
-	-- These are our four CAS buttons. Leave Roblox's jump and movement controls alone.
-	if UserInputService.TouchEnabled then
-		for _, action in { "BR_Swing", "BR_Parry", "BR_Dash", "BR_Skid" } do
-			task.spawn(function()
-				local button = ContextActionService:GetButton(action)
-				if button then
-					local function update(kind: string)
-						if kind == "visibility" then
-							button.Visible = not State.overlayOpen
-						end
-					end
-					State.changed.Event:Connect(update)
-					update("visibility")
-				end
-			end)
-		end
-	end
-	-- Carriers can't dash; the same key is Bomb Bash (the server decides which).
-	local carrying = false
-	State.changed.Event:Connect(function(kind: string)
-		if kind ~= "bomb" and kind ~= "practice" then
-			return
-		end
-		local now = State.amCarrier()
-		if now ~= carrying then
-			carrying = now
-			ContextActionService:SetTitle("BR_Swing", if now then "BASH" else "SWING")
-		end
-	end)
-	-- Touch button layout (ignored on non-touch devices).
-	ContextActionService:SetPosition("BR_Swing", UDim2.new(1, -95, 1, -170))
-	ContextActionService:SetPosition("BR_Parry", UDim2.new(1, -170, 1, -100))
-	ContextActionService:SetPosition("BR_Dash", UDim2.new(1, -175, 1, -190))
-	ContextActionService:SetPosition("BR_Skid", UDim2.new(1, -250, 1, -165)) -- left of PARRY, below-left of DASH
 end
 
 return Input

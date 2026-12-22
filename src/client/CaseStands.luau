@@ -99,7 +99,7 @@ local function relabel()
 		s.open.ObjectText = cases[s.kind].name
 		s.open.ActionText = if pay then "Open  ·  " .. words else words
 		s.details.ObjectText, s.details.ActionText = "All the odds", "Details"
-		local key = if Controls.gamepad() then "R3" elseif Controls.touch() then "TAP" else S.DetailsKey.Name
+		local key = if Controls.gamepad() then Controls.padName("R3") elseif Controls.touch() then "TAP" else S.DetailsKey.Name
 		local hintText = s.hint:FindFirstChild("Words") :: TextLabel
 		hintText.Text = ("[%s] ALL THE ODDS"):format(key)
 	end

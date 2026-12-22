@@ -3,7 +3,9 @@
 -- they switch) and the on-screen name of each action's key for it (saved binds or Config.Controls.Labels), so every
 -- hint shows the right button: keyboard and mouse, gamepad or touch.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
@@ -32,7 +34,21 @@ end
 
 export type Device = "KeyboardAndMouse" | "Gamepad" | "Touch"
 
+-- Studio's device emulator has no gamepad: the LocalPlayer attribute BR_TestDevice stands in for one there.
+local STUDIO = RunService:IsStudio()
+local test: any = nil
+if STUDIO then
+	local function read()
+		test = Players.LocalPlayer:GetAttribute("BR_TestDevice")
+	end
+	read()
+	Players.LocalPlayer:GetAttributeChangedSignal("BR_TestDevice"):Connect(read)
+end
+
 function Controls.device(): Device
+	if test == "Gamepad" or test == "Touch" or test == "KeyboardAndMouse" then
+		return test
+	end
 	local p = UserInputService.PreferredInput
 	if p == Enum.PreferredInput.Gamepad then
 		return "Gamepad"
@@ -50,13 +66,17 @@ function Controls.touch(): boolean
 	return Controls.device() == "Touch"
 end
 
--- A PlayStation pad's names for the face buttons that Config.Controls.Labels calls A, B, X and Y.
--- Roblox reports the connected pad's own name (GetStringForKeyCode); other pads keep the letter.
-local FACE = { A = Enum.KeyCode.ButtonA, B = Enum.KeyCode.ButtonB, X = Enum.KeyCode.ButtonX, Y = Enum.KeyCode.ButtonY }
-local PLAYSTATION = { ButtonCross = "Cross", ButtonCircle = "Circle", ButtonSquare = "Square", ButtonTriangle = "Triangle" }
-local function padName(label: string): string
-	local key = FACE[label]
-	return if key then PLAYSTATION[UserInputService:GetStringForKeyCode(key)] or label else label
+-- What the connected pad itself calls a button that Config.Controls.Labels names (A, B, X, Y, R2, L1...): Roblox
+-- reports it (GetStringForKeyCode): "ButtonCross" on PlayStation, "ButtonRT" for R2 on Xbox. Unknown pads keep ours.
+local PAD: { [string]: Enum.KeyCode } = {
+	A = Enum.KeyCode.ButtonA, B = Enum.KeyCode.ButtonB, X = Enum.KeyCode.ButtonX, Y = Enum.KeyCode.ButtonY,
+	L1 = Enum.KeyCode.ButtonL1, L2 = Enum.KeyCode.ButtonL2, L3 = Enum.KeyCode.ButtonL3,
+	R1 = Enum.KeyCode.ButtonR1, R2 = Enum.KeyCode.ButtonR2, R3 = Enum.KeyCode.ButtonR3,
+}
+function Controls.padName(label: string): string
+	local key = PAD[label]
+	local name = if key then UserInputService:GetStringForKeyCode(key) else ""
+	return string.match(name, "^Button(%w+)$") or label
 end
 
 -- The key name for `action` (a key of Config.Controls.Labels) on the current device.
@@ -69,11 +89,14 @@ function Controls.label(action: string): string
 	if not l then
 		return action
 	end
-	return if Controls.gamepad() then padName(l.Gamepad) else l[Controls.device()]
+	return if Controls.gamepad() then Controls.padName(l.Gamepad) else l[Controls.device()]
 end
 
 -- Call `fn` whenever the player switches device.
 function Controls.onChanged(fn: () -> ()): RBXScriptConnection
+	if STUDIO then
+		Players.LocalPlayer:GetAttributeChangedSignal("BR_TestDevice"):Connect(fn)
+	end
 	return UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fn)
 end
 

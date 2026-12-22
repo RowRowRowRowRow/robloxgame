@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local ChatClear = require(script.Parent.ChatClear)
+local Screen = require(script.Parent.Screen)
 local State = require(script.Parent.State)
 local ProgressUi = require(script.Parent.ProgressUi)
 
@@ -24,6 +25,8 @@ local GAP = 10 -- to the buttons on either side
 local MAX_TALL, MIN_SCALE = 0.15, 0.5 -- at most this much of the screen's height, so the lobby stays in view
 local SLANT = 0.34
 local RED_AT = 3
+local PLACE_EVERY = 0.25 -- seconds between looks at the space it has
+local DRAW_EVERY = 1 / 15 -- the fuse moves 11 px a second, and each change redraws the whole ribbon
 local STEEL = P.Gunmetal:Lerp(P.WarmWhite, 0.18)
 local HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 local BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
@@ -88,7 +91,7 @@ end
 -- Centre the ribbon on the screen's top edge, as large as fits between Roblox's own buttons on the left and our
 -- top bar (client/TopBar) on the right. If it reaches below the top bar it also keeps clear of the chat window.
 local function place(playerGui: Instance, gui: ScreenGui, root: GuiObject, scale: UIScale)
-	local screen = gui.AbsoluteSize
+	local screen = Screen.size(gui)
 	local middle = gui.AbsolutePosition.X + screen.X / 2
 	local inset = GuiService.TopbarInset
 	local half = math.min(screen.X / 2, middle - inset.Min.X)
@@ -102,7 +105,7 @@ local function place(playerGui: Instance, gui: ScreenGui, root: GuiObject, scale
 		end
 		half = math.min(half, left - middle)
 	end
-	local k = math.min(1, 2 * (half - GAP) / WIDTH, screen.Y * MAX_TALL / HEIGHT)
+	local k = math.min(Screen.scale(), 2 * (half - GAP) / WIDTH, screen.Y * MAX_TALL / HEIGHT)
 	local above = (inset.Max.Y - TOP) / HEIGHT -- this size stays level with the top bar
 	local chat = if k > above then ChatClear.corner(playerGui) else nil
 	if chat then
@@ -192,6 +195,7 @@ function IntermissionUi.start()
 		Scale = 1,
 	})
 	local shown = -1
+	local placeAt, drawAt = 0, 0
 
 	RunService.RenderStepped:Connect(function()
 		local live = State.vote
@@ -203,7 +207,15 @@ function IntermissionUi.start()
 			shown = -1
 			return
 		end
-		place(playerGui, gui, root, rootScale)
+		local now = os.clock()
+		if now >= placeAt or shown == -1 then
+			placeAt = now + PLACE_EVERY
+			place(playerGui, gui, root, rootScale)
+		end
+		if now < drawAt and shown ~= -1 then
+			return
+		end
+		drawAt = now + DRAW_EVERY
 
 		if shown == -1 then
 			enter:Cancel()

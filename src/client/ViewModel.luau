@@ -159,12 +159,47 @@ local function build(skin: string): Model
 	return m
 end
 
--- Move the whole model (anchored parts, no welds or physics).
+-- Move the whole model (anchored parts, no welds or physics), as one bulk move: PivotTo on its forty-odd parts was
+-- the most expensive thing left in first person. `offsets` is each part's place from the model's pivot.
+local placed: CFrame? = nil
+local listed = false -- whether `moving` still holds every part (skin effects add some later)
+local offsets: { [BasePart]: CFrame } = {}
+local moving: { BasePart } = {}
+local frames: { CFrame } = {}
+
+local function relist()
+	listed = false
+end
+
+local function adopt(m: Model)
+	placed, listed = nil, false
+	table.clear(offsets)
+	m.DescendantAdded:Connect(relist)
+	m.DescendantRemoving:Connect(relist)
+end
+
 local function place(cf: CFrame)
 	local m = model
-	if m then
-		m:PivotTo(cf)
+	if not m then
+		return
 	end
+	if not listed then
+		listed = true
+		local pivot = placed or m:GetPivot()
+		table.clear(moving)
+		table.clear(frames)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then
+				offsets[d] = offsets[d] or pivot:ToObjectSpace(d.CFrame)
+				table.insert(moving, d)
+			end
+		end
+	end
+	for i, p in moving do
+		frames[i] = cf * offsets[p]
+	end
+	Workspace:BulkMoveTo(moving, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	placed = cf
 end
 
 ----------------------------------------------------------------------------
@@ -465,6 +500,7 @@ local function step(dt: number)
 	end
 	if not model then
 		model = build(skin)
+		adopt(model :: Model)
 		P = (if usedArt then VM.ArtPoses else VM.Poses) :: { [string]: Pose }
 	end
 	local m = model :: Model

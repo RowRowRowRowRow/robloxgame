@@ -84,7 +84,29 @@ local round = 0 -- kick-offs so far: rotates which bot guards
 local freeSince: number? = nil -- since when the bomb has been there for the taking (nil: held or away)
 local rng = Random.new()
 
+-- One finished rig per colour, kept out of the world and copied for every bot body. Building a rig from a description
+-- takes the server several times longer than copying one, and a match start or a goal reset needs several at once.
+local rigs: { [string]: Model } = {}
+
+-- Bots wear no layered clothing and are never rescaled, so what a rig carries for those (WrapTargets, and the original
+-- size and position of every part and attachment) would only be more to send to every phone on each respawn.
+local function trim(model: Model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.AutomaticScalingEnabled = false -- before the originals go: it would write them back
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("WrapTarget") or (d:IsA("Vector3Value") and (d.Name == "OriginalSize" or d.Name == "OriginalPosition")) then
+			d:Destroy()
+		end
+	end
+end
+
 local function buildModel(color: Color3): Model?
+	local key = color:ToHex()
+	if rigs[key] then
+		return rigs[key]:Clone()
+	end
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = color
 	desc.TorsoColor = color
@@ -99,7 +121,9 @@ local function buildModel(color: Color3): Model?
 		warn("[Bots] could not build rig:", model)
 		return nil
 	end
-	return model :: Model
+	trim(model :: Model)
+	rigs[key] = model :: Model
+	return (model :: Model):Clone()
 end
 
 -- Build a fresh body for `c` in `folder` and bind it.
@@ -109,17 +133,19 @@ local function giveBody(c: Combatant, folder: Folder)
 		return
 	end
 	model.Name = c.name
-	model.Parent = folder
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		humanoid.BreakJointsOnDeath = false
 	end
+	-- Hammer, armour and tags go on before the body enters the world: afterwards each of those hundreds of changes
+	-- is also a physics and replication update.
+	c:attach(model)
+	model.Parent = folder
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		root:SetNetworkOwner(nil) -- server simulates bots so it can apply knockback directly
 	end
-	c:attach(model)
 end
 
 -- Give any combatant a bot body (the practice dummy uses this). Yields while the rig builds.

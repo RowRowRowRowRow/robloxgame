@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local ChatClear = require(script.Parent.ChatClear)
 local HudView = require(script.Parent.HudView)
+local Screen = require(script.Parent.Screen)
 local ShieldHud = require(script.Parent.ShieldHud)
 local K = require(script.Parent.CoreKit)
 
@@ -364,7 +365,7 @@ local function updateFuse(view: HudView.View)
 	local show = view.active and view.carrying and f ~= nil
 	fuseBox.Visible = show
 	local s = K.scaleFor(gui, 0.6, 1.15)
-	local screenH = gui.AbsoluteSize.Y
+	local screenH = Screen.size(gui).Y
 	local tilesTop = screenH - math.floor(screenH * 0.05) - (if tilesRow.Visible then (TILE_H + K.LIP + 12) * s else 0)
 	fuseBanner.Visible = view.shieldHits == nil
 	local plateScale = ShieldHud.scale(view, s)
@@ -547,7 +548,7 @@ local function updateTiles(view: HudView.View)
 		return
 	end
 	tilesScale.Scale = K.scaleFor(gui, 0.6, 1.15)
-	tilesRow.Position = UDim2.new(0.5, 0, 1, -math.floor(gui.AbsoluteSize.Y * 0.05))
+	tilesRow.Position = UDim2.new(0.5, 0, 1, -math.floor(Screen.size(gui).Y * 0.05))
 	for _, a in view.abilities do
 		local t = tiles[a.id]
 		if t then
@@ -588,9 +589,15 @@ local function buildMarker(parent: Instance): Marker
 end
 
 local function updateMarkers(view: HudView.View)
+	if #view.goals == 0 then
+		for _, m in markers do
+			m.root.Visible = false
+		end
+		return
+	end
 	local cam = Workspace.CurrentCamera
 	local inset = GuiService:GetGuiInset()
-	local screen = gui.AbsoluteSize
+	local screen = Screen.size(gui)
 	local s = K.scaleFor(gui, 0.6, 1.1)
 	for i, m in markers do
 		local pos = view.goals[i]

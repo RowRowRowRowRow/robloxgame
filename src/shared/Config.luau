@@ -14,6 +14,9 @@ Config.Match = {
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
 	RespawnDelay = 3, -- a kill should cost real tempo (5 until 2026-12-11)
 	PlayerRespawnGrace = 0.25,
+	-- Seconds between one bot body arriving or leaving and the next: at the start, a goal reset (well inside
+	-- GoalPauseDuration) and the end. A body is about 370 instances.
+	BodyStagger = 0.08,
 }
 
 -- Game modes, in vote-button order. pitch: which arena it's played in ("Rect": two goals,
@@ -503,6 +506,12 @@ Config.Camera = {
 	-- viewmodel hammer is drawn instead (client/ViewModel). The default; Settings > View switches.
 	FirstPerson = true,
 	FirstPersonDistance = 0.5, -- studs (Roblox treats under ~1 as first person and hides your body)
+	-- When the server puts you on a spawn, the camera turns the way your body was placed: towards the middle.
+	FaceWindow = 2, -- seconds after a kick-off, goal reset or new body in which that can happen
+	FaceJump = 6, -- studs moved in one frame that only a server placement explains
+	FaceGap = 0.4, -- seconds allowed between being placed and the news of it arriving
+	FaceFrames = 2, -- frames the turn is held before Roblox's camera takes over again
+	FacePitch = -8, -- degrees: a little down, so the floor and the goal are both in view
 }
 
 -- The first-person hammer (client/ViewModel): purely visual, gameplay is unchanged.
@@ -575,6 +584,8 @@ Config.ViewModel = {
 -- the first-person carry view (client/CarryView, client/BombVisuals). Sizes in studs, times in s.
 Config.Carry = {
 	CarrierColor = Color3.fromRGB(255, 140, 0), -- drop sparks, and the first-person arms without a side
+	DrawWithin = 320, -- studs from the camera: a bomb in your match or practice room further off isn't drawn
+	DrawWithinIdle = 110, -- the same for a bomb you aren't playing with (seen from the lobby)
 	EmblemImage = "", -- your emblem ("rbxassetid://..."); "" draws the built-in one (EmblemText in a ring)
 	EmblemText = "B",
 	EmblemColor = Color3.fromRGB(255, 221, 0), -- bright yellow
@@ -809,6 +820,43 @@ Config.Settings = {
 	PadPress = 0.65,
 	PadRelease = 0.3,
 	ConfirmSeconds = 4,
+}
+
+-- UI on a TV (consoles: GuiService.ViewportDisplaySize Large), seen from across the room.
+Config.Screens = {
+	TvScale = 1.3, -- menus, panels, HUD and top bar, over their size at a desk
+	TvTopBar = 1.5, -- the top bar's icons: as much as Roblox enlarges its own there
+	TvEdge = 0.035, -- share of the width kept clear at each side: many TVs crop it
+}
+
+-- The action buttons on touch screens (client/TouchControls). Sizes and places are for a phone, whose jump button is
+-- 70 px: x and y run from the jump button's centre (left and up are negative). Tablets scale them up.
+Config.Touch = {
+	Buttons = {
+		Swing = { size = 86, x = -94, y = -8 },
+		Dash = { size = 62, x = 3, y = -78 },
+		Parry = { size = 62, x = -64, y = -92 },
+		Skid = { size = 62, x = -180, y = 6 },
+	} :: { [string]: { size: number, x: number, y: number } },
+	MaxScale = 1.35, -- on tablets
+	Margin = 4, -- pixels kept from the screen's edge
+	SeeThrough = 0.12,
+	PressDip = 0.1, -- how far a pressed button shrinks
+	PressTime = 0.12,
+}
+
+-- Vibration on phones and gamepads (client/Haptics): { milliseconds, strength 0-1 } points of each wave.
+Config.Haptics = {
+	Gap = 0.08, -- seconds between two effects at least
+	BlastRange = 45, -- studs from an explosion that you still feel
+	Kinds = {
+		Hit = { { 0, 0.9 }, { 60, 0.7 }, { 130, 0 } },
+		KnockedOut = { { 0, 1 }, { 180, 0.8 }, { 420, 0 } },
+		Parry = { { 0, 0.7 }, { 40, 0.2 }, { 70, 0.8 }, { 140, 0 } },
+		Shield = { { 0, 1 }, { 90, 0.4 }, { 200, 0 } },
+		Goal = { { 0, 0.5 }, { 120, 0.2 }, { 200, 0.8 }, { 450, 0 } },
+		Blast = { { 0, 1 }, { 150, 0.6 }, { 500, 0 } },
+	} :: { [string]: { { number } } },
 }
 
 Config.Controls = {
@@ -1441,7 +1489,7 @@ Config.HammerSkins = {
 		},
 	},
 	-- Moving parts (client/HammerMotion): how far from the camera they run, at rest and on a swing.
-	Motion = { Distance = 60, LowDistance = 18, SwingDistance = 110 },
+	Motion = { Distance = 60, LowDistance = 18, SwingDistance = 110, IdleRate = 24 }, -- IdleRate: updates a second at rest
 	-- Each hammer's own swing, on top of the shared poses. Keys: seconds, roll on the shaft, body turn, swing-plane tilt
 	-- and lean (degrees), hop (studs), then 1 to accelerate into this key. Turns end on whole circles. Strike times never change.
 	Flair = {

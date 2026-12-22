@@ -166,7 +166,9 @@ type Holder = {
 	root: Joint?, -- turned and lifted only by a hammer's own swing style
 	skin: string?,
 	hammer: Instance?,
+	fadeParts: { BasePart }?, -- your own hammer's parts, faded in third person
 	added: RBXScriptConnection?,
+	moveAt: number?, -- when an idle hammer's moving parts are next due
 	swingStartedAt: number?, -- os.clock() of the current swing
 	slam: boolean, -- the current swing is a slam (its own, longer timeline)
 }
@@ -284,7 +286,7 @@ local function alive(model: Model): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and humanoid:GetState() ~= Enum.HumanoidStateType.Dead
 end
 
--- Moving parts run on the hammers near the camera, and on any that is swinging.
+-- Moving parts run on the hammers near the camera and in view, and on any that is swinging.
 local function moves(model: Model, swinging: boolean): boolean
 	local camera = workspace.CurrentCamera
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -293,7 +295,14 @@ local function moves(model: Model, swinging: boolean): boolean
 	end
 	local limits = Config.HammerSkins.Motion
 	local far = if Performance.low() then limits.LowDistance else limits.Distance
-	return (root.Position - camera.CFrame.Position).Magnitude < (if swinging then limits.SwingDistance else far)
+	if (root.Position - camera.CFrame.Position).Magnitude >= (if swinging then limits.SwingDistance else far) then
+		return false
+	end
+	if swinging then
+		return true
+	end
+	local _, inView = camera:WorldToViewportPoint(root.Position)
+	return inView
 end
 
 local function stepHolders(dt: number)
@@ -318,6 +327,7 @@ local function stepHolders(dt: number)
 			holder.added = hammer.DescendantAdded:Connect(function(part)
 				if part:IsA("BasePart") then
 					holder.skin = nil -- repaint late replicated pieces
+					holder.fadeParts = nil
 				elseif part:IsA("Weld") then
 					holder.rebind = true -- a moving part's weld came after the part
 				end
@@ -338,8 +348,18 @@ local function stepHolders(dt: number)
 		-- first person it's hidden (the viewmodel hammer is drawn instead).
 		if model == Players.LocalPlayer.Character then
 			local fade = if hidden then 1 else Config.Hammer.OwnFade -- shown again in menus (shoulder view)
-			for _, part in hammer:GetDescendants() do
-				if part:IsA("BasePart") then
+			local parts = holder.fadeParts
+			if not parts then
+				parts = {}
+				for _, part in hammer:GetDescendants() do
+					if part:IsA("BasePart") then
+						table.insert(parts, part)
+					end
+				end
+				holder.fadeParts = parts
+			end
+			for _, part in parts do -- Roblox's camera resets these when it zooms, so check every frame
+				if part.LocalTransparencyModifier ~= fade then
 					part.LocalTransparencyModifier = fade
 				end
 			end
@@ -380,7 +400,11 @@ local function stepHolders(dt: number)
 			if not still then
 				flair = HammerMotion.flair(skin, holder.slam, swingT)
 			end
-			if moves(model, swingT ~= nil) then
+			-- At rest they drift slowly: a few updates a second less than the screen's look the same, and every one
+			-- moves each part's weld.
+			local due = swingT ~= nil or now >= (holder.moveAt or 0)
+			if due and moves(model, swingT ~= nil) then
+				holder.moveAt = now + 1 / Config.HammerSkins.Motion.IdleRate
 				local charge, kick = HammerMotion.phase(holder.slam, swingT)
 				holder.mover.step(if still then 0 else now, charge, kick, math.rad(flair.roll))
 			end

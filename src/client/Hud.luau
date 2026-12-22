@@ -18,23 +18,38 @@ local State = require(script.Parent.State)
 local ProgressUi = require(script.Parent.ProgressUi)
 local Controls = require(script.Parent.Controls)
 local HudView = require(script.Parent.HudView)
-local Concepts = require(script.Parent.HudConcepts)
-local Toybox = require(script.Parent.UiToybox)
-local Jumbotron = require(script.Parent.UiJumbotron)
+local Screen = require(script.Parent.Screen)
+local SkidClient = require(script.Parent.SkidClient)
+local TouchControls = require(script.Parent.TouchControls)
 local CoreKit = require(script.Parent.CoreKit)
 local CombatCues = require(script.Parent.CombatCues)
 local ShieldFx = require(script.Parent.ShieldFx)
 
 -- Concept C variants, picked by the player attribute BR_Hud (see HudView). "legacy" keeps the
--- grey-box score chips, fuse bar and cooldown list.
-local VARIANTS: { [string]: any } = {
-	claude = require(script.Parent.HudClaude),
-	codex = require(script.Parent.HudCodex),
-	codexA = Concepts.codexA,
-	codexB = Concepts.codexB,
-	claudeA = Toybox.hud, -- Claude's "Toybox"
-	claudeB = Jumbotron.hud, -- Claude's "Jumbotron"
-	core = require(script.Parent.HudCore), -- "Core Plate" (art/ui/mockup)
+-- grey-box score chips, fuse bar and cooldown list. Each is loaded and built the first time it is picked: together the
+-- six that aren't shown were 1,650 hidden instances on every phone.
+local VARIANTS: { [string]: () -> any } = {
+	claude = function()
+		return require(script.Parent.HudClaude)
+	end,
+	codex = function()
+		return require(script.Parent.HudCodex)
+	end,
+	codexA = function()
+		return require(script.Parent.HudConcepts).codexA
+	end,
+	codexB = function()
+		return require(script.Parent.HudConcepts).codexB
+	end,
+	claudeA = function() -- Claude's "Toybox"
+		return require(script.Parent.UiToybox).hud
+	end,
+	claudeB = function() -- Claude's "Jumbotron"
+		return require(script.Parent.UiJumbotron).hud
+	end,
+	core = function() -- "Core Plate" (art/ui/mockup)
+		return require(script.Parent.HudCore)
+	end,
 }
 -- Full UI concepts (HUD + vote, see VoteUi's BR_Vote): their own fixture and layout rules.
 local CONCEPTS = { codexA = true, codexB = true, claudeA = true, claudeB = true }
@@ -434,12 +449,21 @@ function Hud.start()
 	weapon.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Concept C variants: each draws into its own frame under this ScreenGui.
-	for _, v in VARIANTS do
-		v.mount(gui)
+	local built: { [string]: any } = {}
+	local function variantFor(name: string): any
+		local v = built[name]
+		if not v and VARIANTS[name] then
+			v = VARIANTS[name]()
+			v.mount(gui)
+			built[name] = v
+		end
+		return v
 	end
+	TouchControls.mount()
 	if player:GetAttribute("BR_Hud") == nil then
 		player:SetAttribute("BR_Hud", DEFAULT_VARIANT)
 	end
+	variantFor(tostring(player:GetAttribute("BR_Hud"))) -- built now, not on the first frame of play
 
 	-- Full length of each running cooldown, for the tiles' recovering fill: the time left when its
 	-- ready time arrived.
@@ -461,11 +485,11 @@ function Hud.start()
 	local goalParts: { { team: string, part: BasePart } } = {}
 	local function refreshGoals()
 		goalParts = {}
-		for _, d in Workspace:GetDescendants() do
-			if d:IsA("BasePart") then
-				local team = string.match(d.Name, "^(%a+)Goal$")
-				if team and Config.Teams[team] then
-					table.insert(goalParts, { team = team, part = d })
+		for _, arena in Workspace:GetChildren() do -- each is a direct child of its arena (server/World goal)
+			for team in Config.Teams :: any do
+				local part = arena:FindFirstChild(team .. "Goal")
+				if part and part:IsA("BasePart") then
+					table.insert(goalParts, { team = team, part = part })
 				end
 			end
 		end
@@ -552,13 +576,18 @@ function Hud.start()
 	local lastMessage: string? = nil
 	local messageShownAt = 0
 
+	local function legacy(): boolean
+		local name = player:GetAttribute("BR_Hud")
+		return typeof(name) ~= "string" or VARIANTS[name] == nil
+	end
+
 	local function rebuildScores()
 		for _, chip in scoreChips do
 			chip:Destroy()
 		end
 		scoreChips = {}
 		local m = State.match
-		if not m or m.state == "Idle" or State.inPractice() then
+		if not m or m.state == "Idle" or State.inPractice() or not legacy() then
 			chipsWidth = 0
 			return
 		end
@@ -650,17 +679,21 @@ function Hud.start()
 			hint.Text = ""
 		end
 
-		if hint.Text ~= lastHint then
-			lastHint = hint.Text
-			hintWidth = TextService:GetTextSize(lastHint, hint.TextSize, hint.Font, Vector2.new(4000, 100)).X + 16
+		-- The grey-box block, fuse bar and cooldown list: only worked out when they are what's shown.
+		local old = legacy()
+		if old then
+			if hint.Text ~= lastHint then
+				lastHint = hint.Text
+				hintWidth = TextService:GetTextSize(lastHint, hint.TextSize, hint.Font, Vector2.new(4000, 100)).X + 16
+			end
+			local width = topWidth()
+			topBlock.Size = UDim2.fromOffset(width, 108)
+			ChatClear.place(gui, topBlock, topScale, width, 0)
 		end
-		local width = topWidth()
-		topBlock.Size = UDim2.fromOffset(width, 108)
-		ChatClear.place(gui, topBlock, topScale, width, 0)
 
 		-- Fuse bar
 		local b = State.bomb
-		if State.amCarrier() and not practicing and b and b.fuseEndsAt then
+		if old and State.amCarrier() and not practicing and b and b.fuseEndsAt then
 			local left = math.max(0, b.fuseEndsAt - nowServer)
 			local frac = left / (b.fuseDuration or 12)
 			fuseBack.Visible = true
@@ -678,7 +711,7 @@ function Hud.start()
 		weapon.Text = if carrying then "💣 BOMB" else "🔨 HAMMER"
 		weapon.TextColor3 = if carrying then Config.Carry.CarrierColor else Palette.WarmWhite
 		local recoverLeft = (State.cooldownReadyAt.Recovery or 0) - nowServer
-		for action, l in cdLabels do
+		for action, l in if old then cdLabels else {} do
 			-- Carriers get a Bash row in the Swing slot (same button).
 			local shown = if action == "Swing" and carrying and not Config.Combat.CarrierCanSwing then "Bash" else action
 			local title = string.upper(if action == "Dash" then ProgressUi.abilityName() else shown) -- the dash slot holds your ability
@@ -715,12 +748,23 @@ function Hud.start()
 		-- Concept C variant: hides the legacy score block, fuse bar and cooldown list.
 		local variantName = player:GetAttribute("BR_Hud")
 		local concept = typeof(variantName) == "string" and CONCEPTS[variantName] == true
-		local narrow = (concept or variantName == "core") and gui.AbsoluteSize.X < 1024
-		feedScale.Scale = if narrow then 0.75 else 1
-		feed.Position = UDim2.new(1, -8, 0, if narrow then (if m and m.scores and #m.scores == 4 then 142 else 98) else 8)
+		local screen = Screen.size(gui)
+		local narrow = (concept or variantName == "core") and screen.X < 1024
+		feedScale.Scale = if narrow then 0.75 else Screen.scale()
+		if Controls.touch() then
+			-- The right side is under your thumb and its buttons: the feed goes top left, below the chat if it's open.
+			local chat = ChatClear.corner(gui.Parent :: Instance)
+			feed.AnchorPoint = Vector2.zero
+			feed.Position = UDim2.fromOffset(8, (if chat then chat.Y + 8 else 8) + (if practicing then 58 else 0)) -- practice: under the menu row
+			feedList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		else
+			feed.AnchorPoint = Vector2.new(1, 0)
+			feed.Position = UDim2.new(1, -8 - Screen.edge(gui), 0, if narrow then (if m and m.scores and #m.scores == 4 then 142 else 98) else 8)
+			feedList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		end
 		feedList.Padding = UDim.new(0, if variantName == "core" then 8 else 2)
-		local variant = VARIANTS[if typeof(variantName) == "string" then variantName else ""]
-		for _, v in VARIANTS do
+		local variant = variantFor(if typeof(variantName) == "string" then variantName else "")
+		for _, v in built do
 			v.setVisible(v == variant)
 		end
 		if variant then
@@ -803,6 +847,16 @@ function Hud.start()
 			topBlock.Visible = true
 		end
 
+		-- The touch buttons, whichever HUD is up: the same abilities as the tiles, plus the skid. Shown in play while
+		-- you can act.
+		local acting = Controls.touch() and (practicing or (State.inMatch() and m ~= nil and m.state ~= "Results"))
+			and not deadAt and not State.overlayOpen
+		local touchable: { HudView.Ability } = {}
+		for _, action in if acting then { "Swing", "Parry", "Dash", "Skid" } else {} do
+			table.insert(touchable, abilityView(action, carrying, nowServer))
+		end
+		TouchControls.update(acting, touchable, acting and SkidClient.isSkidding())
+
 		-- AFK warning
 		local kickAt = State.afkKickAt
 		if kickAt and State.inMatch() then
@@ -832,10 +886,15 @@ function Hud.start()
 		if n and os.clock() - n.at > 2.5 then
 			toast.Text = ""
 		end
-		local callScale = if concept then math.min(1, gui.AbsoluteSize.X / 740, gui.AbsoluteSize.Y / 540) else 1
+		local callScale = if concept then math.min(1, screen.X / 740, screen.Y / 540)
+			else math.min(Screen.scale(), screen.X / 740, math.max(screen.Y / 420, 0.7))
+		-- On a phone the AFK warning sits higher and narrower, off the action buttons.
+		local phone = Controls.touch()
+		afkLabel.Position = UDim2.fromScale(0.5, if phone then 0.38 else 0.56)
 		for i, call in calls do
 			local size = callSizes[i]
-			call.Size = UDim2.fromOffset(size.X.Offset * callScale, size.Y.Offset * callScale)
+			call.Size = UDim2.fromOffset(if phone and call == afkLabel then math.min(size.X.Offset, screen.X * 0.5) else size.X.Offset * callScale,
+				size.Y.Offset * callScale)
 		end
 		if concept then
 			centre.Visible = not covered and respawn.Text == "" and afkLabel.Text == ""

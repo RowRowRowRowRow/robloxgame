@@ -4,10 +4,12 @@
 -- is the dynamic lights, the post-processing and the particles. This module watches the frame rate
 -- and the player's graphics quality; when either is low it switches the client to "low spec": bloom
 -- off, haze off, every dynamic light off (the neon, the ambient and the floodlit floors still carry
--- the look), and particle emitters thinned. A low graphics setting switches it on and off; a frame
+-- the look), particle emitters thinned, and the outline on every fighter but the bomb carrier off (the
+-- armour already shows the side). A low graphics setting switches it on and off; a frame
 -- rate that stays low switches it on for the rest of the session. Purely local and visual.
 -- Other modules can read Performance.low() (also the LocalPlayer attribute "LowSpec").
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -130,6 +132,21 @@ local function degrade(inst: Instance)
 		hold(inst, "Rate", function(rate)
 			return rate * C.ParticleScale
 		end)
+	elseif inst:IsA("Highlight") and inst.Name == "SideHighlight" then
+		hold(inst, "Enabled", function(on)
+			return on and inst.Parent ~= nil and inst.Parent:HasTag("BombCarrier")
+		end)
+	end
+end
+
+-- The bomb changed hands: its carrier's outline shows, the last one's goes.
+local function restyleCarrier(model: Instance)
+	local outline = model:FindFirstChild("SideHighlight")
+	local e = outline and saved[outline]
+	if isLow and outline and e and e.wanted.Enabled ~= nil then
+		writing = true;
+		(outline :: any).Enabled = e.wanted.Enabled and model:HasTag("BombCarrier")
+		writing = false
 	end
 end
 
@@ -155,7 +172,10 @@ local function setLow(low: boolean)
 			degrade(d)
 		end
 		addedConn = Workspace.DescendantAdded:Connect(function(d)
-			task.defer(degrade, d) -- after its creator has set it up; skipped if low spec ended meanwhile
+			-- A new body is hundreds of instances and few are lights or emitters: don't schedule a thread for each.
+			if d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("Highlight") then
+				task.defer(degrade, d) -- after its creator has set it up; skipped if low spec ended meanwhile
+			end
 		end)
 	else
 		if addedConn then
@@ -184,6 +204,8 @@ local function qualityLevel(): number
 end
 
 function Performance.start()
+	CollectionService:GetInstanceAddedSignal("BombCarrier"):Connect(restyleCarrier)
+	CollectionService:GetInstanceRemovedSignal("BombCarrier"):Connect(restyleCarrier)
 	local frames, elapsed = 0, 0
 	local lowStreak = 0
 	local fpsLow = false -- sticky: low spec raises the frame rate, so switching back would flip-flop

@@ -542,6 +542,7 @@ function CaseUi.start()
 	panel.Active, panel.ZIndex = true, 2
 	K.corner(panel, 14)
 	K.stroke(panel, K.NAVY, 4)
+	K.keepSelection(panel)
 	Instance.new("UIScale").Parent = panel
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	gui.Parent = player:WaitForChild("PlayerGui")

@@ -1,4 +1,5 @@
 -- Runs the pure-logic test suites under Lune:  lune run tests/run
+-- `lune run tests/run 1/3` runs every third suite: start 1/3, 2/3 and 3/3 side by side for the whole set sooner.
 -- Pure rules plus offline hammer rendering checks using Lune Roblox datatypes.
 
 local BotRules = require("../src/shared/Rules/BotRules")
@@ -17,12 +18,18 @@ local RelayRules = require("../src/shared/Rules/RelayRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
+local part, parts = string.match(require("@lune/process").args[1] or "1/1", "^(%d+)/(%d+)$")
+local suites = 0
 
 local function suite(name: string)
 	currentSuite = name
+	suites += 1
 end
 
 local function test(name: string, fn: () -> ())
+	if (suites - 1) % tonumber(parts) ~= tonumber(part) - 1 then
+		return -- another part's suite
+	end
 	local ok, err = pcall(fn)
 	if ok then
 		passed += 1
@@ -3118,6 +3125,7 @@ end)
 require("./hammer-skins")(suite, test, eq, near)
 require("./shield")(suite, test, eq, near)
 require("./exposed")(suite, test, eq, near)
+require("./touch")(suite, test, eq, near)
 
 suite("RewardCues")
 do

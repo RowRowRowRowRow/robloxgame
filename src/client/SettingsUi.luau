@@ -167,10 +167,14 @@ function SettingsUi.mount(body: Frame)
 		end)
 		y += ROW
 	end
-	y += 4
-	heading("KEYBINDS")
-	label("Controller and touch controls stay fixed.", 10, 360, 18, 11, K.DIM)
-	y += 20
+	-- A console or phone with no keyboard has nothing to rebind.
+	local rows = if UIS.KeyboardEnabled then actions else {}
+	if #rows > 0 then
+		y += 4
+		heading("KEYBINDS")
+		label("Controller and touch controls stay fixed.", 10, 360, 18, 11, K.DIM)
+		y += 20
+	end
 	-- Consume the pointer press used as a bind so it cannot also activate a row.
 	local shield = K.hit(body, "Capture")
 	shield.Active, shield.Selectable, shield.Visible = true, false, false
@@ -187,7 +191,7 @@ function SettingsUi.mount(body: Frame)
 		end
 		redraw()
 	end
-	for _, item in actions do
+	for _, item in rows do
 		local action = item[1]
 		label(item[2], 10, 170, CTRL + 4, TEXT, K.WHITE)
 		local hit = button(action, 186, 148)

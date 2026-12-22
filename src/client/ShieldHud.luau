@@ -5,6 +5,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Rules = require(ReplicatedStorage:WaitForChild("Shared").Rules.ShieldRules)
 local K = require(script.Parent.CoreKit)
 local HudView = require(script.Parent.HudView)
+local Screen = require(script.Parent.Screen)
 
 local ShieldHud = {}
 local S = Config.ShieldFx
@@ -75,7 +76,7 @@ function ShieldHud.mount(parent: Frame): Update
 			punch = if view.reducedMotion then 1 else math.min(age / S.PinchTime, (S.HudSettle - age) / (S.HudSettle - S.PinchTime))
 			punch = 1 - (1 - math.clamp(punch, 0, 1)) ^ 2
 		end
-		scale.Scale = math.min(factor * (1 + (S.HudPunch - 1) * punch), parent.AbsoluteSize.X / WIDTH)
+		scale.Scale = math.min(factor * (1 + (S.HudPunch - 1) * punch), Screen.size(parent:FindFirstAncestorOfClass("ScreenGui") :: ScreenGui).X / WIDTH)
 		local offset = HEIGHT * (factor * S.HudPunch - scale.Scale) / 2
 		tag.root.Position = UDim2.new(0.5, 0, 0, y + offset)
 		clamps.Visible, cuts.Visible = not broken, broken

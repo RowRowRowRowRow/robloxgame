@@ -27,6 +27,7 @@ local ProgressUi = require(script.Parent.ProgressUi)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local PassArt = require(script.Parent.PassArt)
+local Screen = require(script.Parent.Screen)
 local AbilityShop = require(script.Parent.AbilityShop)
 local AbilityDetail = require(script.Parent.AbilityDetail)
 
@@ -38,6 +39,7 @@ local ProgressRemote = Net.event("Progress_Request")
 local MenuUi = {}
 
 local RAIL_W = 292
+local STRIP_W = 330 -- the practice room's row on touch screens
 local LOBBY_TOP = 0.46 -- the lobby block starts this far down the screen: below the leaderboard and its podiums
 local PANEL_W, PANEL_H = 504, 296
 local TITLE_ICONS = {
@@ -167,6 +169,8 @@ function MenuUi.start()
 	rail.ScrollingDirection = Enum.ScrollingDirection.Y
 	rail.Selectable = false
 	rail.Parent = gui
+	local railScale = Instance.new("UIScale") -- bigger on a TV
+	railScale.Parent = rail
 	local pads = CoreKit.box(rail, "Pads")
 	pads.Position = UDim2.fromOffset(5, 5)
 	local railHidden = false
@@ -205,9 +209,21 @@ function MenuUi.start()
 		b.NextSelectionUp, b.NextSelectionDown = up, down
 		b.NextSelectionLeft, b.NextSelectionRight = left, right
 	end
-	local function arrange(w: number, fold: boolean, short: boolean)
+	local function arrange(w: number, fold: boolean, short: boolean, strip: boolean)
 		local top, plus = bar.buttons[1], buttons.coins
 		local ability, locker, quests, practice, afk = buttons.abilities, buttons.locker, buttons.quests, buttons.practice, buttons.afk
+		badge.show(not strip)
+		quests.Visible, afk.Visible = not strip, not strip
+		if strip then
+			-- Practice on a touch screen: only what helps there, in one row clear of the thumbstick.
+			pad("practice", 0, 0, 120, 44, 22, 14, true)
+			pad("abilities", 130, 0, 100, 44, 28, 12, true)
+			pad("locker", 240, 0, 90, 44, 28, 12, true)
+			links(practice, top, top, top, ability)
+			links(ability, top, top, practice, locker)
+			links(locker, top, top, ability, top)
+			return
+		end
 		badge.layout(fold, if short then RAIL_W else w)
 		links(plus, top, ability, locker, if short then ability else top)
 		if short then
@@ -259,6 +275,7 @@ function MenuUi.start()
 	window.ScrollBarImageColor3 = CoreKit.DIM
 	window.Visible = false
 	window.Selectable = false
+	CoreKit.keepSelection(window, true) -- up leads back to the top bar
 	window.Parent = gui
 	bar.drop.Parent = window
 	bar.drop.AnchorPoint = Vector2.zero
@@ -292,6 +309,8 @@ function MenuUi.start()
 	end
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
+	local dropScale = Instance.new("UIScale")
+	dropScale.Parent = bar.drop
 	local body: Frame? = nil
 	local openKey: string? = nil
 	local panelW, panelH = PANEL_W, PANEL_H
@@ -299,21 +318,28 @@ function MenuUi.start()
 	local flexible, narrow = false, false
 	local reflow: (() -> ())? = nil
 	local subpage: AbilityDetail.Page? = nil -- a page over the panel's own content: B goes back from it first
-	local lastWidth, lastHeight, lastPractice = 0, 0, false
+	local lastWidth, lastHeight, lastPractice, lastStrip = 0, 0, false, false
 	-- A block at the middle left. In the lobby it stays off the leaderboard: with a mouse or gamepad it starts below
-	-- the podiums, and on touch it is a row along the bottom (in practice the ability tiles are down there).
-	local function fitRail(s: Vector2, bottom: number)
+	-- the podiums, and on touch it is a row along the bottom. In practice on touch the thumbstick is down there and the
+	-- block would cover it: a slim row at the top left instead.
+	local function fitRail(screen: Vector2, below: number)
+		-- Laid out at desk size in a screen that much smaller, then drawn bigger (`tv` is 1 except on a TV).
+		local tv = Screen.scale()
+		local s, bottom = screen / tv, below / tv
+		railScale.Scale = tv
 		local available = math.max(0, s.Y - bottom - 14)
 		local touch = UserInputService.TouchEnabled
 		local leaving = State.inPractice()
+		local strip = leaving and Controls.touch()
 		local dock = touch and not leaving and s.X >= 640 and available >= 116
 		local fold = available < 324 or s.X < 700 or s.Y < 460 or (touch and s.Y < 600)
 		local short = dock or (available < 172 and s.X >= 430)
-		local w = if short then 404 else math.min(RAIL_W, s.X - 28)
-		local h = if short then 100 elseif fold then 156 else 308
-		if w ~= lastWidth or h ~= lastHeight or leaving ~= lastPractice then
-			arrange(w, fold or short, short)
-			lastPractice = leaving
+		local w = if strip then STRIP_W elseif short then 404 else math.min(RAIL_W, s.X - 28)
+		local h = if strip then 44 elseif short then 100 elseif fold then 156 else 308
+		if w ~= lastWidth or h ~= lastHeight or leaving ~= lastPractice or strip ~= lastStrip then
+			fold = fold or strip
+			arrange(w, fold or short, short, strip)
+			lastPractice, lastStrip = leaving, strip
 			captions.practice.Text = if leaving then "LEAVE PRACTICE" else "PRACTICE"
 			icons.practice.Visible = not leaving or not fold
 			captions.practice.TextWrapped = leaving
@@ -327,6 +353,10 @@ function MenuUi.start()
 			lastWidth, lastHeight = w, h
 		end
 		local visible = math.min(available, h + 16)
+		if strip then
+			CoreKit.at(rail, 3, bottom, w + 10, visible)
+			return
+		end
 		if dock then -- between Roblox's thumbstick and its jump button (bigger on tablets)
 			local jump = if math.min(s.X, s.Y) <= 500 then 105 else 180
 			local x = math.max((s.X - w - 10) / 2, math.min(220, s.X - jump - w - 10))
@@ -335,11 +365,11 @@ function MenuUi.start()
 		end
 		local top = (s.Y - visible) / 2
 		if not touch and not leaving then
-			local above = gui.AbsolutePosition.Y + GuiService.TopbarInset.Max.Y -- the top bar's strip over this gui
+			local above = (gui.AbsolutePosition.Y + GuiService.TopbarInset.Max.Y) / tv -- the top bar's strip over this gui
 			top = math.max(top, (s.Y + above) * LOBBY_TOP - above)
 		end
 		local y = math.clamp(math.floor(top), bottom + 6, math.max(bottom + 6, s.Y - visible - 8))
-		CoreKit.at(rail, 9, y, w + 10, visible)
+		CoreKit.at(rail, 9 + Screen.edge(gui), math.floor(y * tv), w + 10, visible)
 	end
 
 	-- Pick the roomier rectangle beside or below chat, preferring the right edge.
@@ -356,7 +386,7 @@ function MenuUi.start()
 	end
 
 	local function fit()
-		local s = gui.AbsoluteSize
+		local s = Screen.size(gui)
 		if s.X < 44 or s.Y < 44 then
 			return
 		end
@@ -378,18 +408,22 @@ function MenuUi.start()
 			local drop = bar.drop.Visible
 			local pw = if drop then bar.drop.Size.X.Offset else panelW
 			local ph = if drop then bar.drop.Size.Y.Offset else panelH
-			local w, h, top = room(s, chat, pw, ph)
+			local tv, edge = Screen.scale(), Screen.edge(gui)
+			local w, h, top = room(Vector2.new(s.X - 2 * edge, s.Y), chat, pw * tv, ph * tv)
 			-- Rail panels reflow and scroll at full size. Fixed layouts shrink to fit
 			-- (a cut-off close button is worse than a smaller one), then pan.
 			local k = 1
-			if not drop then
+			if drop then
+				k = math.max(1, math.min(tv, w / pw, h / ph))
+				dropScale.Scale = k
+			else
 				if flexible then
 					pw = math.clamp(w, 280, pw)
 					local least = if openKey == "locker" then Config.HammerSkins.Showcase.MinHeight
 						elseif openKey == "abilities" then AbilityDetail.MIN_HEIGHT else 156
 					ph = math.clamp(h, least, ph)
 				end
-				k = math.max(if not UserInputService.TouchEnabled then 0.1 elseif flexible then 1 else 0.75, math.min(1.15, w / pw, h / ph))
+				k = math.max(if not UserInputService.TouchEnabled then 0.1 elseif flexible then 1 else 0.75, math.min(1.15 * tv, w / pw, h / ph))
 				panelScale.Scale = k
 				panel.Size = UDim2.fromOffset(pw, ph)
 				if narrow ~= (pw < 444) then
@@ -401,12 +435,12 @@ function MenuUi.start()
 			end
 			local cw, ch = math.ceil(pw * k), math.ceil(ph * k)
 			local vw, vh = math.min(w, cw), math.min(h, ch)
-			left = s.X - 14 - vw
+			left = s.X - 14 - edge - vw
 			CoreKit.at(window, left - 6, top + 4, vw + 12, vh + 16)
 			window.CanvasSize = UDim2.fromOffset(cw + 12, ch + 16)
 			window.ScrollingEnabled = cw > vw or ch > vh
 		end
-		rail.Visible = showRail and (left == s.X or rail.Position.X.Offset + rail.Size.X.Offset + 12 <= left)
+		rail.Visible = showRail and (left == s.X or rail.Position.X.Offset + rail.Size.X.Offset * railScale.Scale + 12 <= left)
 	end
 
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).

@@ -21,6 +21,7 @@ globals:
   BrickColor: {any: true}
   ColorSequence: {any: true}
   ColorSequenceKeypoint: {any: true}
+  FloatCurveKey: {any: true}
   NumberSequence: {any: true}
   NumberSequenceKeypoint: {any: true}
   NumberRange: {any: true}

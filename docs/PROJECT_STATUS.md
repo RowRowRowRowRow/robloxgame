@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-16._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-22._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -22,6 +22,18 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, A, P, D, PTS; A = a Bomb Bash that set up a teammate's K.O.), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
+
+## Phones, tablets and consoles, 2026-12-22 (Claude; Codex reviewed)
+
+Tested in Studio's device emulator: Galaxy A06, iPhone 16 Pro, iPad 10, Xbox One, PS5. **No real phone, console or controller has run this build.** Details: `docs/systems/ui.md` ("Phones, tablets and TVs"), `docs/systems/performance.md`.
+
+- **Touch buttons are our own now** (`client/TouchControls`). Before, PARRY was off the bottom of every phone's screen, the ability button covered JUMP, and there were no cooldowns. Each button was pressed and answered by the server.
+- **Rounds open facing the arena** on every device (`CameraController.faceAsPlaced`). On touch the camera used to face the wall behind the spawn.
+- **TVs:** menus, HUD and top bar are bigger and off the screen's edge. Prompts use the connected pad's own names (Triangle, RT). The gamepad highlight can no longer leave an open panel (it landed on AFK).
+- **Vibration** on phones and controllers (`client/Haptics`). Not felt by anyone yet.
+- **Performance:** script time per frame in a match is down by about 45%, UI instances from 2,815 to 1,286. Bot bodies arrive, come back and leave one at a time (`Config.Match.BodyStagger`): the worst frame at kick-off went from 170-220 ms to 73 ms, at match end from about 240 ms to 41 ms.
+- `BR_GearTest` and `BR_ArtShowcase` moved from Workspace to ServerStorage in the published place: display models that every player was downloading.
+- **Known:** the log fills with "Several joints ... move a part named 'Head'" (the hammer's head part has the body part's name). Harmless; the fix is renaming that part everywhere.
 
 ## Rewards, stats and leaderboard, 2026-12-20 (Claude; Codex review pending, Codex was out of usage)
 - Daily reward day 5 is now a free Premium Case (opened from the case stand) instead of 250 coins; the blink day no longer says YOURS TO KEEP.
@@ -127,7 +139,7 @@ All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art
 
 - Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Bomb Bash (0.6 s stun, ~14 studs knockback, not yet tested by hand) makes carriers too hard to stop, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
 - Not seen live: the AFK countdown freezing during a goal pause.
-- Untested input/devices: gamepad navigation of the vote buttons; phone screens.
+- Untested input/devices: gamepad navigation of the vote buttons; real phones, consoles and controllers (emulated only, 2026-12-22).
 - Sounds were chosen by description (can't be listened to by the agents); the user should judge them.
 - Anti-cheat only drops the bomb and logs; no kick or server correction. Carrier teleports into a goal are blocked (per-frame check).
 - Untested in play (needs 2+ humans): team backfill when a player leaves, and the guard that ends a match if the last human leaves while bots are being built.

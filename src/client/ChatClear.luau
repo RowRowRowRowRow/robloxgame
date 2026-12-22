@@ -11,6 +11,8 @@ local MARGIN = 10 -- gap kept between a block and the chat window / screen edge
 local MIN_SCALE = 0.5 -- smallest a block shrinks to
 local CHAT_WIDTH, CHAT_HEIGHT = 0.8, 0.85 -- chat window size relative to Roblox's default
 
+local Screen = require(script.Parent.Screen)
+
 local ChatClear = {}
 
 local function isTextChat(): boolean
@@ -57,7 +59,9 @@ end
 function ChatClear.corner(playerGui: Instance): Vector2?
 	if isTextChat() then
 		local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-		if not window or not window.Enabled then
+		-- Hidden (it starts that way on phones) the window has no size, but the input bar still reports the place it
+		-- would take: that kept every panel and the score 41 px off the top for a chat nobody could see.
+		if not window or not window.Enabled or window.AbsoluteSize.X < 1 then
 			return nil
 		end
 		local corner = window.AbsolutePosition + window.AbsoluteSize
@@ -78,14 +82,14 @@ end
 -- Centres `block` (AnchorPoint 0.5, 0; `width` px wide at scale 1) `top` px from the top of `gui`
 -- (a ScreenGui with IgnoreGuiInset off) and sets `scale` so it clears the chat window.
 function ChatClear.place(gui: ScreenGui, block: GuiObject, scale: UIScale, width: number, top: number)
-	local screen = gui.AbsoluteSize
+	local screen = Screen.size(gui)
 	local room = screen.X - 2 * MARGIN
 	local chat = ChatClear.corner(gui.Parent :: Instance)
 	if chat and chat.Y > top then
 		room = screen.X - 2 * (chat.X + MARGIN)
 	end
 	block.Position = UDim2.new(0.5, 0, 0, top)
-	scale.Scale = math.clamp(room / width, MIN_SCALE, 1)
+	scale.Scale = math.clamp(room / width, MIN_SCALE, Screen.scale())
 end
 
 return ChatClear

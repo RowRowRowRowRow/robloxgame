@@ -115,9 +115,12 @@ end
 
 export type ArtBomb = {
 	model: Model,
-	parts: { { part: BasePart, offset: CFrame } },
+	parts: { BasePart },
+	offsets: { CFrame }, -- of each part, from the ball
+	places: { CFrame }, -- of each part this frame, for one bulk move
 	segments: { BasePart }, -- in the order they burn
-	spark: BasePart?, -- the star on the tail; it turns to the camera
+	spark: number?, -- which part is the star on the tail; it turns to the camera
+	hidden: boolean?,
 }
 
 local BOMB_PARTS = 0
@@ -141,15 +144,16 @@ function BombVisuals.newArtBomb(diameter: number, parent: Instance): ArtBomb?
 	end
 	m:ScaleTo(m:GetScale() * diameter / 2.6)
 	local pivot = m:GetPivot()
-	local art: ArtBomb = { model = m, parts = {}, segments = {}, spark = nil }
+	local art: ArtBomb = { model = m, parts = {}, offsets = {}, places = {}, segments = {}, spark = nil, hidden = nil }
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CastShadow = false
-			table.insert(art.parts, { part = d, offset = pivot:ToObjectSpace(d.CFrame) })
+			table.insert(art.parts, d)
+			table.insert(art.offsets, pivot:ToObjectSpace(d.CFrame))
 			if d.Name:match("^seg%d") then
 				table.insert(art.segments, d)
 			elseif d.Name:match("^spark") then
-				art.spark = d
+				art.spark = #art.parts
 				d.Material = Enum.Material.Neon
 			end
 		end
@@ -170,17 +174,27 @@ end
 -- Place it at `cf`. `share` of the fuse is lit; while `burning` its end flickers. `blink` is the server ball's colour,
 -- which Fx flashes red when the fuse is low.
 function BombVisuals.poseArtBomb(art: ArtBomb, cf: CFrame, now: number, blink: Color3?, hidden: boolean, burning: boolean, share: number)
-	for _, e in art.parts do
-		e.part.CFrame = cf * e.offset
-		e.part.LocalTransparencyModifier = if hidden then 1 else 0
+	if art.hidden ~= hidden then
+		art.hidden = hidden
+		for _, part in art.parts do
+			part.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+	if hidden then
+		return -- nothing to place or light
+	end
+	local places = art.places
+	for i, offset in art.offsets do
+		places[i] = cf * offset
 	end
 	local cam = workspace.CurrentCamera
 	if art.spark and cam then
-		local at = art.spark.Position
+		local at = places[art.spark].Position
 		if (cam.CFrame.Position - at).Magnitude > 0.05 then
-			art.spark.CFrame = CFrame.lookAt(at, cam.CFrame.Position) * CFrame.Angles(0, 0, math.sin(now * 5) * 0.25)
+			places[art.spark] = CFrame.lookAt(at, cam.CFrame.Position) * CFrame.Angles(0, 0, math.sin(now * 5) * 0.25)
 		end
 	end
+	workspace:BulkMoveTo(art.parts, places, Enum.BulkMoveMode.FireCFrameChanged) -- one call, not one per part
 	local n = #art.segments
 	local burnt = math.floor((1 - share) * n + 1e-3)
 	local lit = if blink == Config.Palette.DangerRed then blink else LIT
@@ -216,6 +230,11 @@ type Rec = {
 	popTo: Vector3?,
 	flashAt: number?,
 	art: ArtBomb?,
+	parked: boolean?, -- too far off to see: nothing is drawn or updated
+	floorAt: Vector3?, -- where the floor under it was last looked up, and when to look again
+	floorNext: number?,
+	floorY: number?,
+	floorNormal: Vector3?,
 }
 
 local recs: { [BasePart]: Rec } = {}
@@ -376,7 +395,33 @@ function BombVisuals.setHideOwn(on: boolean)
 	hideOwn = on
 end
 
+-- A bomb nobody here can see (the practice room's during a match, the arena's from the lobby) is put away.
+local function parked(r: Rec, cam: Camera?): boolean
+	local b = r.bomb
+	local mine = if b.Name == "PracticeBomb" then State.inPractice() else State.inMatch()
+	local far = cam ~= nil and (cam.CFrame.Position - b.Position).Magnitude > (if mine then C.DrawWithin else C.DrawWithinIdle)
+	if far ~= (r.parked == true) then
+		r.parked = far
+		if far then
+			r.band.Transparency = 1
+			r.ringGui.Enabled, r.beam.Enabled, r.label.Enabled = false, false, false
+			local emblem = r.emblem:FindFirstChildOfClass("SurfaceGui")
+			if emblem then
+				emblem.Enabled = false
+			end
+			r.popAt, r.flashAt, r.wasGround = nil, nil, nil
+		end
+		if r.art then
+			r.art.model.Parent = if far then nil else folder
+		end
+	end
+	return far
+end
+
 local function stepBomb(r: Rec, now: number, cam: Camera?)
+	if parked(r, cam) then
+		return
+	end
 	local b = r.bomb
 	local shown = b.Transparency < 1 and b.Parent ~= nil
 	local ground = shown and b.Anchored
@@ -466,19 +511,26 @@ local function stepBomb(r: Rec, now: number, cam: Camera?)
 	local fy, normal = b.Position.Y - b.Size.X / 2, Vector3.yAxis
 	local presses = State.match ~= nil and State.match.pitch == "Presses" and State.inMatch()
 	if ground or (presses and r.flashAt and now - r.flashAt < 0.35) then
-		floorParams.RespectCanCollide = presses
-		fy, normal = support(b.Position)
+		-- The floor under a resting bomb doesn't move: look again only when the bomb has, or twice a second.
+		if not r.floorAt or (r.floorAt - b.Position).Magnitude > 0.02 or now >= (r.floorNext or 0) then
+			floorParams.RespectCanCollide = presses
+			r.floorY, r.floorNormal = support(b.Position)
+			r.floorAt, r.floorNext = b.Position, now + 0.5
+		end
+		fy, normal = r.floorY :: number, r.floorNormal :: Vector3
 	end
-	local right = normal:Cross(Vector3.zAxis).Unit
-	r.ring.CFrame = CFrame.fromMatrix(Vector3.new(b.Position.X, fy + 0.06, b.Position.Z), right, normal) * CFrame.Angles(0, now * C.RingSpin, 0)
 	local flash = if r.flashAt then math.clamp(1 - (now - r.flashAt) / 0.35, 0, 1) else 0
 	local pulse = 0.5 + 0.5 * math.sin(now * C.RingPulseRate)
 	r.ringGui.Enabled = ground or flash > 0
-	r.ringStroke.Thickness = 8 + pulse * 6 + flash * 30
-	r.ringStroke.Transparency = if ground then 0.15 * pulse else 1 - flash
-	r.ringGui.Brightness = 2.5 + pulse * 1.5 + flash * 4
+	if r.ringGui.Enabled then
+		local right = normal:Cross(Vector3.zAxis).Unit
+		r.ring.CFrame = CFrame.fromMatrix(Vector3.new(b.Position.X, fy + 0.06, b.Position.Z), right, normal) * CFrame.Angles(0, now * C.RingSpin, 0)
+		r.ringStroke.Thickness = 8 + pulse * 6 + flash * 30
+		r.ringStroke.Transparency = if ground then 0.15 * pulse else 1 - flash
+		r.ringGui.Brightness = 2.5 + pulse * 1.5 + flash * 4
+		r.beam.Width0 = C.BeamWidth * (0.9 + 0.2 * pulse)
+	end
 	r.beam.Enabled = ground
-	r.beam.Width0 = C.BeamWidth * (0.9 + 0.2 * pulse)
 	-- PICK UP: only for someone who could (in that bomb's match or practice room, not carrying it).
 	local canGrab = if b.Name == "PracticeBomb" then State.inPractice() else State.inMatch()
 	r.label.AlwaysOnTop = presses

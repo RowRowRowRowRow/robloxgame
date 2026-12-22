@@ -102,6 +102,62 @@ local function applyZoomAndFov(camera: Camera?)
 	end
 end
 
+-- The server stands you on a spawn facing the middle of the arena, but the camera kept looking wherever it did
+-- before, and on mouse and gamepad it then turned your body to match: rounds opened facing a wall. So for a moment
+-- after a kick-off, a goal reset or a new body, a jump in position (or the first sight of a body) turns the camera
+-- to face the way the body was put down.
+local seenRoot: BasePart? = nil
+local seenAt: Vector3? = nil
+local placedLook: Vector3?, placedTime = nil, 0
+local faceUntil = 0
+-- The touch camera (Follow) remembers its last view and turns to where you travelled: after a teleport it looked from
+-- the lobby towards the arena, usually at the wall behind the spawn, and turned back there if only its CFrame was
+-- changed. Taking the camera off it for a moment (Scriptable) clears that memory.
+local faceLook: Vector3?, faceFrames = nil, 0
+
+local function holdFace(camera: Camera)
+	local look = faceLook
+	if not look then
+		return
+	end
+	if faceFrames <= 0 then
+		faceLook = nil
+		camera.CameraType = Enum.CameraType.Custom
+		return
+	end
+	faceFrames -= 1
+	camera.CameraType = Enum.CameraType.Scriptable
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local focus = if head and head:IsA("BasePart") then head.Position else camera.Focus.Position
+	local facing = CFrame.lookAt(Vector3.zero, look) * CFrame.Angles(math.rad(Config.Camera.FacePitch), 0, 0)
+	local back = if CameraController.isFirstPerson() then Config.Camera.FirstPersonDistance else Config.Camera.Distance
+	camera.CFrame = facing + focus - facing.LookVector * back
+	camera.Focus = CFrame.new(focus)
+end
+
+local function faceAsPlaced(root: BasePart)
+	local now = os.clock()
+	if root ~= seenRoot then
+		seenRoot, seenAt = root, nil
+		faceUntil = now + Config.Camera.FaceWindow
+	end
+	local at = root.Position
+	if seenAt == nil or (at - seenAt).Magnitude > Config.Camera.FaceJump then
+		placedLook, placedTime = root.CFrame.LookVector, now -- read before the shoulder camera turns the body
+	end
+	seenAt = at
+	local look = placedLook
+	-- The placing and the news of it (Match_State) arrive in either order: allow a short gap.
+	if look and now < faceUntil and now - placedTime < Config.Camera.FaceGap and (State.inMatch() or State.inPractice()) then
+		placedLook = nil
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude > 1e-3 then
+			faceLook, faceFrames = flat, Config.Camera.FaceFrames
+		end
+	end
+end
+
 local shoulder = 1
 local function update(dt: number)
 	local character = player.Character
@@ -109,6 +165,12 @@ local function update(dt: number)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = Workspace.CurrentCamera
 	applyZoomAndFov(camera)
+	if camera then
+		if root then
+			faceAsPlaced(root)
+		end
+		holdFace(camera)
+	end
 	local active = supported()
 		and humanoid ~= nil
 		and root ~= nil
@@ -158,8 +220,12 @@ local function update(dt: number)
 	local look = if holdDir and os.clock() < holdUntil then holdDir else cam.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 1e-3 then
-		-- Rotate only; position and velocity (knockback, dashes) are left alone.
-		r.CFrame = CFrame.lookAt(r.Position, r.Position + flat.Unit)
+		-- Rotate only; position and velocity (knockback, dashes) are left alone. And only when it has turned: placing
+		-- the body moves everything it wears.
+		local now = r.CFrame
+		if now.LookVector:Dot(flat.Unit) < 0.999999 or now.UpVector.Y < 0.999999 then
+			r.CFrame = CFrame.lookAt(r.Position, r.Position + flat.Unit)
+		end
 	end
 	applied = true
 end
@@ -302,6 +368,18 @@ function CameraController.isShiftLocked(): boolean
 end
 
 function CameraController.start()
+	local lastState: string? = nil
+	State.changed.Event:Connect(function(kind: string)
+		if kind == "match" then
+			local state = State.match and State.match.state
+			if state ~= lastState and (state == "Countdown" or state == "GoalPause") then
+				faceUntil = os.clock() + Config.Camera.FaceWindow
+			end
+			lastState = state
+		elseif kind == "practice" then
+			faceUntil = os.clock() + Config.Camera.FaceWindow
+		end
+	end)
 	RunService:BindToRenderStep("BR_CameraRestore", Enum.RenderPriority.Camera.Value - 1, beforeCamera)
 	-- Run right after the default camera has moved this frame.
 	RunService:BindToRenderStep("BR_ShoulderCam", Enum.RenderPriority.Camera.Value + 1, update)

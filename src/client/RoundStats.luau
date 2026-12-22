@@ -14,6 +14,7 @@ local State = require(script.Parent.State)
 local Fx = require(script.Parent.Fx)
 local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
+local Screen = require(script.Parent.Screen)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -71,7 +72,7 @@ local function fitScale(gui: ScreenGui, scale: UIScale, w: number, h: number)
 	local function update()
 		local size = gui.AbsoluteSize
 		if size.X > 0 and size.Y > 0 then
-			scale.Scale = math.min(1, (size.X - 24) / w, (size.Y - 24) / h)
+			scale.Scale = math.min(Screen.scale(), (size.X - 24) / w, (size.Y - 24) / h)
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
@@ -215,7 +216,7 @@ function RoundStats.start()
 	local function fitPanel()
 		local size = gui.AbsoluteSize
 		if size.X > 0 and size.Y > 0 then
-			panelScale.Scale = math.min(1, (size.X - 24) / PANEL_W, (size.Y - 24) / panelH)
+			panelScale.Scale = math.min(Screen.scale(), (size.X - 24) / PANEL_W, (size.Y - 24) / panelH)
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)

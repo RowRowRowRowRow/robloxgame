@@ -474,6 +474,10 @@ return function(suite, test, eq, near)
 			return image
 		end,
 	}
+	client.Screen = { -- fixtures set AbsoluteSize by hand, with no change signal
+		size = function(gui) return gui.AbsoluteSize end, tv = function() return false end,
+		scale = function() return 1 end, edge = function() return 0 end,
+	}
 	client.CoreKit = load("client/CoreKit")
 	client.HudView = load("client/HudView")
 	client.ShieldHud = load("client/ShieldHud")

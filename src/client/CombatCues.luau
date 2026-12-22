@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Palette = Config.Palette
+local Screen = require(script.Parent.Screen)
 
 local player = Players.LocalPlayer
 
@@ -280,7 +281,7 @@ function CombatCues.koToast(victim: string)
 		l.Size = UDim2.fromOffset(280, 34)
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.GothamBlack
-		l.TextSize = 24
+		l.TextSize = 24 * Screen.scale()
 		l.TextColor3 = Palette.WarmWhite
 		l.TextStrokeColor3 = Palette.Gunmetal
 		l.Parent = g
@@ -317,6 +318,7 @@ function CombatCues.callout(key: string, text: string, color: Color3, y: number,
 	if not g then
 		return
 	end
+	textSize = math.floor(textSize * Screen.scale())
 	local entry = callouts[key]
 	if not entry or not entry.label.Parent then
 		local l = Instance.new("TextLabel")

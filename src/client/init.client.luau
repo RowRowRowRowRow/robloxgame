@@ -30,6 +30,7 @@ local BombVisuals = require(script.BombVisuals)
 local Performance = require(script.Performance)
 local ShieldFx = require(script.ShieldFx)
 local ExposedFx = require(script.ExposedFx)
+local Haptics = require(script.Haptics)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
@@ -71,3 +72,4 @@ ShieldFx.start(Fx.ui)
 ExposedFx.start() -- follows the shield's clock
 IntermissionUi.start()
 Input.start()
+Haptics.start()

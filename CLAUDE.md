@@ -9,7 +9,7 @@ Bomb Rush: a Roblox grey-box prototype (milestone M0) of a melee "carry the bomb
 The toolchain (rojo 7.4.4, lune 0.11.1, selene 0.31.0) is pinned in `rokit.toml`. `rokit install` puts it in `~/.rokit/bin`, which may not be on PATH. In Git Bash, prefix commands with `export PATH="$HOME/.rokit/bin:$PATH" &&`.
 
 ```bash
-lune run tests/run                  # all unit tests (Lune, outside Studio)
+lune run tests/run                  # all unit tests (Lune, outside Studio); `1/3`, `2/3`, `3/3` run a third each
 selene src                          # lint
 rojo build -o build/BombRush.rbxl   # rebuild the committed place file
 rojo serve                          # live sync to Studio via the Rojo plugin
@@ -31,9 +31,10 @@ Rojo maps `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerS
 - **Modes are config-driven** (`Config.ModeOrder` / `Config.Modes`). Team2 alternates Rect and Presses on successful starts. Set `Config.ForceMap` to one of those IDs to pin a playtest. A combatant's `side` is its team name, or its own id in FFA.
 - **Tunables:** all gameplay numbers, sounds, timings and colours live in `src/shared/Config.luau`. Sounds are Roblox-licensed Pro Sound Effects, built-in `rbxasset://` sounds, or our own (sources in `assets/sfx/`, trimmed and uploaded as audio assets), played through `Fx`.
 
-Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, movement, vote and AFK, UI). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.
+Details: `docs/architecture/overview.md` (dependencies, server frame, remotes and snapshots, authority) and `docs/systems/*.md` (match and bomb, combat, movement, vote and AFK, UI, performance). Status and known issues: `docs/PROJECT_STATUS.md`. Visual style (palette, materials, lighting, type): `docs/art-direction.md`; all colours come from `Config.Palette`.
 
 **Client gotchas:**
+- Per-frame UI code asks `Screen.size(gui)`, never `gui.AbsoluteSize` (it forces a layout). Touch buttons are `TouchControls`, not ContextActionService's. TVs get `Screen.scale()` and `Screen.edge()`. See `docs/systems/ui.md` ("Phones, tablets and TVs") and `docs/systems/performance.md`.
 - Characters use the avatar joint upgrade: joints are `AnimationConstraint`s, and `C0` is read-only. `SwingAnim` poses joints by writing `Transform` in `PreSimulation`, layered over the Animator's pose.
 - Your own swing animates on input (prediction); the server echo is skipped.
 - `ChatClear` shrinks the chat window a little at start and, through `ChatClear.place`, keeps top-centre UI (the HUD's score/timer/hint block; the intermission plate places itself, level with the top bar) centred but scaled down to clear the chat. Use it for any new top-of-screen UI.
@@ -47,7 +48,7 @@ Details: `docs/architecture/overview.md` (dependencies, server frame, remotes an
 - **Script edits need Edit mode.** Stop any running playtest first.
 - **`execute_luau` gets its own copy of modules.** Changing `Config` from the command bar doesn't affect the running game. To change tunables during a playtest, parent a new `Script` to `ServerScriptService` that requires `Config` and sets the values.
 - **Tool calls add several seconds of latency.** Time-sensitive checks (voting before a countdown ends, catching a swing) must run inside a single `execute_luau` call. Long blocking calls can time out and drop the client session.
-- **Balance playtests:** `tools/playtest/` has reusable scripts: `bot_profile.server.luau` (set bot behaviour/Config live), `victim_state.server.luau` (why each hit landed) and `combat_log.client.luau` (plays N bot-only matches and logs swings, parries, misses, counter-kills). Send each file's text through `execute_luau`; results come back as attributes. Results and chosen values are recorded in `docs/systems/combat.md`.
+- **Balance playtests:** `tools/playtest/` has reusable scripts: `bot_profile.server.luau` (set bot behaviour/Config live), `victim_state.server.luau` (why each hit landed) `combat_log.client.luau` (plays N bot-only matches and logs swings, parries, misses, counter-kills) and `client_profile.client.luau` (script time per frame by function). Send each file's text through `execute_luau`; results come back as attributes. Results and chosen values are recorded in `docs/systems/combat.md`.
 - **Quick, controlled tests:** anchor bots and pivot them aside (they still swing), and watch client remotes from `execute_luau` (Client) to verify behavior.
 
 ## Team workflow

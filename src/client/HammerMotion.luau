@@ -127,6 +127,7 @@ function HammerMotion.bind(model: Instance): Mover?
 	local grip = handle:FindFirstChild("BR_GripWeld")
 	local gripRest = if grip and grip:IsA("Weld") then grip.C0 else nil
 	local rolled = false
+	local moved: { BasePart }, to = {}, {} :: { CFrame }
 	return {
 		id = id :: string,
 		step = function(t, c, k, roll)
@@ -141,14 +142,26 @@ function HammerMotion.bind(model: Instance): Mover?
 			local offset = (handle :: BasePart).PivotOffset
 			local frame = (handle :: BasePart).CFrame * offset
 			local turned = roll ~= nil and abs(roll) > 1e-3
+			local world = (handle :: BasePart):FindFirstAncestorOfClass("Workspace") -- nil in a menu's preview
+			table.clear(moved)
+			table.clear(to)
 			for _, item in items do
 				if item.weld then
 					if item.pivot then
 						item.weld.C0 = offset * W[item.pivot] * item.rel
 					end
 				elseif item.part.Anchored and (item.pivot or turned) then
-					item.part.CFrame = frame * (if turned then turn(0, roll :: number, 0) else CFrame.identity) * (if item.pivot then W[item.pivot] else CFrame.identity) * item.rel
+					local cf = frame * (if turned then turn(0, roll :: number, 0) else CFrame.identity) * (if item.pivot then W[item.pivot] else CFrame.identity) * item.rel
+					if world then
+						table.insert(moved, item.part)
+						table.insert(to, cf)
+					else
+						item.part.CFrame = cf
+					end
 				end
+			end
+			if world and #moved > 0 then
+				world:BulkMoveTo(moved, to, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 			-- A held hammer rolls in the hand.
 			if gripRest and grip and grip:IsA("Weld") and (turned or rolled) then

@@ -73,7 +73,10 @@ return function(suite, test, eq, near)
 	local services = {
 		ReplicatedStorage = { WaitForChild = function() return shared end },
 		RunService = frame, Workspace = world, Lighting = { GetChildren = function() return {} end },
-		Players = {},
+		Players = {}, CollectionService = {
+			GetInstanceAddedSignal = function() return { Connect = function() end } end,
+			GetInstanceRemovedSignal = function() return { Connect = function() end } end,
+		},
 	}
 	env.game = { GetService = function(_, name) return services[name] end }
 	env.require = function(module) return module end

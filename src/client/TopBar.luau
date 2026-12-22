@@ -5,11 +5,14 @@ local Icons = require(script.Parent.Icons)
 local K = require(script.Parent.CoreKit)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local C = require(Shared.Config).Progress
+local Tv = require(Shared.Config).Screens
 local GiftRules = require(Shared.Rules.GiftRules)
 local State = require(script.Parent.State)
 local Controls = require(script.Parent.Controls)
 local Fx = require(script.Parent.Fx)
+local Screen = require(script.Parent.Screen)
 
+local GuiService = game:GetService("GuiService")
 local player = game:GetService("Players").LocalPlayer
 
 local TopBar = {}
@@ -67,14 +70,24 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	strip.Size = UDim2.fromOffset(PITCH * (#STRIP - 1) + WIDTH, HEIGHT)
 	strip.AnchorPoint = Vector2.new(1, 0.5)
 	strip.Position = UDim2.new(1, -12, 0.5, -2)
-	-- Left of the icons: the key that frees the mouse (keyboard and mouse only).
+	local stripScale = Instance.new("UIScale")
+	stripScale.Parent = strip
+	local function fitStrip()
+		stripScale.Scale = if Screen.tv() then Tv.TvTopBar else 1
+		strip.Position = UDim2.new(1, -12 - Screen.edge(gui), 0.5, -2)
+	end
+	fitStrip()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStrip)
+	GuiService:GetPropertyChangedSignal("ViewportDisplaySize"):Connect(fitStrip)
+	-- Left of the icons: the key that frees the mouse, or the gamepad button that opens the menu.
 	local hint = K.text(strip, "MouseHint", K.BOLD, 11, K.WHITE, 1.5)
 	K.at(hint, -158, 0, 150, HEIGHT)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 	local hintStroke = hint:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local function writeHint()
-		hint.Visible = Controls.device() == "KeyboardAndMouse"
-		hint.Text = ("[%s] toggle mouse"):format(string.lower(Controls.key("Menu")))
+		hint.Visible = not Controls.touch()
+		hint.Text = if Controls.gamepad() then ("[%s] menu"):format(Controls.label("Menu"))
+			else ("[%s] toggle mouse"):format(string.lower(Controls.key("Menu")))
 	end
 	writeHint()
 	Controls.onChanged(writeHint)
@@ -208,7 +221,10 @@ function TopBar.mount(gui: ScreenGui, activate: (string) -> ())
 	popup.BackgroundTransparency = 1
 	popup.Size = UDim2.fromOffset(284, 65)
 	popup.AnchorPoint = Vector2.new(1, 0)
-	popup.Position = UDim2.new(1, -12, 0, 1)
+	popup.Position = UDim2.new(1, -12 - Screen.edge(gui), 0, 1)
+	local popupScale = Instance.new("UIScale")
+	popupScale.Scale = Screen.scale()
+	popupScale.Parent = popup
 	popup.Visible = false
 	popup.Parent = gui
 	local face = K.panel(popup, "Notice", 4, 4, 276, 52, K.GUN, 10, 4).face

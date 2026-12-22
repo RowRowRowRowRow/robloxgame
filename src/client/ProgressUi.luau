@@ -26,6 +26,7 @@ local Icons = require(script.Parent.Icons)
 local CoreKit = require(script.Parent.CoreKit)
 local RewardCues = require(Shared.Rules.RewardCues)
 local LevelBadge = require(script.Parent.LevelBadge)
+local Screen = require(script.Parent.Screen)
 
 local Palette = Config.Palette
 local C = Config.Progress
@@ -201,7 +202,10 @@ function ProgressUi.badge(parent: Instance)
 		refresh()
 	end
 	ProgressUi.changed.Event:Connect(refresh)
-	return { plus = plus, layout = layout }
+	local function show(on: boolean)
+		level.root.Visible, wallet.root.Visible = on, on
+	end
+	return { plus = plus, layout = layout, show = show }
 end
 
 -- Pops ------------------------------------------------------------------------------------------------
@@ -306,9 +310,9 @@ local function showReport(report: any)
 		end
 		lastSize = s
 		-- Leave the top clear for the vote and the left edge for the folded menu rail.
-		local left = if s.X >= 600 then 320 else 10
+		local left = if s.X >= 600 then 320 * Screen.scale() + Screen.edge(gui) else 10
 		local room = math.max(1, s.Y - 40 - math.max(127, s.Y * 0.30))
-		scale.Scale = math.max(0.01, math.min(1, (s.X - left - 10) / W, room / h))
+		scale.Scale = math.max(0.01, math.min(Screen.scale(), (s.X - left - 10) / W, room / h))
 		panel.Position = UDim2.fromOffset(math.max(s.X / 2, left + W * scale.Scale / 2), s.Y - 12)
 	end
 	Icons.image(panel, if report.firstWin then "win" else "reward", 38, UDim2.fromOffset(14, 6))

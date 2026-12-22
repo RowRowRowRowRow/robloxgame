@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Icons = require(script.Parent.Icons)
+local Screen = require(script.Parent.Screen)
 
 local P = Config.Palette
 local K = {}
@@ -50,9 +51,10 @@ local SLANTS: { [number]: { ink: string, fill: string, hi: string, w: number, ca
 }
 K.SLANT_IDS = SLANTS
 
--- Design reference: a 720 px tall screen.
+-- Design reference: a 720 px tall screen. A TV is drawn bigger: as tall as a monitor, but much further away.
 function K.scaleFor(gui: ScreenGui, lo: number?, hi: number?): number
-	return math.clamp(gui.AbsoluteSize.Y / 720, lo or 0.62, hi or 1.3)
+	local tv = Screen.scale()
+	return math.clamp(Screen.size(gui).Y / 720 * tv, lo or 0.62, (hi or 1.3) * tv)
 end
 
 function K.box(parent: Instance, name: string, color: Color3?, transparency: number?): Frame
@@ -130,6 +132,16 @@ function K.hit(parent: GuiObject, name: string): TextButton
 	return b
 end
 
+-- Keep a gamepad's selection inside an open panel: past its last row the highlight jumped to whatever lay behind it
+-- (AFK, for one). `up`: whether it may leave at the top.
+function K.keepSelection(f: GuiObject, up: boolean?)
+	f.SelectionGroup = true
+	f.SelectionBehaviorUp = if up then Enum.SelectionBehavior.Escape else Enum.SelectionBehavior.Stop
+	f.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	f.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+	f.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
+end
+
 -- How see-through the highlight band is on a fill colour: lighter fills take a stronger band.
 local function hiTransparency(c: Color3): number
 	local lum = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
@@ -146,6 +158,8 @@ export type Plate = {
 	hi: Frame,
 	face: Frame, -- content area over the face (unslanted box; keep text inside the middle)
 	h: number,
+	color: Color3?, -- as last painted
+	band: number?,
 }
 
 -- One layer: left cap, stretched middle, right cap, each a crop of the 2x texture.
@@ -208,6 +222,10 @@ function K.plate(parent: Instance, name: string, x: number, y: number, w: number
 end
 
 function K.paint(p: Plate, color: Color3, band: number?)
+	if p.color == color and p.band == band then
+		return -- the HUD paints every frame; most frames nothing changed
+	end
+	p.color, p.band = color, band
 	layerSet(p.fill, color, nil)
 	layerSet(p.hi, nil, band or hiTransparency(color))
 end

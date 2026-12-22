@@ -107,6 +107,7 @@ function Page.start(): (() -> (), () -> string)
 	shade.Visible, shade.Active, shade.Size = false, true, UDim2.fromScale(1, 1)
 	local card = K.panel(shade, "Showcase", 0, 0, 800, 440, K.NAVY, 18)
 	card.root.AnchorPoint, card.root.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	K.keepSelection(card.root)
 	local scale = Instance.new("UIScale")
 	scale.Parent = card.root
 	local function fit()

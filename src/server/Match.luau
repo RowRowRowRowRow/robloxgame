@@ -410,6 +410,7 @@ end
 function Match._respawnAll(self: Match, t: number)
 	Bots.newRound()
 	local counters: { [string]: number } = {}
+	local revived = 0
 	for i, c in self.roster do
 		if Config.Combat.DashResetOnGoal then
 			Combat.refreshDash(c, t)
@@ -418,7 +419,9 @@ function Match._respawnAll(self: Match, t: number)
 		counters[key] = (counters[key] or 0) + 1
 		local idx = if isTeamMode(self.mode) then counters[key] else i
 		if not c:isValid() then
-			self:_reviveNow(c, idx)
+			-- One new body at a time: several in the same frame stall the server, and every phone.
+			self:_reviveNow(c, idx, revived * Config.Match.BodyStagger)
+			revived += 1
 			continue
 		end
 		local pos, look = self:_spawnPoint(c, idx)
@@ -431,8 +434,9 @@ end
 
 -- Bring a knocked-out combatant back immediately (goal reset). Players get a new character,
 -- which onCharacterAdded places and protects; their pending timed respawn then sees the new
--- character and does nothing. Bots get a new body at spawn `idx`; their pending one is superseded.
-function Match._reviveNow(self: Match, c: Combatant, idx: number)
+-- character and does nothing. Bots get a new body at spawn `idx` after `delay` seconds (never later than the
+-- goal pause allows); their pending one is superseded.
+function Match._reviveNow(self: Match, c: Combatant, idx: number, delay: number)
 	local player = c.player
 	if player then
 		local body = c.model
@@ -446,7 +450,7 @@ function Match._reviveNow(self: Match, c: Combatant, idx: number)
 	if self.botRespawning[c] then
 		return -- already building a body; it's placed at a spawn when done
 	end
-	self:_scheduleBotRespawn(c, 0, idx)
+	self:_scheduleBotRespawn(c, delay, idx)
 end
 
 -- The one way a bot respawn is scheduled: supersedes any earlier one (seq) and marks it pending,
@@ -551,6 +555,7 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 		local side = emptiest()
 		while side and self:_humanCount() > 0 do
 			self:_addCombatant(Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color))
+			task.wait(Config.Match.BodyStagger) -- one body at a time: together they froze the server and every screen
 			side = emptiest()
 		end
 	else
@@ -565,11 +570,13 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			self:_addCombatant(c)
 			self.sideInfo[id] = { label = c.name, color = c.color }
 		end
-		for _ = #players + 1, Config.Modes.FFA.minCombatants do
+		-- Recounted each time, as above: a human can leave between two bots.
+		while #self.roster < Config.Modes.FFA.minCombatants and self:_humanCount() > 0 do
 			local c = Bots.spawn(self.pitch.botFolder, "", nextColor())
 			c.side = c.id
 			self:_addCombatant(c)
 			self.sideInfo[c.id] = { label = c.name, color = c.color }
+			task.wait(Config.Match.BodyStagger)
 		end
 	end
 
@@ -631,6 +638,7 @@ function Match._cleanup(self: Match)
 	Telemetry.finish(now(), false, nil) -- no-op if the match already finished with a result
 	Combat.clearAbilities(self :: any, now())
 	Progress.matchEnd(self.roster, nil, false) -- no-op if it already ended with a result (abandoned: nothing paid)
+	local gone = 0
 	for _, c in self.roster do
 		local player = c.player
 		if player then
@@ -639,7 +647,9 @@ function Match._cleanup(self: Match)
 				self:_returnPlayerToLobby(player)
 			end
 		else
-			Bots.despawn(c)
+			-- The bots go one by one: all at once, their hundreds of parts froze the server for a quarter of a second.
+			gone += 1
+			task.delay(gone * Config.Match.BodyStagger, Bots.despawn, c)
 		end
 	end
 	self.roster = {}
