@@ -16,7 +16,7 @@ CFG = {
  "10": ("one-second-left", dict(halo="#FF7A3A", halo_a=.4, lines=[RAY((.40, .16), "#FF7A3A", 60, .30, 9, .22)], sat=1.16, contrast=1.14)),
 }
 def one(a):
-    i, out, w = a; n, c = CFG[i]; p = os.path.join(out, f"{i}-{n}.png"); im = grade.finish("t"+i, size=(w, w*9//16), **c); im.save(p, optimize=True); return p
+    i, out, w = a; n, c = CFG[i[:2]]; n += "-everyday" if i.endswith("b") else ""; p = os.path.join(out, f"{i}-{n}.png"); im = grade.finish("t"+i, size=(w, w*9//16), **c); im.save(p, optimize=True); return p
 if __name__ == "__main__":
-    a = sys.argv[1:]; g = lambda k, d: a[a.index(k)+1] if k in a else d; out = g("--out", OUT); w = int(g("--w", 1920)); ids = [x for x in a if x in CFG] or list(CFG); os.makedirs(out, exist_ok=True)
+    a = sys.argv[1:]; g = lambda k, d: a[a.index(k)+1] if k in a else d; out = g("--out", OUT); w = int(g("--w", 1920)); ids = [x for x in a if x[:2] in CFG and x[2:] in ("", "b")] or list(CFG); os.makedirs(out, exist_ok=True)
     with ProcessPoolExecutor(4) as ex: print(*ex.map(one, [(i, out, w) for i in ids]), sep="\n")

@@ -2,7 +2,7 @@
 python art/scripts/thumbs/card_test.py  -> art/thumbnails/card_test.png"""
 import glob, os
 from PIL import Image, ImageDraw
-D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "thumbnails"); F = sorted(glob.glob(os.path.join(D, "[0-9][0-9]-*.png")))
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "thumbnails"); F = sorted(glob.glob(os.path.join(D, "[0-9][0-9]*-*.png")))
 def row(w, bg, cols=5, s=2):
     h = w*9//16; g = 14; R = (len(F)+cols-1)//cols; im = Image.new("RGB", ((w+g)*cols+g, (h+34)*R+g), bg)
     for k, p in enumerate(F):

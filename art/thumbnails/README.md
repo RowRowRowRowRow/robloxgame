@@ -15,6 +15,10 @@ Ten 1920 x 1080 thumbnails, rendered in Blender (Cycles) from the game's own mod
 | `09-thunder-slam` | Cloud Nine swung at the lens | Big prop near the camera, as in the top volleyball and sword games |
 | `10-one-second-left` | Close-up, sweating beside the bomb | One face, one feeling, easy to read when tiny |
 
+### Everyday-player versions
+
+`03b`, `05b`, `07b`, `08b` and `10b` are the same scenes with an original everyday player in place of the armoured one: swept brown hair, a team-orange hoodie with a bomb badge, joggers. The hair and clothes are our own models, not a Roblox catalogue avatar. In a match players wear the armour and the helmet hides their hair, so the armoured versions are closer to what a match looks like.
+
 ## What the research says (2026-12-22)
 
 There is no public data that measures which thumbnail traits cause clicks. The best source counts traits in games that already do well.
@@ -43,4 +47,8 @@ blender -b --factory-startup -P scenes.py -- 05 --frame              # print pic
 blender -b --factory-startup -P scenes.py -- 05 --pct 25 --spp 6     # quick preview
 blender -b --factory-startup -P scenes.py -- 05 --spp 48             # final; add --save to keep a .blend
 python finish_all.py 05
+
+# everyday-player version (03 05 07 08 10)
+blender -b --factory-startup -P scenes.py -- 05 --casual --spp 48
+python finish_all.py 05b
 ```

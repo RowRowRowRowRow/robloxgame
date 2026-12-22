@@ -1,9 +1,6 @@
-import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+"""Quick look at the two player kits side by side.  blender -b --factory-startup -P test_rig.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from thumblib import *
 reset(); world(s=.8); floor("#3A4A9A")
-a=Avatar("orange","grin","#F2B98A"); a.pose((-2.6,0,2.6),(0,0,0),waist=(0,0,10),legL=(25,0,0),legR=(-20,0,0),kneeL=20,kneeR=30)
-h=hammer("kiln",ORANGE); held(a,h,(1.0,1.2,3.4),(.35,-.25,1),(0,1,0),1.0)
-b=Avatar("blue","panic","#8A5434"); b.pose((2.8,0,2.6),(0,0,0)); bo=bomb(3); bo.place(b.root@Matrix.Translation((0,1.75,3.1)))
-b.reach("L",(-1.2,1.75,2.9),(0,.3,1)); b.reach("R",(1.2,1.75,2.9),(0,.3,1))
-cam=camera((0,14,5),(0,0,3.4),38); rig(cam,(0,0,3),12,cL=CYAN,cR=ORANGE)
-render("test",32,50)
+for x, r, f in ((-4.2, 180, "smug"), (0, 145, "panic"), (4.2, 0, "grin")): Avatar("orange", f, "#F7C7A0", kit="casual").pose((x, 0, 2.6), (0, 0, r), head=1.25, armL=(0, 0, 0))
+cam = camera((0, -15, 4.6), (0, 0, 3.0), 42); rig(cam, (0, 0, 3), 12, cL=CYAN, cR="#FFFFFF"); render("test", 12, 50)
