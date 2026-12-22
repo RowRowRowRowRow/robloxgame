@@ -1765,9 +1765,9 @@ Config.Progress = {
 		slick = { kind = "ability", name = "Oil Slick", tile = "Slick", price = 1500, blurb = "Spill a trail of oil: enemies slide and can't turn.",
 			role = "CONTROL", detail = "Spill a trail of oil behind you as you run. Enemies on it can barely steer, running or skidding." },
 		throw = { kind = "ability", name = "Hammer Throw", tile = "Throw", price = 1500, blurb = "Stagger and slow an enemy from range.",
-			role = "CONTROL", detail = "Hurl your hammer in a straight line. It stuns and slows the first enemy it hits and breaks a bomb carrier's shield. A hit brings it back sooner. It can be parried, and you can't swing until it's back." },
+			role = "CONTROL", detail = "Hurl your hammer: it stuns and slows the first enemy it hits and breaks a carrier's shield. You can't swing until it's back, sooner on a hit. It can be parried." },
 		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1500, blurb = "Plant hidden mines that root enemies. 3 charges.",
-			role = "TRAP", detail = "Plant up to three mines that enemies can barely see. Each roots the first enemy to come close, then slows them. A rooted enemy can still fight back, and an enemy hammer hit destroys a mine." },
+			role = "TRAP", detail = "Plant up to three mines that enemies can barely see. Each roots the first enemy to come close, then slows them. An enemy hammer hit destroys a mine." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
 		ember = { kind = "skin", name = "Ember", rarity = "Rare", case = true, blurb = "Molten seams and a fire trail." },
 		frost = { kind = "skin", name = "Frost", rarity = "Rare", case = true, blurb = "Ice-blue head and a frost trail." },
@@ -1921,7 +1921,7 @@ Config.Abilities = {
 	-- then slows them to Slow for SlowTime. Any enemy swing that reaches it destroys it. Charges: how many
 	-- you can set in a row (and have standing); they come back one at a time, one per Cooldown.
 	-- EnemyFade: its transparency on enemy screens, where it doesn't blink or tick either.
-	mine = { Cooldown = 16, Charges = 3, ResetOnKO = false, Arm = 1, Duration = 30, Radius = 5, Height = 2, Root = 0.8, Slow = 0.6, SlowTime = 0.5, EnemyFade = 0.93 },
+	mine = { Cooldown = 9, Charges = 3, ResetOnKO = false, Arm = 1, Duration = 30, Radius = 5, Height = 2, Root = 0.8, Slow = 0.5, SlowTime = 0.5, EnemyFade = 0.93 },
 }
 
 return Config

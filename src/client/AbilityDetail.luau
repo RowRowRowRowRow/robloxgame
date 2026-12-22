@@ -36,8 +36,11 @@ local PARTY_TIME = 1.1 -- "UNLOCKED!" stands this long, then the button says EQU
 local BURST_TIME, SHARDS = 0.7, 16
 local SHAKE_TIME = 0.36
 local SHEEN_EVERY, SHEEN_TIME = 3.4, 0.75
--- How far two slanted plates' boxes overlap to leave an even gap between their faces.
-local NEST: { [number]: number } = { [52] = 19, [92] = 27 }
+-- The buy bar is one slim row, so the stats above it always show.
+local PLATE = 44 -- its buttons: the smallest a thumb hits reliably
+local BARE, LINED = 6, 32 -- a plate's top in the bar, without and with a line above it
+local WIDE = 444 -- from this window width the words stand beside the button
+local NEST = 17 -- how far two slanted plates' boxes overlap to leave an even gap between their faces
 
 -- Each stage takes the main colour of its icon. Neighbours in the shop always differ.
 local TINTS: { [string]: Color3 } = {
@@ -215,32 +218,28 @@ end
 
 -- The buy bar -----------------------------------------------------------------------------------------
 
--- Plate heights for a w x h window: one plate of 92, or 52 on short screens. Without the coins there are
--- two, the locked price and GET COINS: side by side, or stacked at 52 where it's narrow but not short.
-local function sizes(w: number, h: number): (number, number, boolean)
-	local tall, wide = h >= 440, w >= 444
-	return if tall then 92 else 52, if tall and wide then 92 else 52, not wide and (tall or (w < 340 and h >= 300))
+-- Without the coins there are two plates, the locked price and GET COINS: side by side, or stacked in a
+-- w x h window that is narrow but not short.
+local function stacks(w: number, h: number): boolean
+	return w < WIDE and (h >= 440 or (w < 340 and h >= 300))
 end
 
-local function barHeight(w: number, h: number, short: boolean): number
-	local main, pair, stacked = sizes(w, h)
-	local rows = if short and stacked then 2 * pair + K.LIP + 6 else main
-	return 38 + rows + K.LIP + 5
+local function barHeight(lined: boolean, stacked: boolean): number
+	return (if lined then LINED else BARE) + PLATE + K.LIP + 5 + (if stacked then PLATE + K.LIP + 6 else 0)
 end
 
-local function makeBar(parent: GuiObject, main: number, pair: number)
+local function makeBar(parent: GuiObject)
 	local root = K.box(parent, "BuyBar", K.NAVY)
 	K.corner(root, 12)
 	local edge = K.stroke(root, K.STEEL, 2)
-	-- The line above the plate.
+	-- Beside the button, or the line above it.
 	local left = caption(root, "Balance", K.BOLD, 14, K.WHITE)
 	left.TextXAlignment = Enum.TextXAlignment.Left
 	local right = caption(root, "After", K.BOLD, 14, K.GOLD)
-	right.TextXAlignment = Enum.TextXAlignment.Right
 	local note = caption(root, "Note", K.BOLD, 14, K.ORANGE)
 	note.TextWrapped = true
 	-- Not enough coins: the orange tag and how far along you are.
-	local tag, tagText = K.tag(root, "NotEnough", 4, 5, 100, "NOT ENOUGH COINS", K.ORANGE, K.NAVY)
+	local tag, tagText = K.tag(root, "NotEnough", 4, 3, 100, "NOT ENOUGH COINS", K.ORANGE, K.NAVY)
 	tagText.Position, tagText.Size = UDim2.fromOffset(15, 3), UDim2.new(1, -30, 1, -6)
 	tagText.TextScaled, tagText.TextWrapped = true, false
 	local tagLimit = Instance.new("UITextSizeConstraint")
@@ -253,14 +252,14 @@ local function makeBar(parent: GuiObject, main: number, pair: number)
 	local count = caption(track, "Count", K.HEAVY, 13, K.WHITE, 2)
 	local purse = K.icon(root, "coin", 24)
 
-	local buy = makeButton(root, "Action", main)
+	local buy = makeButton(root, "Action", PLATE)
 	local face = buy.plate.face
-	local locked = makeButton(root, "Locked", pair)
-	local get = makeButton(root, "GetCoins", pair)
-	local word = caption(get.plate.face, "Word", K.HEAVY, if pair == 92 then 24 else 19, K.NAVY)
+	local locked = makeButton(root, "Locked", PLATE)
+	local get = makeButton(root, "GetCoins", PLATE)
+	local word = caption(get.plate.face, "Word", K.HEAVY, 19, K.NAVY)
 	word.Text = "GET COINS"
-	local lead = K.text(face, "Word", K.HEAVY, 36, K.NAVY)
-	local price = K.text(face, "Price", K.ROUND, 42, K.NAVY)
+	local lead = K.text(face, "Word", K.HEAVY, 26, K.NAVY)
+	local price = K.text(face, "Price", K.ROUND, 30, K.NAVY)
 	for _, t in { lead, price } do
 		t.TextXAlignment, t.TextWrapped, t.ZIndex = Enum.TextXAlignment.Left, false, 3
 	end
@@ -269,17 +268,15 @@ local function makeBar(parent: GuiObject, main: number, pair: number)
 		root = root, edge = edge, left = left, right = right, note = note,
 		tag = tag, tagText = tagText, track = track, fill = fill, count = count, purse = purse,
 		buy = buy, lead = lead, price = price, shine = shine,
-		coin = K.icon(face, "coin", if main == 92 then 60 else 32, nil, Vector2.new(0.5, 0.5)),
-		check = tick(face, if main == 92 then 34 else 22, K.NAVY),
-		locked = locked, lock = K.icon(locked.plate.face, "lock", if pair == 92 then 56 else 34),
-		cost = caption(locked.plate.face, "Price", K.ROUND, if pair == 92 then 34 else 22, K.WHITE),
-		costCoin = K.icon(locked.plate.face, "coin", if pair == 92 then 28 else 20),
-		need = caption(locked.plate.face, "Need", K.BOLD, if pair == 92 then 17 else 13, K.WHITE),
-		get = get, getCoin = K.icon(get.plate.face, "coin", if pair == 92 then 44 else 26), word = word,
+		coin = K.icon(face, "coin", 30, nil, Vector2.new(0.5, 0.5)),
+		check = tick(face, 22, K.NAVY),
+		locked = locked, lock = K.icon(locked.plate.face, "lock", 30),
+		cost = caption(locked.plate.face, "Price", K.ROUND, 21, K.WHITE),
+		costCoin = K.icon(locked.plate.face, "coin", 18),
+		need = caption(locked.plate.face, "Need", K.BOLD, 12, K.WHITE),
+		get = get, getCoin = K.icon(get.plate.face, "coin", 26), word = word,
 	}
 end
-
-type Bar = typeof(makeBar(nil :: any, 92, 92))
 
 -- The page --------------------------------------------------------------------------------------------
 
@@ -407,7 +404,7 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 	usage.TextWrapped = true
 	usage.TextXAlignment, usage.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
 
-	local bar: Bar? = nil
+	local bar = makeBar(root)
 
 	-- Buying and equipping ---------------------------------------------------------------------------
 
@@ -459,60 +456,58 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 		end
 	end
 
-	-- The bar, built again only when its plates change height.
-	local function barFor(main: number, pair: number): Bar
-		local old = bar
-		if old and old.buy.plate.h == main and old.locked.plate.h == pair then
-			return old
-		elseif old then
-			old.root:Destroy()
-		end
-		local made = makeBar(root, main, pair)
-		made.buy.hit.Activated:Connect(act)
-		made.locked.hit.Activated:Connect(denied)
-		made.get.hit.Activated:Connect(onCoins)
-		bar = made
-		return made
-	end
+	bar.buy.hit.Activated:Connect(act)
+	bar.locked.hit.Activated:Connect(denied)
+	bar.get.hit.Activated:Connect(onCoins)
 
 	-- Lays out and paints the buy bar for `mode`, and gives the rest of the height to the scroll.
 	local function drawBar()
 		local W, H = panel.Size.X.Offset, panel.Size.Y.Offset
-		local main, pair, stacked = sizes(W, H)
-		local b = barFor(main, pair)
-		local short = mode == "short"
-		local w, h = W - 16, barHeight(W, H, short)
+		local b = bar
+		local short, wide = mode == "short", W >= WIDE
+		local noted = note ~= nil and not short
+		local forSale = mode == "buy" or mode == "buying"
+		local stacked = short and stacks(W, H)
+		-- Narrow windows put the words above the button, and only when there is something to read.
+		local lined = short or (not wide and (forSale or noted or mode == "source"))
+		local w, h = W - 16, barHeight(lined, stacked)
+		local full, y = w - 8, if lined then LINED else BARE
+		local buttonW = if wide then math.floor(full * 0.56) else full
 		K.at(b.root, 8, H - 8 - h, w, h)
 		info.Position = UDim2.fromOffset(0, top)
 		info.Size = UDim2.fromOffset(W, math.max(0, H - 8 - h - 5 - top))
 		b.edge.Color = if short then K.ORANGE elseif mode == "equipped" or mode == "unlocked" then K.GREEN
 			elseif mode == "buy" or mode == "buying" then K.GOLD elseif mode == "owned" or mode == "equipping" then K.BLUE else K.STEEL
 
-		-- The line above.
+		-- The words.
 		local coins: number = if Progress.state and Progress.state.loaded then Progress.state.coins else 0
-		local noted = note ~= nil and not short
-		local forSale = mode == "buy" or mode == "buying"
-		b.left.Visible, b.right.Visible = not short and not noted, forSale and not noted
+		b.left.Visible, b.right.Visible = not short and not noted and (wide or lined), forSale and not noted
 		b.note.Visible, b.note.Text = noted, note or ""
 		b.left.Text = if forSale then ("You have %s coins"):format(Progress.format(coins))
-			elseif mode == "unlocked" then "It's yours!"
-			elseif mode == "owned" or mode == "equipping" then "It's yours. Equip it to use it."
-			elseif mode == "equipped" then "This is your ability right now."
-			elseif mode == "source" then "This one is never sold. Get it from:" else "Loading your progress..."
+			elseif mode == "unlocked" or mode == "owned" or mode == "equipping" then "It's yours!"
+			elseif mode == "equipped" then "You're using this one."
+			elseif mode == "source" then "Never sold. Get it from:" else "Loading your progress..."
 		b.right.Text = ("%s left after"):format(Progress.format(math.max(0, coins - card.price)))
-		local half = if forSale then (w - 34) / 2 else w - 28
-		K.at(b.left, 14, 9, half, 20)
-		K.at(b.right, w - 14 - half, 9, half, 20)
-		squeeze(b.left, Enum.Font.GothamBold, 14, half)
-		squeeze(b.right, Enum.Font.GothamBold, 14, half)
-		K.at(b.note, 12, 3, w - 24, 32)
+		local wordsW = if wide then full - buttonW - 16 elseif forSale then (w - 34) / 2 else w - 28
+		if wide then
+			K.at(b.left, 14, y + (if forSale then 4 else 14), wordsW, 18)
+			K.at(b.right, 14, y + 24, wordsW, 18)
+			K.at(b.note, 14, y + 1, wordsW, PLATE)
+		else
+			K.at(b.left, 14, 7, wordsW, 20)
+			K.at(b.right, w - 14 - wordsW, 7, wordsW, 20)
+			K.at(b.note, 12, 2, w - 24, 28)
+		end
+		b.right.TextXAlignment = if wide then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		squeeze(b.left, Enum.Font.GothamBold, 14, wordsW)
+		squeeze(b.right, Enum.Font.GothamBold, 14, wordsW)
 		b.tag.root.Visible, b.track.Visible, b.purse.Visible = short, short, short
 		if short then
 			local tagW = math.min(math.ceil(measure("NOT ENOUGH COINS", Enum.Font.GothamBlack, 17).X * 1.06) + 30, w - 92)
 			b.tag.root.Size = UDim2.fromOffset(tagW, b.tag.root.Size.Y.Offset)
 			b.tag.face.Size = UDim2.fromOffset(tagW, 26)
-			K.at(b.purse, tagW + 6, 6, 24, 24)
-			K.at(b.track, tagW + 18, 10, w - tagW - 30, 16)
+			K.at(b.purse, tagW + 6, 4, 24, 24)
+			K.at(b.track, tagW + 18, 8, w - tagW - 30, 16)
 			b.count.Text = ("%s / %s"):format(Progress.format(coins), Progress.format(card.price))
 			b.count.Position, b.count.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -16, 1, 0)
 			b.count.ZIndex = 4
@@ -528,46 +523,38 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 		setButton(b.buy, not short, live or busy or mode == "unlocked", live)
 		setButton(b.locked, short, short, false) -- a press only shakes it
 		setButton(b.get, short, short, short)
-		local full = w - 8
 		if short then
 			if stacked then
-				placeButton(b.locked, 4, 38, full, 0, 0)
-				placeButton(b.get, 4, 38 + pair + K.LIP + 6, full, 0, 0)
+				placeButton(b.locked, 4, y, full, 0, 0)
+				placeButton(b.get, 4, y + PLATE + K.LIP + 6, full, 0, 0)
 			else
-				local nest = NEST[pair]
 				local getW = math.floor(math.min(math.max(full * 0.4, 164), full * 0.5))
-				placeButton(b.locked, 4, 38, full - getW + nest, 0, nest / 2)
-				placeButton(b.get, 4 + full - getW, 38, getW, nest / 2, 0)
+				placeButton(b.locked, 4, y, full - getW + NEST, 0, NEST / 2)
+				placeButton(b.get, 4 + full - getW, y, getW, NEST / 2, 0)
 			end
 			b.locked.color, b.get.color = K.STEEL:Lerp(K.LOCKED, 0.45), K.GOLD
-			local x = if pair == 92 then 28 else 18
+			local x = 18
 			local lock = b.lock.Size.X.Offset
-			b.lock.Position = UDim2.fromOffset(x, (pair - lock) / 2)
+			b.lock.Position = UDim2.fromOffset(x, (PLATE - lock) / 2)
 			x += lock + 8
 			local cost, need = b.cost, b.need
 			local coin = b.costCoin.Size.X.Offset
-			local room = b.locked.w - x - (if pair == 92 then 34 else 18)
-			b.costCoin.Position = UDim2.fromOffset(x, if pair == 92 then 15 else 6)
-			K.at(cost, x + coin + 4, if pair == 92 then 11 else 4, room - coin - 4, if pair == 92 then 36 else 24)
-			K.at(need, x, if pair == 92 then 53 else 30, room, if pair == 92 then 20 else 15)
+			local room = b.locked.w - x - 18
+			b.costCoin.Position = UDim2.fromOffset(x, 4)
+			K.at(cost, x + coin + 4, 2, room - coin - 4, 22)
+			K.at(need, x, 25, room, 14)
 			cost.TextXAlignment, need.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
 			cost.Text = Progress.format(card.price)
 			need.Text = ("You need %s more"):format(Progress.format(card.coinsShort))
-			squeeze(cost, Enum.Font.FredokaOne, if pair == 92 then 34 else 22, room - coin - 4)
-			squeeze(need, Enum.Font.GothamBold, if pair == 92 then 17 else 13, room)
-			if pair == 92 then -- each row follows the slant: the foot of the plate sits further left
-				b.getCoin.Position = UDim2.fromOffset(b.get.w / 2 - 18, 8)
-				K.at(b.word, 18, 54, b.get.w - 44, 26)
-				squeeze(b.word, Enum.Font.GothamBlack, 24, b.get.w - 44)
-			else
-				local wordW = math.min(b.get.w - 66, 124)
-				local at = (b.get.w - wordW - 30) / 2
-				b.getCoin.Position = UDim2.fromOffset(at, 13)
-				K.at(b.word, at + 30, 13, wordW, 26)
-				squeeze(b.word, Enum.Font.GothamBlack, 19, wordW)
-			end
+			squeeze(cost, Enum.Font.FredokaOne, 21, room - coin - 4)
+			squeeze(need, Enum.Font.GothamBold, 12, room)
+			local wordW = math.min(b.get.w - 66, 124)
+			local at = (b.get.w - wordW - 30) / 2
+			b.getCoin.Position = UDim2.fromOffset(at, 9)
+			K.at(b.word, at + 30, 9, wordW, 26)
+			squeeze(b.word, Enum.Font.GothamBlack, 19, wordW)
 		else
-			placeButton(b.buy, 4, 38, full, 0, 0)
+			placeButton(b.buy, 4 + full - buttonW, y, buttonW, 0, 0)
 			b.buy.color = if mode == "buy" then K.GOLD elseif mode == "buying" then K.GOLD:Lerp(K.STEEL, 0.55)
 				elseif mode == "owned" then K.BLUE elseif mode == "equipping" then K.BLUE:Lerp(K.STEEL, 0.55)
 				elseif mode == "equipped" or mode == "unlocked" then K.GREEN
@@ -578,52 +565,47 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 				elseif mode == "unlocked" then "UNLOCKED!" else card.label
 			-- One centred row: [tick] word [coin price].
 			local priced, ticked = mode == "buy", mode == "equipped"
-			local big = main == 92
-			local coin, check = if big then 60 else 32, b.check.Size.X.Offset
-			local size, priceSize = if big then 44 else 26, if big then 52 else 30
+			local coin, check = 30, b.check.Size.X.Offset
+			local size, priceSize = 25, 29
 			local function widths(): (number, number)
 				return math.ceil(measure(lead, Enum.Font.GothamBlack, size).X * 1.06),
 					if priced then math.ceil(measure(card.label, Enum.Font.FredokaOne, priceSize).X * 1.04) else 0
 			end
 			local leadW, priceW = widths()
 			local gaps = if priced then 24 elseif ticked then check + 12 else 0
-			local fit = (full - (if big then 76 else 44) - gaps) / (leadW + priceW + (if priced then coin else 0))
+			local fit = (buttonW - 44 - gaps) / (leadW + priceW + (if priced then coin else 0))
 			if fit < 1 then
 				size, priceSize, coin = math.floor(size * fit), math.floor(priceSize * fit), math.floor(coin * fit)
 				leadW, priceW = widths()
 			end
 			local extra = gaps + (if priced then coin else 0)
-			local x = (full - leadW - priceW - extra) / 2
+			local x = (buttonW - leadW - priceW - extra) / 2
 			b.check.Visible, b.coin.Visible, b.price.Visible = ticked, priced, priced
 			if ticked then
-				b.check.Position = UDim2.fromOffset(x + check / 2, main / 2)
+				b.check.Position = UDim2.fromOffset(x + check / 2, PLATE / 2)
 				x += check + 12
 			end
 			b.lead.Text, b.lead.TextSize, b.lead.TextColor3 = lead, size, ink
-			K.at(b.lead, x, 0, leadW + 4, main)
+			K.at(b.lead, x, 0, leadW + 4, PLATE)
 			if priced then
 				x += leadW + 18
-				K.at(b.coin, x + coin / 2, main / 2, coin, coin)
+				K.at(b.coin, x + coin / 2, PLATE / 2, coin, coin)
 				b.price.Text, b.price.TextSize = card.label, priceSize
-				K.at(b.price, x + coin + 6, 0, priceW + 4, main)
+				K.at(b.price, x + coin + 6, 0, priceW + 4, PLATE)
 			end
 		end
 	end
 
 	-- What a gamepad lands on: the way forward, or the way out.
 	local function best(): TextButton
-		local b = bar
-		if b and mode == "short" then
-			return b.get.hit
+		if mode == "short" then
+			return bar.get.hit
 		end
-		return if b and b.buy.hit.Selectable then b.buy.hit else back
+		return if bar.buy.hit.Selectable then bar.buy.hit else back
 	end
 
 	local function links()
 		local b = bar
-		if not b then
-			return
-		end
 		local function link(hit: TextButton, up: GuiObject?, down: GuiObject, left: GuiObject, right: GuiObject)
 			hit.NextSelectionUp, hit.NextSelectionDown = up, down
 			hit.NextSelectionLeft, hit.NextSelectionRight = left, right
@@ -647,13 +629,13 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 
 	refresh = function()
 		local selected = GuiService.SelectedObject
-		local inBar = selected ~= nil and bar ~= nil and selected:IsDescendantOf(bar.root)
+		local inBar = selected ~= nil and selected:IsDescendantOf(bar.root)
 		mode = if os.clock() - unlockedAt < PARTY_TIME then "unlocked" elseif pending == "buy" then "buying"
 			elseif pending == "equip" then "equipping" else card.status
 		drawBar()
 		links()
-		-- Never leave the selection on something that can't be pressed, or that a new layout removed.
-		if inBar and selected and not (selected.Parent and selected:IsA("TextButton") and selected.Visible and selected.Selectable) then
+		-- Never leave the selection on something that can't be pressed.
+		if inBar and selected and not (selected:IsA("TextButton") and selected.Visible and selected.Selectable) then
 			GuiService.SelectedObject = best()
 		end
 	end
@@ -726,12 +708,12 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 
 	local function layout()
 		local W, H = panel.Size.X.Offset, panel.Size.Y.Offset
-		local tall, wide = H >= 440, W >= 444
+		local tall, wide = H >= 440, W >= WIDE
 		local w = W - 2 * PAD
 		local under = w < 300 or (tall and not wide)
-		-- A phone held sideways: the role goes beside the name and everything tightens, so the whole
-		-- description still shows above the buy bar.
-		local tight = H < 340 and not under
+		-- A short window (a phone held sideways): the role goes beside the name and everything tightens, so
+		-- the description and the stats still show above the buy bar.
+		local tight = H < 400 and not under
 		top = if tight then 60 else TOP
 		local roleW = role.root.Size.X.Offset
 		local nameW = W - 70 - 74 - (if tight then roleW + 10 else 0)
@@ -758,18 +740,22 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 		local chipW = (w - (columns - 1) * 8) / columns
 		local chipsH = if wide then 42 else 92
 		-- Sized against the tallest bar: a change of state must not resize the stage either.
-		local room = H - 8 - barHeight(W, H, true) - 5 - top
-		local rest = 4 + 8 + wordsH + (if tall then 7 + chipsH + 7 + usageH + 3 else 0) -- short: the facts wait below the fold
-		local stageH = math.floor(math.clamp(room - rest, if under then 160 elseif tall then 132 elseif tight then 68 else 84, 190))
+		local room = H - 8 - barHeight(true, stacks(W, H)) - 5 - top
+		local gap = if tight then 4 else 8
+		local least = if under then (if tall then 160 else 116) elseif tall then 96 elseif tight then 68 else 84
+		local spare = room - (4 + gap + wordsH + 7 + chipsH + 2)
+		-- The stats never wait below the fold: where the description doesn't fit too, they go above it.
+		local factsFirst = spare < least
+		local stageH = math.floor(math.clamp(spare - (if tall then 5 + usageH + 3 else 0), least, 190))
 		stage.Size = UDim2.fromOffset(w, stageH)
 		layoutStage(w, stageH, under)
-		local y = 4 + stageH + (if tight then 4 else 8)
-		K.at(words, PAD + 2, y, w - 4, wordsH)
-		y += wordsH + 7
+		local y = 4 + stageH + gap
+		local factsY = if factsFirst then y else y + wordsH + 7
+		K.at(words, PAD + 2, if factsFirst then y + chipsH + 7 else y, w - 4, wordsH)
 		for i, fact in facts do
-			K.at(fact.chip, PAD + (i - 1) % columns * (chipW + 8), y + (i - 1) // columns * 50, chipW, 42)
+			K.at(fact.chip, PAD + (i - 1) % columns * (chipW + 8), factsY + (i - 1) // columns * 50, chipW, 42)
 		end
-		y += chipsH + 7
+		y += wordsH + 7 + chipsH + 7
 		K.at(usage, PAD + 2, y, w - 4, usageH)
 		info.CanvasSize = UDim2.fromOffset(0, y + usageH + 3)
 		refresh()
@@ -827,9 +813,6 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 			refresh()
 		end
 		local b = bar
-		if not b then
-			return
-		end
 		local t, party = now - shownAt, now - unlockedAt
 		-- Entrance: the stage slides in from the side you're heading to and the icon pops.
 		local slide = if still then 0 else (1 - math.min(1, t / 0.26)) ^ 3 * 44 * slideFrom

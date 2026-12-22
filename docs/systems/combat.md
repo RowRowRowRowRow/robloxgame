@@ -136,6 +136,6 @@ Bots still use Dash. Not yet measured with two humans or on touch.
 | Tether | 13 s | no | enemy within 20 studs is held to 12 for 2 s; you walk at 60% | parry, dash, or stun the holder |
 | Oil Slick | 12 s | no | 4 s of 8-stud puddles behind you, 6 s each; enemies steer at 10 studs/s per second on it, walking or skidding | jump it |
 | Hammer Throw | 12 s | no | 45 studs at 120 studs/s: 0.5 s stun and 1.5 s at 60% speed, no K.O.; breaks a carrier's shield (the bomb stays) | parry; no swing for 1.5 s after a miss, 0.75 s after a hit |
-| Snare Mine | 16 s a charge, 3 charges | no | arms in 1 s, roots within 5 studs for 0.8 s, then 0.5 s at 60% speed (30 s life, 3 standing) | any enemy swing in reach destroys it; enemies see only a faint disc |
+| Snare Mine | 9 s a charge, 3 charges | no | arms in 1 s, roots within 5 studs for 0.8 s, then 0.5 s at 50% speed (30 s life, 3 standing) | any enemy swing in reach destroys it; enemies see only a faint disc |
 
 Checked in Studio with `tools/playtest/abilities_check.server.luau` (28 checks; bots standing still, the player as user and victim). **Not balanced and not played by two humans:** the numbers are first guesses. Trust model: the chain and oil run on the victim's own client, like knockback and the skid, so a modified client can ignore them (Codex review; accepted for now).
