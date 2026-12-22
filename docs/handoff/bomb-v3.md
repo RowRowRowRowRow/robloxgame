@@ -1,7 +1,7 @@
 # Bomb v3 "Slowburn": design and handoff (2026-12-21)
 
 Request (Rowan): improve the bomb model with Blender. Original, creative, AAA quality, instantly recognisable,
-easy to look at, fits the game's style. State: **studied and designed; nothing modelled or wired yet.**
+easy to look at, fits the game's style. State: **modelled and rendered (order step 1); not exported, uploaded or wired yet.**
 
 ## Why the current one fails
 Seen in `art/renders/ingame/bomb_v2_world.jpg` and `carry_v3_firstperson.jpg`: a sci-fi gimbal orb. It has no fuse,
@@ -44,3 +44,15 @@ A round ink ball with one fat fuse that winds round it as a spiral. **The fuse o
 3. Check on the ground, carried in third person, first person and low fuse in Studio (place 101565483274008; it was in
    Play mode, and Rowan allows stopping playtests to patch).
 4. Codex review for the src/server and src/shared changes, tests, selene, build, docs, commit (no need to ask).
+
+## Model, as built (`art/scripts/bomb_v3.py`)
+Stills: `art/renders/bomb_v3/sheet.png` (front, side, back / top, 7 of 12 burnt, full; 40 px thumb in the corner).
+- **Changed from the design:** the fuse goes dark from the top down, the way a lit fuse burns into the ball. So `seg01` is
+  the top segment and goes first, `seg12` the last. The winding is 2.5 turns, tilted 15 degrees with the collar and tail.
+- Mesh names are `<pivot>_<material>`: `seg01_glow` to `seg12_glow`, `spark_glow`, and `fixed_*`. In the `HV_GAME=1`
+  build the fixed ones should come out as `head_*`. That build is written but **has not been run**: check its names, triangles and
+  `bomb.json` first. The stills build has 16,874 triangles.
+- Tried and dropped: segments standing proud of the ball (looked like a beehive) and a pad with a centre bolt (looked
+  like an eye).
+- Could be better: a sliver of `seg` shows beside each grip pad. The star is thin seen edge-on, so turn it to the camera.
+- The tail tip is 3.08 studs above the ball's centre: check it against the FuseGui number and the first-person view.
