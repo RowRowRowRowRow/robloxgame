@@ -54,7 +54,7 @@ World.buildCases(lobby)
 for _, venue in { "Rect", "Presses", "Plus", "Lobby", "Practice" } do
 	local hall = Hall.build(venue) -- the indoor halls around every venue (after ArtAssets.load)
 	if venue == "Lobby" or venue == "Practice" then
-		World.toneDown(hall.model)
+		World.toneDown(hall.model, if venue == "Lobby" then hall.art else nil) -- like LobbyDecor below: colours already chosen
 	end
 end
 -- After dressVenues and buildCases: the case stands are in it. The lobby art's colours are already chosen for the game's light.

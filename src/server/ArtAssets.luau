@@ -327,8 +327,18 @@ local FOUNDRY_LOOK: { [string]: { any } } = {
 	glass = { rgb(160, 215, 235), M.Glass }, -- drawn see-through (loadDecor)
 	chrome = { rgb(200, 208, 220), M.Metal },
 	vinyl = { rgb(28, 32, 44), M.Fabric },
-	-- The lobby and its hall (art/scripts/lobby_v3.py)
-	lobby_floor = { Color3.fromHex("8F8B9B"), M.SmoothPlastic },
+	-- The lobby and its hall (art/scripts/lobby_v4.py). Textured materials where the paint should not look flat.
+	lobby_floor = { Color3.fromHex("8F8B9B"), M.Concrete },
+	lobby_floor2 = { Color3.fromHex("7C7890"), M.Metal },
+	hall_wall = { Color3.fromHex("5A5C9C"), M.Concrete },
+	lobby_wood = { Color3.fromHex("C98A52"), M.WoodPlanks },
+	lobby_leaf = { Color3.fromHex("46A878"), M.SmoothPlastic },
+	lobby_print = { Color3.fromHex("2F6FB8"), M.SmoothPlastic },
+	lobby_lamp = { rgb(200, 172, 124), M.Neon },
+	cloth_gold = { Config.Palette.CoreGold, M.SmoothPlastic },
+	cloth_pink = { Config.Palette.Orchid, M.SmoothPlastic },
+	cloth_blue = { Config.Palette.Blue, M.SmoothPlastic },
+	cloth_violet = { Config.Palette.Violet, M.SmoothPlastic },
 	lobby_wall = { Color3.fromHex("4B4D86"), M.SmoothPlastic },
 	lobby_wave = { Color3.fromHex("6B6FB0"), M.SmoothPlastic },
 	lobby_roof = { Color3.fromHex("33355E"), M.SmoothPlastic },

@@ -688,12 +688,12 @@ Config.Art = {
 		{ name = "Machinery", id = 79449470506005, size = Vector3.new(206.967, 57.5, 184.967), centre = Vector3.new(0, 28.75, 0) },
 		{ name = "CrucibleCore", id = 73215401562750, size = Vector3.new(193.27, 37.093, 171.439), centre = Vector3.new(0, 40, 0) },
 	},
-	-- The lobby ("Follow the Fuse", art/scripts/lobby_v3.py, 2026-12-21) and the practice-room dressing (Codex's
+	-- The lobby ("Follow the Fuse", the bomb workshop: art/scripts/lobby_v4.py, 2026-12-21) and the practice-room dressing (Codex's
 	-- "rooftop oval"). Same fields as Foundry; size/centre relative to the lobby origin (0, 0, 250) or the
 	-- practice origin (-250, 0, 250). Display only: World.dressVenues lays it over the code-built rooms, whose
 	-- floors, walls, spawn, triggers and prompts stay as they are.
 	Lobby = {
-		{ name = "LobbyV3", id = 77627877966352, size = Vector3.new(85, 36.5, 66.29), centre = Vector3.new(-1.5, 18.25, 2.145) },
+		{ name = "LobbyV4", id = 85402096565862, size = Vector3.new(114.45, 36.6, 78.56), centre = Vector3.new(-0.175, 18.3, 2.23) }, -- v3 was 77627877966352
 	},
 	Practice = {
 		{ name = "Training", id = 85620996612092, -- v2 (2026-12-13): without the DASH/SPAR/SCORE words
@@ -704,7 +704,7 @@ Config.Art = {
 	Halls = {
 		Rect = { name = "Rect", id = 95938108591434, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
 		Plus = { name = "Plus", id = 78132613651814, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
-		Lobby = { name = "Lobby", id = 110257708168302, size = Vector3.new(112, 44, 92), centre = Vector3.new(0, 20, 0) },
+		Lobby = { name = "Lobby", id = 80759929573534, size = Vector3.new(144, 44, 104), centre = Vector3.new(0, 20, 0) }, -- v3 was 110257708168302
 		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
 	-- The first-person gauntlets (gear v3, orange; team colour painted on): hammer grip, left and
@@ -732,11 +732,20 @@ Config.Halls = {
 	Presses = { origin = Vector3.new(-400, 0, 0), halfX = 114, halfZ = 100, height = 96, art = "Rect", accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
 	Rect = { origin = Vector3.new(0, 0, 0), halfX = 114, halfZ = 100, height = 96, accents = { "Orange", "Blue", "CoreGold", "CoreGold" } },
 	Plus = { origin = Vector3.new(400, 0, 0), halfX = 98, halfZ = 98, height = 96, accents = { "Orange", "Blue", "Green", "Violet" } },
-	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 52, halfZ = 42, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" }, lampLights = true },
+	Lobby = { origin = Vector3.new(0, 0, 250), halfX = 68, halfZ = 48, height = 40, accents = { "Violet", "CoreGold", "Orange", "Blue" }, lampLights = true },
 	Practice = { origin = Vector3.new(-250, 0, 250), halfX = 72, halfZ = 48, height = 40, accents = { "Violet", "Violet", "Violet", "Violet" }, lampLights = true },
 	WallThickness = 4,
 	PilasterSpacing = 24, -- studs between wall columns and between roof trusses
 	BandHeight = 0.32, -- the neon band, as a fraction of the hall height
+}
+
+-- The lobby's walkable room inside its hall (World.buildLobby): half sizes to the 6-high walls, and spots in
+-- studs from the lobby origin. art/scripts/lobby_v4.py is drawn to these numbers: change both together.
+Config.LobbyRoom = {
+	HalfX = 56,
+	HalfZ = 36,
+	Spawn = Vector3.new(0, 0, -22),
+	PracticeEntry = Vector3.new(-55, 0, -10), -- on the -X wall
 }
 
 -- Indoor lighting (World.setupLighting; the venues are inside halls, see Config.Halls). Each table's
@@ -867,7 +876,7 @@ Config.Lifetime = {
 	-- On the leaderboard's screen (Config.Art.Lobby; world positions: lobby origin 0,0,250; it faces the spawn, -Z):
 	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).
 	Board = {
-		Centre = Vector3.new(0, 12.155, 272.4),
+		Centre = Vector3.new(0, 12.155, 278),
 		Size = Vector2.new(26.35, 7.65),
 		Facing = Vector3.new(0, 0, -1),
 		Zones = {
@@ -884,7 +893,7 @@ Config.Lifetime = {
 	Podiums = {
 		Field = "wins",
 		Unit = "WINS",
-		Spots = { Vector3.new(0, 2.848, 267.5), Vector3.new(5.2, 2.355, 267.5), Vector3.new(-5.2, 1.913, 267.5) },
+		Spots = { Vector3.new(0, 2.848, 273), Vector3.new(5.2, 2.355, 273), Vector3.new(-5.2, 1.913, 273) },
 		Facing = Vector3.new(0, 0, -1),
 		PlaqueSize = Vector2.new(4.7, 1.4),
 		PlaqueOffset = 2.65, -- just proud of the podium's front face
@@ -1532,8 +1541,8 @@ Config.Progress = {
 	Featured = {
 		Version = "codex", -- Rowan picked Codex's stand (2026-12-18)
 		Item = "skipper",
-		At = Vector3.new(-24, 0, 15), -- solid boxes for it are in server/LobbyCollision
-		Face = Vector3.new(0, 0, -18),
+		At = Vector3.new(-36, 0, 13), -- solid boxes for it are in server/LobbyCollision
+		Face = Vector3.new(0, 0, -22),
 		Prompt = 10, -- E prompt distance (studs)
 		-- Claude's build, "The Resurfacer" (Config.Art.Featured.Claude): your avatar rides a toy ice-resurfacing
 		-- machine holding the hammer up like a trophy, under a scoreboard visor with the name and price. Its page
@@ -1619,8 +1628,8 @@ Config.Progress = {
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
 			-- Far off (up to Title studs) only the name shows; the odds sign takes over within Sign.
 			Title = 90, TitleSize = Vector2.new(10.5, 1.8),
-			At = { hammer = Vector3.new(20.49, 0, 16.64), premium = Vector3.new(29.51, 0, 9.36) },
-			Face = Vector3.new(-25, 0, -31), -- a direction, from the middle of the pair to the spawn
+			At = { hammer = Vector3.new(32.08, 0, 15.28), premium = Vector3.new(39.92, 0, 6.72) },
+			Face = Vector3.new(-36, 0, -33), -- a direction, from the middle of the pair to the spawn
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each
 			DetailsKey = Enum.KeyCode.R, DetailsPad = Enum.KeyCode.ButtonR3,
 		},

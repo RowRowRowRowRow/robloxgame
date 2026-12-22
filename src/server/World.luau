@@ -54,7 +54,7 @@ export type PracticeRoom = {
 }
 
 local P = Config.Palette
-local LOBBY_ORIGIN = Vector3.new(0, 0, 250)
+local LOBBY_ORIGIN: Vector3 = Config.Halls.Lobby.origin
 local PRACTICE_ORIGIN = Vector3.new(-250, 0, 250)
 local GUNMETAL = P.Gunmetal
 local WARM = P.WarmWhite
@@ -545,28 +545,29 @@ function World.buildLobby(): Lobby
 	local model = Instance.new("Model")
 	model.Name = "Lobby"
 	local origin = LOBBY_ORIGIN
-	fillLights(model, origin, 40, 30, WARM)
+	local halfX: number, halfZ: number = Config.LobbyRoom.HalfX, Config.LobbyRoom.HalfZ
+	fillLights(model, origin, halfX, halfZ, WARM)
 
-	part(model, "Floor", Vector3.new(80, 2, 60), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.1), {
+	part(model, "Floor", Vector3.new(2 * halfX, 2, 2 * halfZ), CFrame.new(origin + Vector3.new(0, -1, 0)), GUNMETAL:Lerp(WARM, 0.1), {
 		Material = Enum.Material.DiamondPlate,
 	})
 	local function line(size: Vector3, at: Vector3)
 		part(model, "Line", size, CFrame.new(origin + at + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
 	end
-	line(Vector3.new(76, 0.05, 0.4), Vector3.new(0, 0, -27))
-	line(Vector3.new(76, 0.05, 0.4), Vector3.new(0, 0, 27))
-	line(Vector3.new(0.4, 0.05, 54), Vector3.new(-38, 0, 0))
-	line(Vector3.new(0.4, 0.05, 54), Vector3.new(38, 0, 0))
-	line(Vector3.new(0.4, 0.05, 54), Vector3.new(0, 0, 0))
 	for _, sign in { -1, 1 } do
-		part(model, "Wall", Vector3.new(80, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * 31)), GUNMETAL, { Material = Enum.Material.Metal })
-		part(model, "Wall", Vector3.new(2, 6, 60), CFrame.new(origin + Vector3.new(sign * 41, 3, 0)), GUNMETAL, { Material = Enum.Material.Metal })
-		deco(model, "Trim", Vector3.new(80, 0.4, 2.2), CFrame.new(origin + Vector3.new(0, 5.2, sign * 31)), WARM, Enum.Material.Neon)
+		line(Vector3.new(2 * halfX - 4, 0.05, 0.4), Vector3.new(0, 0, sign * (halfZ - 3)))
+		line(Vector3.new(0.4, 0.05, 2 * halfZ - 6), Vector3.new(sign * (halfX - 2), 0, 0))
+	end
+	line(Vector3.new(0.4, 0.05, 2 * halfZ - 6), Vector3.zero)
+	for _, sign in { -1, 1 } do
+		part(model, "Wall", Vector3.new(2 * halfX, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * (halfZ + 1))), GUNMETAL, { Material = Enum.Material.Metal })
+		part(model, "Wall", Vector3.new(2, 6, 2 * halfZ), CFrame.new(origin + Vector3.new(sign * (halfX + 1), 3, 0)), GUNMETAL, { Material = Enum.Material.Metal })
+		deco(model, "Trim", Vector3.new(2 * halfX, 0.4, 2.2), CFrame.new(origin + Vector3.new(0, 5.2, sign * (halfZ + 1))), WARM, Enum.Material.Neon)
 	end
 	-- Team banners along the back wall (behind the spawn).
 	for i, color in ACCENTS do
 		local x = (i - 2.5) * 16
-		local at = origin + Vector3.new(x, 3.2, -29.8)
+		local at = origin + Vector3.new(x, 3.2, 0.2 - halfZ)
 		deco(model, "Banner", Vector3.new(8, 4.4, 0.3), CFrame.new(at), tint(color):Lerp(color, 0.5))
 		deco(model, "BannerStripe", Vector3.new(8.2, 0.6, 0.4), CFrame.new(at + Vector3.new(0, -1.9, 0)), color, Enum.Material.Neon)
 	end
@@ -576,7 +577,7 @@ function World.buildLobby(): Lobby
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.5, -18)) * CFrame.Angles(0, math.pi, 0) -- facing +Z, the bays
+	spawn.CFrame = CFrame.new(origin + Config.LobbyRoom.Spawn + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.pi, 0) -- facing +Z, the bays
 	spawn.Color = WARM
 	spawn.Material = Enum.Material.Metal
 	spawn.Duration = 0 -- no spawn forcefield
@@ -748,8 +749,8 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 		return origin + Vector3.new(math.clamp(d.X, -(halfL - 2), halfL - 2), d.Y, math.clamp(d.Z, -(halfW - 2), halfW - 2))
 	end
 
-	-- Entry on the lobby's -X wall (inner face x = -40), facing into the lobby.
-	local entry = portal(lobby.model, "PracticeEntry", Vector3.new(-39, 0, 250), Vector3.new(1, 0, 0), violet)
+	-- Entry on the lobby's -X wall, facing into the lobby.
+	local entry = portal(lobby.model, "PracticeEntry", LOBBY_ORIGIN + Config.LobbyRoom.PracticeEntry, Vector3.new(1, 0, 0), violet)
 	-- Exit on the room's +X end wall (inner face x = origin.X + halfL), facing into the room.
 	local exit = portal(model, "PracticeExit", origin + Vector3.new(halfL - 0.9, 0, 12), Vector3.new(-1, 0, 0), violet)
 
@@ -781,7 +782,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 end
 
 -- The code-built dressing that the art replaces (by part name): floor lines, wall trim, banners, the
--- lobby's fill lights (its two hall lamps are enough), the practice signs and centre marks, pipes, and the
+-- lobby's fill lights (its hall lamps are enough), the practice signs and centre marks, pipes, and the
 -- portal arches. Floors, walls, spawns, triggers, the goal, prompts and pylons stay.
 local LOBBY_LEGACY = {
 	Line = true, Trim = true, Banner = true, BannerStripe = true, FillLight = true,

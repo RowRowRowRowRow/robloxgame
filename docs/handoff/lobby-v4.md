@@ -1,7 +1,7 @@
 # Lobby v4: "Follow the Fuse", dressed
 
-Status 2026-12-21: researched and designed only. Nothing modelled, uploaded or wired. The live lobby is still v3
-(`docs/handoff/lobby-v3.md`, which also holds the axes, `brlib` calls, sizes that must fit and wiring facts).
+Status 2026-12-21: built, uploaded, wired and checked in Studio. "As built" at the end wins wherever the older sections
+differ. The axes, `brlib` calls and wiring facts are in `docs/handoff/lobby-v3.md`.
 
 ## What Rowan asked for (2026-12-21)
 "we can add a little more texture and detail into the lobby, and spread out the three areas. add some decor and stuff,
@@ -75,3 +75,21 @@ shadows, no white Neon. v3 measured 64.5k triangles and 126 draw calls from the 
 - Studio (place 101565483274008) was in Play mode on 2026-12-21.
 - The left menu covers the cases' side of the view from the spawn on desktop too (seen in Studio). Moving the HUD is a
   separate offer Rowan has not answered.
+
+## As built (2026-12-21)
+- Source: `art/scripts/lobby_v4.py` (fixed random seed). Quick look: `blender.exe -b -P art/scripts/lobby_v4.py -- draft spawn`
+  (also `left`, `right`, `back`, `line`, `arch`, `plan`); pictures in `art/renders/lobby_v4/`. Every run rewrites the exports
+  and `art/exports/lobby/lobby_v4_collision.txt`, which is pasted into `LobbyCollision.Lobby`.
+- Uploaded, approved: lobby 85402096565862, hall 80759929573534. Unused earlier tries: 93999324434035, 81771876318881,
+  121948880045784. To go back to v3, use its ids (in the comments in `Config.Art`) and its positions and collision from git.
+- Room 112 x 72 (`Config.LobbyRoom`), hall 136 x 96, 40 high, four lamps. Spawn (0, 0, -22); board centre z 28; cases about
+  (36, 0, 11); Captain (-36, 0, 13); practice door (-55, 0, -10).
+- One mesh per look: lobby 19 meshes / 34,640 tris, hall 22 / 9,480, above the 30k target. Measured in desktop Studio from the
+  spawn: 68k triangles and 84 draw calls (v3: 64.5k and 126). Cases view 68k / 82, Captain view 51k / 65.
+- Looks: concrete floor and hall walls, metal plates, wood planks. Fabric and LeafyGrass came out near black or speckled, and
+  Brick was noisy, so those are SmoothPlastic or Concrete. `World.toneDown` skips the lobby hall's art too.
+- Keep tall props away from the spawn: the camera starts about 10 studs behind the player, and art doesn't push it.
+- Checked in Studio: spawn view and camera, board live, no script errors, clear way to all four bays, props and walls stop a
+  body, the practice door. The first load of a new mesh took several seconds, once.
+- Not checked: a real phone or low-end device, the case and Captain prompts at the new spots, winners on the podiums, and
+  the no-art fallback at the new size.

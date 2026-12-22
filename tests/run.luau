@@ -72,6 +72,36 @@ do
 			assert(math.abs(d.X) > a.halfX + b.halfX + 2*t or math.abs(d.Z) > a.halfZ + b.halfZ + 2*t)
 		end
 	end)
+	test("the lobby room fits its hall, and no prop box blocks the spawn, the cases, the line to each bay or the practice door", function()
+		local hall, room, P = cfg.Halls.Lobby, cfg.LobbyRoom, cfg.Progress
+		assert(room.HalfX + 2 < hall.halfX and room.HalfZ + 2 < hall.halfZ)
+		eq(room.PracticeEntry.X, 1 - room.HalfX)
+		local boxes = load("server/LobbyCollision").Lobby
+		local function clear(what, x, z, radius)
+			assert(math.abs(x) < room.HalfX and math.abs(z) < room.HalfZ, what .. " is outside the room")
+			for _, b in boxes do
+				if b[2] - b[11] / 2 < 5 then -- low enough to walk into
+					local dx, dz = x - b[1], z - b[3]
+					local ax, az = b[4], b[6] -- the box's X axis; Z = X cross Y
+					local along, across = math.abs(dx * ax + dz * az), math.abs(-dx * az + dz * ax)
+					assert(along > b[10] / 2 + radius or across > b[12] / 2 + radius, what .. " is blocked")
+				end
+			end
+		end
+		clear("spawn", room.Spawn.X, room.Spawn.Z, 6)
+		clear("practice door", room.PracticeEntry.X + 1, room.PracticeEntry.Z, 3)
+		for kind, at in P.Cases.Stand.At do
+			clear(kind .. " case", at.X, at.Z, 3.2)
+		end
+		local ends = { board = r.Vector3.new(0, 0, 16), captain = P.Featured.At, cases = (P.Cases.Stand.At.hammer + P.Cases.Stand.At.premium) / 2, practice = room.PracticeEntry }
+		for name, goal in ends do
+			for i = 0, 10 do -- stop short of the Captain's own stand
+				local t = i / 10 * (if name == "captain" then 0.75 else 1)
+				local at = room.Spawn + (goal - room.Spawn) * t
+				clear("the way to " .. name, at.X, at.Z, 1.5)
+			end
+		end
+	end)
 	test("rectangular shell, slots, goals and twelve solid colliders survive both art paths", function()
 		local shared = { Config = cfg, Rules = { PressRules = Press, BombRules = BombRules } }
 		local services = { Workspace = r.Instance.new("Folder"), ReplicatedStorage = { WaitForChild = function() return shared end } }
