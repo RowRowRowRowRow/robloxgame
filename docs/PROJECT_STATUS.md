@@ -32,9 +32,10 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## Optional tutorial, and three hammers gone, 2026-12-23 (Claude; Codex reviewed)
 
 - **What:** nobody is put in the tutorial any more: people left when they saw it. A new player gets one popup in the lobby, once ever: PLAY TUTORIAL (250 coins for finishing) or SKIP. Skipping, 30 s without an answer, or leaving half way all use it up. Details: `docs/systems/tutorial.md`.
-- **Funnels:** the onboarding funnel is now joined, first match started, finished, second match started, for everyone new. The tutorial has its own ("Tutorial"). Start both charts at the day this is published (`docs/systems/telemetry.md`).
+- **Funnels:** the onboarding funnel is now joined, first match started, finished, second match started, for everyone new. The tutorial has its own ("Tutorial"). Start both charts at the publish time below (`docs/systems/telemetry.md`).
 - **Ember, Frost and Thunderclap are out of the game.** Their case chances went to the other Rares and Epics. Owners lose them on their next join after this is published, without a refund.
-- Tested in Studio: `docs/systems/tutorial.md` ("Checked"). **Not published yet.**
+- Tested in Studio: `docs/systems/tutorial.md` ("Checked").
+- **Published to the live game on 2026-12-23 at 11:46 AM Pacific** (commit d46cb31, with everything committed since the 9:18 AM publish).
 
 ## Leaderboard: five at a time, scroll to 100, 2026-12-23 (Claude; Codex reviewed)
 
@@ -45,7 +46,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 - **What:** the Creator Hub's onboarding funnel now runs from joining, through the tutorial, to the first match started, the first match finished and a second match started, 14 steps in all. Only new players are in it. Details: `docs/systems/telemetry.md`.
 - Tested in Studio by stepping through the real tutorial and matches from a script: a full first session (with a reset mid-tutorial and a match stopped early) and one that ran out of tutorial time. **Not tested:** the Creator Hub itself (Studio's events aren't recorded).
-- **Published to the live game on 2026-12-23 at 9:18 AM Pacific** (commit acd7bf7, with the tutorial and standings below): start the funnel's dates there.
+- **Published to the live game on 2026-12-23 at 9:18 AM Pacific** (commit acd7bf7, with the tutorial and standings below). Its 14 steps ended with the 11:46 AM publish above.
 
 ## First-join tutorial, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
 

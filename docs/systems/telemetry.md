@@ -45,7 +45,7 @@ A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau
 - **One visit:** someone who joins, sees the popup, leaves and plays their first match on another visit shows as leaving before step 2.
 - **A match cut short** (an admin stopped it) isn't finished: step 3 waits for the next one.
 - **Leaving before the profile loads** (usually about a second) isn't seen at all.
-- **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding, and Tutorial beside it. Start the dates at the day these steps were published: Roblox files steps by number, and the tutorial's nine steps left the onboarding funnel when it became optional. Older dates mix the two. New steps go at the end.
+- **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding, and Tutorial beside it. Start the dates at the day these steps were published (2026-12-23, 11:46 AM Pacific): Roblox files steps by number, and the tutorial's nine steps left the onboarding funnel when it became optional. Older dates mix the two. New steps go at the end.
 
 ## Real players per match (Creator Hub)
 
