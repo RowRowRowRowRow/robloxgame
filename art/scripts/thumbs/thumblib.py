@@ -460,9 +460,9 @@ def rig(cam, target, dist=9, key=900, rimL=1500, rimR=1500, cL="#FFFFFF", cR="#F
     lamp(t+(-B*.75+U*.45-R*1.0).normalized()*dist, t, rimL*k, dist*.22, cL); lamp(t+(-B*.75+U*.45+R*1.0).normalized()*dist, t, rimR*k, dist*.22, cR)
 
 FRAME_ONLY = "--frame" in sys.argv
-def render(name, samples=96, pct=100, mist=(8, 90), bounces=5):
+def render(name, samples=96, pct=100, mist=(8, 90), bounces=5, size=(1920, 1080)):
     if FRAME_ONLY: return
-    sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = pct; c = sc.cycles
+    sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = size; r.resolution_percentage = pct; c = sc.cycles
     c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.max_bounces = bounces; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 6; c.caustics_reflective = c.caustics_refractive = False
     vl = bpy.context.view_layer; vl.use_pass_mist = True; a = vl.aovs.add(); a.name = "hero"; a.type = "VALUE"
     sc.world.mist_settings.start, sc.world.mist_settings.depth, sc.world.mist_settings.falloff = mist[0], mist[1]-mist[0], "LINEAR"
