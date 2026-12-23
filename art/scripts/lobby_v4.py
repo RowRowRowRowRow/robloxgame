@@ -689,7 +689,7 @@ for g, path in (("Lobby", os.path.join(out, "BR_LobbyV4.fbx")), ("Hall", os.path
         hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1], (hi[0] + lo[0]) / 2, (hi[2] + lo[2]) / 2, -(hi[1] + lo[1]) / 2))
     for o in objs:
         print("   ", o.name, br.stats([o]))
-    br.export_fbx(path, objs)
+    br.export_fbx(path, objs, flush=True)
 with open(os.path.join(out, "lobby_v4_collision.txt"), "w", newline="\r\n") as f:
     f.write("\n".join(box_row(*b) for b in boxes) + "\n")
 print("boxes", len(boxes), flush=True)

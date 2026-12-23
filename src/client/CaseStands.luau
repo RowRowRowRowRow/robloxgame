@@ -24,7 +24,7 @@ local Stands = {}
 type Stand = {
 	kind: string, at: Vector3, facing: CFrame, open: ProximityPrompt, details: ProximityPrompt,
 	sign: BillboardGui, scale: UIScale, price: TextLabel, shown: number, hammer: Model?,
-	title: BillboardGui, hint: TextButton,
+	title: BillboardGui, count: TextLabel, hint: TextButton,
 }
 local stands: { Stand } = {}
 
@@ -74,27 +74,34 @@ local function buildSign(kind: string, base: BasePart): (BillboardGui, UIScale, 
 	return sign, scale, price, hint
 end
 
--- What shows from further off: just the case's name, at the height of the odds sign.
-local function buildTitle(kind: string, base: BasePart): BillboardGui
+-- What shows from further off: the case's name, at the height of the odds sign, and in green below it how many you
+-- have to open (nothing at none).
+local function buildTitle(kind: string, base: BasePart): (BillboardGui, TextLabel)
 	local title = Instance.new("BillboardGui")
 	title.Name = "CaseTitle"
 	title.ResetOnSpawn = false
-	title.Size = UDim2.fromScale(S.TitleSize.X, S.TitleSize.Y)
-	title.StudsOffsetWorldSpace = Vector3.new(0, S.SignHeight, 0)
+	local tall = S.TitleSize.Y + S.CountHeight
+	title.Size = UDim2.fromScale(S.TitleSize.X, tall)
+	title.StudsOffsetWorldSpace = Vector3.new(0, S.SignHeight - S.CountHeight / 2, 0) -- the name stays put
 	title.LightInfluence, title.Enabled = 0, false
 	title.Adornee = base
 	local t = K.text(title, "Name", K.HEAVY, 20, if kind == "premium" then K.GOLD else K.WHITE, 2)
 	t.TextScaled = true
-	t.Size = UDim2.fromScale(1, 1)
+	t.Size = UDim2.fromScale(1, S.TitleSize.Y / tall)
 	t.Text = string.upper(cases[kind].name)
+	local count = K.text(title, "Count", K.HEAVY, 20, K.GREEN, 2)
+	count.TextScaled = true
+	count.Position, count.Size = UDim2.fromScale(0, S.TitleSize.Y / tall), UDim2.fromScale(1, S.CountHeight / tall)
 	title.Parent = player:WaitForChild("PlayerGui")
-	return title
+	return title, count
 end
 
 local function relabel()
 	for _, s in stands do
 		local pay, words = CaseUi.offer(s.kind)
 		s.price.Text = words
+		local waiting = CaseUi.waiting(s.kind)
+		s.count.Text = if waiting > 0 then waiting .. " TO OPEN" else ""
 		s.price.TextColor3 = if pay == "free" or pay == "credit" then K.GREEN elseif pay then K.GOLD else K.DIM
 		s.open.ObjectText = cases[s.kind].name
 		s.open.ActionText = if pay then "Open  ·  " .. words else words
@@ -122,9 +129,10 @@ local function add(model: Instance)
 	end
 	details.Style = Enum.ProximityPromptStyle.Custom -- the sign's own small hint shows it instead
 	local sign, scale, price, hint = buildSign(kind, base)
+	local title, count = buildTitle(kind, base)
 	table.insert(stands, {
 		kind = kind, at = base.Position, facing = base.CFrame, open = open, details = details,
-		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = buildTitle(kind, base), hint = hint,
+		sign = sign, scale = scale, price = price, shown = 0, hammer = nil, title = title, count = count, hint = hint,
 	})
 	open.Triggered:Connect(function()
 		CaseUi.act(kind, 1)

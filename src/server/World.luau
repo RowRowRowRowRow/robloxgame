@@ -107,11 +107,15 @@ local function wall(model: Model, center: Vector3, sizeX: number, sizeZ: number)
 	part(model, "Barrier", Vector3.new(sizeX, 80, sizeZ), CFrame.new(center + Vector3.new(0, 40 + WALL_H, 0)), GUNMETAL, { Transparency = 1 })
 end
 
--- Neon strip just under the top edge of a wall (same footprint as the wall, a hair thicker on its thin axis).
+-- Nothing here may lie flush with something of another colour: two faces on one plane flicker (z-fighting). Leave
+-- 0.03 studs or more between them. art/scripts/unfight.py does the same for the models.
+
+-- Neon strip just under the top edge of a wall: its footprint, PROUD wider all round. Strips along Z are a little
+-- taller, so two that cross at a corner aren't flush.
+local PROUD = 0.14
 local function trim(model: Model, center: Vector3, sizeX: number, sizeZ: number, color: Color3)
-	local sx = if sizeX <= 2 then sizeX + 0.2 else sizeX
-	local sz = if sizeZ <= 2 then sizeZ + 0.2 else sizeZ
-	deco(model, "Trim", Vector3.new(sx, 0.5, sz), CFrame.new(center + Vector3.new(0, WALL_H - 0.8, 0)), color, Enum.Material.Neon)
+	local h = if sizeZ > sizeX then 0.56 else 0.5
+	deco(model, "Trim", Vector3.new(sizeX + 2 * PROUD, h, sizeZ + 2 * PROUD), CFrame.new(center + Vector3.new(0, WALL_H - 0.8, 0)), color, Enum.Material.Neon)
 end
 
 -- A goal: a small ring on the floor (team-coloured neon rim, dark core, like a hole to drop the
@@ -133,7 +137,7 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3,
 		art:PivotTo(CFrame.fromMatrix(at, -outward, Vector3.yAxis))
 		art.Parent = model
 		local h = Config.Goal.ColumnHeight
-		local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+		local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r - 0.1, 2 * r - 0.1), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
 		column.Material = Enum.Material.Neon
 		column.Transparency = 0.94
 		local light = Instance.new("PointLight")
@@ -149,15 +153,15 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3,
 	local core = part(model, teamName .. "GoalCore", Vector3.new(0.14, 2 * r - 1.4, 2 * r - 1.4), CFrame.new(at + Vector3.new(0, 0.08, 0)) * flat, GOAL_CORE, props)
 	core.Material = Enum.Material.SmoothPlastic
 	-- A thin inner ring and a glowing centre dot in the team colour, like a target.
-	local innerRing = part(model, teamName .. "GoalInner", Vector3.new(0.15, r, r), CFrame.new(at + Vector3.new(0, 0.09, 0)) * flat, color, props)
+	local innerRing = part(model, teamName .. "GoalInner", Vector3.new(0.15, r, r), CFrame.new(at + Vector3.new(0, 0.105, 0)) * flat, color, props)
 	innerRing.Material = Enum.Material.Neon
 	innerRing.Transparency = 0.35
-	part(model, teamName .. "GoalInnerCore", Vector3.new(0.16, r - 0.5, r - 0.5), CFrame.new(at + Vector3.new(0, 0.1, 0)) * flat, GOAL_CORE, props)
-	local dot = part(model, teamName .. "GoalDot", Vector3.new(0.17, 1.2, 1.2), CFrame.new(at + Vector3.new(0, 0.11, 0)) * flat, color, props)
+	part(model, teamName .. "GoalInnerCore", Vector3.new(0.16, r - 0.5, r - 0.5), CFrame.new(at + Vector3.new(0, 0.13, 0)) * flat, GOAL_CORE, props)
+	local dot = part(model, teamName .. "GoalDot", Vector3.new(0.17, 1.2, 1.2), CFrame.new(at + Vector3.new(0, 0.155, 0)) * flat, color, props)
 	dot.Material = Enum.Material.Neon
 	local h = Config.Goal.ColumnHeight
 	-- A faint white column of light over the ring (the rim and the light carry the team colour).
-	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r, 2 * r), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
+	local column = part(model, teamName .. "Goal", Vector3.new(h, 2 * r - 0.1, 2 * r - 0.1), CFrame.new(at + Vector3.new(0, h / 2 + 0.1, 0)) * flat, Color3.new(1, 1, 1), props)
 	column.Material = Enum.Material.Neon
 	column.Transparency = 0.92
 	local light = Instance.new("PointLight")
@@ -172,16 +176,32 @@ World.kit = { part = part, deck = deck, deco = deco, tint = tint, goal = goal } 
 local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: lay them flat on the floor
 local FLOOR_DECAL = { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
 
--- The kick-off spot: a warm-white disc inside a neon ring on a dark circle.
+local CENTRE_R, CORE_R = 12, 11.5
+-- The Foundry art's plate round it (art/scripts/foundry.py): an octagon with an octagonal hole.
+local PLATE_EDGE = 16.4 * math.cos(math.pi / 8)
+local PLATE_HOLE_R = 12.6
+
+-- The kick-off spot: a warm-white disc on a dark circle with a neon edge. It all stays under 0.08 studs: slam warnings,
+-- oil and the bomb's pickup ring lie just above.
 local function centreSpot(model: Model, origin: Vector3)
-	local ring = part(model, "CentreRing", Vector3.new(0.08, 24, 24), CFrame.new(origin + Vector3.new(0, 0.02, 0)) * FLAT, WARM, FLOOR_DECAL)
-	ring.Material = Enum.Material.Neon
-	ring.Transparency = 0.15
-	part(model, "CentreRingCore", Vector3.new(0.09, 22.6, 22.6), CFrame.new(origin + Vector3.new(0, 0.03, 0)) * FLAT, GUNMETAL:Lerp(Color3.new(0, 0, 0), 0.35), FLOOR_DECAL)
-	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(origin + Vector3.new(0, 0.05, 0)) * FLAT, WARM, {
+	part(model, "CentreRingCore", Vector3.new(0.08, 2 * CORE_R, 2 * CORE_R), CFrame.new(origin) * FLAT, GUNMETAL:Lerp(Color3.new(0, 0, 0), 0.35), FLOOR_DECAL)
+	local sides = 24 -- the edge is laid round the core, not under it
+	local size = Vector3.new(2 * CENTRE_R * math.tan(math.pi / sides), 0.08, CENTRE_R - CORE_R + 0.2)
+	for i = 1, sides do
+		local cf = CFrame.new(origin + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, i / sides * 2 * math.pi, 0) * CFrame.new(0, 0, CENTRE_R - size.Z / 2)
+		deco(model, "CentreRing", size, cf, WARM, Enum.Material.Neon).CastShadow = false
+	end
+	part(model, "CentreSpot", Vector3.new(0.1, 8, 8), CFrame.new(origin + Vector3.new(0, 0.02, 0)) * FLAT, WARM, {
 		Shape = Enum.PartType.Cylinder,
 		CanCollide = false,
 	})
+end
+
+-- The halfway line across a floor, from `from` to `to` studs either side of the middle.
+local function halfway(model: Model, origin: Vector3, from: number, to: number)
+	for _, sign in { -1, 1 } do
+		part(model, "Halfway", Vector3.new(0.4, 0.05, to - from), CFrame.new(origin + Vector3.new(0, 0.055, sign * (from + to) / 2)), WARM, { CanCollide = false })
+	end
 end
 
 -- A neon strip on the floor along the foot of a wall, from `a` to `b` (floor level).
@@ -261,7 +281,7 @@ local function hazardPanel(model: Model, pos: Vector3, toward: Vector3, w: numbe
 	deco(model, "HazardPanel", Vector3.new(w, h, 0.4), cf, GUNMETAL, Enum.Material.DiamondPlate)
 	local n = 6
 	for k = 0, n - 1 do
-		local x = -w / 2 + (2 * k + 1.5) * (w / (2 * n))
+		local x = -w / 2 + (2 * k + 1) * (w / (2 * n))
 		deco(model, "HazardStripe", Vector3.new(w / (2 * n), h - 0.6, 0.5), cf * CFrame.new(x, 0, 0), WARM)
 	end
 end
@@ -340,13 +360,13 @@ local function rectangle(name: string, origin: Vector3, teamColors: { [string]: 
 	-- Each half of the floor is tinted towards the team defending that side.
 	deck(model, "FloorOrange", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(-L / 4, -1, 0)), tint(orange))
 	deck(model, "FloorBlue", Vector3.new(L / 2, 2, W), CFrame.new(origin + Vector3.new(L / 4, -1, 0)), tint(blue))
-	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
 	centreSpot(model, origin)
 	for _, sign in { -1, 1 } do
 		local zc = origin + Vector3.new(0, 0, sign * (halfW + 1))
-		wall(model, zc, L + 4, 2)
-		trim(model, zc + Vector3.new(-(L + 4) / 4, 0, 0), (L + 4) / 2, 2, orange)
-		trim(model, zc + Vector3.new((L + 4) / 4, 0, 0), (L + 4) / 2, 2, blue)
+		wall(model, zc, L + 4.1, 2) -- a hair past the art's strips, which end at L + 4
+		-- Half and half, meeting in the middle.
+		trim(model, zc + Vector3.new(-((L + 4) / 4 + PROUD / 2), 0, 0), (L + 4) / 2 - PROUD, 2, orange)
+		trim(model, zc + Vector3.new((L + 4) / 4 + PROUD / 2, 0, 0), (L + 4) / 2 - PROUD, 2, blue)
 		local xc = origin + Vector3.new(sign * (halfL + 1), 0, 0)
 		wall(model, xc, 2, W)
 		trim(model, xc, 2, W, if sign < 0 then orange else blue)
@@ -374,7 +394,18 @@ local function rectangle(name: string, origin: Vector3, teamColors: { [string]: 
 	-- loaded, otherwise the code-built stands, pipes and panels. The floodlight pylons stay either way.
 	local decor = ArtAssets.decor(if presses then "Presses" else "Foundry", origin)
 	if decor then
+		for _, d in decor:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:match("^DF_SpawnTicks") then
+				d.Position += Vector3.new(0, 0.02, 0) -- made 0.01 above the white edge
+			end
+		end
 		decor.Parent = model
+	end
+	local plate = decor ~= nil and not presses
+	halfway(model, origin, if plate then PLATE_EDGE else CENTRE_R, halfW - 0.85) -- up to the edge glow
+	if plate then
+		-- The floor showed in the corners between the plate's hole and the round edge.
+		part(model, "PlateFill", Vector3.new(0.04, 2 * PLATE_HOLE_R + 0.4, 2 * PLATE_HOLE_R + 0.4), CFrame.new(origin) * FLAT, Color3.fromRGB(65, 75, 91), FLOOR_DECAL).Material = Enum.Material.Metal
 	end
 	if presses then
 		pressBeds(model, origin, teamColors, decor ~= nil)
@@ -562,7 +593,7 @@ function World.buildLobby(): Lobby
 	end
 	line(Vector3.new(0.4, 0.05, 2 * halfZ - 6), Vector3.zero)
 	for _, sign in { -1, 1 } do
-		part(model, "Wall", Vector3.new(2 * halfX, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * (halfZ + 1))), GUNMETAL, { Material = Enum.Material.Metal })
+		part(model, "Wall", Vector3.new(2 * halfX + 4, 6, 2), CFrame.new(origin + Vector3.new(0, 3, sign * (halfZ + 1))), GUNMETAL, { Material = Enum.Material.Metal })
 		part(model, "Wall", Vector3.new(2, 6, 2 * halfZ), CFrame.new(origin + Vector3.new(sign * (halfX + 1), 3, 0)), GUNMETAL, { Material = Enum.Material.Metal })
 		deco(model, "Trim", Vector3.new(2 * halfX, 0.4, 2.2), CFrame.new(origin + Vector3.new(0, 5.2, sign * (halfZ + 1))), WARM, Enum.Material.Neon)
 	end
@@ -625,7 +656,7 @@ function World.buildCases(lobby: Lobby)
 			for _, z in { -1, 1 } do
 				piece("Corner", Vector3.new(0.5, 2.36, 0.5), Vector3.new(x * 2.18, 1.96, z * 1.28), edge, metal)
 			end
-			piece("Band", Vector3.new(0.44, 2.46, 3.04), Vector3.new(x * 1.15, 2.04, 0), edge, metal)
+			piece("Band", Vector3.new(0.44, 2.5, 3.04), Vector3.new(x * 1.15, 2.06, 0), edge, metal) -- over the lid's top, not flush with it
 			piece("Handle", Vector3.new(0.24, 0.3, 1.3), Vector3.new(x * 2.5, 1.9, 0), P.Gunmetal, metal)
 		end
 		piece("Latch", Vector3.new(1.1, 0.95, 0.24), Vector3.new(0, 2.4, -1.5), edge, metal)
@@ -704,7 +735,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	fillLights(model, origin, halfL, halfW, WARM:Lerp(violet, 0.3))
 
 	deck(model, "Floor", Vector3.new(L, 2, W), CFrame.new(origin + Vector3.new(0, -1, 0)), tint(violet))
-	part(model, "Halfway", Vector3.new(0.4, 0.05, W), CFrame.new(origin + Vector3.new(0, 0.03, 0)), WARM, { CanCollide = false })
+	halfway(model, origin, CENTRE_R, halfW)
 	centreSpot(model, origin)
 	for _, sign in { -1, 1 } do
 		local zc = origin + Vector3.new(0, 0, sign * (halfW + 1))

@@ -90,6 +90,15 @@ local function fetchPrice()
 	CaseUi.changed:Fire()
 end
 
+-- How many of this case you have to open: free Hammer Cases, or bought and won Premium Cases.
+function CaseUi.waiting(kind: string): number
+	local s = ProgressUi.state
+	if not s or not s.loaded then
+		return 0
+	end
+	return if kind == "hammer" then s.cases.free else s.cases.premium
+end
+
 -- How opening this case would be paid for right now (nil: it can't be), and the words that say so.
 function CaseUi.offer(kind: string): (string?, string)
 	local s = ProgressUi.state

@@ -814,10 +814,10 @@ Config.Art = {
 	-- export log): the importer shrinks big models to fit its 2048-stud part limit, so the loader scales
 	-- by Size instead of ImportScale. Display only; if any piece fails, the code-built dressing stays.
 	Presses = { -- bounds from art/scripts/presses.py. Populate all four IDs together.
-		{ name = "Beds", id = 101932585756868, size = Vector3.new(96, 8.042, 68.186), centre = Vector3.new(0, 4.021, 0) },
-		{ name = "Gantry", id = 110379754884167, size = Vector3.new(72, 62.56, 157), centre = Vector3.new(0, 31.28, 0) },
-		{ name = "Floor", id = 135460506695851, size = Vector3.new(141.468, 0.077, 119.4), centre = Vector3.new(0, 0.0015, 0) },
-		{ name = "Surround", id = 101802202854559, size = Vector3.new(186, 42.5, 162), centre = Vector3.new(0, 21.25, 0) },
+		{ name = "Beds", id = 101558485047204, size = Vector3.new(96.024, 8.061, 68.226), centre = Vector3.new(0, 4.0305, 0) }, -- 2026-12-23: every map model with its flush faces separated (art/scripts/unfight.py)
+		{ name = "Gantry", id = 76386091322106, size = Vector3.new(72, 62.56, 157), centre = Vector3.new(0, 31.28, 0) },
+		{ name = "Floor", id = 89186180284734, size = Vector3.new(141.468, 0.087, 119.4), centre = Vector3.new(0, 0.0065, 0) },
+		{ name = "Surround", id = 131554484982219, size = Vector3.new(186, 42.5, 162), centre = Vector3.new(0, 21.25, 0) },
 	},
 	Foundry = {
 		-- `drop`: parts left out once placed (the deck material has its own panel joints).
@@ -831,18 +831,18 @@ Config.Art = {
 	-- practice origin (-250, 0, 250). Display only: World.dressVenues lays it over the code-built rooms, whose
 	-- floors, walls, spawn, triggers and prompts stay as they are.
 	Lobby = {
-		{ name = "LobbyV4", id = 132484964669925, size = Vector3.new(114.45, 36.6, 74.1), centre = Vector3.new(-0.175, 18.3, 0) }, -- v3 was 77627877966352
+		{ name = "LobbyV4", id = 86282664994286, size = Vector3.new(114.45, 36.6, 74.1), centre = Vector3.new(-0.175, 18.3, 0) }, -- before its flush faces were separated: 132484964669925
 	},
 	Practice = {
-		{ name = "Training", id = 85620996612092, -- v2 (2026-12-13): without the DASH/SPAR/SCORE words
+		{ name = "Training", id = 126498190456291, -- v2 (2026-12-13, without the DASH/SPAR/SCORE words) was 85620996612092
 			size = Vector3.new(131.625, 31.15, 84), centre = Vector3.new(0, 15.575, 0) },
 	},
 	-- The indoor halls (art/scripts/halls.py; server/Hall.luau), one model each, relative to the venue
 	-- origin (Config.Halls). Lamp lenses are parts named "Hall<Name>Lamp<i>__glow_white": Hall lights them.
 	Halls = {
-		Rect = { name = "Rect", id = 95938108591434, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
-		Plus = { name = "Plus", id = 78132613651814, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
-		Lobby = { name = "Lobby", id = 126017981959193, size = Vector3.new(144, 44, 104), centre = Vector3.new(0, 20, 0) }, -- v3 was 110257708168302
+		Rect = { name = "Rect", id = 82808742781838, size = Vector3.new(236, 124, 209.067), centre = Vector3.new(0, 60, 0) },
+		Plus = { name = "Plus", id = 73738944335304, size = Vector3.new(204, 122, 204.986), centre = Vector3.new(0, 59, 0) },
+		Lobby = { name = "Lobby", id = 101611849645707, size = Vector3.new(144, 44, 104), centre = Vector3.new(0, 20, 0) }, -- v3 was 110257708168302
 		Practice = { name = "Practice", id = 99952268944453, size = Vector3.new(152, 56, 104.499), centre = Vector3.new(0, 26, 0) },
 	},
 	-- The first-person gauntlets (gear v3, orange; team colour painted on): hammer grip, left and
@@ -856,7 +856,7 @@ Config.Art = {
 	-- id 0: the build draws its code-built stand. Loaded into ReplicatedStorage.ArtAssets as `name`.
 	Featured = {
 		Claude = { name = "FeaturedClaude", id = 127928061958812, size = Vector3.new(21.625, 14.481, 15.5), centre = Vector3.new(0.0625, 7.2219, 0.5), turn = math.pi }, -- 1.25x the Blender size
-		Codex = { name = "FeaturedCodex", id = 114832970692129, size = Vector3.new(15.85072, 13.98387, 8.105), centre = Vector3.new(0, 6.991935, -0.0525), turn = math.pi },
+		Codex = { name = "FeaturedCodex", id = 76636998320477, size = Vector3.new(15.85072, 13.98387, 8.105), centre = Vector3.new(0, 6.991935, -0.0525), turn = math.pi },
 	},
 }
 
@@ -1912,7 +1912,7 @@ Config.Progress = {
 			Prompt = 11, Sign = 12, PopTime = 0.22, Hover = 0.25, Turn = 0.7, HammerHeight = 3.6, HammerScale = 0.42,
 			SignSize = Vector2.new(7.4, 4.6), SignHeight = 7.4, -- studs
 			-- Far off (up to Title studs) only the name shows; the odds sign takes over within Sign.
-			Title = 90, TitleSize = Vector2.new(10.5, 1.8),
+			Title = 90, TitleSize = Vector2.new(10.5, 1.8), CountHeight = 1.3, -- how many you have to open, under the name
 			At = { hammer = Vector3.new(-5.8, 0, 16), premium = Vector3.new(5.8, 0, 16) },
 			Face = Vector3.new(0, 0, -1), -- a direction, from the middle of the pair to the spawn
 			Show = { hammer = "hotdog", premium = "binary" }, -- the hammer floating over each

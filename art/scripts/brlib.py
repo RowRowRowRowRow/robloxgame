@@ -241,7 +241,11 @@ def render(path, cam, res=(1280, 720), samples=48, engine='CYCLES', bloom=True):
     bpy.ops.render.render(write_still=True)
     return path
 
-def export_fbx(path, objs):
+def export_fbx(path, objs, flush=False):
+    if flush:  # no two looks on the same plane: they flicker in game (scene pieces standing still, transforms applied)
+        import unfight
+        found, left, _ = unfight.separate([o for o in objs if o.type == 'MESH'])
+        print("  flush faces lifted: %d, left: %d" % (found, left))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]

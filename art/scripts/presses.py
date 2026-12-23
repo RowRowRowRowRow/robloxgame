@@ -396,7 +396,7 @@ def export_and_check(pieces):
         for o in objs:
             o.scale *= FBX_SCALE
         bpy.context.view_layer.update()
-        export_fbx(path, objs)
+        export_fbx(path, objs)  # then repair flush faces: unfight.py fix presses
         for o in objs:
             o.scale = (1, 1, 1)
             o.name = "Source_" + o.name

@@ -118,7 +118,7 @@ for name, pos in anchors.items():
 br.bpy.context.view_layer.update()
 points = [obj.matrix_world @ v.co for obj in objects for v in obj.data.vertices]
 print("Meshes", len(objects), "XYZ bounds", [(round(min(a),5), round(max(a),5)) for a in zip(*points)], flush=True)
-br.export_fbx(os.path.join(br.ROOT, "exports/featured/BR_FeaturedCodex.fbx"), objects)
+br.export_fbx(os.path.join(br.ROOT, "exports/featured/BR_FeaturedCodex.fbx"), objects, flush=True)
 
 # Render-only typography stands in for SurfaceGuis. No price is invented.
 for obj in objects:

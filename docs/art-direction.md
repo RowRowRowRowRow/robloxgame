@@ -35,6 +35,7 @@ Rules:
 - **Structure:** gunmetal `Metal` / `DiamondPlate` panels, chunky frames, exposed bolts, pipes, hazard stripes. Shapes are bulky and slightly oversized (Roblox-friendly), not sleek and realistic.
 - **Arena floor** (2026-12-15): matte composite deck panels, not metal. The `ArenaDeck` MaterialVariant (`default.project.json`; 20 studs per tile) is modelled and rendered to maps in Blender by `art/scripts/arena_floor.py`, neutral so each half keeps its team tint. World's `deck` uses it for every pitch and the practice room. Its base material stays `DiamondPlate`, so grip is unchanged. MaterialVariant maps can't be set by game scripts: the place itself must hold the variant. Screenshot: `art/renders/ingame/arena_floor_deck.jpg`.
 - **Energy:** `Neon` strips and rings in team colours or core gold, used sparingly as trim, so they read as light.
+- **No two colours on one plane.** Flush faces flicker as the camera moves (z-fighting): leave 0.03 studs between them. For parts in code, see the note in `World.luau`. For models, `art/scripts/unfight.py check|fix <group>` finds and separates them in the exported FBX files; `br.export_fbx(..., flush=True)` does it on export.
 - **Play-space surfaces stay simple and flat** so movement and readability aren't affected. Decoration sits outside the walls, or is flush and non-colliding.
 
 ## Lighting

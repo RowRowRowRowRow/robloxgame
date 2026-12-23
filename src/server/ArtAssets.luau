@@ -178,6 +178,10 @@ local function normalizeGoal(model: Model): boolean
 	if not pad or not hoop then
 		return false
 	end
+	local rim = find(model, "PadRim")
+	if rim then
+		rim.Position += Vector3.new(0, 0.02, 0) -- made 0.01 above the plate: that flickers
+	end
 	-- Turn about the vertical so the hoop is on -X of the pad.
 	local off = hoop.Position - pad.Position
 	local yaw = math.atan2(-off.Z, -off.X) -- rotating by this about +Y takes `off` onto -X
