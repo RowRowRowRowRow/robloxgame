@@ -34,6 +34,23 @@ Thirty 1920 x 1080 thumbnails (ten armoured scenes, their ten everyday versions,
 | `19-shh` | Hiding behind a barricade with the bomb | A story in one look |
 | `20-launch-pad` | Launched over the arena with the bomb | Height, and the real court from above |
 
+### Daylight scenes for an avatar picture
+
+`daylight/` holds four bright outdoor scenes with room for an avatar supplied as a picture: `07` chase, `08` collection, `10` close-up, `17` giant bomb overhead. The `-example` files show them with our own player standing in; the `-empty` files have no player. To fill one from a screenshot taken against a plain green wall (run in `art/scripts/thumbs`):
+
+```bash
+python drop_in.py 07 screenshot.png out.png      # nudge with --x .42 --top .05 --h 1.08 --rot 4 --flip
+```
+
+| Scene | Pose that fits |
+|---|---|
+| `07` | Running at the camera, both arms forward, scared face; camera low |
+| `08` | Standing, facing the camera |
+| `10` | Head and shoulders, turned a little towards the left of the picture, nervous |
+| `17` | Both arms straight up, facing the camera |
+
+The scenes are rebuilt with `day.py`.
+
 ## What the research says (2026-12-22)
 
 There is no public data that measures which thumbnail traits cause clicks. The best source counts traits in games that already do well.

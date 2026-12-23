@@ -279,10 +279,10 @@ def bomb(lit=12, hero=1, heat=2.2, color=None):
         o.data.set_sharp_from_angle(angle=radians(40))
     return Prop(O, [o.matrix_world.copy() for o in O])
 
-def arena(kind="presses", glow_s=3.0, hide=(), M=None):
+def arena(kind="presses", glow_s=3.0, hide=(), M=None, skip_colls=(), look_over={}):
     """The real court, minus its cameras, lamps and collision boxes. Orange half is -X, blue half +X (before M)."""
     f, skip = {"presses": ("presses.blend", ("Collision",)), "foundry": ("foundry.blend", ()), "hall": ("halls.blend", ("Hall_Lobby", "Hall_Plus", "Hall_Practice"))}[kind]
-    with bpy.data.libraries.load(os.path.join(ART, "blender", f)) as (src, dst): dst.collections = [c for c in src.collections if c not in skip]
+    with bpy.data.libraries.load(os.path.join(ART, "blender", f)) as (src, dst): dst.collections = [c for c in src.collections if c not in skip and c not in skip_colls]
     keep = []
     for o in {o for c in dst.collections if c for o in c.objects}:
         if o.type not in ("MESH", "FONT") or o.name.startswith(("Core", "Flood", "REF_", "Scale_")) or any(h in o.name for h in hide): continue
@@ -293,6 +293,7 @@ def arena(kind="presses", glow_s=3.0, hide=(), M=None):
         for o in keep: o.parent = None; o.matrix_world = M @ W[o]
     look = {"BR_Floor_Orange": ("#7A3418", .1, .42), "BR_Floor_Blue": ("#14507C", .1, .42), "BR_ArenaFloor": ("#26304A", .2, .4), "BR_DarkStructural": ("#232B45", .3, .45), "BR_SteelGrey": ("#46536F", .5, .4),
             "BR_PaintedMetal_Orange": (ORANGE, 0, .35), "BR_PaintedMetal_Blue": (CYAN, 0, .35), "BR_PaintedMetal_WarmWhite": (WHITE, 0, .4), "BR_HallConcrete": ("#2A3150", 0, .8), "BR_HallPanel": ("#303A60", .1, .6), "BR_HallRoof": ("#1C2240", .1, .7)}
+    look.update(look_over)
     for o in keep:
         for i, m in enumerate(o.data.materials):
             n = (m.name if m else "").split(".")[0]
@@ -465,6 +466,7 @@ def render(name, samples=96, pct=100, mist=(8, 90), bounces=5):
     c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.max_bounces = bounces; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 6; c.caustics_reflective = c.caustics_refractive = False
     vl = bpy.context.view_layer; vl.use_pass_mist = True; a = vl.aovs.add(); a.name = "hero"; a.type = "VALUE"
     sc.world.mist_settings.start, sc.world.mist_settings.depth, sc.world.mist_settings.falloff = mist[0], mist[1]-mist[0], "LINEAR"
+    r.film_transparent = "--fg" in sys.argv
     s = r.image_settings
     try: s.media_type = "MULTI_LAYER_IMAGE"
     except Exception: pass
