@@ -15,6 +15,7 @@ local PressRules = require(Shared.Rules.PressRules)
 local MatchRules = require(Shared.Rules.MatchRules)
 local BombRules = require(Shared.Rules.BombRules)
 local LateJoinRules = require(Shared.Rules.LateJoinRules)
+local SpawnRules = require(Shared.Rules.SpawnRules)
 local CombatRules = require(Shared.Rules.CombatRules)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local StatsRules = require(Shared.Rules.StatsRules)
@@ -79,6 +80,7 @@ export type Match = typeof(setmetatable(
 		onFinished: (() -> ())?,
 		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
 		beforeStart: (({ Player }) -> ())?, -- called with the players just before they're placed (Practice lets them go)
+		resetSlot: { [Combatant]: number }, -- everyone's own spawn from the last kick-off or goal reset
 		sitOut: { [number]: boolean }, -- user ids an admin sent to the lobby: not back in this match, even by rejoining the server
 		isBusy: ((Player) -> boolean)?, -- in the practice room: left there until the next match, not pulled into this one
 		connections: { RBXScriptConnection },
@@ -93,8 +95,8 @@ export type Match = typeof(setmetatable(
 -- The running match's stats (one match at a time), for hooks that have no match handy.
 local liveStats: StatsRules.Stats? = nil
 
--- The Roblox player list (leaderstats): session totals of wins, goals, K.O.s and blocks.
--- Also counts toward the player's lifetime stats (PlayerStats; real players only: bots have none).
+-- Session totals of wins, goals and K.O.s, for the intermission standings (leaderstats; client/StandingsUi).
+-- These and blocks also count toward the player's lifetime stats (PlayerStats; real players only: bots have none).
 local LIFETIME_FIELD = { ["K.O.s"] = "kos", Wins = "wins", Goals = "goals", Blocks = "blocks" }
 local function bumpLeaderstat(player: Player?, name: string)
 	local folder = player and player:FindFirstChild("leaderstats")
@@ -251,6 +253,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		botRespawnSeq = {} :: { [Combatant]: number },
 		botRespawning = {} :: { [Combatant]: boolean },
 		botRespawnPending = {} :: { [Combatant]: boolean }, -- a respawn is scheduled and hasn't run yet
+		resetSlot = {},
 		sideInfo = {},
 		stats = nil :: StatsRules.Stats?,
 		finisherId = nil :: string?,
@@ -404,6 +407,36 @@ function Match._spawnPoint(self: Match, c: Combatant, index: number): (Vector3, 
 	return list[((index - 1) % #list) + 1], self.pitch.centre
 end
 
+-- Where `c` comes into the running match. Before a kick-off or between goals everyone stands on their own spawn, so
+-- it's the one the reset kept for them (or, for a newcomer, one kept for nobody). In play, one with nobody near it.
+-- Never blindly random: that put players inside a teammate.
+function Match._spawnFor(self: Match, c: Combatant): (Vector3, Vector3)
+	local state = self.rules.state
+	local lined = state == "Countdown" or state == "GoalPause"
+	local slot = if lined then self.resetSlot[c] else nil
+	if not slot then
+		local bodies: { Vector3 } = {}
+		for _, other in self.roster do
+			if other == c then
+				continue
+			end
+			local pos = if other:isValid() then other:position() else nil
+			if pos then
+				table.insert(bodies, pos)
+			end
+			if lined and self.resetSlot[other] then
+				table.insert(bodies, (self:_spawnPoint(other, self.resetSlot[other]))) -- theirs, even if they aren't back yet
+			end
+		end
+		local spawns = if isTeamMode(self.mode) then self.pitch.teamSpawns[c.side] else self.pitch.ffaSpawns
+		slot = SpawnRules.pick(spawns :: any, bodies :: any, Config.Match.SpawnClearance, math.random())
+		if lined then
+			self.resetSlot[c] = slot
+		end
+	end
+	return self:_spawnPoint(c, slot :: number)
+end
+
 function Match._teleport(self: Match, c: Combatant, t: number, pos: Vector3, look: Vector3)
 	c:teleport(t, pos, look)
 	local rec = self.acLast[c]
@@ -420,6 +453,7 @@ function Match._respawnAll(self: Match, t: number)
 	Bots.newRound()
 	local counters: { [string]: number } = {}
 	local revived = 0
+	self.resetSlot = {}
 	for i, c in self.roster do
 		if Config.Combat.DashResetOnGoal then
 			Combat.refreshDash(c, t)
@@ -427,9 +461,10 @@ function Match._respawnAll(self: Match, t: number)
 		local key = if isTeamMode(self.mode) then c.side else "ffa"
 		counters[key] = (counters[key] or 0) + 1
 		local idx = if isTeamMode(self.mode) then counters[key] else i
+		self.resetSlot[c] = idx
 		if not c:isValid() then
 			-- One new body at a time: several in the same frame stall the server, and every phone.
-			self:_reviveNow(c, idx, revived * Config.Match.BodyStagger)
+			self:_reviveNow(c, revived * Config.Match.BodyStagger)
 			revived += 1
 			continue
 		end
@@ -443,9 +478,9 @@ end
 
 -- Bring a knocked-out combatant back immediately (goal reset). Players get a new character,
 -- which onCharacterAdded places and protects; their pending timed respawn then sees the new
--- character and does nothing. Bots get a new body at spawn `idx` after `delay` seconds (never later than the
--- goal pause allows); their pending one is superseded.
-function Match._reviveNow(self: Match, c: Combatant, idx: number, delay: number)
+-- character and does nothing. Bots get a new body after `delay` seconds (never later than the goal pause
+-- allows); their pending one is superseded. Both come back at their own spawn (_spawnFor).
+function Match._reviveNow(self: Match, c: Combatant, delay: number)
 	local player = c.player
 	if player then
 		local body = c.model
@@ -459,23 +494,23 @@ function Match._reviveNow(self: Match, c: Combatant, idx: number, delay: number)
 	if self.botRespawning[c] then
 		return -- already building a body; it's placed at a spawn when done
 	end
-	self:_scheduleBotRespawn(c, delay, idx)
+	self:_scheduleBotRespawn(c, delay)
 end
 
 -- The one way a bot respawn is scheduled: supersedes any earlier one (seq) and marks it pending,
 -- so the per-frame check doesn't queue another.
-function Match._scheduleBotRespawn(self: Match, c: Combatant, delay: number, idx: number?)
+function Match._scheduleBotRespawn(self: Match, c: Combatant, delay: number)
 	local seq = (self.botRespawnSeq[c] or 0) + 1
 	self.botRespawnSeq[c] = seq
 	self.botRespawnPending[c] = true
 	task.delay(delay, function()
-		self:_respawnBot(c, seq, idx)
+		self:_respawnBot(c, seq)
 	end)
 end
 
--- Build a new body for a knocked-out bot and put it at a spawn (`idx`, or a random one), unless the
--- match ended or a newer respawn superseded this one (seq). Yields while the body builds.
-function Match._respawnBot(self: Match, c: Combatant, seq: number, idx: number?)
+-- Build a new body for a knocked-out bot and put it at a spawn (_spawnFor), unless the match ended or a
+-- newer respawn superseded this one (seq). Yields while the body builds.
+function Match._respawnBot(self: Match, c: Combatant, seq: number)
 	if self.botRespawnSeq[c] == seq then
 		self.botRespawnPending[c] = nil -- this one runs now (or finds nothing to do)
 	end
@@ -495,10 +530,10 @@ function Match._respawnBot(self: Match, c: Combatant, seq: number, idx: number?)
 	end
 	if not c:isValid() then
 		-- The rig failed to build: try again shortly rather than leave the bot out of play.
-		self:_scheduleBotRespawn(c, 1, idx)
+		self:_scheduleBotRespawn(c, 1)
 		return
 	end
-	local spawnPos, look = self:_spawnPoint(c, idx or math.random(1, 4))
+	local spawnPos, look = self:_spawnFor(c)
 	self:_teleport(c, now(), spawnPos, look)
 	c:resetCombatState()
 	c:protect(now(), Config.Combat.SpawnProtection)
@@ -780,6 +815,7 @@ function Match._cleanup(self: Match)
 	self.roster = {}
 	self.byPlayer = {}
 	self.acLast = {}
+	self.resetSlot = {}
 	self.botRespawnSeq = {}
 	self.botRespawning = {}
 	self.botRespawnPending = {}
@@ -858,7 +894,7 @@ function Match._backfill(self: Match, side: string)
 			return
 		end
 		self:_addCombatant(bot)
-		local pos, look = self:_spawnPoint(bot, math.random(1, 4))
+		local pos, look = self:_spawnFor(bot)
 		local t = now()
 		self:_teleport(bot, t, pos, look)
 		bot:resetCombatState()
@@ -883,24 +919,6 @@ function Match._spareBot(self: Match, side: string): Combatant?
 	end
 	local i = LateJoinRules.bot(list)
 	return if i then bots[i] else nil
-end
-
--- Which of the side's spawns has the most room: between goals everyone stands on theirs.
-function Match._roomiestSpawn(self: Match, side: string): number
-	local best, bestRoom = 1, -1
-	for i, spawn in self.pitch.teamSpawns[side] do
-		local room = math.huge
-		for _, c in self.roster do
-			local pos = if c:isValid() then c:position() else nil
-			if pos then
-				room = math.min(room, (pos - spawn).Magnitude)
-			end
-		end
-		if room > bestRoom then
-			best, bestRoom = i, room
-		end
-	end
-	return best
 end
 
 -- Put a player from the lobby into the running team match, in place of a bot (or in an empty slot). False if
@@ -947,18 +965,17 @@ function Match.joinLate(self: Match, player: Player): boolean
 		end
 		self:_removeBot(bot, t)
 	end
-	local place = self:_roomiestSpawn(side)
 
 	local c = Combatant.new(id, player.DisplayName, player, side, (Config.Teams :: any)[side].color)
 	self:_addCombatant(c)
 	player.Team = getTeam(side)
 	player.Neutral = false
 	c:attach(character)
-	local pos, look = self:_spawnPoint(c, place)
+	local pos, look = self:_spawnFor(c)
 	self:_teleport(c, t, pos, look)
 	c:resetCombatState()
 	c:protect(t, Config.Combat.SpawnProtection)
-	NotifyRemote:FireClient(player, ("You're in! You took a bot's place on %s."):format(string.upper(self:_sideLabel(side))))
+	NotifyRemote:FireClient(player, ("You're in! You're on %s."):format(string.upper(self:_sideLabel(side))))
 	self:_broadcast(t)
 	return true
 end
@@ -996,9 +1013,9 @@ function Match.onCharacterAdded(self: Match, player: Player, character: Model)
 	self.acLast[c] = nil
 	c:resetCombatState()
 	c:protect(now(), Config.Combat.SpawnProtection)
-	local pos, look = self:_spawnPoint(c, math.random(1, 4))
 	task.defer(function()
 		if self.byPlayer[player] == c and c.model == character then
+			local pos, look = self:_spawnFor(c)
 			self:_teleport(c, now(), pos, look)
 		end
 	end)
@@ -1234,7 +1251,7 @@ function Match.eliminate(
 	end
 	-- Skipped if the match ended (or a new one started) while the bot was down, or a goal reset
 	-- already brought it back.
-	self:_scheduleBotRespawn(c, delay, nil)
+	self:_scheduleBotRespawn(c, delay)
 end
 
 -- Team modes: any goal but your own team's. Free-for-all: any goal. Standing on its ring.
@@ -1460,7 +1477,7 @@ function Match.update(self: Match, dt: number)
 				if self:carrier() == c then
 					self:dropBomb(t)
 				end
-				local spawnPos, look = self:_spawnPoint(c, 1)
+				local spawnPos, look = self:_spawnFor(c)
 				Combat.cancelWindup(c, t)
 				self:_teleport(c, t, spawnPos, look)
 				c:forgetMomentum()
@@ -1470,7 +1487,7 @@ function Match.update(self: Match, dt: number)
 		then
 			-- A bot out of play with no respawn coming (it died some other way than a K.O., or its
 			-- body was destroyed): bring it back after the usual delay.
-			self:_scheduleBotRespawn(c, Config.Match.RespawnDelay, nil)
+			self:_scheduleBotRespawn(c, Config.Match.RespawnDelay)
 		end
 	end
 
@@ -1581,7 +1598,7 @@ end
 
 -- The ROUND STATS screen and the VS intro: every combatant's line, best first, and at Results the
 -- awards. Only sent in the two phases that show it (Countdown, Results): it's the biggest part of the
--- snapshot, which goes out at least once a second.
+-- snapshot, which goes out at least once a second. It doesn't say who is a bot: players aren't told.
 function Match._statsPayload(self: Match): { [string]: any }?
 	local stats = self.stats
 	local state = self.rules.state
@@ -1594,7 +1611,6 @@ function Match._statsPayload(self: Match): { [string]: any }?
 			id = r.id,
 			name = r.name,
 			side = r.side,
-			isBot = r.isBot,
 			goals = r.goals,
 			kos = r.kos,
 			steals = r.steals,

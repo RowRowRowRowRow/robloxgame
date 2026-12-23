@@ -23,7 +23,7 @@ Anyone who could play the next match but reaches the lobby while one is running 
 - **Who:** not players with AFK on, sent back as idle (until they move), in the practice room, or sent out by an admin (until the next match starts, even if they rejoin the server; `Match.sitOut`, and `BR_SitOut` for the HUD).
 - **Side:** the one with fewer players, then the one behind. Someone who left the server and came back gets their old side while it has room, so leaving isn't a way to swap teams.
 - **Bot:** one that's knocked out, else the furthest from the bomb. Never the carrier: if that's the side's only bot, the player waits for it to lose the bomb. Its line leaves the round stats. An empty slot (bots off) is filled without removing anyone.
-- They arrive at their side's spawn with the most room, with spawn protection and fresh cooldowns, the camera facing the arena.
+- They arrive at one of their side's spawns with nobody on it (`Match:_spawnFor`), with spawn protection and fresh cooldowns, the camera facing the arena.
 - **Rewards:** leaving a match drops what they earned in it (`Progress.left`), so coming back starts from zero and practice in between doesn't count.
 - **Loading players** (`Player.Presence`, which also covers Roblox's ad before the game) aren't put in a match, late or at the start, until they can see it.
 - Daily Rewards, which opens by itself on joining, waits until they're back in the lobby.

@@ -16,6 +16,8 @@ local LifetimeRules = require("../src/shared/Rules/LifetimeRules")
 local ProgressRules = require("../src/shared/Rules/ProgressRules")
 local RelayRules = require("../src/shared/Rules/RelayRules")
 local LateJoinRules = require("../src/shared/Rules/LateJoinRules")
+local SpawnRules = require("../src/shared/Rules/SpawnRules")
+local StandingsRules = require("../src/shared/Rules/StandingsRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -238,6 +240,57 @@ do
 		eq(m:nextMap("Team2"), "Rect")
 		m.pitches.Rect = nil
 		eq(m:nextMap("Team2"), "Presses")
+	end)
+
+	test("nobody comes back inside a teammate: their own spawn between goals, a clear one in play", function()
+		local function noop() end
+		local shared = { Config = cfg, Net = { event = noop, unreliable = noop }, Rules = { SpawnRules = SpawnRules } }
+		local services = { ReplicatedStorage = { WaitForChild = function() return shared end } }
+		env.game = { GetService = function(_, k) return services[k] end }
+		env.script = { Parent = { Combat = { refreshDash = noop, cancelWindup = noop }, Bots = { newRound = noop }, Combatant = {} } }
+		env.require = function(module) return module end
+		local Match = load("server/Match")
+		local spawns = {}
+		for i, z in cfg.Rectangle.SpawnZ do
+			spawns[i] = r.Vector3.new(-54, 3, z)
+		end
+		local function body(side, up, at)
+			return {
+				side = side, at = at or r.Vector3.zero,
+				isValid = function() return up end,
+				position = function(self) return self.at end,
+				resetCombatState = noop,
+			}
+		end
+		local revived = {}
+		local m = setmetatable({
+			mode = "Team2", rules = { state = "GoalPause" }, resetSlot = {},
+			pitch = { teamSpawns = { Orange = spawns, Blue = { r.Vector3.new(54, 3, 0) } }, centre = r.Vector3.zero },
+			endSkid = noop,
+			_teleport = function(_, c, _, pos) c.at = pos end,
+			_reviveNow = function(_, c) table.insert(revived, c) end,
+		}, Match)
+		local me, late = body("Orange", false), body("Orange", false)
+		m.roster = { body("Orange", true), me, body("Blue", true), late, body("Orange", true) }
+		m:_respawnAll(0)
+		eq(#revived, 2)
+		eq(m.roster[1].at, spawns[1])
+		eq(m.roster[5].at, spawns[4])
+		eq((m:_spawnFor(me)), spawns[2])
+		eq((m:_spawnFor(late)), spawns[3])
+		-- Someone joins in the pause, in place of a teammate who isn't back yet: that spawn, and it's kept for them.
+		local newcomer = body("Orange", true)
+		m.roster[4] = newcomer
+		for _ = 1, 20 do
+			eq((m:_spawnFor(newcomer)), spawns[3])
+		end
+		-- In play the reset's spawn may be taken by now.
+		m.rules.state = "Live"
+		m.roster[1].at, m.roster[5].at = spawns[2] + r.Vector3.new(1, 0, 1), spawns[4]
+		newcomer.at = spawns[1]
+		for _ = 1, 20 do
+			eq((m:_spawnFor(me)), spawns[3])
+		end
 	end)
 
 	suite("PressRules")
@@ -568,6 +621,61 @@ test("steer turns toward the desired direction by at most maxTurn", function()
 	eq(fromZero.Z, 1)
 	local keep = BotRules.steer({ X = 0, Y = 0, Z = 1 }, { X = 0, Y = 0, Z = 0 }, 0.1)
 	eq(keep.Z, 1)
+end)
+
+test("bot names go round the list, past ones already in the server", function()
+	local names = { "milo", "Luxie", "Theo" }
+	local name, at = BotRules.pickName(names, 0, {})
+	eq(name, "milo") eq(at, 1)
+	name, at = BotRules.pickName(names, at, { luxie = true }) -- a player has it, in any capitals
+	eq(name, "Theo") eq(at, 3)
+	name, at = BotRules.pickName(names, at, {})
+	eq(name, "milo") eq(at, 1)
+	name, at = BotRules.pickName(names, at, { milo = true, luxie = true, theo = true })
+	eq(name, "Luxie") eq(at, 2)
+end)
+
+test("bot names and levels never say who is a bot", function()
+	local Bots = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })().Bots
+	local seen = {}
+	for _, name in Bots.Names do
+		local key = string.lower(name)
+		eq(key:find("bot"), nil, name)
+		eq(seen[key], nil, name)
+		eq(#name >= 3 and #name <= 20, true, name) -- Roblox's limits for a display name
+		seen[key] = true
+	end
+	eq(#Bots.Names >= 30, true)
+	eq(BotRules.level(Bots.Level, 0), Bots.Level[1])
+	eq(BotRules.level(Bots.Level, 1), Bots.Level[2])
+	eq(BotRules.level({ 1, 24 }, 0.5), 7)
+end)
+
+suite("StandingsRules")
+
+test("standings: wins, then goals, then K.O.s, then the name", function()
+	local function e(name, wins, goals, kos)
+		return { name = name, wins = wins, goals = goals, kos = kos }
+	end
+	local list = { e("d", 0, 0, 0), e("c", 1, 0, 9), e("b", 1, 2, 0), e("a", 0, 0, 0), e("e", 2, 0, 0), e("f", 1, 0, 10) }
+	table.sort(list, StandingsRules.before)
+	local order = ""
+	for _, x in list do
+		order ..= x.name
+	end
+	eq(order, "ebfcad")
+end)
+
+test("standings: the last row is yours when you're further down", function()
+	local function places(...)
+		return table.concat(StandingsRules.places(...), ",")
+	end
+	eq(places(3, 2, 8), "1,2,3")
+	eq(places(12, 2, 5), "1,2,3,4,5")
+	eq(places(12, 5, 5), "1,2,3,4,5")
+	eq(places(12, 9, 5), "1,2,3,4,9")
+	eq(places(12, 0, 5), "1,2,3,4,5") -- not in the list yet
+	eq(places(0, 0, 5), "")
 end)
 
 suite("BombRules")
@@ -2217,6 +2325,14 @@ test("payout: bot K.O.s pay half", function()
 	eq(c, 20 + 10)
 end)
 
+test("payout: one K.O. line, which doesn't say who was a bot", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 3, botKos = 2 }))
+	eq(#lines, 2)
+	eq(lines[2].label, "K.O.s x3") eq(lines[2].coins, 5 + 5) eq(lines[2].xp, 10 + 10)
+	eq(#ProgressRules.payout(PCFG, summary({ kos = 0 })), 1)
+	eq(ProgressRules.payout(PCFG, summary({ kos = 12, botKos = 12 }))[2].label, "K.O.s x6") -- the cap
+end)
+
 test("first win of the day doubles that match once", function()
 	local p = ProgressRules.new(PCFG)
 	local r = ProgressRules.applyMatch(PCFG, p, summary({ won = true }), 100, 1)
@@ -2895,6 +3011,29 @@ test("a drop clears the carry's helpers", function()
 	RelayRules.reset(s)
 	RelayRules.pickup(RCFG, s, "b1", "Blue", 2)
 	eq(#RelayRules.goal(RCFG, s, "b1", 3), 0)
+end)
+
+suite("SpawnRules")
+test("a spawn with someone on it is never picked while another is clear", function()
+	local spawns = { v(0, 3, -45), v(0, 3, -15), v(0, 3, 15), v(0, 3, 45) }
+	local bodies = { v(0.5, 3, -45), v(0, 3, -15), v(-1, 3, 46) }
+	for k = 0, 10 do
+		eq(SpawnRules.pick(spawns, bodies, 8, k / 10), 3)
+	end
+end)
+
+test("any clear spawn can come up, whatever the roll", function()
+	local spawns = { v(0, 3, -45), v(0, 3, -15), v(0, 3, 15), v(0, 3, 45) }
+	eq(SpawnRules.pick(spawns, { v(0, 3, -15) }, 8, 0), 1)
+	eq(SpawnRules.pick(spawns, { v(0, 3, -15) }, 8, 0.5), 3)
+	eq(SpawnRules.pick(spawns, { v(0, 3, -15) }, 8, 0.999), 4)
+	eq(SpawnRules.pick(spawns, {}, 8, 1), 4)
+end)
+
+test("all taken: the one with the most room; height doesn't count as room", function()
+	local spawns = { v(0, 3, 0), v(0, 3, 30) }
+	eq(SpawnRules.pick(spawns, { v(1, 3, 0), v(5, 3, 30) }, 8, 0), 2)
+	eq(SpawnRules.pick(spawns, { v(0, 40, 0) }, 8, 0), 2, "someone about to land there")
 end)
 
 suite("LateJoinRules")

@@ -14,6 +14,7 @@ Config.Match = {
 	-- it explodes). Also Players.RespawnTime; bots use the same delay.
 	RespawnDelay = 3, -- a kill should cost real tempo (5 until 2026-12-11)
 	PlayerRespawnGrace = 0.25,
+	SpawnClearance = 8, -- studs: a spawn with someone nearer than this counts as taken
 	-- Seconds between one bot body arriving or leaving and the next: at the start, a goal reset (well inside
 	-- GoalPauseDuration) and the end. A body is about 370 instances.
 	BodyStagger = 0.08,
@@ -517,7 +518,15 @@ Config.Bots = {
 	SupportGrab = 14,
 	SupportArrive = 3, -- studs from its spot: there, and the bomb still free, it goes for the bomb
 	InterceptLead = 18,
-	Names = { "Bonk", "Fuse", "Kaboom", "Mallet", "Sparky", "Thud", "Boomer", "Wick" },
+	-- Nothing a player sees says who is a bot: names like players', and a level on the name tag. Shuffled per server;
+	-- one that a player or another bot there has is skipped (BotRules.pickName).
+	Names = {
+		"milo", "Zephyrr", "Luxie", "kairo", "notjonah", "Rvnn", "hazelnutt", "Theo", "itsmaya", "Blinkk", "coco", "Devonte",
+		"skyler_", "Nico", "Juniper", "xander", "Ellie", "tofuu", "Marcus", "ivyy", "Finn", "pixiedust", "Omar", "lunaa",
+		"Jaxon", "waffle", "Priya", "Dante", "mossy", "Leo", "Amara", "sushii", "Quinn", "Rhys", "Zuri", "peachyy",
+		"Axel", "Noor", "Toby", "vexx", "Camila", "oreo", "Kenji", "Sage", "bubbles", "Elio", "Nova", "Reece",
+	},
+	Level = { 1, 24 }, -- low ones are likelier (BotRules.level); a name keeps its level for as long as the server runs
 }
 
 -- Practice room (lobby portal): one goal, a bomb and a training dummy. No fuse, no match rules.

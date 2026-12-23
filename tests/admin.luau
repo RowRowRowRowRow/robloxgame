@@ -649,7 +649,7 @@ return function(suite, test, eq)
 		end
 		local shared = { Config = cfg, Net = { event = noop, unreliable = noop }, Rules = {
 			MatchRules = require("../src/shared/Rules/MatchRules"), MapRules = {}, PressRules = {},
-			StatsRules = require("../src/shared/Rules/StatsRules"), LateJoinRules = require("../src/shared/Rules/LateJoinRules"),
+			StatsRules = require("../src/shared/Rules/StatsRules"), LateJoinRules = require("../src/shared/Rules/LateJoinRules"), SpawnRules = require("../src/shared/Rules/SpawnRules"),
 		} }
 		shared.Net.event = function(name)
 			return { FireClient = function(_, player, text) table.insert(w.told, { name, player, text }) end }
@@ -690,7 +690,7 @@ return function(suite, test, eq)
 				Blue = { r.Vector3.new(50, 0, -40), r.Vector3.new(50, 0, 0), r.Vector3.new(50, 0, 40) },
 			} },
 			sitOut = {}, bomb = { reset = noop }, bombPart = { Position = r.Vector3.new(0, 0, 0) }, rules = shared.Rules.MatchRules.new(cfg.Match),
-			botRespawnSeq = {}, botRespawnPending = {},
+			botRespawnSeq = {}, botRespawnPending = {}, resetSlot = {},
 			carrier = noop, endSkid = function(_, c) c.skidEnded = true end, _respawnAll = noop, _placeBombAtCentre = noop, _broadcast = noop,
 			_broadcastBomb = noop, _teleport = noop, _returnPlayerToLobby = noop,
 			_spawnPoint = function() return nil, nil end,

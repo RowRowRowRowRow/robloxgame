@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-22._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-23._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -49,6 +49,7 @@ Tested in Studio's device emulator: Galaxy A06, iPhone 16 Pro, iPad 10, Xbox One
 - **Touch buttons are our own now** (`client/TouchControls`). Before, PARRY was off the bottom of every phone's screen, the ability button covered JUMP, and there were no cooldowns. Each button was pressed and answered by the server.
 - **Rounds open facing the arena** on every device (`CameraController.faceAsPlaced`). On touch the camera used to face the wall behind the spawn.
   - Fixed 2026-12-23: that turn could leave the camera on your old body after a respawn, so you seemed to be stuck in the floor (5 of 42 goal resets in Studio, mostly at a low frame rate; 0 of 88 respawns since).
+- **Respawns land on a free spawn** (2026-12-23; before, a player knocked out when a goal went in came back at a random one, inside a teammate in 21 of 30 resets). Studio, bots knocked out and swapped at random, with and without lag: 0 of 57. Not reviewed by Codex yet (usage limit).
 - **TVs:** menus, HUD and top bar are bigger and off the screen's edge. Prompts use the connected pad's own names (Triangle, RT). The gamepad highlight can no longer leave an open panel (it landed on AFK).
 - **Vibration** on phones and controllers (`client/Haptics`). Not felt by anyone yet.
 - **Performance:** script time per frame in a match is down by about 45%, UI instances from 2,815 to 1,286. Bot bodies arrive, come back and leave one at a time (`Config.Match.BodyStagger`): the worst frame at kick-off went from 170-220 ms to 73 ms, at match end from about 240 ms to 41 ms.
@@ -158,7 +159,6 @@ All nine parts committed on `fix/playtest-parry-and-queue`; progress log in `art
 
 ## Known issues and untested areas
 
-- **Respawning inside a teammate** (found 2026-12-23, not fixed): knocked out when a goal goes in, a player comes back at a random one of the team's four spawns (`Match.onCharacterAdded`), where a teammate usually stands already: 21 of 30 resets in Studio, 0.1 to 1.8 studs apart. The two bodies shove each other apart. `_respawnAll` already works out a free slot (`idx`), but only bots use it.
 - Needs real players: multi-player voting (ties, early lock, over the cap), 4 Teams balance, AFK timings, combat feel at ~200 ms latency, whether Bomb Bash (0.6 s stun, ~14 studs knockback, not yet tested by hand) makes carriers too hard to stop, and whether the 0.3 s wind-up reads as fair at real latency (bots react with perfect information).
 - Not seen live: the AFK countdown freezing during a goal pause.
 - Untested input/devices: gamepad navigation of the vote buttons; real phones, consoles and controllers (emulated only, 2026-12-22).
