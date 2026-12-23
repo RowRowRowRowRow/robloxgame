@@ -37,6 +37,7 @@ globals:
   table.move: {args: [{type: table}, {type: number}, {type: number}, {type: number}, {required: false, type: table}]}
   math.clamp: {args: [{type: number}, {type: number}, {type: number}]}
   utf8.len: {args: [{type: string}]}
+  utf8.char: {args: [{type: number}]}
   utf8.offset: {args: [{type: string}, {type: number}]}
   math.sign: {args: [{type: number}]}
   math.round: {args: [{type: number}]}

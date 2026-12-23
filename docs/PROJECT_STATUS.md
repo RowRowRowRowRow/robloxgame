@@ -29,6 +29,13 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
 - **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
 
+## The Rink Captain stand comes alive, 2026-12-23 (Claude; Codex reviewed)
+
+- **Price sign:** shows the Robux icon and 499, inside its pill. Every other message it can show (OWNED, COMING SOON, PRICE UNAVAILABLE...) fits too.
+- **Your avatar on it:** hair and hats sit on the head again. Roblox now holds accessories on with a `RigidConstraint` instead of an `AccessoryWeld`, so the old frozen copy left them where the head was when it was copied.
+- **It moves:** two slapshots, a dance, a slam with the hammer's ice burst, a cheer, more dances, on repeat (about 35 s), hammer held out to the side in between so the sign stays readable. No sound. With reduced motion (or shakes off) it only stands there. How: `docs/systems/exclusive-hammers.md` ("The lobby stand").
+- Tested in Studio on a PC with four bodies (blocky with layered clothing, two bundle ones, R6, which only stands there), copied while running, and through respawns and leaving its range mid-move. **Not tested:** a real phone; the live price (the scratch place showed OWNED, so the text was put in by a script). **Not published yet.**
+
 ## Flickering corners, and cases to open, 2026-12-23 (Claude; Codex reviewed)
 
 - **Flicker (z-fighting):** every surface of every map was measured in Studio for flush faces of different colours. The ones players can see are now about 0.03 studs apart: the counters round the cases and the Rink Captain, the case lids, crate straps, wall ribs, the Presses' beds and gantry, wall trims, hall corners, floor paint and more. Ten models were repaired and uploaded again (new ids in `Config.Art`); the rest is in `World.luau`. How: `docs/art-direction.md`.

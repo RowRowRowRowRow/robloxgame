@@ -18,10 +18,11 @@ local origin = Config.Halls.Lobby.origin
 local base = CFrame.lookAt(origin + F.At, origin + F.Face)
 local Stand = {}
 
--- A line of text that fills its box: TextScaled, with a TextSize that fits on its own too.
+-- Text that fills its box, up to `px` tall. Wrapped, because TextScaled only shrinks unwrapped text to the box's
+-- height: a long line ran out of its sides.
 local function fit(parent: Instance, name: string, value: string, color: Color3, px: number, outline: number?): TextLabel
 	local t = K.text(parent, name, K.HEAVY, px, color, outline)
-	t.TextScaled, t.TextWrapped, t.Text = true, false, value
+	t.TextScaled, t.TextWrapped, t.Text = true, true, value
 	local cap = Instance.new("UITextSizeConstraint")
 	cap.MaxTextSize = px
 	cap.Parent = t
@@ -172,7 +173,17 @@ function Stand.start()
 	end
 	local function watch(character: Model)
 		local function changed(d: Instance)
-			if d:IsA("Accessory") or d:IsA("BasePart") or d:IsA("Clothing") or d:IsA("BodyColors")
+			local top = d
+			while top.Parent and top.Parent ~= character do
+				top = top.Parent
+			end
+			if top:IsA("Model") or top:IsA("Tool") or top:IsA("Folder") then
+				return -- not copied (Avatar.build): don't restart the show for it
+			end
+			-- Joints and named attachments (HatAttachment, NeckRigAttachment...) can arrive after the limbs they hold.
+			local holds = d:IsA("Motor6D") or d:IsA("AnimationConstraint")
+				or (d:IsA("Attachment") and d.Name ~= "Attachment" and d.Name:match("Attachment$") ~= nil)
+			if holds or d:IsA("Accessory") or d:IsA("BasePart") or d:IsA("Clothing") or d:IsA("BodyColors")
 				or d:IsA("Decal") or d:IsA("SpecialMesh") then
 				dirty = true
 			end

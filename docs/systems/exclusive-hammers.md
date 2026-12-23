@@ -37,3 +37,14 @@ Exclusives add a turning mark under the holder's feet, an edge glow for the kill
 2. Add its texture row to `bake.html`, bake and upload.
 3. Add its pose function to `HammerMotion`, a build and a slam to `HammerKo`, and its `Fx` and `Flair` entries in Config (and `ExclusiveSounds` for an Exclusive).
 4. Add its id to `RIGGED` in `tests/hammer-skins.luau`.
+
+## The lobby stand
+
+`client/FeaturedCodex` builds the stand and its sign, `FeaturedCodexPage` the shop page, `FeaturedCodexAvatar` the avatar: a copy of yours that only you see. Tunables: `Config.Progress.Featured.Codex` (`Show` is the avatar's list of acts).
+
+- **The copy is a live rig,** anchored at its root only. Before it enters the world its limbs go back to rest on their joints (layered clothing keeps the shape of the pose it first shows up in) and every accessory is welded on by its own attachment, so it doesn't matter which joint Roblox uses for that or whether it has arrived.
+- **Its hammer** is welded and tagged like a real one, so `SwingAnim` gives it the hammer's own swing, moving parts and trail. `SwingAnim.rest` is the one-handed hold between swings (`Config.Swing.Rest`): the arms stay on the hammer, the waist and legs follow the emote.
+- **Turns:** it turns to its right to swing (`Turn`). Facing the viewer, the raised hammer goes through the crossbar. Checked every frame for a whole round: it stays out of the sign and the crest, and brushes a post for one frame.
+- **Emotes** are Roblox's own animations. One uploaded by a person only plays in that person's games, and the live game belongs to the group.
+- **Collision:** a Humanoid turns its torso's `CanCollide` back on once it's in the world, so the avatar turns it off again. (Collision groups don't help: a player fresh in the lobby is still in `Default`.)
+- **R6 bodies** can't be posed by `SwingAnim`: theirs only stands there, hammer out to the side.

@@ -1102,6 +1102,9 @@ Config.Swing = {
 	Ready = { Shoulder = { 25, 80, 0 }, Elbow = { 30, 0, 0 }, Wrist = { 0, 0, 0 }, Waist = { 0, 0, 0 } },
 	Raised = { Shoulder = { 160, 30, 0 }, Elbow = { 45, 0, 0 }, Wrist = { -60, 0, 0 }, Waist = { -12, 0, 0 } },
 	Smash = { Shoulder = { 15, 70, 0 }, Elbow = { 0, 0, 0 }, Wrist = { -95, 0, 0 }, Waist = { 30, 0, 0 } },
+	-- The lobby stand's avatar between swings: the right hand alone, hammer tipped out to the side and a little
+	-- forward, its head clear of the banner. Solved in Studio like the others; the waist stays with the Animator.
+	Rest = { Shoulder = { 31, -28, 6 }, Elbow = { 15, 0, 0 }, Wrist = { -19, -8, -24 }, Waist = { 0, 0, 0 } },
 	-- The slam (Combat.SlamWindup): hammer raised high over the head with the back arched, held,
 	-- then driven down deeper. Times from the press; SlamStrikeTime must equal Combat.SlamWindup.
 	SlamRaiseTime = 0.25,
@@ -1848,10 +1851,26 @@ Config.Progress = {
 		Codex = {
 			Range = 74, CheckSeconds = 0.35,
 			Deck = 1.05, BoardX = -5, TitleHeight = 8.35,
-			-- The arm hangs a little out and the hammer is held tipped well outward, its head beside the avatar
-			-- and below the crossbar's banner.
-			Shoulder = CFrame.Angles(math.rad(12), 0, math.rad(14)),
-			Hold = CFrame.Angles(0, 0, math.rad(-50)) * CFrame.Angles(0, math.rad(62), 0),
+			-- The avatar's show (client/FeaturedCodexAvatar), in turn: the hammer's own swing and slam, and Roblox's own
+			-- emotes (those play in any game, an uploaded one only in its owner's). Offset: studs from the deck's
+			-- avatar mark, -Z toward the viewer. Rest: seconds between acts. Turn: degrees he turns first (negative:
+			-- to his right); swung facing the viewer, the hammer goes through the goal behind him. Time: seconds.
+			Show = {
+				Offset = Vector3.new(0, 0, -1.9),
+				Rest = 1, TurnTime = 0.3, Fade = 0.25,
+				StillGrip = CFrame.Angles(0, 0, math.rad(-50)) * CFrame.Angles(0, math.rad(62), 0), -- an R6 body only stands there
+				Idle = "rbxassetid://507766388",
+				Acts = {
+					{ Swings = 2, Turn = -70 },
+					{ Emote = "rbxassetid://507771019", Time = 5 }, -- dance
+					{ Slam = true, Turn = -90 },
+					{ Emote = "rbxassetid://507770677", Time = 2.6 }, -- cheer
+					{ Emote = "rbxassetid://507776043", Time = 5 }, -- another dance
+					{ Swings = 1, Turn = -70 },
+					{ Slam = true, Turn = -90 },
+					{ Emote = "rbxassetid://507777268", Time = 5 }, -- and another
+				} :: { { Swings: number?, Slam: boolean?, Turn: number?, Emote: string?, Time: number? } },
+			},
 			-- The scoreboard banner on the crossbar's face (studs; Pixels per stud; Out: in front of the face).
 			Banner = { Size = Vector2.new(11.2, 2.05), Lift = 0, Out = 0.06, Pixels = 80, Brightness = 1.4, Range = 140 },
 			DragTurns = 1, BannerTop = 8, LowFps = 20,

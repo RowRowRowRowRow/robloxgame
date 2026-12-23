@@ -1,78 +1,194 @@
 --!strict
--- Freeze a local copy. Rebuild the rest pose from rig attachments so a jump,
--- swing or crouch at spawn can't become the mannequin's permanent stance.
+-- The stand's avatar: a copy of yours, only on your screen, that shows off the featured hammer. It keeps its joints,
+-- so hats and hair stay on the head whatever it does. SwingAnim poses it like any hammer holder: the hammer's own
+-- swing, moving parts and trail. Between swings it dances, hammer in hand (Config.Progress.Featured.Codex.Show).
+local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Preview = require(script.Parent.HammerPreview)
 local HammerFx = require(script.Parent.HammerFx)
+local ShieldFx = require(script.Parent.ShieldFx)
+local SwingAnim = require(script.Parent.SwingAnim)
 local F = Config.Progress.Featured
-local S = F.Codex
+local S = F.Codex.Show
 local Avatar = {}
 
-local function freeze(part: BasePart)
-	part.Anchored = true
+local function ghost(part: BasePart, anchored: boolean)
+	part.Anchored, part.Massless = anchored, true
 	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
 	part.LocalTransparencyModifier = 0
 end
 
-function Avatar.hammer(source: Model?, length: number): Model
-	local model = Preview.model(F.Item, source)
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			freeze(d)
+-- The hammer in the right hand, held and welded as in a match (server/Combatant's mountHammer). An R6 body has no
+-- hand and isn't posed: its hammer hangs from the fist, already out to the side (`still`).
+local function mount(hand: BasePart, source: Model?, still: boolean): Model?
+	local hammer = Preview.model(F.Item, source)
+	local handle = hammer.PrimaryPart
+	if not handle then
+		hammer:Destroy()
+		return nil
+	end
+	if not source then
+		local size = handle.Size
+		hammer:ScaleTo(hammer:GetScale() * Config.Hammer.HandleLength * Config.Hammer.Scale / math.max(size.X, size.Y, size.Z))
+	end
+	hammer.Name = "Hammer"
+	local grip = if still then CFrame.new(0, -hand.Size.Y / 2, 0) * S.StillGrip else Config.Hammer.Grip
+	hammer:PivotTo(hand.CFrame * grip * CFrame.new(0, Config.hammerHandleShift(), 0))
+	for _, part in hammer:GetDescendants() do
+		if part:IsA("BasePart") then
+			ghost(part, false)
+			local rig = part:GetAttribute("BR_RigPart")
+			local moving = type(rig) == "string" and not rig:match("^head_") and not rig:match("^shaft_")
+			local weld = Instance.new("Weld")
+			weld.Name = if part == handle then "BR_GripWeld" elseif moving then "BR_RigWeld" else "Weld" -- HammerMotion moves two of them
+			weld.Part0, weld.Part1 = if part == handle then hand else handle, part
+			weld.C0 = (weld.Part0 :: BasePart).CFrame:ToObjectSpace(part.CFrame)
+			weld.Parent = part
 		end
 	end
-	local handle = model.PrimaryPart
-	if handle then
-		local size = handle.Size
-		model:ScaleTo(model:GetScale() * length / math.max(size.X, size.Y, size.Z))
-	end
-	return model
+	hammer:SetAttribute("BR_HammerSkin", F.Item)
+	return hammer
 end
 
-local function pose(copy: Model, root: BasePart)
-	local links: { [string]: { Attachment } } = {}
-	local old: { [BasePart]: CFrame } = {}
+-- A Humanoid makes its torso solid once it's in the world (without a changed signal), and it stays off once cleared.
+local function soften(copy: Model)
+	for _, body in copy:GetChildren() do
+		if body:IsA("BasePart") and body.CanCollide then
+			body.CanCollide = false
+		end
+	end
+end
+
+-- Undo whatever the body was doing when it was copied: each limb back at rest on its joint. Layered clothing keeps the
+-- shape of the pose it first shows up in.
+local function settle(copy: Model, root: BasePart)
+	local joints: { any } = {} -- Motor6Ds or AnimationConstraints: both have Part0, Part1, C0 and C1
+	for _, d in copy:GetDescendants() do
+		if d:IsA("Motor6D") or d:IsA("AnimationConstraint") then
+			table.insert(joints, d)
+		end
+	end
+	local placed: { [Instance]: boolean } = {}
+	local function place(body: BasePart)
+		placed[body] = true
+		for _, joint in joints do
+			local limb = joint.Part1
+			if joint.Part0 == body and limb and not placed[limb] then
+				limb.CFrame = body.CFrame * joint.C0 * joint.C1:Inverse()
+				place(limb)
+			end
+		end
+	end
+	place(root)
+end
+
+-- Hold each hat, hair and piece of clothing on by its own attachment. The joint Roblox made for it (an AccessoryWeld
+-- once, a RigidConstraint now) may not have arrived when the body is copied.
+local function wear(copy: Model)
+	local points: { [string]: Attachment } = {}
 	for _, body in copy:GetChildren() do
 		if body:IsA("BasePart") then
-			old[body] = body.CFrame
 			for _, a in body:GetChildren() do
-				if a:IsA("Attachment") and a.Name:match("RigAttachment$") then
-					links[a.Name] = links[a.Name] or {}
-					table.insert(links[a.Name], a)
+				if a:IsA("Attachment") then
+					points[a.Name] = a
 				end
 			end
 		end
 	end
-	local placed: { [BasePart]: boolean } = {}
-	local function align(body: BasePart)
-		placed[body] = true
-		for _, a in body:GetChildren() do
-			local pair = links[a.Name]
-			if pair and a:IsA("Attachment") then
-				for _, b in pair do
-					local limb = b.Parent :: BasePart
-					if not placed[limb] then
-						local turn = if limb.Name == "RightUpperArm" then S.Shoulder else CFrame.identity
-						limb.CFrame = body.CFrame * a.CFrame * turn * b.CFrame:Inverse()
-						align(limb)
+	for _, item in copy:GetChildren() do
+		local handle = if item:IsA("Accessory") then item:FindFirstChild("Handle") else nil
+		if not handle or not handle:IsA("BasePart") then
+			continue
+		end
+		for _, a in handle:GetChildren() do
+			local point = if a:IsA("Attachment") then points[a.Name] else nil
+			if point and a:IsA("Attachment") then
+				for _, d in handle:GetChildren() do
+					if d:IsA("JointInstance") or d:IsA("RigidConstraint") then
+						d:Destroy()
 					end
 				end
+				local body = point.Parent :: BasePart
+				handle.CFrame = body.CFrame * point.CFrame * a.CFrame:Inverse()
+				local weld = Instance.new("Weld")
+				weld.Name = "AccessoryWeld"
+				weld.Part0, weld.Part1 = body, handle
+				weld.C0, weld.C1 = point.CFrame, a.CFrame
+				weld.Parent = handle
+				break
 			end
 		end
 	end
-	align(root)
-	-- Move hats and layered clothing with the body parts they were worn on.
-	for _, accessory in copy:GetChildren() do
-		if accessory:IsA("Accessory") then
-			local handle = accessory:FindFirstChild("Handle")
-			local weld = handle and handle:FindFirstChild("AccessoryWeld")
-			if handle and handle:IsA("BasePart") and weld and weld:IsA("Weld") then
-				local body = weld.Part1
-				if body and old[body] then
-					handle.CFrame = body.CFrame * old[body]:ToObjectSpace(handle.CFrame)
-				end
+end
+
+local function face(copy: Model, root: BasePart, home: CFrame, degrees: number)
+	local from = home:ToObjectSpace(root.CFrame).Rotation
+	local to = CFrame.Angles(0, math.rad(degrees), 0)
+	if from:FuzzyEq(to, 1e-3) then
+		return
+	end
+	local started = os.clock()
+	repeat
+		task.wait()
+		local x = math.clamp((os.clock() - started) / S.TurnTime, 0, 1)
+		root.CFrame = home * from:Lerp(to, x * x * (3 - 2 * x))
+	until x >= 1 or not copy.Parent
+end
+
+-- Swings and dances in turn until the copy is destroyed. With reduced motion it only stands there.
+local function perform(copy: Model, humanoid: Humanoid, root: BasePart, home: CFrame, deck: number)
+	SwingAnim.rest(copy, true)
+	local animator = Instance.new("Animator")
+	animator.Parent = humanoid
+	local tracks: { [string]: AnimationTrack } = {}
+	local function track(id: string, priority: Enum.AnimationPriority): AnimationTrack
+		if not tracks[id] then
+			local animation = Instance.new("Animation")
+			animation.AnimationId = id
+			tracks[id] = animator:LoadAnimation(animation)
+			tracks[id].Priority, tracks[id].Looped = priority, true
+		end
+		return tracks[id]
+	end
+	local function swing(slam: boolean)
+		local s = Config.Swing
+		local strike, over = if slam then s.SlamStrikeTime else s.StrikeTime, if slam then s.SlamRecoverTime else s.RecoverTime
+		SwingAnim.play(copy, slam)
+		task.wait(strike)
+		local hammer = copy:FindFirstChild("Hammer")
+		local head = hammer and hammer:FindFirstChild("Head", true)
+		if slam and head and head:IsA("BasePart") then
+			HammerFx.contact(Vector3.new(head.Position.X, deck + 0.5, head.Position.Z), copy, false) -- the hammer's slam effect
+		end
+		task.wait(over - strike)
+	end
+	track(S.Idle, Enum.AnimationPriority.Idle):Play()
+	local n = 0
+	while true do
+		task.wait(S.Rest)
+		if not copy:IsDescendantOf(Workspace) then
+			return
+		end
+		soften(copy)
+		if ShieldFx.reducedMotion() then
+			continue
+		end
+		n = n % #S.Acts + 1
+		local act = S.Acts[n]
+		if act.Emote then
+			local emote = track(act.Emote, Enum.AnimationPriority.Action)
+			emote:Play(S.Fade)
+			task.wait(act.Time or 3)
+			emote:Stop(S.Fade)
+		else
+			SwingAnim.rest(copy, false)
+			face(copy, root, home, act.Turn or 0)
+			for _ = 1, act.Swings or 1 do
+				swing(act.Slam == true)
 			end
+			SwingAnim.rest(copy, true)
+			face(copy, root, home, 0)
 		end
 	end
 end
@@ -83,9 +199,10 @@ function Avatar.build(character: Model, parent: Model, at: CFrame, source: Model
 	local copy = character:Clone()
 	character.Archivable = was
 	local root = copy:FindFirstChild("HumanoidRootPart")
+	local humanoid = copy:FindFirstChildOfClass("Humanoid")
 	local hand = copy:FindFirstChild("RightHand") or copy:FindFirstChild("Right Arm")
 	local foot = copy:FindFirstChild("RightFoot") or copy:FindFirstChild("Right Leg")
-	if not root or not root:IsA("BasePart") or not hand or not hand:IsA("BasePart")
+	if not root or not root:IsA("BasePart") or not humanoid or not hand or not hand:IsA("BasePart")
 		or not foot or not foot:IsA("BasePart") then
 		copy:Destroy()
 		return nil
@@ -94,42 +211,64 @@ function Avatar.build(character: Model, parent: Model, at: CFrame, source: Model
 	for _, child in copy:GetChildren() do
 		if child:IsA("Model") or child:IsA("Tool") or child:IsA("Folder") or child:IsA("ForceField") then
 			child:Destroy()
+		elseif child.Name == "Hammer" then
+			child.Name = "HammerItem" -- an avatar item by that name: SwingAnim takes "Hammer" for ours
 		end
+	end
+	for _, tag in copy:GetTags() do
+		copy:RemoveTag(tag)
 	end
 	for _, d in copy:GetDescendants() do
 		for _, tag in d:GetTags() do
 			d:RemoveTag(tag)
 		end
 		if d:IsA("BasePart") then
-			freeze(d)
+			ghost(d, d == root)
 			local hidden = d:GetAttribute("BR_GearHid")
 			if typeof(hidden) == "number" then
 				d.Transparency = hidden
 			end
-		elseif d:IsA("Humanoid") then
-			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-			d.RequiresNeck, d.EvaluateStateMachine, d.AutoRotate = false, false, false
-		elseif d:IsA("LuaSourceContainer") or d:IsA("Animator") or d:IsA("LayerCollector")
+		elseif d:IsA("AnimationConstraint") then
+			d.Enabled, d.IsKinematic, d.Transform = true, true, CFrame.identity
+		elseif d:IsA("Motor6D") then
+			d.Transform = CFrame.identity
+		elseif d:IsA("LuaSourceContainer") or d:IsA("Animator") or d:IsA("IKControl") or d:IsA("LayerCollector")
 			or d:IsA("ProximityPrompt") or d:IsA("Highlight") or d:IsA("Light")
 			or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Sound")
-			or d:IsA("Constraint") or d:IsA("AnimationConstraint") or d:IsA("Motor6D") then
+			-- Not RigidConstraint (it holds the hats on) or BallSocketConstraint (part of every joint).
+			or (d:IsA("Constraint") and not d:IsA("RigidConstraint") and not d:IsA("BallSocketConstraint")) then
 			d:Destroy()
 		end
 	end
-	for _, tag in copy:GetTags() do
-		copy:RemoveTag(tag)
-	end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.RequiresNeck, humanoid.BreakJointsOnDeath, humanoid.AutoRotate = false, false, false
+	humanoid.EvaluateStateMachine = false
+	humanoid.MaxHealth, humanoid.Health = 100, 100 -- copied from a body that had just been knocked out
+
+	-- Feet on the deck, measured on the body at rest: HipHeight is lower while its owner slides.
 	copy.PrimaryPart = root
-	copy:PivotTo(at)
-	pose(copy, root)
-	copy:PivotTo(at + Vector3.yAxis * (at.Position.Y - foot.Position.Y + foot.Size.Y / 2))
-	local grip = hand:FindFirstChild("RightGripAttachment")
-	local point = if grip and grip:IsA("Attachment") then grip.WorldPosition else hand.Position
-	local hammer = Avatar.hammer(source, Config.Hammer.HandleLength * Config.Hammer.Scale)
-	hammer:PivotTo(CFrame.new(point) * at.Rotation * S.Hold * CFrame.new(0, Config.hammerHandleShift(), 0))
-	hammer.Parent = copy
+	root.CFrame = at * CFrame.new(S.Offset)
+	settle(copy, root)
+	local home = root.CFrame + Vector3.yAxis * (at.Position.Y - foot.Position.Y + foot.Size.Y / 2)
+	root.CFrame = home
+	settle(copy, root)
+	wear(copy)
+	local posed = humanoid.RigType == Enum.HumanoidRigType.R15
+	local hammer = mount(hand, source, not posed)
+	if hammer then
+		hammer.Parent = copy
+	end
 	copy.Parent = parent
-	HammerFx.dress(hammer, F.Item)
+	task.delay(0.1, soften, copy)
+	if posed then
+		if hammer then
+			hammer:AddTag("Hammer") -- SwingAnim takes it from here
+		end
+		task.spawn(perform, copy, humanoid, root, home, at.Position.Y)
+	elseif hammer then
+		HammerFx.dress(hammer, F.Item)
+	end
 	return copy
 end
 

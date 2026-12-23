@@ -23,6 +23,7 @@ local player = Players.LocalPlayer
 local tier = Config.HammerSkins.TileFx.Exclusive
 local pink = tier.Colors[1]
 local frost = Config.HammerSkins.Fx.skipper
+local ROBUX = utf8.char(0xE002) -- the Robux icon, in every Roblox font
 local Page = {}
 
 local function label(parent: Instance, text: string, color: Color3, size: number, x: number, y: number, w: number, h: number): TextLabel
@@ -170,7 +171,7 @@ function Page.start(): (() -> (), () -> string)
 			product = offer.productId
 		end
 	end
-	local price: string? = nil
+	local price: string? = nil -- in Robux: "499"
 	local message = "COMING SOON"
 	local loading, prompting = false, false
 	local function refresh()
@@ -179,7 +180,7 @@ function Page.start(): (() -> (), () -> string)
 		local equipped = owned and snap.equipped.skin == id
 		local enabled = snap ~= nil and not prompting and (if owned then not equipped else price ~= nil)
 		local text = if equipped then "EQUIPPED" elseif owned then "EQUIP" elseif prompting then "CHECKOUT"
-			elseif price then "BUY  •  " .. price else message
+			elseif price then "BUY  •  " .. price .. " Robux" else message
 		status.Text = if owned then "OWNED" else "HAMMER SKIN"
 		for _, button in { buy, quick } do
 			K.paint(button.plate, if enabled then pink else K.STEEL)
@@ -204,7 +205,7 @@ function Page.start(): (() -> (), () -> string)
 						message = "OFF SALE"
 						break
 					elseif info.IsForSale and type(info.PriceInRobux) == "number" and info.PriceInRobux > 0 then
-						price = Progress.format(info.PriceInRobux) .. " Robux"
+						price = Progress.format(info.PriceInRobux)
 						break
 					end
 				end
@@ -394,7 +395,7 @@ function Page.start(): (() -> (), () -> string)
 		end)
 	end
 	return open, function()
-		return price or message
+		return if price then ROBUX .. " " .. price else message
 	end
 end
 

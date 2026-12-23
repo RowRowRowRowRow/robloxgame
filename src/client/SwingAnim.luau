@@ -102,6 +102,7 @@ end
 
 local READY, RAISED, SMASH = toPose(S.Ready), toPose(S.Raised), toPose(S.Smash)
 local SLAM_RAISED, SLAM_SMASH = toPose(S.SlamRaised), toPose(S.SlamSmash)
+local REST = toPose(S.Rest)
 
 local function mix(a: Pose, b: Pose, k: number): Pose
 	local out: Pose = {}
@@ -172,6 +173,8 @@ type Holder = {
 	swingStartedAt: number?, -- os.clock() of the current swing
 	slam: boolean, -- the current swing is a slam (its own, longer timeline)
 	heldAt: number?, -- os.clock() at which it was stopped mid-swing (SwingAnim.hold)
+	resting: boolean?, -- one-handed, hammer out to the side (SwingAnim.rest)
+	restWeight: number?, -- 0..1 blend of that hold
 }
 
 local holders: { [Model]: Holder } = {}
@@ -248,18 +251,25 @@ local function dropHolder(model: Model, holder: Holder)
 	holders[model] = nil
 end
 
+local function holderOf(model: Model): Holder?
+	local holder = holders[model]
+	if not holder then
+		holder = findHolder(model)
+		if holder then
+			holders[model] = holder
+		end
+	end
+	return holder
+end
+
 -- Start (or restart) a swing on `model`; `slam` plays the big overhead slam instead.
 function SwingAnim.play(model: Model?, slam: boolean?)
 	if not model or not model.Parent then
 		return
 	end
-	local holder = holders[model]
+	local holder = holderOf(model)
 	if not holder then
-		holder = findHolder(model)
-		if not holder then
-			return
-		end
-		holders[model] = holder
+		return
 	end
 	holder.swingStartedAt = os.clock()
 	holder.slam = slam == true
@@ -289,6 +299,15 @@ function SwingAnim.startedRecently(model: Model, window: number, slam: boolean?)
 	local holder = holders[model]
 	local at = holder and holder.swingStartedAt
 	return at ~= nil and os.clock() - at < window and holder.slam == (slam == true)
+end
+
+-- Hold the hammer out to the side in the right hand (Config.Swing.Rest) and leave the rest of the body to the
+-- Animator, or take the two-handed stance again. For the lobby stand's avatar, which dances between its swings.
+function SwingAnim.rest(model: Model, on: boolean)
+	local holder = holderOf(model)
+	if holder then
+		holder.resting = on
+	end
 end
 
 function SwingAnim.cancel(model: Model)
@@ -402,6 +421,13 @@ local function stepHolders(dt: number)
 				holder.swingStartedAt = nil
 			end
 		end
+		local rest = holder.restWeight or 0
+		if holder.resting or rest > 0 then
+			rest = if holder.resting then math.min(1, rest + step) else math.max(0, rest - step)
+			holder.restWeight = rest
+			rest = easeInOutCubic(rest)
+			pose = mix(pose, REST, rest)
+		end
 		if hidden or target == 0 then
 			HammerFx.clear(holder.trail)
 		elseif holder.trail then
@@ -447,13 +473,14 @@ local function stepHolders(dt: number)
 			local k = easeInOutCubic(w)
 			for key, j in holder.joints do
 				local held = angles(pose[key] + (if key == "Waist" then Vector3.new(-flair.lean, 0, flair.tilt) else Vector3.zero))
+				local hold = if key == "Waist" then k * (1 - rest) else k
 				poseWith(j, function(base)
-					return base:Lerp(held, k)
+					return base:Lerp(held, hold)
 				end)
 			end
 		end
 		if holder.ik then
-			holder.ik.Weight = w
+			holder.ik.Weight = w * (1 - rest)
 		end
 	end
 end
