@@ -43,6 +43,7 @@ export type Combatant = typeof(setmetatable(
 	{} :: {
 		id: string,
 		name: string,
+		level: number?, -- a bot's, for its name tag (a player's is BR_Level on the Player)
 		player: Player?,
 		model: Model?,
 		humanoid: Humanoid?,
@@ -111,6 +112,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 	return setmetatable({
 		id = id,
 		name = name,
+		level = nil :: number?,
 		player = player,
 		model = nil :: Model?,
 		humanoid = nil :: Humanoid?,
@@ -282,6 +284,7 @@ function Combatant.attach(self: Combatant, model: Model)
 	model:SetAttribute("BR_Side", self.side)
 	model:SetAttribute("BR_Color", self.color)
 	model:SetAttribute("BR_Name", self.name)
+	model:SetAttribute("BR_Level", self.level)
 	CollectionService:AddTag(model, "BR_Combatant")
 	if self.humanoid then
 		self.humanoid.BreakJointsOnDeath = false -- the K.O. ragdoll keeps the body in one piece

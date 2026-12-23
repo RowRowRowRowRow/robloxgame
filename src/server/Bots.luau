@@ -151,11 +151,31 @@ end
 -- Give any combatant a bot body (the practice dummy uses this). Yields while the rig builds.
 Bots.giveBody = giveBody
 
+local names = table.clone(Config.Bots.Names)
+rng:Shuffle(names)
+local nameAt = 0
+local levels: { [string]: number } = {}
+
+-- A name nobody in the server has, and the level that goes with it on the name tag.
+local function persona(): (string, number)
+	local taken: { [string]: boolean } = {}
+	for c in brains do
+		taken[string.lower(c.name)] = true
+	end
+	for _, player in Players:GetPlayers() do
+		taken[string.lower(player.Name)], taken[string.lower(player.DisplayName)] = true, true
+	end
+	local name, at = BotRules.pickName(names, nameAt, taken)
+	nameAt = at
+	levels[name] = levels[name] or BotRules.level(Config.Bots.Level, rng:NextNumber())
+	return name, levels[name]
+end
+
 function Bots.spawn(folder: Folder, side: string, color: Color3): Combatant
 	counter += 1
-	local names = Config.Bots.Names
-	local name = names[((counter - 1) % #names) + 1] .. " (bot)"
+	local name, level = persona()
 	local c = Combatant.new("B" .. counter, name, nil, side, color)
+	c.level = level
 	giveBody(c, folder)
 	local B = Config.Bots
 	brains[c] = {

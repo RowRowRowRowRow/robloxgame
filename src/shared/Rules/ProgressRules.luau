@@ -529,13 +529,14 @@ function ProgressRules.payout(cfg: any, s: Summary): { Line }
 	local P = cfg.Pay
 	table.insert(lines, { label = "Match played", coins = P.finish.coins, xp = P.finish.xp })
 	local actionCoins, actionXp = 0, 0
-	local function action(label: string, row: any, count: number, factor: number?)
+	-- worth: how many full-price ones `count` pays as, if not all of them pay in full
+	local function action(label: string, row: any, count: number, worth: number?)
 		local n = math.min(count, row.cap)
 		if n <= 0 then
 			return
 		end
-		local c = math.floor(row.coins * n * (factor or 1) + 0.5)
-		local x = math.floor(row.xp * n * (factor or 1) + 0.5)
+		local c = math.floor(row.coins * (worth or n) + 0.5)
+		local x = math.floor(row.xp * (worth or n) + 0.5)
 		c = math.max(0, math.min(c, cfg.ActionCoinCap - actionCoins))
 		x = math.max(0, math.min(x, cfg.ActionXpCap - actionXp))
 		if c <= 0 and x <= 0 then
@@ -545,11 +546,10 @@ function ProgressRules.payout(cfg: any, s: Summary): { Line }
 		actionXp += x
 		table.insert(lines, { label = label, coins = c, xp = x })
 	end
-	-- Human and bot K.O.s share one cap (human ones first: they pay more).
+	-- Human and bot K.O.s share one cap (human ones first: they pay more) and one line, which doesn't say who was a bot.
 	local humanKos = math.min(math.max(0, s.kos - s.botKos), P.ko.cap)
 	local botKos = math.min(s.botKos, P.ko.cap - humanKos)
-	action(("K.O.s x%d"):format(humanKos), P.ko, humanKos)
-	action(("Bot K.O.s x%d"):format(botKos), P.ko, botKos, cfg.BotKoFactor)
+	action(("K.O.s x%d"):format(humanKos + botKos), P.ko, humanKos + botKos, humanKos + botKos * cfg.BotKoFactor)
 	action(("Steals x%d"):format(s.steals), P.steal, s.steals)
 	action(("Blocks x%d"):format(s.blocks), P.block, s.blocks)
 	action(("Goals x%d"):format(s.goals), P.goal, s.goals)

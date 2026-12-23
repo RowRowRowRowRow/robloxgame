@@ -294,11 +294,11 @@ end)
 ----------------------------------------------------------------------------
 -- Player lifecycle
 
--- The Roblox player list: session totals (Match bumps them).
+-- Session totals (Match bumps them), shown by client/StandingsUi. Roblox's own player list is off.
 local function addLeaderstats(player: Player)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
-	for _, name in { "Wins", "Goals", "K.O.s", "Blocks" } do
+	for _, name in { "Wins", "Goals", "K.O.s" } do
 		local v = Instance.new("IntValue")
 		v.Name = name
 		v.Parent = folder

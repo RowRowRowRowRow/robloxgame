@@ -29,6 +29,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
 - **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
 
+## Standings, and bots that aren't announced, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
+
+- **STANDINGS** replaces Roblox's player list: only during the intermission, no key opens it, Wins / Goals / K.O.s (Blocks is gone from it).
+- **Nothing a player reads says who is a bot**: names, level badges, ROUND STATS, REWARDS and the late-join message. What still gives it away is listed in `docs/systems/ui.md` ("Match screens").
+
 ## Joining mid-match and real players per match, 2026-12-22 (Claude; Codex reviewed)
 
 - **A player who arrives mid-match takes a bot's place** after about 3 seconds instead of waiting for the next match (`docs/systems/lobby-vote-and-afk.md`).

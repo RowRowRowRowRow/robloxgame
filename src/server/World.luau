@@ -274,7 +274,7 @@ local function newPitch(
 	clamp: (Vector3) -> Vector3
 ): Pitch
 	local botFolder = Instance.new("Folder")
-	botFolder.Name = "Bots"
+	botFolder.Name = "Fighters"
 	botFolder.Parent = model
 	model.Parent = Workspace
 	return {

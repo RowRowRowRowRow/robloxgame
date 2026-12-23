@@ -15,6 +15,7 @@ local WallKick = require(script.WallKick)
 local SwingAnim = require(script.SwingAnim)
 local CameraController = require(script.CameraController)
 local IntermissionUi = require(script.IntermissionUi) -- in place of VoteUi (voting is off for now)
+local StandingsUi = require(script.StandingsUi)
 local RoundStats = require(script.RoundStats)
 local Preferences = require(script.Preferences)
 local CaseStands = require(script.CaseStands)
@@ -35,16 +36,19 @@ local Haptics = require(script.Haptics)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
--- No Roblox health bar: a hit is a knockout, so the bar only ever flashed empty as you died.
-task.spawn(function()
-	local StarterGui = game:GetService("StarterGui")
-	for _ = 1, 10 do -- SetCoreGuiEnabled can fail until the core scripts have loaded
-		if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Health, false) then
-			break
+-- No Roblox health bar: a hit is a knockout, so the bar only ever flashed empty as you died. No Roblox player list
+-- either, and so no Tab key for it: StandingsUi is ours, for the intermission only.
+for _, kind in { Enum.CoreGuiType.Health, Enum.CoreGuiType.PlayerList } do
+	task.spawn(function()
+		local StarterGui = game:GetService("StarterGui")
+		for _ = 1, 10 do -- SetCoreGuiEnabled can fail until the core scripts have loaded
+			if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, kind, false) then
+				break
+			end
+			task.wait(0.5)
 		end
-		task.wait(0.5)
-	end
-end)
+	end)
+end
 
 ChatClear.shrinkChat()
 Performance.start()
@@ -72,6 +76,7 @@ BombVisuals.start()
 ShieldFx.start(Fx.ui)
 ExposedFx.start() -- follows the shield's clock
 IntermissionUi.start()
+StandingsUi.start() -- after MenuUi: it makes room for its notices
 AlertUi.start()
 Input.start()
 Haptics.start()

@@ -56,6 +56,24 @@ function BotRules.shouldSkid(
 		and roll < cfg.SkidChance
 end
 
+-- The next of `names` after `cursor` (going round) that isn't in `taken` (lower case), and its place in the list. With
+-- every name taken, just the next one.
+function BotRules.pickName(names: { string }, cursor: number, taken: { [string]: boolean }): (string, number)
+	for step = 1, #names do
+		local i = (cursor + step - 1) % #names + 1
+		if not taken[string.lower(names[i])] then
+			return names[i], i
+		end
+	end
+	local i = cursor % #names + 1
+	return names[i], i
+end
+
+-- The level on a bot's name tag: within `range`, mostly near its low end. roll: 0 to 1.
+function BotRules.level(range: { number }, roll: number): number
+	return math.floor(range[1] + (range[2] - range[1]) * roll * roll + 0.5)
+end
+
 -- Human-like bots: a { skill 0, skill 1 } pair interpolated by a bot's skill (0..1).
 function BotRules.bySkill(pair: { number }, skill: number): number
 	local k = math.clamp(skill, 0, 1)

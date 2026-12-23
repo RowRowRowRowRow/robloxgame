@@ -1,9 +1,10 @@
 --!strict
 -- Name tags over every player, and over bots in play (the server tags each body in play with BR_Side / BR_Color /
 -- BR_Name, Combatant.attach), with the player's level badge in front of the name (LevelBadge; BR_Level on the
--- Player, set by server/Progress). In play they are team-coloured, teammates' show through walls so you can find
--- your team, and enemies' only in plain sight. In the lobby they are neutral warm white, you see your own, and the
--- owner and admins have a tag above their name (Config.RoleStyles; BR_Role on the Player, set by server/Admin).
+-- Player, set by server/Progress; on the body for a bot, so its tag looks like anyone's). In play they are
+-- team-coloured, teammates' show through walls so you can find your team, and enemies' only in plain sight. In the
+-- lobby they are neutral warm white, you see your own, and the owner and admins have a tag above their name
+-- (Config.RoleStyles; BR_Role on the Player, set by server/Admin).
 -- Roblox's own overhead names are hidden on tagged bodies.
 
 local CollectionService = game:GetService("CollectionService")
@@ -115,7 +116,7 @@ local function refresh(model: Model, plate: Plate)
 	plate.label.TextColor3 = if inPlay and typeof(color) == "Color3" then color:Lerp(Palette.WarmWhite, 0.15) else Palette.WarmWhite
 	plate.gui.AlwaysOnTop = ally -- find your team through walls
 	plate.label.TextTransparency = if ally or not inPlay then 0 else 0.1
-	local level = if owner then owner:GetAttribute("BR_Level") else nil
+	local level = if owner then owner:GetAttribute("BR_Level") else model:GetAttribute("BR_Level")
 	LevelBadge.set(plate.badge, if typeof(level) == "number" then level else 0, side ~= nil)
 	-- Lobby only: not for someone in play, nor on your screen while you are.
 	local role = if owner and side == nil and not inPlay then owner:GetAttribute("BR_Role") else nil

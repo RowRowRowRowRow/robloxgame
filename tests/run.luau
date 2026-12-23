@@ -17,6 +17,7 @@ local ProgressRules = require("../src/shared/Rules/ProgressRules")
 local RelayRules = require("../src/shared/Rules/RelayRules")
 local LateJoinRules = require("../src/shared/Rules/LateJoinRules")
 local SpawnRules = require("../src/shared/Rules/SpawnRules")
+local StandingsRules = require("../src/shared/Rules/StandingsRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -620,6 +621,61 @@ test("steer turns toward the desired direction by at most maxTurn", function()
 	eq(fromZero.Z, 1)
 	local keep = BotRules.steer({ X = 0, Y = 0, Z = 1 }, { X = 0, Y = 0, Z = 0 }, 0.1)
 	eq(keep.Z, 1)
+end)
+
+test("bot names go round the list, past ones already in the server", function()
+	local names = { "milo", "Luxie", "Theo" }
+	local name, at = BotRules.pickName(names, 0, {})
+	eq(name, "milo") eq(at, 1)
+	name, at = BotRules.pickName(names, at, { luxie = true }) -- a player has it, in any capitals
+	eq(name, "Theo") eq(at, 3)
+	name, at = BotRules.pickName(names, at, {})
+	eq(name, "milo") eq(at, 1)
+	name, at = BotRules.pickName(names, at, { milo = true, luxie = true, theo = true })
+	eq(name, "Luxie") eq(at, 2)
+end)
+
+test("bot names and levels never say who is a bot", function()
+	local Bots = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })().Bots
+	local seen = {}
+	for _, name in Bots.Names do
+		local key = string.lower(name)
+		eq(key:find("bot"), nil, name)
+		eq(seen[key], nil, name)
+		eq(#name >= 3 and #name <= 20, true, name) -- Roblox's limits for a display name
+		seen[key] = true
+	end
+	eq(#Bots.Names >= 30, true)
+	eq(BotRules.level(Bots.Level, 0), Bots.Level[1])
+	eq(BotRules.level(Bots.Level, 1), Bots.Level[2])
+	eq(BotRules.level({ 1, 24 }, 0.5), 7)
+end)
+
+suite("StandingsRules")
+
+test("standings: wins, then goals, then K.O.s, then the name", function()
+	local function e(name, wins, goals, kos)
+		return { name = name, wins = wins, goals = goals, kos = kos }
+	end
+	local list = { e("d", 0, 0, 0), e("c", 1, 0, 9), e("b", 1, 2, 0), e("a", 0, 0, 0), e("e", 2, 0, 0), e("f", 1, 0, 10) }
+	table.sort(list, StandingsRules.before)
+	local order = ""
+	for _, x in list do
+		order ..= x.name
+	end
+	eq(order, "ebfcad")
+end)
+
+test("standings: the last row is yours when you're further down", function()
+	local function places(...)
+		return table.concat(StandingsRules.places(...), ",")
+	end
+	eq(places(3, 2, 8), "1,2,3")
+	eq(places(12, 2, 5), "1,2,3,4,5")
+	eq(places(12, 5, 5), "1,2,3,4,5")
+	eq(places(12, 9, 5), "1,2,3,4,9")
+	eq(places(12, 0, 5), "1,2,3,4,5") -- not in the list yet
+	eq(places(0, 0, 5), "")
 end)
 
 suite("BombRules")
@@ -2267,6 +2323,14 @@ test("payout: bot K.O.s pay half", function()
 		c += l.coins
 	end
 	eq(c, 20 + 10)
+end)
+
+test("payout: one K.O. line, which doesn't say who was a bot", function()
+	local lines = ProgressRules.payout(PCFG, summary({ kos = 3, botKos = 2 }))
+	eq(#lines, 2)
+	eq(lines[2].label, "K.O.s x3") eq(lines[2].coins, 5 + 5) eq(lines[2].xp, 10 + 10)
+	eq(#ProgressRules.payout(PCFG, summary({ kos = 0 })), 1)
+	eq(ProgressRules.payout(PCFG, summary({ kos = 12, botKos = 12 }))[2].label, "K.O.s x6") -- the cap
 end)
 
 test("first win of the day doubles that match once", function()

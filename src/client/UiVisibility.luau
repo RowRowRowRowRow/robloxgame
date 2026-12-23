@@ -1,7 +1,6 @@
 --!strict
 -- Only static ScreenGuis created by Bomb Rush belong here. The vote, top bar and
 -- rail own their visibility predicates. Children continue updating underneath.
-local StarterGui = game:GetService("StarterGui")
 local State = require(script.Parent.State)
 
 local screens = {
@@ -13,7 +12,6 @@ local UiVisibility = {}
 
 function UiVisibility.start(playerGui: Instance)
 	local muted: { [ScreenGui]: boolean } = {}
-	local listWasOn = false
 
 	local function gate(child: Instance)
 		if State.overlayOpen and screens[child.Name] and child:IsA("ScreenGui") and child.Enabled then
@@ -32,19 +30,6 @@ function UiVisibility.start(playerGui: Instance)
 		if overlay == State.overlayOpen then
 			return
 		end
-		-- The Roblox player list uses the same right edge as the dropdown. Restore
-		-- its previous availability on exit, including on a match transition.
-		pcall(function()
-			local list = Enum.CoreGuiType.PlayerList
-			if overlay then
-				listWasOn = StarterGui:GetCoreGuiEnabled(list)
-				if listWasOn then
-					StarterGui:SetCoreGuiEnabled(list, false)
-				end
-			elseif listWasOn then
-				StarterGui:SetCoreGuiEnabled(list, true)
-			end
-		end)
 		State.overlayOpen = overlay
 		if overlay then
 			State.voteOpen = false

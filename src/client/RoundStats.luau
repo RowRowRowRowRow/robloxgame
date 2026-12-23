@@ -252,8 +252,7 @@ function RoundStats.start()
 		stripe.Rotation = 14
 		stripe.Parent = f
 		corner(stripe, 2)
-		local suffix = if r.isBot and not string.find(r.name, "(bot)", 1, true) then "  (bot)" else ""
-		local name = text(f, r.name .. suffix, UDim2.fromOffset(NAME_W - 40, ROW_H - 10), UDim2.fromOffset(32, 5), Enum.Font.GothamBlack)
+		local name = text(f, r.name, UDim2.fromOffset(NAME_W - 40, ROW_H - 10), UDim2.fromOffset(32, 5), Enum.Font.GothamBlack)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		for i, col in COLUMNS do
 			local v = r[col.key]
