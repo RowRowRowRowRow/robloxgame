@@ -136,6 +136,15 @@ local function holdFace(camera: Camera)
 	camera.Focus = CFrame.new(focus)
 end
 
+-- Roblox attaches the camera to a new body when its Humanoid arrives, but not while the camera is Scriptable
+-- (holdFace, above). On a slow device the Humanoid can arrive in just that moment: the camera then stayed on the old
+-- body, on the floor where it fell, while you played on from there. So attach it ourselves whenever it isn't.
+local function followBody(camera: Camera, humanoid: Humanoid)
+	if camera.CameraSubject ~= humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
 local function faceAsPlaced(root: BasePart)
 	local now = os.clock()
 	if root ~= seenRoot then
@@ -166,6 +175,9 @@ local function update(dt: number)
 	local camera = Workspace.CurrentCamera
 	applyZoomAndFov(camera)
 	if camera then
+		if humanoid then
+			followBody(camera, humanoid)
+		end
 		if root then
 			faceAsPlaced(root)
 		end

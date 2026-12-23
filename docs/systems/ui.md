@@ -64,7 +64,7 @@ Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI tog
 - **Screen size:** use `Screen.size(gui)` in anything that runs every frame, never `gui.AbsoluteSize`: reading that after changing UI lays the whole screen out again.
 - **Chat:** while the chat window is hidden (phones start that way) its input bar still reports a place, so `ChatClear.corner` returns nil unless the window has a size.
 - **Gamepad:** `CoreKit.keepSelection(panel)` keeps the highlight inside an open panel. `Controls.padName("R2")` is what the connected pad calls it. The top bar shows the menu button.
-- **Facing:** at a kick-off, goal reset or new body the camera turns the way the server placed you. It takes the camera for two frames (Scriptable), because Roblox's touch camera otherwise turns back to where you travelled from.
+- **Facing:** at a kick-off, goal reset or new body the camera turns the way the server placed you. It takes the camera for two frames (Scriptable), because Roblox's touch camera otherwise turns back to where you travelled from. While it is Scriptable Roblox doesn't attach the camera to a new body, so `followBody` does: without it a body whose Humanoid arrived in those frames left the camera on the old one, on the floor.
 - **Testing:** Studio has no emulated pad. Set the LocalPlayer attribute `BR_TestDevice` to `Gamepad` (Studio only), send `ButtonR2`, `ButtonY` and so on, and use the arrow keys and Return for the highlight.
 
 ## First person (trial, 2026-12-11)
