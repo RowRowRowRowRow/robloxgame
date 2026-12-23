@@ -194,4 +194,26 @@ return function(suite, test, eq)
 		end
 		eq(boot(false).state().cases.paid, true)
 	end)
+
+	test("an admin's gift is saved, and refused while nothing can be saved", function()
+		local w = boot(false)
+		local before = w.saved().coins
+		eq(w.progress.give(w.player, 500, nil), true)
+		eq(w.progress.give(w.player, nil, "ember"), true)
+		task.wait(0.1)
+		eq(w.saved().coins, before + 500)
+		eq(w.saved().owned.ember, true)
+		eq(w.progress.give(w.player, nil, "ember"), false) -- already theirs
+		for _, bad in { 0, -5, 1.5, 0 / 0, math.huge, 1e12 } do
+			eq(w.progress.give(w.player, bad, nil), false, tostring(bad))
+		end
+		eq(w.progress.give(w.player, nil, "nope"), false)
+		w.mode = "fail"
+		eq(w.progress.give(w.player, 1, nil), true) -- the write that finds out
+		task.wait(0.1)
+		eq(w.progress.give(w.player, 1000, nil), false)
+		eq(w.progress.give(w.player, nil, "frost"), false)
+		eq(w.progress.info(w.player).coins, before + 501)
+		eq(w.progress.give({ UserId = 77 }, 5, nil), false) -- no session
+	end)
 end

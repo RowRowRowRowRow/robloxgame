@@ -21,6 +21,7 @@ Net.ClientToServer = {
 	"Case_Open", -- (kind: "hammer" | "premium", pay: "free" | "coins" | "credit", count: number) what the sign said it would use
 	"Shop_Try", -- (item: string) try a Robux Exclusive in practice (Config.Progress.Featured); Progress.tryable
 	"Progress_Request", -- (action: "buy" | "equip" | "reroll" | "claimquest" | "sync", id: string?) the locker and shop
+	"Admin_Request", -- (action: string, request: table) the admin panel; server/Admin checks the sender's role every time
 }
 
 -- Server -> Client
@@ -31,7 +32,7 @@ Net.ServerToClient = {
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
 	"Move_SkidEnd", -- () the server ended or refused your skid; stop the predicted one
 	"Move_WallKickRefused", -- () the server refused your wall kick; undo the predicted one
-	"Notify", -- (text: string)
+	"Notify", -- (text: string, seconds: number?)
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
 	"Practice_State", -- ({ active: boolean, carrying: boolean }) sent to one player when they join or leave practice or their carry changes
@@ -45,6 +46,8 @@ Net.ServerToClient = {
 	"Progress_State", -- (snapshot) your level, coins, items, quests (server/Progress snapshot)
 	"Progress_Pop", -- ({ label, coins, xp }) a reward as it happens (K.O., goal, block, steal, Relay)
 	"Progress_Report", -- (ProgressRules.Report) the match payout, for the results screen
+	"Admin_State", -- (server/Admin snapshot, or nil once you aren't an admin) sent to admins only
+	"Admin_Result", -- (ok: boolean, text: string, chat: boolean) what an admin's request did; chat: it was a command
 }
 
 -- Server -> Client, cosmetic only: may be dropped.

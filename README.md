@@ -175,6 +175,7 @@ src/server/            -> ServerScriptService.Server
   Combatant.luau       one interface over players and bots
   Bots.luau            simple bots to fill slots
   Practice.luau        practice room: one goal, a bomb with no fuse, a training dummy
+  Admin.luau           admin commands and panel requests, bans, the admin list and log (docs/systems/admin.md)
   Telemetry.luau       per-match playtest numbers ([Telemetry] log line; docs/systems/telemetry.md)
 src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   init.client.luau     boot
@@ -188,6 +189,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   SkidClient.luau      predicted skid driver for your own character (lowers your body)
   SkidPose.luau        slide pose for skidding characters
   IntermissionUi.luau  lobby intermission plate and countdown (in place of the vote panel for now)
+  AdminUi.luau         the admin panel (admins only)
   VoteUi.luau          lobby vote panel (not started while voting is off)
 tests/run.luau         Lune test runner
 ```

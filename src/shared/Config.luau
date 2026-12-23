@@ -382,7 +382,41 @@ Config.RateLimit = {
 	Case_Open = 3,
 	Progress_Claim = 2,
 	Progress_Settings = 5,
+	Admin_Request = 4, -- the panel and the chat commands together
 	Default = 10,
+}
+
+-- Admin commands and the admin panel (server/Admin, Rules/AdminRules, client/AdminUi; docs/systems/admin.md).
+-- Clients can read this file but not change the server's copy.
+Config.Admin = {
+	Owners = { [202186284] = true }, -- user ids with every right. Admins are added in the game with /admin <player id>.
+	Store = "BR_Admin_v1", -- data store: keys "admins" and "log"
+	Topic = "BR_Admin", -- MessagingService: tells running servers to read the list again
+	Refresh = 60, -- seconds between checks of the list, in case a message is missed
+	StaleAfter = 600, -- seconds without a good read until only the owner counts as an admin
+	MaxAdmins = 50,
+	MaxBanDays = 3650,
+	MaxCoins = 100000, -- in one gift
+	-- What one admin (not the owner) can do in one server. Remove: kicks and bans together.
+	Budgets = {
+		Remove = { Most = 10, Seconds = 600 },
+		Coins = { Most = 250000, Seconds = 3600 },
+		Items = { Most = 40, Seconds = 3600 },
+	},
+	-- The last one is used when none is picked. text completes "You're banned for ...".
+	Reasons = {
+		{ id = "cheating", label = "Cheating", text = "cheating" },
+		{ id = "harassment", label = "Harassment", text = "harassing other players" },
+		{ id = "chat", label = "Bad chat", text = "breaking the chat rules" },
+		{ id = "other", label = "Other", text = "breaking the game's rules" },
+	},
+	BanDays = { 1, 7, 30 }, -- the panel's choices, next to "for good"
+	CoinGifts = { 100, 500, 1000, 5000, 10000 }, -- the panel's quick amounts
+	AnnounceMax = 100, -- characters
+	AnnounceEvery = 60, -- seconds between one admin's announcements (Roblox's rule for player-written text)
+	AnnounceHold = 8, -- seconds on screen
+	LogKeep = 100, -- actions kept
+	LogFlush = 10, -- seconds between saves of the log
 }
 
 Config.Bots = {

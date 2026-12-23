@@ -30,6 +30,7 @@ local PassArt = require(script.Parent.PassArt)
 local Screen = require(script.Parent.Screen)
 local AbilityShop = require(script.Parent.AbilityShop)
 local AbilityDetail = require(script.Parent.AbilityDetail)
+local AdminUi = require(script.Parent.AdminUi)
 
 local Palette = Config.Palette
 local player = Players.LocalPlayer
@@ -42,8 +43,9 @@ local RAIL_W = 292
 local STRIP_W = 330 -- the practice room's row on touch screens
 local LOBBY_TOP = 0.46 -- the lobby block starts this far down the screen: below the leaderboard and its podiums
 local PANEL_W, PANEL_H = 504, 296
+local ADMIN_W, ADMIN_H = 98, if UserInputService.TouchEnabled then 40 else 30 -- the small button by the rail, admins only
 local TITLE_ICONS = {
-	["COIN SHOP"] = "coin",
+	["COIN SHOP"] = "coin", ADMIN = "admin",
 	SETTINGS = "settings", STATS = "stats", LOCKER = "locker", QUESTS = "quest",
 	CODES = "codes", ["DAILY REWARDS"] = "calendar", ["PLAYTIME REWARDS"] = "playtime",
 }
@@ -195,6 +197,18 @@ function MenuUi.start()
 	ProgressUi.changed.Event:Connect(abilityIcon)
 	abilityIcon()
 
+	-- Admins only: hidden until the server has sent this player the admin panel's state (AdminUi).
+	local admin = button(gui, "", UDim2.fromOffset(ADMIN_W, ADMIN_H), UDim2.new(), CoreKit.GUN_HI)
+	admin.Name = "Admin"
+	admin.Visible = false
+	Icons.image(admin, "admin", 22, UDim2.new(0, 7, 0.5, -11))
+	local adminLabel = CoreKit.text(admin, "Label", CoreKit.HEAVY, 14, CoreKit.WHITE, 1.5)
+	adminLabel.Position, adminLabel.Size = UDim2.fromOffset(32, 0), UDim2.new(1, -38, 1, 0)
+	adminLabel.Text = "ADMIN"
+	local adminScale = Instance.new("UIScale")
+	adminScale.Parent = admin
+	admin.NextSelectionDown = bar.buttons[1]
+
 	local function pad(key: string, x: number, y: number, w: number, h: number, icon: number, font: number, stack: boolean)
 		CoreKit.at(buttons[key], x, y, w, h)
 		if stack then
@@ -327,7 +341,8 @@ function MenuUi.start()
 		local tv = Screen.scale()
 		local s, bottom = screen / tv, below / tv
 		railScale.Scale = tv
-		local available = math.max(0, s.Y - bottom - 14)
+		local extra = if AdminUi.state then ADMIN_H + 12 else 0 -- room for the admin button under the rail
+		local available = math.max(0, s.Y - bottom - 14 - extra)
 		local touch = UserInputService.TouchEnabled
 		local leaving = State.inPractice()
 		local strip = leaving and Controls.touch()
@@ -368,8 +383,31 @@ function MenuUi.start()
 			local above = (gui.AbsolutePosition.Y + GuiService.TopbarInset.Max.Y) / tv -- the top bar's strip over this gui
 			top = math.max(top, (s.Y + above) * LOBBY_TOP - above)
 		end
-		local y = math.clamp(math.floor(top), bottom + 6, math.max(bottom + 6, s.Y - visible - 8))
+		local y = math.clamp(math.floor(top), bottom + 6, math.max(bottom + 6, s.Y - visible - 8 - extra))
 		CoreKit.at(rail, 9 + Screen.edge(gui), math.floor(y * tv), w + 10, visible)
+	end
+
+	-- The admin button: under the rail, or over it where the rail sits along the bottom. In a match, where there
+	-- is no rail, it shows at the left edge while the mouse is free. `left`: where an open panel starts.
+	local function fitAdmin(s: Vector2, left: number)
+		local shown = AdminUi.state ~= nil and not railHidden
+		if shown then
+			local tv = Screen.scale()
+			adminScale.Scale = tv
+			local x, y = 14 + Screen.edge(gui), s.Y * 0.5
+			if rail.Visible then
+				x = rail.Position.X.Offset + 5 * tv
+				y = rail.Position.Y.Offset + rail.Size.Y.Offset * tv
+				if y + (ADMIN_H + 8) * tv > s.Y then
+					y = rail.Position.Y.Offset - (ADMIN_H + 8) * tv
+				end
+			else
+				shown = State.menuOpen and State.inMatch()
+			end
+			admin.Position = UDim2.fromOffset(x, y)
+			shown = shown and x + ADMIN_W * tv + 12 <= left
+		end
+		admin.Visible = shown
 	end
 
 	-- Pick the roomier rectangle beside or below chat, preferring the right edge.
@@ -441,6 +479,7 @@ function MenuUi.start()
 			window.ScrollingEnabled = cw > vw or ch > vh
 		end
 		rail.Visible = showRail and (left == s.X or rail.Position.X.Offset + rail.Size.X.Offset * railScale.Scale + 12 <= left)
+		fitAdmin(s, left)
 	end
 
 	-- Gamepad: menus are driven by UI selection (the stick moves between buttons, A presses).
@@ -1030,6 +1069,8 @@ function MenuUi.start()
 		if key == "close" or openKey == key then
 			closePanel()
 			return
+		elseif key == "admin" and not AdminUi.state then
+			return
 		end
 		clear()
 		openKey = key
@@ -1054,6 +1095,8 @@ function MenuUi.start()
 			end)
 		elseif key == "abilities" then
 			openAbilities()
+		elseif key == "admin" then
+			AdminUi.mount(newBody("ADMIN", AdminUi.HEIGHT, AdminUi.WIDTH, true), panel, button)
 		elseif key == "quests" then
 			openQuests()
 		elseif key == "coins" then
@@ -1077,6 +1120,14 @@ function MenuUi.start()
 			activate(key)
 		end)
 	end
+	admin.Activated:Connect(function()
+		activate("admin")
+	end)
+	AdminUi.start(function(isAdmin)
+		if not isAdmin and openKey == "admin" then
+			closePanel()
+		end
+	end)
 	buttons.afk.Activated:Connect(function()
 		Net.event("Lobby_Afk"):FireServer(player:GetAttribute("BR_Afk") ~= true)
 	end)
@@ -1129,7 +1180,7 @@ function MenuUi.start()
 		end
 		if subpage then
 			subpage.back()
-		else
+		elseif openKey ~= "admin" or not AdminUi.back() then
 			closePanel()
 		end
 		return Enum.ContextActionResult.Sink
@@ -1161,9 +1212,12 @@ function MenuUi.start()
 			end
 		end
 		fit()
-		if not rail.Visible and selectionIn(rail) then
+		if (not rail.Visible and selectionIn(rail)) or (not admin.Visible and GuiService.SelectedObject == admin) then
 			focusMenu()
 		end
+		local below = if admin.Visible then admin else bar.buttons[1]
+		buttons.practice.NextSelectionDown, buttons.afk.NextSelectionDown = below, below
+		admin.NextSelectionUp = if rail.Visible then buttons.practice else bar.buttons[1]
 		local down = if bar.drop.Visible then bar.firstRow elseif panel.Visible then panelClose elseif rail.Visible then buttons.coins else nil
 		bar.noticeButton.NextSelectionUp = bar.buttons[2]
 		bar.noticeButton.NextSelectionDown = down

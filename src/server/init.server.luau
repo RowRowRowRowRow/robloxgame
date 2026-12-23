@@ -21,6 +21,7 @@ local Match = require(script.Match)
 local Combat = require(script.Combat)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
+local Admin = require(script.Admin)
 
 -- Install the one developer product callback before the yielding asset loads.
 MarketplaceService.ProcessReceipt = Progress.processReceipt
@@ -226,6 +227,17 @@ Net.event("Lobby_Vote").OnServerEvent:Connect(function(player, mode)
 	if Config.Vote.Enabled and typeof(mode) == "string" and allowed(player, "Lobby_Vote") then
 		Vote.cast(player, mode)
 	end
+end)
+
+-- The admin panel. Any client can fire this, so only its shape is checked here: server/Admin decides
+-- from the sender's own user id whether they may, for every request.
+Net.event("Admin_Request").OnServerEvent:Connect(function(player, action, req)
+	if typeof(action) == "string" and typeof(req) == "table" and allowed(player, "Admin_Request") then
+		Admin.request(player, action, req)
+	end
+end)
+Admin.start(match, practice, function(player)
+	return allowed(player, "Admin_Request")
 end)
 
 ----------------------------------------------------------------------------

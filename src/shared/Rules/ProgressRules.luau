@@ -825,6 +825,28 @@ function ProgressRules.buy(cfg: any, p: Profile, id: string): (boolean, string?)
 	return true, nil
 end
 
+-- An admin's gift (server/Admin): `coins`, or an item for good. Returns ok and a reason ("unknown", "owned", "full").
+function ProgressRules.gift(cfg: any, p: Profile, coins: number?, id: string?): (boolean, string?)
+	if id then
+		if not cfg.Items[id] then
+			return false, "unknown"
+		elseif p.owned[id] then
+			return false, "owned"
+		end
+		p.owned[id] = true
+		return true, nil
+	end
+	if type(coins) ~= "number" or coins < 1 or num(coins) ~= coins then
+		return false, "unknown"
+	end
+	local balance = p.coins + coins
+	if num(balance) ~= balance then
+		return false, "full" -- a balance that would not survive normalization
+	end
+	p.coins = balance
+	return true, nil
+end
+
 -- Equip an owned skin or ability.
 function ProgressRules.equip(cfg: any, p: Profile, id: string): boolean
 	local item = cfg.Items[id]

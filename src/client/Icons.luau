@@ -48,6 +48,7 @@ Icons.ids = {
 	practice = "rbxassetid://93619318336116",
 	settings = "rbxassetid://134556788221887",
 	stats = "rbxassetid://106322386389675",
+	admin = "rbxassetid://96916133175069", -- the parry shield
 	skins = "rbxassetid://137893541687898",
 	-- Modes (keys are Config.Modes ids)
 	FFA = "rbxassetid://100092040320159",

@@ -3168,6 +3168,7 @@ end
 require("./locker")(suite, test, eq)
 require("./cases")(suite, test, eq, near)
 require("./case-server")(suite, test, eq)
+require("./admin")(suite, test, eq)
 do
 	suite("AbilityRules")
 	local A = require("../src/shared/Rules/AbilityRules")

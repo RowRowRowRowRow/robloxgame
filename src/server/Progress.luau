@@ -921,6 +921,39 @@ function Progress.request(player: Player, action: string, id: string?): (boolean
 	return ok, why
 end
 
+local GIFT_REASONS: { [string]: string } = {
+	owned = "They already own that.",
+	unknown = "There's no such item.",
+	full = "They have too many coins already.",
+}
+
+-- An admin's gift (server/Admin has checked the admin and the amount). Refused when it couldn't be saved.
+function Progress.give(player: Player, coins: number?, id: string?): (boolean, string?)
+	local s = sessions[player]
+	if not s or s.gone or not s.loaded then
+		return false, "Their progress is still loading. Try again in a moment."
+	elseif not s.saving or s.saveFailed then
+		return false, "Their progress isn't saving right now, so they can't be given anything."
+	end
+	local ok, why = ProgressRules.gift(C, s.profile, coins, id)
+	if not ok then
+		return false, GIFT_REASONS[why or "unknown"]
+	end
+	s.dirty = true
+	task.spawn(save, player, s)
+	send(player)
+	return true, nil
+end
+
+-- What the admin panel shows about a player. nil fields while their progress loads.
+function Progress.info(player: Player): { level: number?, coins: number?, owned: { [string]: boolean }? }
+	local s = sessions[player]
+	if not s or not s.loaded then
+		return {}
+	end
+	return { level = (ProgressRules.level(C, s.profile.xp)), coins = s.profile.coins, owned = s.profile.owned }
+end
+
 -- Reject concurrent requests before yielding. Never expose an unconfirmed grant, even
 -- in Studio without API access. A failed write keeps its reservation through autosave
 -- or leave. The same request may retry it, but cannot reserve a second payout.

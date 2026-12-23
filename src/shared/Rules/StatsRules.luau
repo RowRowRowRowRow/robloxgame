@@ -57,6 +57,15 @@ function StatsRules.ensure(stats: Stats, id: string, name: string, side: string,
 	return new
 end
 
+-- Forget a combatant taken out of the match for good (an admin turned the bots off).
+function StatsRules.remove(stats: Stats, id: string)
+	local index = table.find(stats.order, id)
+	if index then
+		table.remove(stats.order, index)
+		stats.rows[id] = nil
+	end
+end
+
 -- Add `n` to a numeric field of `id`'s row; ignored for anyone not in this match (practice).
 function StatsRules.add(stats: Stats, id: string, field: string, n: number)
 	local row = stats.rows[id] :: any

@@ -22,7 +22,7 @@ local State = {
 	menuOpen = false, -- cursor mode, including the top bar in a match
 	overlayOpen = false, -- dropdown or panel occupies the play surface
 	settings = SettingsRules.defaults(Config.Settings),
-	notifications = {} :: { { text: string, at: number } },
+	notifications = {} :: { { text: string, at: number, hold: number } },
 	changed = Instance.new("BindableEvent"),
 }
 
@@ -106,8 +106,8 @@ Net.event("Afk_Warning").OnClientEvent:Connect(function(kickAt: number?)
 	State.changed:Fire("afk")
 end)
 
-Net.event("Notify").OnClientEvent:Connect(function(text: string)
-	table.insert(State.notifications, { text = text, at = os.clock() })
+Net.event("Notify").OnClientEvent:Connect(function(text: string, hold: number?)
+	table.insert(State.notifications, { text = text, at = os.clock(), hold = hold or 2.5 })
 	State.changed:Fire("notify")
 end)
 

@@ -60,6 +60,7 @@ export type Match = typeof(setmetatable(
 		pitches: { [string]: World.Pitch },
 		lobby: World.Lobby,
 		mode: Mode,
+		botsEnabled: boolean,
 		rules: MatchRules.Match,
 		bomb: BombRules.Bomb,
 		bombPart: Part,
@@ -230,6 +231,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		pitches = pitches,
 		lobby = lobby,
 		mode = "Team2" :: Mode,
+		botsEnabled = true, -- an admin can turn them off for this server (setBots)
 		rules = MatchRules.new(Config.Match),
 		bomb = BombRules.new(Config.Bomb),
 		bombPart = makeBombPart(workspace), -- not inside an arena: it moves to whichever is in use
@@ -553,8 +555,13 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			return nil
 		end
 		local side = emptiest()
-		while side and self:_humanCount() > 0 do
-			self:_addCombatant(Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color))
+		while side and self.botsEnabled and self:_humanCount() > 0 do
+			local bot = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
+			if not self.botsEnabled then -- turned off while its body was built
+				Bots.despawn(bot)
+				break
+			end
+			self:_addCombatant(bot)
 			task.wait(Config.Match.BodyStagger) -- one body at a time: together they froze the server and every screen
 			side = emptiest()
 		end
@@ -571,8 +578,12 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			self.sideInfo[id] = { label = c.name, color = c.color }
 		end
 		-- Recounted each time, as above: a human can leave between two bots.
-		while #self.roster < Config.Modes.FFA.minCombatants and self:_humanCount() > 0 do
+		while #self.roster < Config.Modes.FFA.minCombatants and self.botsEnabled and self:_humanCount() > 0 do
 			local c = Bots.spawn(self.pitch.botFolder, "", nextColor())
+			if not self.botsEnabled then
+				Bots.despawn(c)
+				break
+			end
 			c.side = c.id
 			self:_addCombatant(c)
 			self.sideInfo[c.id] = { label = c.name, color = c.color }
@@ -600,12 +611,17 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 		end
 	end
 
+	self.mapCursor = nextCursor
+	self:_kickOff(sides, t)
+end
+
+-- 0-0, a full clock and the countdown, for the roster as it stands.
+function Match._kickOff(self: Match, sides: { string }, t: number)
 	self.bomb:reset()
 	self:_placeBombAtCentre()
 	self.rules:start(sides, t)
-	self.mapCursor = nextCursor
 	self:_respawnAll(t)
-	Telemetry.begin(mode, t, self.roster)
+	Telemetry.begin(self.mode, t, self.roster)
 	self.stats = StatsRules.new()
 	self.winnerSide = nil
 	self.finisherId = nil
@@ -617,6 +633,89 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	Progress.matchStart(self.roster)
 	self:_broadcast(t)
 	self:_broadcastBomb(t)
+end
+
+-- Admin tools (server/Admin) -----------------------------------------------------------------------
+
+-- Start the running match over with the same players. Nothing is paid for the part already played.
+function Match.restart(self: Match): boolean
+	local state = self.rules.state
+	if state == "Idle" or state == "Results" then
+		return false
+	end
+	local t = now()
+	Telemetry.finish(t, false, nil)
+	Combat.clearAbilities(self :: any, t)
+	Progress.matchEnd(self.roster, nil, false)
+	self.message = nil
+	self:_kickOff(self.rules.sides, t)
+	return true
+end
+
+-- Stop the running match with no result: everyone back to the lobby.
+function Match.abort(self: Match): boolean
+	if self.rules.state == "Idle" then
+		return false
+	end
+	local t = now()
+	for _, c in self.roster do -- mid-swing or mid-slide: clients must drop what they predicted
+		if c:isValid() then
+			Combat.cancelWindup(c, t)
+			self:endSkid(c, t, true)
+			c:resetCombatState()
+		end
+	end
+	self.rules:forfeit(nil, t)
+	self.rules.state = "Idle"
+	self:_cleanup()
+	return true
+end
+
+-- Bots on or off in this server, at once. Turned back on, they fill a team match straight away and a
+-- free-for-all from the next one.
+function Match.setBots(self: Match, on: boolean)
+	if self.botsEnabled == on then
+		return
+	end
+	self.botsEnabled = on
+	local state = self.rules.state
+	if state == "Results" then
+		return -- the bodies go with the match
+	elseif not on then -- while Idle too: a match may be filling up
+		local t = now()
+		for i = #self.roster, 1, -1 do
+			local c = self.roster[i]
+			if not c.player then
+				self:_takeOut(c, t)
+				self.botRespawnSeq[c], self.botRespawnPending[c] = nil, nil
+				if self.stats then
+					StatsRules.remove(self.stats, c.id)
+				end
+				Bots.despawn(c)
+			end
+		end
+		if state ~= "Idle" then
+			self:_broadcast(t)
+		end
+	elseif state ~= "Idle" and isTeamMode(self.mode) then
+		local k = 0
+		for _, side in self.rules.sides do
+			for _ = self:_sideCount(side) + 1, (Config.Modes :: any)[self.mode].teamSize do
+				task.delay(k * Config.Match.BodyStagger, function()
+					self:_backfill(side)
+				end)
+				k += 1
+			end
+		end
+	end
+end
+
+function Match._sideCount(self: Match, side: string): number
+	local n = 0
+	for _, c in self.roster do
+		n += if c.side == side then 1 else 0
+	end
+	return n
 end
 
 -- Back to the lobby (spread out a little so a full match doesn't land in one heap). A player who
@@ -668,35 +767,37 @@ function Match._cleanup(self: Match)
 	end
 end
 
+-- Take a combatant off the roster: drop the bomb, end the skid, and in a free-for-all remove their side.
+function Match._takeOut(self: Match, c: Combatant, t: number)
+	if self:carrier() == c then
+		self:dropBomb(t)
+	end
+	self:endSkid(c, t, true) -- sent to the lobby mid-match: the client must drop its predicted skid
+	c:detachVisuals()
+	if c.player then
+		self.byPlayer[c.player] = nil
+	end
+	local idx = table.find(self.roster, c)
+	if idx then
+		table.remove(self.roster, idx)
+	end
+	self.acLast[c] = nil
+	local state = self.rules.state
+	if not isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
+		self.rules:removeSide(c.side)
+	end
+end
+
 -- Take a player out of the match (they left the server, or were sent to the lobby).
 function Match.removePlayer(self: Match, player: Player)
 	local c = self.byPlayer[player]
 	if not c then
 		return
 	end
-	local t = now()
-	if self:carrier() == c then
-		self:dropBomb(t)
-	end
-	self:endSkid(c, t, true) -- sent to the lobby mid-match: the client must drop its predicted skid
-	c:detachVisuals()
-	self.byPlayer[player] = nil
-	local idx = table.find(self.roster, c)
-	if idx then
-		table.remove(self.roster, idx)
-	end
-	self.acLast[c] = nil
-	-- No humans left: end immediately.
+	self:_takeOut(c, now())
 	local state = self.rules.state
-	if not isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
-		self.rules:removeSide(c.side)
-	end
 	if self:_humanCount() == 0 then
-		if state ~= "Idle" then
-			self.rules:forfeit(nil, t)
-			self.rules.state = "Idle"
-			self:_cleanup()
-		end
+		self:abort() -- no humans left: end immediately
 	elseif isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
 		self:_backfill(c.side)
 	end
@@ -715,11 +816,16 @@ end
 -- Team modes: a bot takes the slot of a player who left mid-match. Building the body yields, so
 -- re-check the match afterwards and discard the bot if that match is over.
 function Match._backfill(self: Match, side: string)
+	if not self.botsEnabled then
+		return
+	end
 	local generation = self.generation
 	task.spawn(function()
 		local bot = Bots.spawn(self.pitch.botFolder, side, (Config.Teams :: any)[side].color)
 		local state = self.rules.state
-		if self.generation ~= generation or state == "Idle" or state == "Results" or self:_humanCount() == 0 then
+		if self.generation ~= generation or state == "Idle" or state == "Results" or self:_humanCount() == 0
+			or not self.botsEnabled or self:_sideCount(side) >= (Config.Modes :: any)[self.mode].teamSize -- turned off and on meanwhile
+		then
 			Bots.despawn(bot)
 			return
 		end
