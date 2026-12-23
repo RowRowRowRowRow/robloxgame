@@ -17,6 +17,26 @@ TutorialRules.ACTION = { slide = "Skid", swing = "Swing", parry = "Parry", dash 
 -- These wait until they are sure to work: the enemy's hammer is held in the air, or the enemy is in reach.
 local WAITS: { [string]: boolean } = { parry = true, dash = true, bash = true }
 
+-- The Creator Hub's onboarding funnel: a new player's first session, from joining to coming back for a second match.
+-- Roblox files steps by number: a new one goes at the end, or the charts must start at the day it was published.
+TutorialRules.FIRST_MATCH = "First match started"
+TutorialRules.MATCH_DONE = "First match finished"
+TutorialRules.SECOND_MATCH = "Second match started"
+TutorialRules.FUNNEL = { "Joined", "Tutorial: start" }
+for _, step in TutorialRules.STEPS do
+	table.insert(TutorialRules.FUNNEL, "Tutorial: " .. step)
+end
+table.insert(TutorialRules.FUNNEL, TutorialRules.FIRST_MATCH)
+table.insert(TutorialRules.FUNNEL, TutorialRules.MATCH_DONE)
+table.insert(TutorialRules.FUNNEL, TutorialRules.SECOND_MATCH)
+
+-- The number of funnel step `name` for someone who has reached number `reached` (0: none), or nil if it isn't their
+-- next one. Roblox counts every step before a logged one as done, so none may be skipped: a match played without the
+-- tutorial (a returning player, or out of time) must not count.
+function TutorialRules.funnelStep(reached: number, name: string): number?
+	return if TutorialRules.FUNNEL[reached + 1] == name then reached + 1 else nil
+end
+
 -- step: where to start (nil or unknown: at the beginning).
 function TutorialRules.new(t: number, step: string?): Progress
 	return { index = if step then table.find(TutorialRules.STEPS, step) or 1 else 1, startedAt = t, stepAt = t }

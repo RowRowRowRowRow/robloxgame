@@ -3630,6 +3630,99 @@ do
 		eq(TutorialRules.expired(p, 185, 170, 20), true)
 		assert(T.MaxTime < 180, "it is meant to take under three minutes")
 	end)
+	test("the onboarding funnel runs from joining to a second match, and no step can be skipped", function()
+		local F = TutorialRules.FUNNEL
+		eq(#F, #TutorialRules.STEPS + 5)
+		eq(F[1], "Joined")
+		eq(F[3], "Tutorial: walk")
+		eq(F[11], "Tutorial: score")
+		eq(F[#F], TutorialRules.SECOND_MATCH)
+		for i, name in F do
+			eq(TutorialRules.funnelStep(i - 1, name), i)
+			eq(TutorialRules.funnelStep(i, name), nil, "again")
+			if i > 1 then
+				eq(TutorialRules.funnelStep(i - 2, name), nil, "too soon")
+			end
+		end
+		eq(TutorialRules.funnelStep(#F, "Joined"), nil)
+	end)
+	test("matches count in the funnel only for a new player who finished the tutorial, and only if they stay to the end", function()
+		local function noop() end
+		local logged: { [any]: { string } } = {}
+		local removing
+		local services = {
+			AnalyticsService = {
+				LogOnboardingFunnelStepEvent = function(_, player, number, name)
+					eq(TutorialRules.FUNNEL[number], name)
+					logged[player] = logged[player] or {}
+					table.insert(logged[player], name)
+				end,
+				LogCustomEvent = noop,
+			},
+			HttpService = { JSONEncode = function() return "" end, JSONDecode = noop },
+			Players = { PlayerRemoving = { Connect = function(_, fn) removing = fn end } },
+			ReplicatedStorage = { WaitForChild = function()
+				return { Config = cfg, Rules = { TelemetryRules = TelemetryRules, TutorialRules = TutorialRules } }
+			end },
+		}
+		local field = { Name = "" }
+		local env = {
+			game = { GetService = function(_, name) return services[name] end },
+			workspace = { SetAttribute = noop, GetAttribute = noop },
+			script = { Parent = {} },
+			require = function(module) return module end,
+			Enum = { AnalyticsCustomFieldKeys = { CustomField01 = field, CustomField02 = field, CustomField03 = field } },
+			print = noop,
+		}
+		local Telemetry = require("@lune/luau").load(require("@lune/fs").readFile("src/server/Telemetry.luau"), { environment = env })()
+		local function learn(player, steps: number)
+			for i = 1, steps do
+				Telemetry.onboarding(player, TutorialRules.FUNNEL[i])
+			end
+		end
+		local function play(players, completed: boolean, leaver: any?)
+			local roster = { { id = "bot" } :: any }
+			for _, player in players do
+				table.insert(roster, { id = player.name, player = player })
+			end
+			Telemetry.begin("Team2", "Rect", 0, roster)
+			if leaver then
+				for i, c in roster do
+					if c.player == leaver then
+						table.remove(roster, i)
+						break
+					end
+				end
+				Telemetry.roster(roster, 5)
+			end
+			Telemetry.finish(10, completed, nil)
+		end
+		local function last(player): string?
+			local names = logged[player]
+			return names and names[#names]
+		end
+		local new, old, slow, quits = { name = "new", Parent = 1 }, { name = "old", Parent = 1 }, { name = "slow", Parent = 1 }, { name = "quits", Parent = 1 }
+		local taught = #TutorialRules.STEPS + 2
+		learn(new, taught)
+		learn(slow, 6) -- ran out of time
+		learn(quits, taught)
+
+		play({ new, old, slow, quits }, false) -- cut short: started, not finished
+		eq(last(new), TutorialRules.FIRST_MATCH)
+		play({ new, old, slow, quits }, true, quits) -- still their first to be finished
+		eq(last(new), TutorialRules.MATCH_DONE)
+		eq(last(quits), TutorialRules.FIRST_MATCH)
+		play({ new, old, slow }, true)
+		eq(last(new), TutorialRules.SECOND_MATCH)
+		play({ new, old, slow }, true)
+		eq(#logged[new], #TutorialRules.FUNNEL)
+		eq(logged[old], nil)
+		eq(#logged[slow], 6)
+
+		removing(quits)
+		play({ quits }, true) -- back in this server, nothing new to learn
+		eq(last(quits), TutorialRules.FIRST_MATCH)
+	end)
 	test("the lane is laid out in order, and every button lights up only in real reach", function()
 		local E, D = T.Enemies, T.Doors
 		local order = { T.From, T.Starts.walk, T.Walk, D.walk, T.Starts.jump, T.Hurdle, T.Starts.slide, T.SlideFrom, T.SlideTo, D.slide,

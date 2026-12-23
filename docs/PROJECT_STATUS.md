@@ -29,6 +29,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
 - **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
 
+## Onboarding funnel, 2026-12-23 (Claude; Codex reviewed)
+
+- **What:** the Creator Hub's onboarding funnel now runs from joining, through the tutorial, to the first match started, the first match finished and a second match started, 14 steps in all. Only new players are in it. Details: `docs/systems/telemetry.md`.
+- Tested in Studio by stepping through the real tutorial and matches from a script: a full first session (with a reset mid-tutorial and a match stopped early) and one that ran out of tutorial time. **Not tested:** the Creator Hub itself (Studio's events aren't recorded).
+
 ## First-join tutorial, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
 
 - **What:** a new player's first minute, in a private lane of locked doors: walk, jump, slide, K.O., parry, dash past, grab the bomb, bash, score. Big arrows, floor chevrons, a glow on the enemy, the real key or button drawn on screen, a star and a cheer per step. When an enemy swings, time stops until the right button is pressed, so the parry can't be missed. About a minute; 170 s at most. Details: `docs/systems/tutorial.md`.

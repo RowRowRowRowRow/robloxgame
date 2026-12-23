@@ -10,11 +10,13 @@
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local TelemetryRules = require(Shared.Rules.TelemetryRules)
+local TutorialRules = require(Shared.Rules.TutorialRules)
 local Combatant = require(script.Parent.Combatant)
 
 type Combatant = Combatant.Combatant
@@ -56,6 +58,8 @@ local holdStart = 0
 local realPlayers = TelemetryRules.newLevel(0, 0)
 local reporter: Player? = nil -- a real player of this match: Roblox files every event under one
 local map = ""
+local playing: { Player } = {} -- the real players in the match right now
+local reached: { [Player]: number } = {} -- how far down the onboarding funnel each new player is, since they joined
 
 local function newRec(c: Combatant): Rec
 	return {
@@ -87,6 +91,7 @@ function Telemetry.begin(matchMode: string, mapName: string, t: number, roster: 
 	mode = matchMode
 	map = mapName
 	reporter = nil
+	playing = {}
 	realPlayers = TelemetryRules.newLevel(0, t)
 	startedAt = t
 	tally = TelemetryRules.new()
@@ -104,14 +109,14 @@ function Telemetry.roster(roster: { Combatant }, t: number)
 	if not active then
 		return
 	end
-	local n = 0
+	playing = {}
 	for _, c in roster do
 		if c.player then
-			n += 1
+			table.insert(playing, c.player)
 			reporter = c.player
 		end
 	end
-	TelemetryRules.setLevel(realPlayers, n, t)
+	TelemetryRules.setLevel(realPlayers, #playing, t)
 end
 
 -- A combatant joined the match (backfilled bot, or a player who took a bot's place).
@@ -120,6 +125,10 @@ function Telemetry.register(c: Combatant)
 		local r = newRec(c)
 		recs[c] = r
 		table.insert(order, r)
+		if c.player then
+			Telemetry.onboarding(c.player, TutorialRules.FIRST_MATCH)
+			Telemetry.onboarding(c.player, TutorialRules.SECOND_MATCH) -- only once they have finished the first
+		end
 	end
 end
 
@@ -386,16 +395,25 @@ local function report(average: number, completed: boolean)
 	end
 end
 
--- The first-join tutorial, as the Creator Hub's onboarding funnel: 1 is starting it, then one per step finished.
--- Roblox counts each number once per player.
-function Telemetry.tutorial(player: Player, number: number, name: string)
+-- A new player did `name`, a step of the Creator Hub's onboarding funnel (TutorialRules.FUNNEL). Anything but their next
+-- step is ignored, so callers needn't check who is new or what was logged before.
+function Telemetry.onboarding(player: Player, name: string)
+	local number = TutorialRules.funnelStep(reached[player] or 0, name)
+	if not number or not player.Parent then
+		return
+	end
+	reached[player] = number -- even if the call fails: Roblox fills the gap when their next step is logged
 	local ok, err = pcall(function()
-		AnalyticsService:LogOnboardingFunnelStepEvent(player, number, "Tutorial: " .. name)
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, number, name)
 	end)
 	if not ok then
-		warn("[BombRush] tutorial funnel event failed: " .. tostring(err))
+		warn("[BombRush] onboarding funnel event failed: " .. tostring(err))
 	end
 end
+
+Players.PlayerRemoving:Connect(function(player)
+	reached[player] = nil
+end)
 
 -- End of the match (completed = it ran to a result). Safe to call again: only the first counts.
 function Telemetry.finish(t: number, completed: boolean, winner: string?)
@@ -411,6 +429,12 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 	local average = round(TelemetryRules.averageLevel(realPlayers, t), 1)
 	report(average, completed)
 	reporter = nil
+	if completed then
+		for _, player in playing do
+			Telemetry.onboarding(player, TutorialRules.MATCH_DONE)
+		end
+	end
+	playing = {}
 
 	local players, bots = 0, 0
 	local perCombatant = {}

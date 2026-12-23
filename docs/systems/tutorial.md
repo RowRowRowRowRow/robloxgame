@@ -31,7 +31,7 @@ Lanes stand at `Config.Tutorial.Origin`, `Spacing` apart, over 200 studs from ev
 ## Testing
 
 - `Config.Tutorial.Force = true` gives it to everyone on every join. Never publish with it on: it also resets the saved flag.
-- Drop-off: Creator Hub, the live game, Analytics > Funnels > Onboarding. Step 1 is starting, then one per step finished (`Telemetry.tutorial`). Roblox ignores Studio.
+- Drop-off: Creator Hub, the live game, Analytics > Funnels > Onboarding. Joining, starting, one per step finished, then the first matches ([telemetry.md](telemetry.md)). Roblox ignores Studio.
 
 ## Checked (Studio, 2026-12-23)
 

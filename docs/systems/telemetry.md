@@ -28,9 +28,24 @@ Only combatants in the match roster are recorded, so the practice room adds noth
 
 A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau`. They agree on swings (23), whiffs (8), parry presses (5), blocks (2), misses (3), hammer kills (14) and misses punished (2). The victim classes sum to the kills. The carry end causes sum to the carries (12). Counter-kills differ by design: the logger counts a kill by anyone within 1 s of a parry, while telemetry counts only the parrier's own kill. No errors in the output.
 
-## Tutorial drop-off (Creator Hub)
+## Where new players leave (Creator Hub)
 
-`Telemetry.tutorial` logs the onboarding funnel for the [first-join tutorial](tutorial.md): step 1 is starting it, then one per step finished.
+`Telemetry.onboarding` logs a new player's first session as the onboarding funnel. The steps and their order are `TutorialRules.FUNNEL`:
+
+| Step | Name | Logged when | A drop here means they left |
+|---|---|---|---|
+| 1 | Joined | their profile loads and they still have the tutorial to do | |
+| 2 | Tutorial: start | the [tutorial](tutorial.md) starts | during loading or Roblox's ad |
+| 3 to 11 | Tutorial: walk ... score | that step is finished | during that step, or ran out of time |
+| 12 | First match started | a match they're in kicks off, or they join a running one | in the lobby |
+| 13 | First match finished | a match runs to a result with them still in it | mid-match |
+| 14 | Second match started | the next match they're in | after one match |
+
+- **Strictly in order:** only a player's next step is logged. Roblox counts every step before a logged one as done, so a match played by a returning player, or by someone who ran out of tutorial time, must not count.
+- **Leaving half way and coming back:** the tutorial starts again, and so do the steps; Roblox ignores the repeats and carries on from the furthest one. But someone who finishes the tutorial, leaves and plays their first match on another visit shows as leaving before step 12.
+- **A match cut short** (an admin stopped it) isn't finished: step 13 waits for the next one.
+- **Leaving before the profile loads** (usually about a second) isn't seen at all.
+- **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding. Start the dates at the day these steps were published: Roblox files steps by number, and these moved up by one on 2026-12-23. New steps go at the end.
 
 ## Real players per match (Creator Hub)
 

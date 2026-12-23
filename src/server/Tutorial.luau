@@ -150,7 +150,7 @@ function Lesson._next(self: any, t: number)
 	self.room.open(finished)
 	self.ready, self.frozen, self.answeredAt = false, false, nil
 	self:_moveSpawn()
-	Telemetry.tutorial(self.player, self.progress.index, finished)
+	Telemetry.onboarding(self.player, "Tutorial: " .. finished)
 	if TutorialRules.step(self.progress) == TutorialRules.DONE then
 		self.doneAt = t + T.DoneTime
 		Progress.tutorialOver(self.player, true)
@@ -585,7 +585,7 @@ local function begin(player: Player, character: Model, step: string)
 	end
 	slots[slot] = player
 	if step == TutorialRules.STEPS[1] then
-		Telemetry.tutorial(player, 1, "start")
+		Telemetry.onboarding(player, "Tutorial: start")
 	end
 	lessons[player] = Lesson.new(player, character, T.Origin + Vector3.new((slot - 1) * T.Spacing, 0, 0), lobbyAt, step)
 end
@@ -600,6 +600,7 @@ local function joined(player: Player)
 		task.wait(0.1)
 	end
 	if player.Parent and Progress.isNew(player) then
+		Telemetry.onboarding(player, "Joined") -- before any ad and the loading: leaving there shows in the funnel
 		due[player] = TutorialRules.STEPS[1]
 	end
 	deciding[player] = nil
