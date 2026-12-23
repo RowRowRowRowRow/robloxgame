@@ -95,8 +95,8 @@ export type Match = typeof(setmetatable(
 -- The running match's stats (one match at a time), for hooks that have no match handy.
 local liveStats: StatsRules.Stats? = nil
 
--- Session totals of wins, goals and K.O.s, for the intermission standings (leaderstats; client/StandingsUi).
--- These and blocks also count toward the player's lifetime stats (PlayerStats; real players only: bots have none).
+-- The Roblox player list (leaderstats): session totals of wins, goals, K.O.s and blocks.
+-- Also counts toward the player's lifetime stats (PlayerStats; real players only: bots have none).
 local LIFETIME_FIELD = { ["K.O.s"] = "kos", Wins = "wins", Goals = "goals", Blocks = "blocks" }
 local function bumpLeaderstat(player: Player?, name: string)
 	local folder = player and player:FindFirstChild("leaderstats")
@@ -975,7 +975,7 @@ function Match.joinLate(self: Match, player: Player): boolean
 	self:_teleport(c, t, pos, look)
 	c:resetCombatState()
 	c:protect(t, Config.Combat.SpawnProtection)
-	NotifyRemote:FireClient(player, ("You're in! You're on %s."):format(string.upper(self:_sideLabel(side))))
+	NotifyRemote:FireClient(player, ("You're in! You took a bot's place on %s."):format(string.upper(self:_sideLabel(side))))
 	self:_broadcast(t)
 	return true
 end
@@ -1598,7 +1598,7 @@ end
 
 -- The ROUND STATS screen and the VS intro: every combatant's line, best first, and at Results the
 -- awards. Only sent in the two phases that show it (Countdown, Results): it's the biggest part of the
--- snapshot, which goes out at least once a second. It doesn't say who is a bot: players aren't told.
+-- snapshot, which goes out at least once a second.
 function Match._statsPayload(self: Match): { [string]: any }?
 	local stats = self.stats
 	local state = self.rules.state
@@ -1611,6 +1611,7 @@ function Match._statsPayload(self: Match): { [string]: any }?
 			id = r.id,
 			name = r.name,
 			side = r.side,
+			isBot = r.isBot,
 			goals = r.goals,
 			kos = r.kos,
 			steals = r.steals,
