@@ -18,6 +18,7 @@ Lune covers the pure rules and selected wiring with Roblox datatypes and stubbed
 ```
 server/init.server ─► World, Match, Vote, Net, Config, CombatRules (RateLimiter)
 Vote    ─► Match, VoteRules, Net, Config
+Tutorial ─► Practice (inherits it), TutorialRoom, Combat, Combatant, Bots, Match, Progress, Telemetry, TutorialRules, Net, Config
 Match   ─► World, Combatant, Combat, Bots, MatchRules, MapRules, PressRules, BombRules, CombatRules, Net, Config
 Combat  ─► Combatant, Abilities, CombatRules, Net, Config
 Abilities ─► Combatant, AbilityRules, AbilityMotion, CombatRules, Config
@@ -55,6 +56,7 @@ KnockbackClient  ─► Knockback, Net
 | `Move_Skid` | C→S | `active: boolean` | type check, rate limit 8/s; server gates state and cooldowns |
 | `Move_SkidEnd` | S→C | none | server ended or refused your skid |
 | `Practice_State` | S→C | `{ active, carrying }` | you joined or left the practice room, or your practice carry changed |
+| `Tutorial_State` | S→one | `{ step, index, ready, frozen, praise?, enemy?, target? }?` | the first-join tutorial's current step; nil when it ends ([tutorial.md](../systems/tutorial.md)) |
 | `Lobby_Vote` | C→S | `mode: string` | type check, rate limit 4/s, unknown modes ignored |
 | `Match_State` | S→C | snapshot (below) | - |
 | `Bomb_State` | S→C | `{ state, carrierName, fuseEndsAt, fuseRemaining }` | - |

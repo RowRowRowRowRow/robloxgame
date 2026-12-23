@@ -40,12 +40,13 @@ local function rootPosition(player: Player): Vector3?
 end
 
 -- Who'll play the next match: anyone (practising too) not in a match and not sitting out as AFK. Nor anyone whose
--- device is still loading or showing them Roblox's ad before the game: they join once they can see it.
+-- device is still loading or showing them Roblox's ad before the game (they join once they can see it), nor a new
+-- player in the tutorial.
 local function eligiblePlayers(): ({ Player }, boolean)
 	local audience = false
 	local list = {}
 	for _, player in Players:GetPlayers() do
-		if player.Presence ~= Enum.PlayerPresence.Connected then
+		if player.Presence ~= Enum.PlayerPresence.Connected or (match and match.isLearning and match.isLearning(player)) then
 			continue
 		end
 		local present, eligible = VoteRules.participation(match == nil or match:combatantFor(player) ~= nil,

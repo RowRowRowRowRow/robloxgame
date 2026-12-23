@@ -33,6 +33,7 @@ local Performance = require(script.Performance)
 local ShieldFx = require(script.ShieldFx)
 local ExposedFx = require(script.ExposedFx)
 local Haptics = require(script.Haptics)
+local Tutorial = require(script.Tutorial)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
@@ -80,3 +81,4 @@ StandingsUi.start() -- after MenuUi: it makes room for its notices
 AlertUi.start()
 Input.start()
 Haptics.start()
+Tutorial.start()

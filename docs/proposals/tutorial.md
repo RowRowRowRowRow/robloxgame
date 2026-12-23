@@ -1,5 +1,7 @@
 # Learn to score in Practice
 
+_Superseded 2026-12-23: built instead as a private lane before the first match, see [systems/tutorial.md](../systems/tutorial.md)._
+
 ## Existing room at 8849ea8
 
 `src/server/Practice.luau` routes attacks to Combat, chooses the nearest eligible pickup and checks the ring with World.onGoal. Everyone shares one bomb and one dummy. There is no fuse or match anti-cheat. Sparring starts off but the switch affects everyone. The dummy returns after 2 s and the bomb after 1.5 s (Config.Practice). `init.server.luau:59-72,209-238` wires Practice to match entry and portals. `Vote.luau:167` lets practising voters join matches. Practice_State only carries active and carrying. It cannot prove a goal.

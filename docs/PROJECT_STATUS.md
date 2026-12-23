@@ -21,13 +21,19 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Match:** 2 Teams is 4v4, first to 5, 18 s fuse. Bots get roles at every kick-off (guard, support, attackers). The bomb carrier has a shield (`docs/systems/match-and-bomb.md`).
 - **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, A, P, D, PTS; A = a Bomb Bash that set up a teammate's K.O.), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
-- **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
+- **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial (built 2026-12-23, differently), abilities, sound list.
 
 ## Live game and working place
 
 - **Live:** "[RELEASE] Bomb Rush", owned by the group "Bomb Rush!" (universe 3990521596, place 11159473474). Server size 8 since 2026-12-22 (it was 6).
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
 - **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
+
+## First-join tutorial, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
+
+- **What:** a new player's first minute, in a private lane of locked doors: walk, jump, slide, K.O., parry, dash past, grab the bomb, bash, score. Big arrows, floor chevrons, a glow on the enemy, the real key or button drawn on screen, a star and a cheer per step. When an enemy swings, time stops until the right button is pressed, so the parry can't be missed. About a minute; 170 s at most. Details: `docs/systems/tutorial.md`.
+- **Who:** only profiles never saved before. `Config.Tutorial.Force = true` shows it to everyone, for testing. Keep it off when publishing.
+- **Not tested:** two learners at once, a real phone, a real new account saving it.
 
 ## Standings, and bots that aren't announced, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
 

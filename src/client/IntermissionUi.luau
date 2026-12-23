@@ -199,7 +199,7 @@ function IntermissionUi.start()
 
 	RunService.RenderStepped:Connect(function()
 		local live = State.vote
-		local open = not player:GetAttribute("BR_Afk") and live ~= nil and live.active == true and not State.inMatch()
+		local open = not player:GetAttribute("BR_Afk") and live ~= nil and live.active == true and not State.inMatch() and not State.lesson
 		gui.Enabled = open and not State.overlayOpen
 		-- Only the rewards screen needs the lobby cursor.
 		State.voteOpen = ProgressUi.rewardsVisible()

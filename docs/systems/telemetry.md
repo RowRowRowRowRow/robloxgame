@@ -28,6 +28,10 @@ Only combatants in the match roster are recorded, so the practice room adds noth
 
 A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau`. They agree on swings (23), whiffs (8), parry presses (5), blocks (2), misses (3), hammer kills (14) and misses punished (2). The victim classes sum to the kills. The carry end causes sum to the carries (12). Counter-kills differ by design: the logger counts a kill by anyone within 1 s of a parry, while telemetry counts only the parrier's own kill. No errors in the output.
 
+## Tutorial drop-off (Creator Hub)
+
+`Telemetry.tutorial` logs the onboarding funnel for the [first-join tutorial](tutorial.md): step 1 is starting it, then one per step finished.
+
 ## Real players per match (Creator Hub)
 
 Each match sends one custom event, `MatchRealPlayers`, from `Telemetry.finish`. It's the number that says when bots can go: total players online doesn't show how many share a match.

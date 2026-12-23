@@ -21,6 +21,7 @@ local Match = require(script.Match)
 local Combat = require(script.Combat)
 local Vote = require(script.Vote)
 local Practice = require(script.Practice)
+local Tutorial = require(script.Tutorial)
 local Admin = require(script.Admin)
 
 -- Install the one developer product callback before the yielding asset loads.
@@ -65,14 +66,15 @@ local practice = Practice.new(practiceRoom)
 PlayerStats.buildBoard(lobby.model) -- the RUSH LEGENDS board, live
 PlayerStats.start() -- lifetime K.O.s, wins, goals and blocks (DataStores; offline-safe)
 Progress.start() -- levels, coins, quests and items (DataStores; offline-safe)
-Combat.abilityOf = function(c) -- the dash slot: each player's equipped ability (bots: Dash)
-	return Progress.ability(c.player)
+Combat.abilityOf = function(c) -- the dash slot: each player's equipped ability (bots, and in the tutorial: Dash)
+	return if Tutorial.lesson(c.player) then Config.Progress.DefaultAbility else Progress.ability(c.player)
 end
 
 -- Players in practice must be out of it before a match places them.
 match.beforeStart = function(players)
 	for _, player in players do
 		practice:leave(player, false)
+		Tutorial.cancel(player)
 	end
 end
 
@@ -81,15 +83,32 @@ match.isBusy = function(player)
 	return practice:has(player)
 end
 
+-- New players learn the game first, in a lane of their own.
+match.isLearning = Tutorial.busy
+Tutorial.start(lobby.spawn, function(player)
+	return match:combatantFor(player) ~= nil or practice:has(player)
+end)
+
 Vote.start(match)
 
 RunService.Heartbeat:Connect(function(dt)
 	match:update(dt)
 	practice:update(dt)
+	Tutorial.update(dt)
 end)
 
 ----------------------------------------------------------------------------
 -- Remote handlers: validate types and rate-limit before anything reaches gameplay.
+
+-- Where a player's actions go: their tutorial, the practice room or the match. All take the same player* calls.
+local function venue(player: Player): any
+	return Tutorial.lesson(player) or (if practice:has(player) then practice else match)
+end
+
+-- In the lobby with nothing on: free to go and practise.
+local function idle(player: Player): boolean
+	return not practice:has(player) and not Tutorial.busy(player) and match:combatantFor(player) == nil
+end
 
 local limiter = CombatRules.RateLimiter.new()
 
@@ -112,32 +131,20 @@ end
 Net.event("Combat_Swing").OnServerEvent:Connect(function(player, lookDir)
 	local direction = asDirection(lookDir)
 	if (lookDir == nil or direction ~= nil) and allowed(player, "Combat_Swing") then
-		if practice:has(player) then
-			practice:playerSwing(player, direction)
-		else
-			match:playerSwing(player, direction)
-		end
+		venue(player):playerSwing(player, direction)
 	end
 end)
 
 Net.event("Combat_Parry").OnServerEvent:Connect(function(player)
 	if allowed(player, "Combat_Parry") then
-		if practice:has(player) then
-			practice:playerParry(player)
-		else
-			match:playerParry(player)
-		end
+		venue(player):playerParry(player)
 	end
 end)
 
 Net.event("Combat_Dash").OnServerEvent:Connect(function(player, moveDir)
 	local direction = asDirection(moveDir)
 	if (moveDir == nil or direction ~= nil) and allowed(player, "Combat_Dash") then
-		if practice:has(player) then
-			practice:playerDash(player, direction)
-		else
-			match:playerDash(player, direction)
-		end
+		venue(player):playerDash(player, direction)
 	end
 end)
 
@@ -146,11 +153,7 @@ Net.event("Move_Skid").OnServerEvent:Connect(function(player, active, phase)
 		return
 	end
 	if typeof(active) == "boolean" and allowed(player, "Move_Skid") then
-		if practice:has(player) then
-			practice:playerSkid(player, active, phase)
-		else
-			match:playerSkid(player, active, phase)
-		end
+		venue(player):playerSkid(player, active, phase)
 	end
 end)
 
@@ -158,11 +161,7 @@ Net.event("Move_WallKick").OnServerEvent:Connect(function(player, normal)
 	if typeof(normal) == "Vector3" and normal.Magnitude == normal.Magnitude and normal.Magnitude < 2
 		and allowed(player, "Move_WallKick")
 	then
-		if practice:has(player) then
-			practice:playerWallKick(player, normal)
-		else
-			match:playerWallKick(player, normal)
-		end
+		venue(player):playerWallKick(player, normal)
 	end
 end)
 
@@ -253,7 +252,7 @@ end
 
 practiceRoom.entry.Touched:Connect(function(hit)
 	local player = playerFromHit(hit)
-	if player and not practice:has(player) and match:combatantFor(player) == nil then
+	if player and idle(player) then
 		practice:join(player)
 	end
 end)
@@ -263,7 +262,7 @@ Net.event("Lobby_Practice").OnServerEvent:Connect(function(player, join)
 	if typeof(join) ~= "boolean" or not allowed(player, "Lobby_Practice") then
 		return
 	end
-	if join and not practice:has(player) and match:combatantFor(player) == nil then
+	if join and idle(player) then
 		practice:join(player)
 	elseif not join and practice:has(player) then
 		practice:leave(player, true)
@@ -272,7 +271,7 @@ end)
 
 -- TRY IT on a featured Exclusive's page: lend the skin and join practice (or swap it in if already there).
 Net.event("Shop_Try").OnServerEvent:Connect(function(player, id)
-	if not Progress.tryable(id) or not allowed(player, "Shop_Try") or match:combatantFor(player) ~= nil then
+	if not Progress.tryable(id) or not allowed(player, "Shop_Try") or match:combatantFor(player) ~= nil or Tutorial.busy(player) then
 		return
 	end
 	Progress.setTrial(player, id)

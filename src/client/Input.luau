@@ -149,6 +149,9 @@ local function onSwing(_: string, inputState: Enum.UserInputState): Enum.Context
 	if not inPlay() then
 		return Enum.ContextActionResult.Pass
 	end
+	if not State.canUse("Swing") then
+		return Enum.ContextActionResult.Sink
+	end
 	if State.amCarrier() and not Config.Combat.CarrierCanSwing then
 		return bash()
 	end
@@ -222,12 +225,16 @@ local function tryParry(): boolean
 		parryBlocked = false
 	end
 	ParryRemote:FireServer()
+	State.changed:Fire("answered", "Parry")
 	return true
 end
 
 local function onParry(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 	if inputState ~= Enum.UserInputState.Begin or not inPlay() then
 		return Enum.ContextActionResult.Pass
+	end
+	if not State.canUse("Parry") then
+		return Enum.ContextActionResult.Sink
 	end
 	parryBufferedUntil = if tryParry() or not inLivePlay() then 0 else os.clock() + Config.Combat.ParryBuffer
 	return Enum.ContextActionResult.Sink
@@ -252,7 +259,7 @@ local function onSkid(action: string, inputState: Enum.UserInputState, _: InputO
 		SkidClient.release() -- second tap: let go
 		return Enum.ContextActionResult.Sink
 	end
-	if locked() or not inLivePlay() then
+	if locked() or not inLivePlay() or not State.canUse("Skid") then
 		return Enum.ContextActionResult.Sink
 	end
 	SkidClient.press() -- checks speed and cooldown, tells the server
@@ -266,6 +273,9 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	local now = Workspace:GetServerTimeNow()
 	if State.amCarrier() and not Config.Combat.CarrierCanDash then
 		return Enum.ContextActionResult.Sink -- carriers can't dash (their Bomb Bash is the swing button)
+	end
+	if not State.canUse("Dash") then
+		return Enum.ContextActionResult.Sink
 	end
 	if locked() or not inLivePlay() or not cooldownReady("Dash", now) or not cooldownReady("Rooted", now)
 		or WallKick.isAirborne() -- no dash in the air after a wall kick
@@ -288,6 +298,7 @@ local function onDash(_: string, inputState: Enum.UserInputState): Enum.ContextA
 	else
 		DashRemote:FireServer(moveDir or aimDirection())
 	end
+	State.changed:Fire("answered", "Dash")
 	-- A short FOV push when the dash will be accepted (Dash only: the others move on the server's cue).
 	if ability == "dash" then
 		dashUntil = os.clock() + Config.Combat.DashDuration
@@ -304,7 +315,7 @@ end
 function Input.start()
 	-- Wall kicks need live play (match or practice) and no committed swing or recovery.
 	WallKick.setGate(function()
-		return inLivePlay() and inPlay() and not locked() and os.clock() >= dashUntil
+		return inLivePlay() and inPlay() and not locked() and os.clock() >= dashUntil and State.canUse("WallKick")
 	end)
 	RunService.Heartbeat:Connect(function()
 		if parryBufferedUntil > 0 and (os.clock() > parryBufferedUntil or not inPlay() or not inLivePlay() or tryParry()) then

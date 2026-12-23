@@ -72,7 +72,7 @@ end
 -- The ability in your dash slot ("dash" until the server says otherwise) and its display name.
 function ProgressUi.active(): string
 	local s = ProgressUi.state
-	return if s and type(s.active) == "string" then s.active else C.DefaultAbility
+	return if s and type(s.active) == "string" and not State.lesson then s.active else C.DefaultAbility -- the tutorial teaches the dash
 end
 function ProgressUi.abilityName(): string
 	local item = C.Items[ProgressUi.active()]

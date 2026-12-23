@@ -2,6 +2,7 @@
 -- The practice room: a lobby activity with one goal, a bomb and a training dummy. Implements
 -- Combat's MatchContext for its own combatants, so swing, parry, dash and skid are the match code
 -- unchanged. No fuse, no anti-cheat, no AFK and no match rules; players here never enter Match's roster.
+-- server/Tutorial's lessons inherit from it and replace some methods, so call methods through `self`.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -133,6 +134,15 @@ function Practice.new(room: World.PracticeRoom): Practice
 	return self
 end
 
+-- Effects and cues: everyone sees the room's.
+function Practice._fx(_self: Practice, kind: string, pos: Vector3, extra: any?)
+	FxRemote:FireAllClients(kind, pos, extra)
+end
+
+function Practice._cue(_self: Practice, kind: string, pos: Vector3, extra: any?)
+	CueRemote:FireAllClients(kind, pos, extra)
+end
+
 function Practice._standDummy(self: Practice)
 	local dummy = self.dummy
 	place(dummy, now(), self.room.dummySpot, self.room.spawn)
@@ -153,7 +163,7 @@ function Practice._toggleSparring(self: Practice)
 		dummy:cancelSwing()
 		local pos = dummy:position()
 		if pos then
-			CueRemote:FireAllClients("swingCancel", pos, { model = dummy.model })
+			self:_cue("swingCancel", pos, { model = dummy.model })
 		end
 	end
 	for player in self.byPlayer do
@@ -259,12 +269,12 @@ function Practice.dropBomb(self: Practice, t: number)
 	self.bombState = "Loose"
 	self:_setCarrier(nil)
 	self:_placeBomb(drop)
-	FxRemote:FireAllClients("drop", drop)
+	self:_fx("drop", drop)
 end
 
 function Practice._score(self: Practice, carrier: Combatant, t: number)
 	local pos = carrier:position() or self.room.goal.center
-	FxRemote:FireAllClients("goal", pos, carrier.color)
+	self:_fx("goal", pos, carrier.color)
 	self:_setCarrier(nil)
 	self:_clearWeld()
 	self.bombPart.Anchored = true
@@ -279,7 +289,7 @@ function Practice._updateBomb(self: Practice, t: number)
 		if t >= self.returnAt then
 			self.bombState = "AtSpot"
 			self:_placeBomb(self.room.bombSpot)
-			FxRemote:FireAllClients("respawn", self.room.bombSpot)
+			self:_fx("respawn", self.room.bombSpot)
 		end
 		return
 	end
@@ -302,7 +312,7 @@ function Practice._updateBomb(self: Practice, t: number)
 	local bestDist = math.huge
 	for _, c in self.list do
 		local pos = c:position()
-		if c == self.dummy or not pos or not c:isValid() or self.down[c] then
+		if not c.player or not pos or not c:isValid() or self.down[c] then
 			continue
 		end
 		local committed = c:isWindingUp() or c:isRecovering(t)
@@ -320,14 +330,14 @@ function Practice._updateBomb(self: Practice, t: number)
 		Progress.active(best.player)
 		self:_attachBomb(best)
 		self:_setCarrier(best)
-		FxRemote:FireAllClients("pickup", bombPos, { color = best.color, model = best.model })
+		self:_fx("pickup", bombPos, { color = best.color, model = best.model })
 	end
 end
 
 ----------------------------------------------------------------------------
 -- Combat hooks
 
-function Practice.endSkid(_self: Practice, c: Combatant, t: number, notify: boolean)
+function Practice.endSkid(self: Practice, c: Combatant, t: number, notify: boolean)
 	if c.skidUntil <= 0 then
 		return
 	end
@@ -336,12 +346,37 @@ function Practice.endSkid(_self: Practice, c: Combatant, t: number, notify: bool
 	c:sendCooldown("Skid", t)
 	local pos = c:position()
 	if pos then
-		CueRemote:FireAllClients("skid", pos, { model = c.model, active = false })
+		self:_cue("skid", pos, { model = c.model, active = false })
 	end
 	local player = c.player
 	if notify and player and player.Parent then
 		SkidEndRemote:FireClient(player)
 	end
+end
+
+-- The normal K.O. cue: the effects and the kill feed.
+function Practice._koCue(self: Practice, c: Combatant, cause: string, distance: number?, by: Combatant?)
+	self:_cue("eliminate", c:position() :: Vector3, {
+		practice = true,
+		model = c.model,
+		cause = cause,
+		distance = distance,
+		by = if by then by.name else nil,
+		byUserId = if by and by.player then by.player.UserId else nil,
+		byColor = if by then by.color else nil,
+		victim = c.name,
+		victimColor = c.color,
+	})
+end
+
+-- Knock a dummy's body down, away from `by`.
+function Practice._fling(_self: Practice, c: Combatant, cause: string, by: Combatant?)
+	if c.root then
+		c.root.Anchored = false -- a dummy stands anchored; let it fall
+	end
+	local source = if by then by:position() else nil
+	local fx, fy, fz = CombatRules.deathFling(c:position() :: Vector3, source, cause, Config.Ragdoll, math.random() * 2 * math.pi)
+	c:kill(Vector3.new(fx, fy, fz))
 end
 
 -- A hammer hit. The dummy goes down and comes back; a player isn't really killed, they're put back at
@@ -357,21 +392,10 @@ function Practice.eliminate(
 	if not c:isValid() or self.down[c] or c:isGod() then
 		return
 	end
-	local pos = c:position() :: Vector3
 	if cause == "hammer" and by and by ~= c then
 		Combat.onKO(by, t)
 	end
-	CueRemote:FireAllClients("eliminate", pos, {
-		practice = true,
-		model = c.model,
-		cause = cause,
-		distance = distance,
-		by = if by then by.name else nil,
-		byUserId = if by and by.player then by.player.UserId else nil,
-		byColor = if by then by.color else nil,
-		victim = c.name,
-		victimColor = c.color,
-	})
+	self:_koCue(c, cause, distance, by)
 	if self.carrierC == c then
 		self:dropBomb(t)
 	end
@@ -380,12 +404,7 @@ function Practice.eliminate(
 
 	if c == self.dummy then
 		self.dummyDown = true
-		if c.root then
-			c.root.Anchored = false -- the dummy stands anchored; let it fall
-		end
-		local source = if by then by:position() else nil
-		local fx, fy, fz = CombatRules.deathFling(pos, source, cause, Config.Ragdoll, math.random() * 2 * math.pi)
-		c:kill(Vector3.new(fx, fy, fz))
+		self:_fling(c, cause, by)
 		task.delay(PC.DummyRespawn, function()
 			self:_respawnDummy()
 		end)
@@ -592,7 +611,7 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean, ph
 	local pos = c:position()
 	if phase then
 		if ok and pos and c:continueSkid(t, isCarrier, phase) then
-			CueRemote:FireAllClients("skid", pos, { model = c.model, active = true, phase = phase })
+			self:_cue("skid", pos, { model = c.model, active = true, phase = phase })
 		elseif c.skidUntil > 0 then
 			self:endSkid(c, t, true)
 		else
@@ -608,7 +627,7 @@ function Practice.playerSkid(self: Practice, player: Player, active: boolean, ph
 	if c.cooldowns:use("SkidBoost", t, S.BoostCooldown) then
 		c:sendCooldown("SkidBoost", t)
 	end
-	CueRemote:FireAllClients("skid", pos, { model = c.model, active = true })
+	self:_cue("skid", pos, { model = c.model, active = true })
 end
 
 ----------------------------------------------------------------------------
@@ -675,7 +694,7 @@ function Practice.update(self: Practice, _dt: number)
 	local t = now()
 
 	for _, c in self.list do
-		if c == self.dummy then
+		if not c.player then
 			continue
 		end
 		if c.endedSkidAirUntil > 0 then

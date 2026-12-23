@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local SettingsRules = require(Shared.Rules.SettingsRules)
+local TutorialRules = require(Shared.Rules.TutorialRules)
 local Net = require(Shared.Net)
 
 local State = {
@@ -16,6 +17,7 @@ local State = {
 	voteOpen = false, -- the vote panel is on screen (shift lock steps aside so you can click)
 	afkKickAt = nil :: number?, -- server time you'll be sent to the lobby for being AFK, if warned
 	practice = nil :: { active: boolean, carrying: boolean? }?, -- last Practice_State
+	lesson = nil :: { [string]: any }?, -- last Tutorial_State: in the first-join tutorial (State.practice is on too)
 	cooldownReadyAt = {} :: { [string]: number },
 	goalSweepUntil = 0, -- os.clock() until which Fx's GOAL! sweep is up (Hud hides its centre text)
 	matchScreenUp = false, -- intro or round stats cover the HUD centre
@@ -29,6 +31,9 @@ local State = {
 -- Eliminations for the kill feed and the victim's "knocked out by" line (set by Fx).
 State.lastKill = nil :: { by: string?, cause: string, at: number }?
 function State.pushKill(entry: { [string]: any })
+	if State.lesson then
+		return -- somebody else's match
+	end
 	if entry.mine then
 		State.lastKill = { by = entry.by, cause = entry.cause, at = os.clock() }
 	end
@@ -51,6 +56,13 @@ end
 function State.inPractice(): boolean
 	local p = State.practice
 	return p ~= nil and p.active == true
+end
+
+-- Is this action ("Swing", "Parry", "Dash", "Skid", "WallKick") open to you? Only the tutorial locks any: all but the
+-- one it is teaching.
+function State.canUse(action: string): boolean
+	local lesson = State.lesson
+	return lesson == nil or TutorialRules.allows(lesson.step, action, lesson.ready == true)
 end
 
 function State.amCarrier(): boolean
@@ -85,6 +97,11 @@ Net.event("Practice_State").OnClientEvent:Connect(function(practice)
 	State.practice = practice
 	State.changed:Fire("practice")
 	State.changed:Fire("bomb") -- carry state may have changed (BASH title)
+end)
+
+Net.event("Tutorial_State").OnClientEvent:Connect(function(lesson)
+	State.lesson = lesson
+	State.changed:Fire("lesson")
 end)
 
 Net.event("Bomb_State").OnClientEvent:Connect(function(bomb)

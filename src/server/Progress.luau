@@ -76,6 +76,7 @@ type Session = {
 	coinPass: boolean?, -- session only. nil while ownership is unknown
 	passChecks: { [Payout]: number }, -- deadlines for matches still checking ownership
 	pending: { Payout }, -- payouts waiting for the profile to load
+	lessonOver: boolean?, -- the tutorial isn't offered again until they rejoin, finished or not; never saved
 	trial: string?, -- an Exclusive being tried in practice (Progress.setTrial); never saved
 }
 local sessions: { [Player]: Session } = {}
@@ -127,6 +128,17 @@ local function advance(player: Player, s: Session): boolean
 	return changed
 end
 
+-- Still to do the first-join tutorial (server/Tutorial).
+local function isNew(s: Session): boolean
+	return Config.Tutorial.Enabled and s.loaded and not s.profile.tutorial and not s.lessonOver
+end
+
+-- The profile is there to use. Without DataStores nobody can be told from a new player: no tutorial then.
+local function ready(s: Session, saved: boolean)
+	s.profile.tutorial = (s.profile.tutorial or not saved) and not Config.Tutorial.Force
+	s.loaded = true
+end
+
 -- The state the client shows: level, coins, items, quests, save health.
 local function snapshot(s: Session): any
 	local p = s.profile
@@ -161,6 +173,7 @@ local function snapshot(s: Session): any
 		rerolled = p.daily.rerolled,
 		firstWinUsed = p.daily.firstWin,
 		loaded = s.loaded,
+		newcomer = isNew(s), -- the tutorial comes first: no pop-ups yet
 		settings = s.profile.settings,
 		saving = s.saving and not s.saveFailed,
 		offline = noAccess,
@@ -544,7 +557,7 @@ end
 local function load(player: Player, s: Session)
 	local st = store
 	if not st or noAccess then
-		s.loaded = true
+		ready(s, false)
 		return
 	end
 	local attempt = 0
@@ -573,7 +586,7 @@ local function load(player: Player, s: Session)
 			applyPending(player, s)
 			ProgressRules.rollDay(C, s.profile, today(), player.UserId)
 			s.cursor = workspace:GetServerTimeNow() -- connection time starts with the loaded profile
-			s.loaded = true
+			ready(s, true)
 			s.dirty = true
 			if s.gone then
 				save(player, s, true) -- left while loading: save what was earned and give the lock back
@@ -586,7 +599,7 @@ local function load(player: Player, s: Session)
 			if isNoAccess(err) then
 				noAccess = true
 				applyPending(player, s)
-				s.loaded = true -- in memory only
+				ready(s, false) -- in memory only
 				return
 			end
 		end
@@ -853,6 +866,27 @@ function Progress.ability(player: Player?): string
 		return C.DefaultAbility
 	end
 	return ProgressRules.activeAbility(C, s.profile)
+end
+
+-- Has this player still to do the first-join tutorial? nil while their profile loads.
+function Progress.isNew(player: Player): boolean?
+	local s = sessions[player]
+	return if s and s.loaded then isNew(s) else nil
+end
+
+-- Their tutorial is over for now. finished: for good (saved); else they get it again when they next join.
+function Progress.tutorialOver(player: Player, finished: boolean)
+	local s = sessions[player]
+	if not s or not s.loaded or s.gone or s.lessonOver then
+		return
+	end
+	s.lessonOver = true
+	if finished then
+		s.profile.tutorial = true
+		s.dirty = true
+		task.spawn(save, player, s)
+	end
+	send(player)
 end
 
 -- The hammer skin a player shows: one being tried in practice, else the equipped one.

@@ -46,6 +46,12 @@ function TouchControls.onPress(id: string, fn: (Enum.UserInputState, InputObject
 	presses[id] = fn
 end
 
+-- Button `id` on screen, for something to point at it.
+function TouchControls.button(id: string): GuiObject?
+	local b = buttons[id]
+	return b and b.holder
+end
+
 local function circle(parent: Instance, name: string, color: Color3): Frame
 	local f = K.box(parent, name, color)
 	f.Size = UDim2.fromScale(1, 1)

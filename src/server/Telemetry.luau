@@ -386,6 +386,17 @@ local function report(average: number, completed: boolean)
 	end
 end
 
+-- The first-join tutorial, as the Creator Hub's onboarding funnel: 1 is starting it, then one per step finished.
+-- Roblox counts each number once per player.
+function Telemetry.tutorial(player: Player, number: number, name: string)
+	local ok, err = pcall(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, number, "Tutorial: " .. name)
+	end)
+	if not ok then
+		warn("[BombRush] tutorial funnel event failed: " .. tostring(err))
+	end
+end
+
 -- End of the match (completed = it ran to a result). Safe to call again: only the first counts.
 function Telemetry.finish(t: number, completed: boolean, winner: string?)
 	if not active then

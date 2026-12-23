@@ -167,6 +167,8 @@ local function goal(model: Model, teamName: string, pad: GoalPad, color: Color3,
 	light.Parent = rim
 end
 
+World.kit = { part = part, deck = deck, deco = deco, tint = tint, goal = goal } -- for server/TutorialRoom
+
 local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- cylinders run along X: lay them flat on the floor
 local FLOOR_DECAL = { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
 

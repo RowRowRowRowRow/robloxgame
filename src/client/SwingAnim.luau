@@ -171,6 +171,7 @@ type Holder = {
 	moveAt: number?, -- when an idle hammer's moving parts are next due
 	swingStartedAt: number?, -- os.clock() of the current swing
 	slam: boolean, -- the current swing is a slam (its own, longer timeline)
+	heldAt: number?, -- os.clock() at which it was stopped mid-swing (SwingAnim.hold)
 }
 
 local holders: { [Model]: Holder } = {}
@@ -262,6 +263,23 @@ function SwingAnim.play(model: Model?, slam: boolean?)
 	end
 	holder.swingStartedAt = os.clock()
 	holder.slam = slam == true
+	holder.heldAt = nil
+end
+
+-- Stop `model`'s swing where it is, or let it go on from there (the tutorial stops time on a raised hammer).
+function SwingAnim.hold(model: Model, on: boolean)
+	local holder = holders[model]
+	if not holder then
+		return
+	end
+	if on then
+		holder.heldAt = holder.heldAt or os.clock()
+	elseif holder.heldAt then
+		if holder.swingStartedAt then
+			holder.swingStartedAt += os.clock() - holder.heldAt
+		end
+		holder.heldAt = nil
+	end
 end
 
 -- True if `model` started a swing of the same kind (`slam` or not) within the last `window` seconds
@@ -375,7 +393,7 @@ local function stepHolders(dt: number)
 			else math.max(target, holder.weight - step)
 
 		local pose: Pose = READY
-		local swingT = if holder.swingStartedAt then now - holder.swingStartedAt else nil
+		local swingT = if holder.swingStartedAt then (holder.heldAt or now) - holder.swingStartedAt else nil
 		if swingT then
 			local p = if holder.slam then SwingAnim.slamPoseAt(swingT) else SwingAnim.poseAt(swingT)
 			if p then

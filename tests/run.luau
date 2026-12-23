@@ -18,6 +18,7 @@ local RelayRules = require("../src/shared/Rules/RelayRules")
 local LateJoinRules = require("../src/shared/Rules/LateJoinRules")
 local SpawnRules = require("../src/shared/Rules/SpawnRules")
 local StandingsRules = require("../src/shared/Rules/StandingsRules")
+local TutorialRules = require("../src/shared/Rules/TutorialRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -3572,6 +3573,88 @@ test("skin effects and tile finishes point at real skins and rarities", function
 	end
 	eq(skins.TileFx.Common == nil and skins.TileFx.Rare == nil and skins.TileFx.Epic == nil, true) -- low tiers stay static
 end)
+
+suite("TutorialRules")
+do
+	local cfg = require("@lune/luau").load(require("@lune/fs").readFile("src/shared/Config.luau"), { environment = table.clone(require("@lune/roblox")) })()
+	local T = cfg.Tutorial
+	test("the steps run in order, then it is done", function()
+		local p = TutorialRules.new(10)
+		eq(TutorialRules.step(p), "walk")
+		for i = 2, #TutorialRules.STEPS do
+			eq(TutorialRules.advance(p, 10 + i), true)
+			eq(TutorialRules.step(p), TutorialRules.STEPS[i])
+			eq(p.stepAt, 10 + i)
+		end
+		eq(TutorialRules.advance(p, 30), true)
+		eq(TutorialRules.step(p), TutorialRules.DONE)
+		eq(TutorialRules.advance(p, 31), false)
+		eq(TutorialRules.step(p), TutorialRules.DONE)
+	end)
+	test("it covers what a new player has to learn", function()
+		for _, step in { "swing", "parry", "dash", "grab", "bash", "score" } do
+			assert(table.find(TutorialRules.STEPS, step), step)
+		end
+	end)
+	test("a new body starts at the step it was lost at, and fetches the bomb again", function()
+		eq(TutorialRules.step(TutorialRules.new(0, "parry")), "parry")
+		eq(TutorialRules.step(TutorialRules.new(0, "nonsense")), "walk")
+		eq(TutorialRules.resume("dash"), "dash")
+		eq(TutorialRules.resume("bash"), "grab")
+		eq(TutorialRules.resume("score"), "grab")
+		for _, step in TutorialRules.STEPS do
+			assert(T.Starts[TutorialRules.resume(step)], step .. " has nowhere to start again")
+		end
+	end)
+	test("only the step's own button works, and a parry, dash or bash only when it can't miss", function()
+		eq(TutorialRules.allows("swing", "Swing", false), true)
+		eq(TutorialRules.allows("slide", "Skid", false), true)
+		eq(TutorialRules.allows("parry", "Parry", false), false)
+		eq(TutorialRules.allows("parry", "Parry", true), true)
+		eq(TutorialRules.allows("parry", "Swing", true), false)
+		eq(TutorialRules.allows("dash", "Dash", true), true)
+		eq(TutorialRules.allows("bash", "Swing", false), false)
+		eq(TutorialRules.allows("bash", "Swing", true), true)
+		for _, action in { "Swing", "Parry", "Dash", "Skid", "WallKick" } do
+			for _, step in { "walk", "jump", "grab", "score", TutorialRules.DONE } do
+				eq(TutorialRules.allows(step, action, true), false)
+			end
+		end
+	end)
+	test("time runs out only for someone who has stopped getting on", function()
+		local p = TutorialRules.new(0)
+		eq(TutorialRules.expired(p, 169, 170, 20), false)
+		eq(TutorialRules.expired(p, 170, 170, 20), true)
+		TutorialRules.advance(p, 165)
+		eq(TutorialRules.expired(p, 170, 170, 20), false)
+		eq(TutorialRules.expired(p, 185, 170, 20), true)
+		assert(T.MaxTime < 180, "it is meant to take under three minutes")
+	end)
+	test("the lane is laid out in order, and every button lights up only in real reach", function()
+		local E, D = T.Enemies, T.Doors
+		local order = { T.From, T.Starts.walk, T.Walk, D.walk, T.Starts.jump, T.Hurdle, T.Starts.slide, T.SlideFrom, T.SlideTo, D.slide,
+			T.Starts.swing, E.swing, D.swing, T.Starts.parry, E.parry, D.parry, T.Starts.dash, E.dash, T.DashTo, T.Starts.grab,
+			T.Bomb, D.grab, E.bash, D.bash, T.Goal, T.To }
+		for i = 2, #order do
+			assert(order[i] > order[i - 1], ("place %d (%s) comes before the one ahead of it"):format(i, tostring(order[i])))
+		end
+		assert(T.SwingReach < cfg.Combat.SwingRange)
+		assert(T.AttackAt < cfg.Combat.SwingRange and T.DashAt < cfg.Combat.SwingRange)
+		assert(T.BashReach < cfg.Bash.Range + cfg.Bash.LungeSpeed * cfg.Bash.LungeDuration)
+		assert((T.DashTo - E.dash + T.DashAt) / cfg.Combat.DashSpeed < 1, "a push lasts a second at most (KnockbackClient)")
+		assert(T.ParryMargin > 0 and T.To - T.Goal >= cfg.Goal.Radius)
+		assert(T.Origin.Z - 9 > cfg.Halls.Lobby.origin.Z + cfg.Halls.Lobby.halfZ + 200, "goal horns carry 200 studs")
+		assert(T.Spacing > 2 * T.HalfWidth + 4)
+	end)
+	test("only a profile that has never been saved is a new player", function()
+		local C = cfg.Progress
+		eq(ProgressRules.new(C).tutorial, false)
+		eq(ProgressRules.normalize(C, nil).tutorial, false)
+		eq(ProgressRules.normalize(C, { xp = 5 }).tutorial, true) -- saved before the tutorial
+		eq(ProgressRules.normalize(C, ProgressRules.new(C)).tutorial, false) -- left half way through it
+		eq(ProgressRules.normalize(C, { tutorial = true }).tutorial, true)
+	end)
+end
 
 -----
 print(("\n%d passed, %d failed"):format(passed, failed))

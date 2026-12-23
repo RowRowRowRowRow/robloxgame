@@ -28,6 +28,7 @@ export type Profile = {
 	cases: { free: number, premium: number }, -- unopened: earned Hammer Cases, bought Premium Cases
 	receipts: { string }, -- confirmed PurchaseIds, oldest first
 	relays: number, -- lifetime Relay credits (as helper)
+	tutorial: boolean, -- finished the first-join tutorial, or was playing before there was one
 }
 
 -- What happened to one player in one match (server/Progress tallies it from Match's events).
@@ -160,6 +161,7 @@ function ProgressRules.new(cfg: any): Profile
 		cases = { free = freeCases(cfg, "FreeStart"), premium = 0 },
 		receipts = {},
 		relays = 0,
+		tutorial = false,
 	}
 end
 
@@ -300,6 +302,7 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 		return p
 	end
 	p.xp, p.coins, p.relays = num(raw.xp), num(raw.coins), num(raw.relays)
+	p.tutorial = raw.tutorial ~= false -- missing: saved before the tutorial, so not a new player
 	if type(raw.owned) == "table" then
 		for id, has in raw.owned do
 			if has == true and cfg.Items[id] then

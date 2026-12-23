@@ -136,6 +136,11 @@ local function holdFace(camera: Camera)
 	camera.Focus = CFrame.new(focus)
 end
 
+-- Turn the view to look along `dir` (flat).
+function CameraController.face(dir: Vector3)
+	faceLook, faceFrames = dir, Config.Camera.FaceFrames
+end
+
 -- Roblox attaches the camera to a new body when its Humanoid arrives, but not while the camera is Scriptable
 -- (holdFace, above). On a slow device the Humanoid can arrive in just that moment: the camera then stayed on the old
 -- body, on the floor where it fell, while you played on from there. So attach it ourselves whenever it isn't.

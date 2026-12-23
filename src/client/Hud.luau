@@ -536,6 +536,10 @@ function Hud.start()
 		local shown = if action == "Swing" and carrying and not cmb.CarrierCanSwing then "Bash" else action
 		local title = string.upper(if action == "Dash" then ProgressUi.abilityName() else shown)
 		local a: HudView.Ability = { id = action, title = title, key = Controls.label(action), state = "ready", left = 0, total = 0 }
+		if not State.canUse(action) then
+			a.state = "locked" -- the tutorial: not this one, not now
+			return a
+		end
 		local chargeTime = 0
 		if action == "Dash" then
 			a.charges, a.recharge, chargeTime = ProgressUi.charges(nowServer)
@@ -819,7 +823,7 @@ function Hud.start()
 				for _, action in { "Swing", "Parry", "Dash" } do
 					table.insert(abilities, abilityView(action, carrying, nowServer))
 				end
-				local shield = if not deadAt then ShieldFx.get(player.Character) else nil
+				local shield = if not deadAt and not State.lesson then ShieldFx.get(player.Character) else nil -- one thing at a time
 				view = {
 					now = os.clock(),
 					active = active,

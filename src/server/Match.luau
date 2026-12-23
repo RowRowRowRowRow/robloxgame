@@ -83,6 +83,7 @@ export type Match = typeof(setmetatable(
 		resetSlot: { [Combatant]: number }, -- everyone's own spawn from the last kick-off or goal reset
 		sitOut: { [number]: boolean }, -- user ids an admin sent to the lobby: not back in this match, even by rejoining the server
 		isBusy: ((Player) -> boolean)?, -- in the practice room: left there until the next match, not pulled into this one
+		isLearning: ((Player) -> boolean)?, -- in the first-join tutorial: not put in any match until it's done
 		connections: { RBXScriptConnection },
 		stats: StatsRules.Stats?, -- this match's (or the last one's) round stats
 		finisherId: string?, -- who scored the match-winning goal
@@ -265,6 +266,7 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		beforeStart = nil :: (({ Player }) -> ())?,
 		sitOut = {},
 		isBusy = nil :: ((Player) -> boolean)?,
+		isLearning = nil :: ((Player) -> boolean)?,
 		connections = {},
 	}, Match)
 	self:_placeBombAtCentre()

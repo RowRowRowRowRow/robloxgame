@@ -548,6 +548,78 @@ Config.Practice = {
 	JoinCooldown = 1, -- seconds a player can't re-enter right after joining or leaving
 }
 
+-- The first-join tutorial (server/Tutorial, Rules/TutorialRules, client/Tutorial; docs/systems/tutorial.md): a private
+-- lane for each new player, one thing to do at a time, with a locked door until it's done. Distances along the lane are
+-- studs from the spawn.
+Config.Tutorial = {
+	Enabled = true,
+	Force = false, -- playtest switch: everyone gets it, every time they join
+	DecideWithin = 5, -- seconds a joining player is kept out of matches while their profile loads
+	BodyDelay = 0.5, -- seconds a new body needs before it can be moved to the lane
+	MaxTime = 170, -- seconds: then it's off to the lobby anyway (and the tutorial again on the next join)...
+	StuckTime = 20, -- ...unless they finished a step this recently
+	HelpAfter = 15, -- seconds at the hurdle or the slide before the lane lets them by
+	ClearAfter = 1, -- seconds before a blocked or bashed enemy vanishes
+	NoShow = 8, -- seconds to wait for an enemy whose body failed to build
+	DoneTime = 4, -- the celebration before the lobby
+	Origin = Vector3.new(0, 0, 1000), -- the first lane's spawn; the next ones stand Spacing further along X
+	Spacing = 60,
+	HalfWidth = 12,
+	Height = 18,
+	Lamps = 7,
+	DoorTime = 0.5, -- seconds a door takes to sink
+	From = -9, -- the end walls
+	To = 269,
+	Walk = 22, -- where the first arrow stands
+	Hurdle = 42,
+	HurdleHeight = 3, -- a plain jump clears about 9
+	HurdleDepth = 1.5,
+	SlideFrom = 50, -- the painted strip
+	SlideTo = 70,
+	DashTo = 186, -- where the dash ends
+	Bomb = 200,
+	Goal = 260,
+	Enemies = { swing = 98, parry = 136, dash = 172, bash = 225 }, -- by the step each is for
+	Doors = { walk = 30, slide = 76, swing = 106, parry = 144, grab = 212, bash = 234 }, -- by the step that opens each
+	Starts = { walk = 0, jump = 33, slide = 46, swing = 80, parry = 110, dash = 148, grab = 189 }, -- where a new body starts again
+	-- How near an enemy gets before its step's button lights up. All are inside what the real swing and bash reach.
+	SwingReach = 15,
+	BashReach = 9,
+	AttackAt = 8, -- the parry enemy walks up to here and swings
+	DashAt = 11, -- studs short of the dash enemy where it swings
+	EnemySpeed = 13,
+	ParryMargin = 0.3, -- seconds a block or a dodge outlasts the swing it answers
+}
+
+-- How the tutorial points and cheers (client/Tutorial, client/TutorialGuide). Studs, seconds and pixels.
+Config.TutorialGuide = {
+	Color = Color3.fromRGB(80, 200, 40), -- "go": as Neon it burns up to the palette's green (that one burns out to yellow)
+	ArrowWidth = 3,
+	ArrowNear = 13, -- studs from an enemy at which its arrow goes: the glow and the button say the rest
+	OverEnemy = 7, -- the arrow's tip above the floor
+	OverSpot = 4.5,
+	Bounce = 1.4,
+	PulseRate = 6, -- radians/s
+	DropTime = 0.35, -- a new arrow falls into place from DropHeight up
+	DropHeight = 10,
+	SpotSize = 7,
+	ColumnHeight = 9,
+	Chevrons = 9,
+	ChevronGap = 4,
+	ChevronSpeed = 9, -- studs/s toward the target
+	ChevronStart = 4, -- studs ahead of you...
+	ChevronStop = 2.5, -- ...to this short of the target
+	CheerTime = 1.1,
+	DoneAfter = 1.3, -- seconds after the goal, once the GOAL! sweep is by, for the last words
+	Confetti = 14,
+	FreezeIn = 0.25,
+	FreezeOut = 0.2,
+	TurnOver = 20, -- degrees off the enemy before the camera is turned to it
+	TurnTime = 0.25,
+	TapRate = 1.6, -- presses a second the drawn key makes
+	HoldRate = 0.5,
+}
+
 Config.Camera = {
 	-- Over-the-shoulder camera, always on (no toggle): the character faces where the camera looks
 	-- and the mouse is locked to the screen centre. Touch-only devices keep the default camera.

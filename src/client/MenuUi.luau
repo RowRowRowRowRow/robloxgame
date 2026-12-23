@@ -156,7 +156,8 @@ function MenuUi.start()
 			offerDaily = false
 		end
 		local joining = State.match ~= nil and State.match.state ~= "Idle" and player:GetAttribute("BR_Afk") ~= true
-		if started and offerDaily and not State.menuOpen and not joining and not State.inPractice() then
+		local learning = ProgressUi.state and ProgressUi.state.newcomer -- the tutorial first
+		if started and offerDaily and not State.menuOpen and not joining and not learning and not State.inPractice() then
 			activate("calendar")
 		end
 	end)
@@ -430,7 +431,7 @@ function MenuUi.start()
 		if s.X < 44 or s.Y < 44 then
 			return
 		end
-		local showRail = not railHidden and not State.inMatch()
+		local showRail = not railHidden and not State.inMatch() and not State.lesson
 		local chat = ChatClear.corner(playerGui)
 		if showRail then
 			local bottom = if chat then chat.Y else 0
