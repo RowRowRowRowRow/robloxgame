@@ -1,7 +1,8 @@
 --!strict
--- The "LV 12" badge beside a player's name (Nameplates) and the lettering for a level elsewhere (`letter`). The
+-- The "LVL 12" badge beside a player's name (Nameplates) and the lettering for a level elsewhere (`letter`). The
 -- look grows at each milestone in Config.LevelStyles: its own font and colours first, then a plate, a passing
--- sheen, a pulsing edge, side fins, sparks and a crown. Drawn in code; `step` animates it.
+-- sheen, a pulsing edge, side fins, sparks and a crown. Drawn in code; `step` animates it. `show` puts any other
+-- words in the same dress (the [OWNER] and [ADMIN] tags, Config.RoleStyles).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,7 +16,7 @@ type Badge = {
 	root: Frame, plate: Frame, back: UIGradient, edge: UIStroke, edgeColor: UIGradient, halo: UIStroke,
 	label: TextLabel, ink: UIStroke, fill: UIGradient, sheen: Frame, shine: UIGradient,
 	extras: { Frame }, sparks: { Spark }, tint: { UIGradient },
-	level: number, compact: boolean, style: Style?, width: number,
+	height: number, text: string, compact: boolean, style: Style?, width: number,
 	stopped: boolean, -- drawn at rest already
 }
 
@@ -31,22 +32,37 @@ function LevelBadge.style(level: number): Style
 	return styles[ProgressRules.milestone(styles, level)]
 end
 
-local function hue(offset: number): ColorSequence
-	local keys = {}
+local function cycles(style: Style): boolean
+	return style.rainbow or style.loop ~= nil
+end
+
+-- The cycling colours from one end of the badge to the other, moved along by `offset` (1: once round).
+local function cycle(style: Style, offset: number): ColorSequence
+	local keys, loop = {}, style.loop
 	for i = 0, 6 do
-		table.insert(keys, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((offset + i / 6) % 1, 0.62, 1)))
+		local at = (offset + i / 6) % 1
+		local color = Color3.fromHSV(at, 0.62, 1)
+		if loop then
+			local x = at * #loop
+			local n = math.floor(x)
+			color = loop[n % #loop + 1]:Lerp(loop[(n + 1) % #loop + 1], x - n)
+		end
+		table.insert(keys, ColorSequenceKeypoint.new(i / 6, color))
 	end
 	return ColorSequence.new(keys)
 end
 
 local function colours(style: Style): ColorSequence
-	return if style.rainbow then hue(0) else ColorSequence.new(style.from, style.to)
+	return if cycles(style) then cycle(style, 0) else ColorSequence.new(style.from, style.to)
 end
 
 local function face(style: Style): Font
 	local f = Font.fromEnum(style.font)
 	if style.heavy then
 		f.Weight = Enum.FontWeight.Heavy
+	end
+	if style.italic then
+		f.Style = Enum.FontStyle.Italic
 	end
 	return f
 end
@@ -62,7 +78,7 @@ function LevelBadge.letter(label: TextLabel, level: number)
 		g.Name, g.Rotation, g.Parent = "LevelFill", 90, label
 		fill = g
 	end
-	(fill :: UIGradient).Rotation = if style.rainbow then 0 else 90;
+	(fill :: UIGradient).Rotation = if cycles(style) then 0 else 90;
 	(fill :: UIGradient).Color = colours(style)
 end
 
@@ -97,11 +113,12 @@ local function gradient(parent: Instance, rotation: number): UIGradient
 	return g
 end
 
-function LevelBadge.new(parent: Instance): Badge
+function LevelBadge.new(parent: Instance, height: number?): Badge
+	local tall = height or HEIGHT
 	local root = Instance.new("Frame")
 	root.Name = "Level"
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(0, HEIGHT)
+	root.Size = UDim2.fromOffset(0, tall)
 	root.Visible = false
 	root.Parent = parent
 	local plate = box(root, "Plate", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), 2)
@@ -130,7 +147,7 @@ function LevelBadge.new(parent: Instance): Badge
 	return {
 		root = root, plate = plate, back = gradient(plate, 90), edge = edge, edgeColor = gradient(edge, 0), halo = halo,
 		label = label, ink = stroke(label, 2, INK), fill = gradient(label, 90), sheen = sheen, shine = shine,
-		extras = {}, sparks = {}, tint = {}, level = 0, compact = false, style = nil, width = 0, stopped = false,
+		extras = {}, sparks = {}, tint = {}, height = tall, text = "", compact = false, style = nil, width = 0, stopped = false,
 	}
 end
 
@@ -152,12 +169,12 @@ local function dress(b: Badge, style: Style, compact: boolean)
 	end
 	for i = 1, style.fins do -- slanted bars that get shorter away from the plate
 		for _, side in { -1, 1 } do
-			local f = extra("Fin", UDim2.fromOffset(4, HEIGHT - 3 - i * 5), UDim2.new((side + 1) / 2, side * (1 + i * 6), 0.5, 0), 1)
+			local f = extra("Fin", UDim2.fromOffset(4, b.height - 3 - i * 5), UDim2.new((side + 1) / 2, side * (1 + i * 6), 0.5, 0), 1)
 			f.Rotation = side * 16
 			f.BackgroundColor3 = style.from:Lerp(style.to, i / style.fins)
 			corner(f, 2)
 			stroke(f, 1, INK)
-			if style.rainbow then
+			if cycles(style) then
 				table.insert(b.tint, gradient(f, 90))
 				f.BackgroundColor3 = WHITE
 			end
@@ -181,21 +198,29 @@ end
 
 -- Show `level` (0 or nothing known: hide). compact: in a match, no fins, crown or sparks, and a smaller badge.
 function LevelBadge.set(b: Badge, level: number, compact: boolean)
-	if b.level == level and b.compact == compact then
+	if level > 0 then
+		LevelBadge.show(b, LevelBadge.style(level), "LVL " .. level, compact)
+	else
+		LevelBadge.show(b, nil, "", compact)
+	end
+end
+
+-- Show `text` in `style` (nil: hide).
+function LevelBadge.show(b: Badge, style: Style?, text: string, compact: boolean)
+	if b.text == text and b.compact == compact then
 		return
 	end
-	b.level, b.compact = level, compact
-	b.root.Visible = level > 0
-	if level <= 0 then
+	b.text, b.compact = text, compact
+	b.root.Visible = style ~= nil
+	if not style then
 		return
 	end
-	local style = LevelBadge.style(level)
-	b.label.Text = "LV " .. level
+	b.label.Text = text
 	dress(b, style, compact)
 	b.style = style
 	b.label.FontFace = face(style)
 	b.label.TextSize = if compact then math.min(style.size, 17) else style.size
-	b.fill.Rotation = if style.rainbow then 0 else 90
+	b.fill.Rotation = if cycles(style) then 0 else 90
 	b.fill.Color = colours(style)
 	b.edgeColor.Color = colours(style)
 	b.halo.Color = style.from
@@ -217,11 +242,11 @@ function LevelBadge.step(b: Badge, now: number, still: boolean)
 	end
 	-- TextBounds are in screen pixels: undo any UIScale above the badge, and ignore its rounding.
 	local tall = b.root.AbsoluteSize.Y
-	local width = math.ceil(b.label.TextBounds.X * (if tall > 0 then HEIGHT / tall else 1)) + (if style.plate then 16 else 4)
+	local width = math.ceil(b.label.TextBounds.X * (if tall > 0 then b.height / tall else 1)) + (if style.plate then 16 else 4)
 	if math.abs(width - b.width) > 3 then
 		b.width = width
 		local side = if style.fins > 0 and not b.compact then 2 * (5 + style.fins * 6) else 0
-		b.root.Size = UDim2.fromOffset(width + side, HEIGHT)
+		b.root.Size = UDim2.fromOffset(width + side, b.height)
 		-- The root also holds the fins, which hang outside the plate's edges.
 		b.plate.Size = UDim2.new(1, -side, 1, 0)
 		local halo = b.halo.Parent :: Frame
@@ -231,8 +256,8 @@ function LevelBadge.step(b: Badge, now: number, still: boolean)
 		return
 	end
 	b.stopped = still
-	if style.rainbow then
-		local c = hue(if still then 0 else -now * 0.25)
+	if cycles(style) then
+		local c = cycle(style, if still then 0 else -now * 0.25)
 		b.fill.Color, b.edgeColor.Color = c, c
 		for _, g in b.tint do
 			g.Color = c

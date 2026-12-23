@@ -1285,18 +1285,6 @@ test("accepts votes only while active, unlocked and before the deadline", functi
 	eq(VoteRules.canCast(false, false, 9.99, 10), false)
 end)
 
-suite("VoteRules.matchPlayers")
-
-test("practising players who didn't vote sit out; voters and lobby players play", function()
-	local chosen = VoteRules.matchPlayers({ "a", "b", "c", "d" }, { b = true, c = true }, { c = "FFA", d = "Team2" })
-	eq(table.concat(chosen, ","), "a,c,d")
-end)
-
-test("nobody left when every candidate is practising without a vote", function()
-	eq(#VoteRules.matchPlayers({ "a", "b" }, { a = true, b = true }, {}), 0)
-	eq(#VoteRules.matchPlayers({}, {}, {}), 0)
-end)
-
 suite("MovementRules")
 
 -- Mirrors Config.Skid (Config needs Roblox APIs, so the tests carry their own copy).

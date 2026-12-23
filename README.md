@@ -13,7 +13,7 @@ This is **milestone M0**. Its purpose is a kill test: find out cheaply whether t
   - Whenever the pitch is free, everyone in the lobby gets 15 seconds to vote for a mode in a panel at the top of the screen ("Game Starting in N Seconds"). You can change your vote until it locks.
   - The mode with the most votes wins. On a tie, the mode played last game is left out and the rest are picked at random (all tied modes on the first game).
   - The vote locks early, and the match starts 1.5 s later, as soon as no remaining voter could change the result.
-  - Everyone in the lobby plays (up to the mode's cap); bots fill any empty slots, so one person can test alone.
+  - Everyone in the lobby or the practice room plays (up to the mode's cap); bots fill any empty slots, so one person can test alone.
   - After a match everyone returns to the lobby and the next vote opens.
 - **Modes and arenas**
   - **Free-for-all** (up to 6): rectangular pitch; either goal counts.
@@ -75,7 +75,7 @@ These are the defaults. Open the top-right cog to change keyboard and mouse cont
 | Slide-jump | Space while skidding | A while skidding | JUMP while skidding |
 | Wall kick | Space again in the air, next to a wall | A again in the air | JUMP again in the air |
 
-**Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. Practice isn't interrupted by matches: to play, walk back out through the portal (or vote).
+**Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. When the next match starts you're taken into it, as from the lobby. To keep practising, turn AFK on.
 
 
 ### Not in M0 (by design)
@@ -162,7 +162,7 @@ src/shared/            -> ReplicatedStorage.Shared
     BombRules.luau     bomb states + fuse
     MatchRules.luau    countdown / live / goal pause / sudden death / results
     CombatRules.luau   swing cone, swing/parry resolution, parry latency allowance, missed-parry penalty, knockback, Cooldowns, RateLimiter
-    VoteRules.luau     vote tally, winning mode (tie-breaks), early lock, practice players
+    VoteRules.luau     vote tally, winning mode (tie-breaks), early lock
     MovementRules.luau skid entry, steering and friction
     SoundRules.luau    per-play sound variation that never repeats the last play
     TelemetryRules.luau victim classes, tallies and rates for match telemetry

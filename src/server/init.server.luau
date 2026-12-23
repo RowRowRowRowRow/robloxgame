@@ -76,9 +76,7 @@ match.beforeStart = function(players)
 	end
 end
 
-Vote.start(match, function(player)
-	return practice:has(player)
-end)
+Vote.start(match)
 
 RunService.Heartbeat:Connect(function(dt)
 	match:update(dt)

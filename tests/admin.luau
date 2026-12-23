@@ -275,6 +275,20 @@ return function(suite, test, eq)
 		eq(w.heard(GUEST), false)
 	end)
 
+	test("everyone can see who the owner and the admins are, and a removed admin's tag goes", function()
+		local w = boot(LIST)
+		local function tag(id) return w[id]:GetAttribute("BR_Role") end
+		eq(tag(OWNER), "owner") eq(tag(ADMIN), "admin") eq(tag(GUEST), nil)
+		w.say(OWNER, "/admin 4")
+		eq(tag(GUEST), "admin")
+		w.say(OWNER, "/unadmin 2")
+		eq(tag(ADMIN), nil)
+		w.added(w.join(8))
+		eq(w[8]:GetAttribute("BR_Role"), nil)
+		local down = boot(LIST, "fail") -- the list can't be read
+		eq(down[OWNER]:GetAttribute("BR_Role"), "owner") eq(down[ADMIN]:GetAttribute("BR_Role"), nil)
+	end)
+
 	test("someone who isn't an admin gets nothing done and no answer, by remote or by chat", function()
 		local w = boot(LIST)
 		for action in Rules.ACTIONS do

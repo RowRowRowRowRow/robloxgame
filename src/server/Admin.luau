@@ -91,6 +91,7 @@ end
 -- Send the panel's state to a player who should have it, or take it away from one who shouldn't any more.
 local function push(player: Player)
 	local role = roleOf(player.UserId)
+	player:SetAttribute("BR_Role", role) -- everyone sees it: the tag over their head in the lobby (client/Nameplates)
 	if role then
 		shown[player] = role
 		StateRemote:FireClient(player, snapshot(role))
@@ -387,6 +388,9 @@ function DO.lobby(call)
 	local target = call.target :: Target
 	local player = target.player :: Player
 	if match:combatantFor(player) then
+		if practice:has(player) then
+			practice:leave(player, false) -- in both while a match is being set up (Match.start)
+		end
 		match:sendToLobby(player, "An admin sent you to the lobby.")
 	elseif practice:has(player) then
 		practice:leave(player, true)

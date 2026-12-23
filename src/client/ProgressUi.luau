@@ -157,7 +157,7 @@ function ProgressUi.badge(parent: Instance)
 		local s = ProgressUi.state
 		local ready = s and s.loaded
 		local warning = if not ready then "Loading..." elseif s.offline or not s.saving then "Not saving" else nil
-		lv.Text = if ready then (if folded then "LV " else "LEVEL ") .. s.level else "LV –"
+		lv.Text = if ready then (if folded then "LVL " else "LEVEL ") .. s.level else "LVL –"
 		LevelBadge.letter(lv, if ready then s.level else 1)
 		balance.Text = if ready then fmt(s.coins) else "–"
 		status.Text = warning or (if folded then "XP" else ("%d / %d XP"):format(s.xpInto, s.xpNeed))
@@ -339,10 +339,10 @@ local function showReport(report: any)
 		y += ROW
 	end
 	y += 8
-	local lvLabel = text(panel, "LV " .. report.levelBefore, UDim2.fromOffset(70, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.CoreGold, 20)
+	local lvLabel = text(panel, "LVL " .. report.levelBefore, UDim2.fromOffset(78, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.CoreGold, 20)
 	lvLabel.TextXAlignment = Enum.TextXAlignment.Left
 	LevelBadge.letter(lvLabel, report.levelBefore)
-	local _, fill = bar(panel, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(90, y + 5))
+	local _, fill = bar(panel, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(100, y + 5))
 	-- The bar runs from where this match began to where it ends (the report carries both totals).
 	local endFrac = xpFraction(report.xpAfter or 0)
 	local startFrac = xpFraction(report.xpBefore or 0)
@@ -361,7 +361,7 @@ local function showReport(report: any)
 			won = (if won == "" then "" else won .. "  ") .. "NEW BADGE: " .. style.name
 		end
 		local words = if #report.rewards == 0 then won
-			else ("LEVEL UP! LV %d  +%d coins%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "")
+			else ("LEVEL UP! LVL %d  +%d coins%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "")
 		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
 		levelUp.Visible = false
 	end
@@ -404,7 +404,7 @@ local function showReport(report: any)
 			end
 			if level ~= lv then
 				level = lv
-				lvLabel.Text = "LV " .. lv
+				lvLabel.Text = "LVL " .. lv
 				LevelBadge.letter(lvLabel, lv)
 				Fx.ui("LevelUp")
 			end

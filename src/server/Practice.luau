@@ -480,6 +480,9 @@ function Practice.leave(self: Practice, player: Player, toLobby: boolean)
 		self:dropBomb(t)
 	end
 	self:endSkid(c, t, true)
+	if c:isValid() then
+		c:knockback(t, Vector3.zero, 0, true) -- a dash or a push still running must not carry on in the match or the lobby
+	end
 	c:resetCombatState()
 	c:detachVisuals()
 	c:unprotect()

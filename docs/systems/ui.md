@@ -111,6 +111,7 @@ In-match pops show base action pay for everyone. Pass owners see a separate **2x
 
 ## Level badges and name tags
 
+- **[OWNER] and [ADMIN] tags** (2026-12-22): above the name of the owner (gold, crown) and of admins (ice blue to violet), with cycling colours. Lobby only: not over anyone in a match or practice, nor on your screen while you're in one. Looks: `Config.RoleStyles`, drawn by `LevelBadge.show`. The server sets `BR_Role` on the Player (`server/Admin`), so a new or removed admin's tag changes at once.
 - `client/Nameplates` puts one tag over every player (and bots in play): the level badge, then the name. You see your own in the lobby only. Tags are full size within 22 studs of the camera and shrink to 0.55 with distance (0.8 in play). `BR_Level` on the Player comes from `server/Progress`. Bots have no badge.
 - `client/LevelBadge` draws the badge. `Config.LevelStyles` holds the milestones, each with its own font and clearly cooler than the last: 1 Rookie (plain), 10 Lit Fuse (plate), 25 Spark (sheen), 50 Live Wire (pulsing edge), 100 Blast (fins), 250 Detonator (sparks), 500 Meltdown (crown), 1000 Big Bang (rainbow). Rowan chose these levels on 2026-12-21. XP per level stops rising at level 32 on purpose: if it kept rising, level 1000 would take many years. In a match only the lettering, plate and sheen show. Reduced motion and distance over 70 studs stop the movement.
 - The same lettering is on the menu's level plate and the REWARDS card, which says NEW BADGE when a match crosses a milestone.

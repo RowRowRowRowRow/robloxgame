@@ -515,9 +515,6 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 		return
 	end
 	local modeCfg = (Config.Modes :: any)[mode]
-	if self.beforeStart then
-		self.beforeStart(players)
-	end
 	self.generation += 1
 	self.mode = mode
 	self.pitch = self.pitches[map]
@@ -589,6 +586,16 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 			self.sideInfo[c.id] = { label = c.name, color = c.color }
 			task.wait(Config.Match.BodyStagger)
 		end
+	end
+
+	-- Only now, so nobody waits in the practice room without a hammer while the bots are built.
+	-- Not `players`: someone sent to the lobby meanwhile may have gone back into practice.
+	if self.beforeStart then
+		local still = {}
+		for player in self.byPlayer do
+			table.insert(still, player)
+		end
+		self.beforeStart(still)
 	end
 
 	-- Building bots yields (rules are still Idle meanwhile). If every human left in that time,

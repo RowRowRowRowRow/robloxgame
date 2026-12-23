@@ -1617,25 +1617,35 @@ Config.Telemetry = {
 -- How a level looks beside a name (client/LevelBadge), by milestone: the last entry whose `at` is reached. Each
 -- one is meant to look clearly cooler than the one before. from/to: the lettering, edge and fins, top to bottom;
 -- back: the plate. sheen: a light sweeps the plate; pulse: the edge glows; fins: bars on each side; sparks: how
--- many float up; crown; rainbow: cycling colours; heavy: the font's boldest weight. In a match only the lettering, plate and sheen show.
-local function levelStyle(at: number, name: string, font: Enum.Font, size: number, from: string, to: string, back: string, extra: { [string]: any }?)
+-- many float up; crown; rainbow: cycling colours; loop: cycling through these colours instead; heavy, italic: the
+-- font's boldest weight and its slant; plain: no plate. In a match only the lettering, plate and sheen show.
+local function badgeStyle(at: number, name: string, font: Enum.Font, size: number, from: string, to: string, back: string, extra: { [string]: any }?)
 	local e = extra or {}
 	return {
 		at = at, name = name, font = font, size = size,
 		from = Color3.fromHex(from), to = Color3.fromHex(to), back = Color3.fromHex(back),
-		plate = at > 1, sheen = e.sheen == true, pulse = e.pulse == true, rainbow = e.rainbow == true, crown = e.crown == true, heavy = e.heavy == true,
+		plate = e.plain ~= true, sheen = e.sheen == true, pulse = e.pulse == true, rainbow = e.rainbow == true, crown = e.crown == true, heavy = e.heavy == true,
+		italic = e.italic == true, loop = e.loop :: { Color3 }?,
 		fins = (e.fins or 0) :: number, sparks = (e.sparks or 0) :: number,
 	}
 end
 Config.LevelStyles = {
-	levelStyle(1, "ROOKIE", Enum.Font.GothamBold, 15, "F2EBDD", "C9C2B4", "252C38"),
-	levelStyle(10, "LIT FUSE", Enum.Font.FredokaOne, 17, "D8FFF4", "4FECCB", "17443F"),
-	levelStyle(25, "SPARK", Enum.Font.Bangers, 20, "FFF3B0", "FFC21F", "4A3208", { sheen = true }),
-	levelStyle(50, "LIVE WIRE", Enum.Font.Michroma, 15, "E6FBFF", "4DB8FF", "10305C", { sheen = true, pulse = true }),
-	levelStyle(100, "BLAST", Enum.Font.LuckiestGuy, 18, "FFE25A", "FF6A1F", "5A1808", { sheen = true, pulse = true, fins = 1 }),
-	levelStyle(250, "DETONATOR", Enum.Font.PermanentMarker, 19, "FFC2F0", "B06BFF", "35105E", { sheen = true, pulse = true, fins = 2, sparks = 3 }),
-	levelStyle(500, "MELTDOWN", Enum.Font.GrenzeGotisch, 24, "F4FFC2", "7CFF3D", "123D12", { heavy = true, sheen = true, pulse = true, fins = 2, sparks = 5, crown = true }),
-	levelStyle(1000, "BIG BANG", Enum.Font.Sarpanch, 20, "FFFFFF", "FFD23F", "14101F", { heavy = true, sheen = true, pulse = true, fins = 3, sparks = 8, crown = true, rainbow = true }),
+	badgeStyle(1, "ROOKIE", Enum.Font.GothamBold, 15, "F2EBDD", "C9C2B4", "252C38", { plain = true }),
+	badgeStyle(10, "LIT FUSE", Enum.Font.FredokaOne, 17, "D8FFF4", "4FECCB", "17443F"),
+	badgeStyle(25, "SPARK", Enum.Font.Bangers, 20, "FFF3B0", "FFC21F", "4A3208", { sheen = true }),
+	badgeStyle(50, "LIVE WIRE", Enum.Font.Michroma, 15, "E6FBFF", "4DB8FF", "10305C", { sheen = true, pulse = true }),
+	badgeStyle(100, "BLAST", Enum.Font.LuckiestGuy, 18, "FFE25A", "FF6A1F", "5A1808", { sheen = true, pulse = true, fins = 1 }),
+	badgeStyle(250, "DETONATOR", Enum.Font.PermanentMarker, 19, "FFC2F0", "B06BFF", "35105E", { sheen = true, pulse = true, fins = 2, sparks = 3 }),
+	badgeStyle(500, "MELTDOWN", Enum.Font.GrenzeGotisch, 24, "F4FFC2", "7CFF3D", "123D12", { heavy = true, sheen = true, pulse = true, fins = 2, sparks = 5, crown = true }),
+	badgeStyle(1000, "BIG BANG", Enum.Font.Sarpanch, 20, "FFFFFF", "FFD23F", "14101F", { heavy = true, sheen = true, pulse = true, fins = 3, sparks = 8, crown = true, rainbow = true }),
+}
+-- The tag above the owner's and the admins' names, in the lobby only (client/Nameplates; BR_Role on the Player,
+-- set by server/Admin). Same pieces as the level badges; `name` is what it says.
+Config.RoleStyles = {
+	owner = badgeStyle(0, "[OWNER]", Enum.Font.GothamBlack, 20, "FFE27A", "FF8A1F", "1C1005", { heavy = true, italic = true, sheen = true, pulse = true, fins = 3, sparks = 7, crown = true,
+		loop = { Color3.fromHex("FFF6CF"), Color3.fromHex("FFC21F"), Color3.fromHex("FF7A1F"), Color3.fromHex("FFC21F") } }),
+	admin = badgeStyle(0, "[ADMIN]", Enum.Font.GothamBlack, 18, "8DF3FF", "8A6BFF", "0C1238", { heavy = true, italic = true, sheen = true, pulse = true, fins = 2, sparks = 4,
+		loop = { Color3.fromHex("D2FBFF"), Color3.fromHex("45C4FF"), Color3.fromHex("9A7BFF"), Color3.fromHex("45C4FF") } }),
 }
 
 -- XP and levels, coins, the match payout, first win of the day (x2), daily quests, the shop. Real players only, saved in their own DataStore record (Store, keyed u_<userId>).

@@ -24,7 +24,7 @@ Someone whose account can't use chat can't type commands: use the panel (PLAYERS
 ## Safety
 
 - The server takes the sender from Roblox, never from the request, and checks the role for every request, again after anything that waits (name lookup).
-- A request from someone who isn't an admin does nothing, gets no answer, and leaves one warning in the server log. Admin state is only ever sent to admins, so nobody else's game knows there is a button to draw. Forcing the panel open with an exploit gains nothing.
+- A request from someone who isn't an admin does nothing, gets no answer, and leaves one warning in the server log. Admin state is only ever sent to admins, so nobody else's game knows there is a button to draw. Who is the owner or an admin is public: the `BR_Role` attribute behind the lobby name tags ([ui.md](ui.md#level-badges-and-name-tags)). It is only for show, and the server never reads it. Forcing the panel open with an exploit gains nothing.
 - If the list can't be read, or is malformed, only the owner is an admin. A server that had read it before keeps going for 10 minutes (`StaleAfter`), so a short outage doesn't lock admins out. A malformed list is never overwritten: look at it in Creator Hub's Data Stores Manager.
 - Every value is checked (whole numbers in range, known items, text length); requests share one rate limit (`Config.RateLimit.Admin_Request`).
 - An admin (not the owner) has limits per server: 10 kicks and bans per 10 minutes, 250,000 coins and 40 items per hour.
