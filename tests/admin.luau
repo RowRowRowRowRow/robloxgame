@@ -10,7 +10,7 @@ return function(suite, test, eq)
 	suite("AdminRules")
 
 	test("only the owner may add or remove admins, unban or read the log", function()
-		for _, action in { "admin", "unadmin", "unban", "log" } do
+		for _, action in { "admin", "unadmin", "unban", "log", "alert" } do
 			eq(Rules.refusal("owner", action, 1, 5, nil), nil)
 			eq(Rules.refusal("admin", action, 2, 5, nil), "Only the owner can do that.")
 		end
@@ -24,7 +24,7 @@ return function(suite, test, eq)
 	end)
 
 	test("nobody can act against the owner, an admin can't against an admin, nobody against themselves", function()
-		for _, action in { "kick", "ban", "mute", "lobby" } do
+		for _, action in { "kick", "ban", "mute", "lobby", "kill" } do
 			eq(Rules.refusal("admin", action, 2, 1, "owner") ~= nil, true, action)
 			eq(Rules.refusal("admin", action, 2, 3, "admin") ~= nil, true, action)
 			eq(Rules.refusal("admin", action, 2, 2, "admin") ~= nil, true, action)
@@ -33,6 +33,9 @@ return function(suite, test, eq)
 			eq(Rules.refusal("admin", action, 2, 5, nil), nil, action)
 		end
 		eq(Rules.refusal("admin", "coins", 2, 2, "admin"), nil)
+		eq(Rules.refusal("admin", "ungod", 2, 2, "admin"), nil) -- your own is yours to end
+		eq(Rules.refusal("admin", "ungod", 2, 1, "owner") ~= nil, true)
+		eq(Rules.refusal("admin", "ungod", 2, 3, "admin") ~= nil, true)
 	end)
 
 	test("ids and amounts: only plain whole numbers", function()
@@ -56,6 +59,10 @@ return function(suite, test, eq)
 		name, req = Rules.command("/kick 5 7")
 		eq(name, "kick") eq(req.days, nil)
 		eq((Rules.command("/admin")), "admin")
+		name, req = Rules.command("/kill Alex Smith") -- a display name: must not reach someone called Alex
+		eq(name, "kill") eq(req.target, "Alex Smith")
+		eq(select(2, Rules.command("/ban Alex 7")).target, "Alex")
+		eq(select(2, Rules.command("/ban Alex 7 Smith")).target, "Alex 7 Smith")
 		for _, other in { "", "ban 5", "/e dance", "/coins 5 5", "//ban 5", "/ban" .. (" x"):rep(300), 5 } do
 			eq((Rules.command(other)), nil, tostring(other))
 		end
@@ -103,6 +110,7 @@ return function(suite, test, eq)
 		end
 		local cfg = load("shared/Config")
 		cfg.Admin.Owners = { [OWNER] = true }
+		w.cfg = cfg
 		local net = { event = function(name)
 			return {
 				FireClient = function(_, player, ...) table.insert(w.sent, { name, player.UserId, ... }) end,
@@ -112,6 +120,11 @@ return function(suite, test, eq)
 		local players = {}
 		local function join(id)
 			local p = { UserId = id, Name = "User" .. id, DisplayName = "Name" .. id, Parent = true }
+			local set = {}
+			p.GetAttribute = function(_, name) return set[name] end
+			p.SetAttribute = function(_, name, value) set[name] = value end
+			p.humanoid = { Health = 100 }
+			p.Character = { FindFirstChildOfClass = function() return p.humanoid end }
 			p.Kick = function(_, why)
 				w.kicked[id] = why
 				p.Parent = nil
@@ -148,9 +161,23 @@ return function(suite, test, eq)
 		}
 		local services = {
 			DataStoreService = { GetDataStore = function() return store end },
-			MessagingService = { PublishAsync = function() w.published = true end, SubscribeAsync = function(_, _, fn) w.message = fn end },
+			HttpService = { GenerateGUID = function() return tostring(math.random()) end },
+			MessagingService = {
+				PublishAsync = function(_, topic, data)
+					if w.mute then error("down") end
+					if topic == w.cfg.Admin.AlertTopic then
+						w.alert = data
+						w.hear({ Data = data }) -- it comes back to the server that sent it
+					else
+						w.published = true
+					end
+				end,
+				SubscribeAsync = function(_, topic, fn)
+					if topic == w.cfg.Admin.AlertTopic then w.hear = fn else w.message = fn end
+				end,
+			},
 			Players = {
-				PlayerAdded = quiet, PlayerRemoving = quiet,
+				PlayerAdded = { Connect = function(_, fn) w.added = fn end }, PlayerRemoving = quiet,
 				GetPlayers = function() return table.clone(players) end,
 				GetPlayerByUserId = function(_, id)
 					for _, p in players do
@@ -202,7 +229,7 @@ return function(suite, test, eq)
 		w.admin = load("server/Admin")
 		w.admin.start(match, { has = function() return false end }, function() return w.limited ~= true end)
 		task.wait(0.05)
-		w.match, w.cfg = match, cfg
+		w.match, w.join = match, join
 		w.ask = function(id, action, req)
 			table.clear(w.sent)
 			w.admin.request(w[id], action, req or {})
@@ -262,18 +289,21 @@ return function(suite, test, eq)
 		eq(next(w.kicked), nil)
 		eq(w.match.botsEnabled, true)
 		eq(w.records.admins.v, 1)
+		eq(w.alert, nil) eq(w[GUEST]:GetAttribute("BR_God"), nil) eq(w[OTHER].humanoid.Health, 100)
+		w.added(w.join(5)) -- the server isn't locked either
+		eq(next(w.kicked), nil)
 	end)
 
 	test("an admin can't make admins, remove them, unban, or touch the owner or another admin", function()
 		local w = boot(LIST)
-		for _, action in { "admin", "unadmin", "unban", "log" } do
-			w.ask(ADMIN, action, { target = "4" })
+		for _, action in { "admin", "unadmin", "unban", "log", "alert" } do
+			w.ask(ADMIN, action, { target = "4", text = "hi" })
 			eq(w.answer(ADMIN), false, action)
 		end
 		w.say(ADMIN, "/admin 4")
 		w.say(ADMIN, "/unadmin 3")
 		for _, target in { "1", "3", "2", "User1" } do
-			for _, action in { "kick", "ban", "mute", "lobby" } do
+			for _, action in { "kick", "ban", "mute", "lobby", "kill" } do
 				w.ask(ADMIN, action, { target = target, on = true })
 				eq(w.answer(ADMIN), false, action .. target)
 			end
@@ -281,6 +311,8 @@ return function(suite, test, eq)
 		eq(w.records.admins.v, 1)
 		eq(#w.bans + #w.unbans, 0)
 		eq(next(w.kicked), nil)
+		eq(w.alert, nil)
+		eq(w[OWNER].humanoid.Health + w[OTHER].humanoid.Health, 200)
 	end)
 
 	test("/kick and /ban work for admins; /ban reaches people who aren't here", function()
@@ -483,9 +515,86 @@ return function(suite, test, eq)
 	test("announcements are filtered, and one a minute", function()
 		local w = boot(LIST)
 		w.ask(ADMIN, "announce", { text = "a bad word" })
-		eq(w.sent[1][3], "ADMIN: a ### word")
+		eq(w.sent[1][1], "Alert") eq(w.sent[1][3], "a ### word") eq(w.sent[1][4], false)
 		w.ask(ADMIN, "announce", { text = "again" })
 		eq(w.answer(ADMIN), false)
+	end)
+
+	local function alerts(w)
+		local n = 0
+		for _, e in w.sent do
+			n += if e[1] == "Alert" then 1 else 0
+		end
+		return n
+	end
+	test("the owner's alert reaches every server, filtered, and shows once in each", function()
+		local w = boot(LIST)
+		w.ask(OWNER, "alert", { text = "a bad update" })
+		eq(w.answer(OWNER), true)
+		eq(w.alert.text, "a ### update")
+		eq(alerts(w), 1)
+		local other = boot(LIST) -- another server hears it, twice
+		table.clear(other.sent)
+		other.hear({ Data = w.alert })
+		other.hear({ Data = w.alert })
+		eq(alerts(other), 1)
+		eq(other.sent[1][3], "a ### update") eq(other.sent[1][4], true)
+		for _, bad in { false, "text", {}, { id = 5, text = "x" }, { id = "a" }, { id = "a", text = ("x"):rep(401) } } do
+			other.hear({ Data = bad })
+		end
+		eq(alerts(other), 1)
+	end)
+
+	test("an alert Roblox can't send isn't shown, and can be tried again at once", function()
+		local w = boot(LIST)
+		w.mute = true
+		w.ask(OWNER, "alert", { text = "hello" })
+		eq(w.answer(OWNER), false) eq(alerts(w), 0)
+		w.mute = false
+		w.ask(OWNER, "alert", { text = "hello" })
+		eq(w.answer(OWNER), true) eq(alerts(w), 1)
+	end)
+
+	test("/lock turns newcomers away but not admins, until /unlock", function()
+		local w = boot({ v = 1, admins = { ["2"] = { name = "User2", at = 1 }, ["6"] = { name = "User6", at = 1 } } })
+		w.say(ADMIN, "/lock")
+		eq(w.answer(ADMIN), true) eq(w.state(ADMIN).locked, true)
+		w.added(w.join(5))
+		eq(w.kicked[5] ~= nil, true)
+		w.added(w.join(6))
+		eq(w.kicked[6], nil)
+		eq(w.kicked[GUEST], nil) -- people already here stay
+		w.say(ADMIN, "/lock")
+		eq(w.answer(ADMIN), false)
+		w.say(ADMIN, "/unlock")
+		w.added(w.join(7))
+		eq(w.kicked[7], nil)
+	end)
+
+	test("/god, /ungod and /kill", function()
+		local w = boot(LIST)
+		w.say(ADMIN, "/god")
+		eq(w[ADMIN]:GetAttribute("BR_God"), true) -- nobody named: yourself
+		w.say(ADMIN, "/god 4")
+		eq(w[GUEST]:GetAttribute("BR_God"), true)
+		w.say(ADMIN, "/ungod 4")
+		eq(w[GUEST]:GetAttribute("BR_God"), nil)
+		w.say(OWNER, "/god")
+		w.say(ADMIN, "/ungod 1")
+		eq(w[OWNER]:GetAttribute("BR_God"), true)
+		w.say(ADMIN, "/kill 4")
+		eq(w[GUEST].humanoid.Health, 0)
+		w.say(ADMIN, "/kill 4")
+		eq(w.answer(ADMIN), false)
+		w.say(ADMIN, "/kill")
+		eq(w.answer(ADMIN), false) eq(w[ADMIN].humanoid.Health, 100)
+		w.say(OWNER, "/unadmin 2") -- a removed admin loses it, in what the others are sent too
+		eq(w[ADMIN]:GetAttribute("BR_God"), nil)
+		for _, e in w.sent do
+			if e[1] == "Admin_State" and e[3] then
+				eq(e[3].players[2].god, false)
+			end
+		end
 	end)
 
 	test("mute silences only that player, holds when they come back, and unmute leaves Roblox's own silence", function()

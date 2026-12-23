@@ -354,7 +354,7 @@ function Practice.eliminate(
 	distance: number?,
 	by: Combatant?
 )
-	if not c:isValid() or self.down[c] then
+	if not c:isValid() or self.down[c] or c:isGod() then
 		return
 	end
 	local pos = c:position() :: Vector3

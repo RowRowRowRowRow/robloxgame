@@ -2,7 +2,7 @@
 -- The admin panel (server/Admin; docs/systems/admin.md). MenuUi shows its button and opens it only once the
 -- server has sent this player admin state. It is only a drawing: it can ask, and the server decides every time.
 --
--- Three tabs (players, match, and for the owner the log). A player, someone here or an ID typed in, opens a
+-- Three tabs (players, server, and for the owner the log). A player, someone here or an ID typed in, opens a
 -- page with everything that can be done to them. Kick, ban and gifts have a page of their own to choose the details.
 
 local GuiService = game:GetService("GuiService")
@@ -46,6 +46,8 @@ local page: string? = nil -- "kick", "ban", "coins" or "item", over the player p
 local pick: { [string]: any } = {} -- the choices on that page
 local typed: { [string]: string } = {} -- text boxes, by name
 local armed: string? = nil -- the button waiting for its second press
+local armedAt = 0 -- os.clock() of that first press
+local sent: { [string]: string } = {} -- messages on their way, by action (also the text box's name)
 local result: { ok: boolean, text: string, at: number }? = nil
 local redraw: (() -> ())? = nil
 local names: { [number]: string } = {} -- looked up for people who aren't here ("" while asking or unknown)
@@ -158,6 +160,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 	local y = 0 -- where the next row goes
 	local matchLine: TextLabel? = nil
 	local draw: () -> ()
+	local refresh: () -> () -- draw, but not under a button being held down
 
 	local function go(change: () -> ())
 		armed = nil
@@ -206,25 +209,25 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		return b
 	end
 	-- A button that asks again before it does anything.
-	local function twice(parent: Instance, key: string, text: string, x: number, top: number, width: number, color: Color3, run: () -> ())
+	local function twice(parent: Instance, key: string, text: string, x: number, top: number, width: number, color: Color3, run: () -> ()): TextButton
 		local b = act(parent, if armed == key then "PRESS AGAIN" else text, x, top, width, if armed == key then K.RED else color, function()
 			if armed == key then
 				armed = nil
 				run()
 			else
-				armed = key
+				local at = os.clock()
+				armed, armedAt = key, at
 				task.delay(4, function()
-					if armed == key then
+					if armed == key and armedAt == at then
 						armed = nil
-						if redraw == draw then
-							draw()
-						end
+						refresh()
 					end
 				end)
 			end
 			draw()
 		end)
 		b.Name = key -- the same button before and after, for the gamepad's selection
+		return b
 	end
 	-- Buttons side by side, wrapping: { text, color, run, chosen? }.
 	local function grid(items: { any }, least: number)
@@ -256,7 +259,8 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		grid(items, least)
 	end
 	-- A text box with a button on its right. Enter does the same as the button. `most`: characters.
-	local function entry(key: string, hint: string, most: number, text: string, color: Color3, run: (string) -> ())
+	-- `sure`: only the button sends it, and only on its second press.
+	local function entry(key: string, hint: string, most: number, text: string, color: Color3, run: (string) -> (), sure: boolean?)
 		local bw = math.min(130, math.floor(w * 0.36))
 		local box = K.box(content, key, K.NAVY)
 		K.at(box, 16, y, w - bw - GAP, BTN)
@@ -276,6 +280,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		input.Position = UDim2.fromOffset(12, 0)
 		input.Size = UDim2.new(1, -24, 1, 0)
 		input.Parent = box
+		local sendButton: TextButton? = nil
 		local edit = K.hit(box, "Edit") -- what a gamepad selects; it also brings up a console's keyboard
 		edit.Activated:Connect(function()
 			input:CaptureFocus()
@@ -286,6 +291,10 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 				input.Text = input.Text:sub(1, utf8.offset(input.Text, most + 1) - 1)
 			end
 			typed[key] = input.Text
+			if armed == "send " .. key and sendButton then
+				armed = nil -- a different message needs its own two presses
+				sendButton.Text, sendButton.BackgroundColor3 = text, color
+			end
 		end)
 		input.Focused:Connect(function()
 			edit.Visible = false
@@ -294,19 +303,24 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		input.FocusLost:Connect(function(enter)
 			edit.Visible = true
 			outline.Color = K.STEEL
-			if enter then
+			if enter and not sure then
 				run(input.Text)
 			elseif stale then
 				task.delay(0.3, function() -- after the click that took the focus away has landed
-					if stale and redraw == draw then
-						draw()
+					if stale then
+						refresh()
 					end
 				end)
 			end
 		end)
-		act(content, text, 16 + w - bw, y, bw, color, function()
-			run(input.Text)
-		end)
+		local function press()
+			run(typed[key] or "")
+		end
+		if sure then
+			sendButton = twice(content, "send " .. key, text, 16 + w - bw, y, bw, color, press)
+		else
+			act(content, text, 16 + w - bw, y, bw, color, press)
+		end
 		y += BTN + GAP + 4
 	end
 	local function face(parent: Instance, id: number, x: number, top: number, size: number)
@@ -377,6 +391,9 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 			if row.muted then
 				table.insert(marks, { "MUTED", K.ORANGE })
 			end
+			if row.god then
+				table.insert(marks, { "GOD", K.GREEN })
+			end
 			person(row.id, row.display .. (if row.id == me.UserId then " (you)" else ""), "@" .. row.name .. "   " .. row.where, marks)
 		end
 		y += 6
@@ -393,7 +410,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		end
 	end
 
-	local function matchPage(s: any)
+	local function serverPage(s: any)
 		local function row(title: string, detail: string, addButton: (Frame, number, number) -> ())
 			local f = K.box(content, title, K.CARD)
 			K.at(f, 16, y, w, 58)
@@ -421,11 +438,25 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 				send("finish")
 			end)
 		end)
+		row("Lock server", if s.locked then "Locked: only admins can join" else "Stop anyone else from joining", function(f, x, top)
+			act(f, if s.locked then "UNLOCK" else "LOCK", x, top, 124, if s.locked then K.GREEN else K.STEEL, function()
+				send(if s.locked then "unlock" else "lock")
+			end)
+		end)
 		y += 4
-		heading("MESSAGE EVERYONE IN THIS SERVER")
-		entry("text", ("Up to %d characters"):format(A.AnnounceMax), A.AnnounceMax, "SEND", K.BLUE, function(text)
+		local hint = ("Up to %d characters"):format(A.AnnounceMax)
+		heading("ANNOUNCE IN THIS SERVER")
+		entry("announce", hint, A.AnnounceMax, "SEND", K.BLUE, function(text)
+			sent.announce = text
 			send("announce", { text = text })
 		end)
+		if s.role == "owner" then
+			heading("ANNOUNCE IN EVERY SERVER")
+			entry("alert", hint, A.AnnounceMax, "SEND TO ALL", K.GOLD, function(text)
+				sent.alert = text
+				send("alert", { text = text })
+			end, true)
+		end
 	end
 
 	local function logPage(s: any)
@@ -474,7 +505,14 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 					end)
 				end
 			end
-			grid({ { "COINS", K.GOLD, open("coins") }, { "HAMMER OR ABILITY", K.GOLD, open("item") } }, 150)
+			local gifts: { any } = { { "COINS", K.GOLD, open("coins") }, { "HAMMER OR ABILITY", K.GOLD, open("item") } }
+			local power = if row.god then "ungod" else "god"
+			if not AdminRules.refusal(s.role, power, me.UserId, id, row.role) then
+				table.insert(gifts, { if row.god then "STOP GOD MODE" else "GOD MODE", if row.god then K.GREEN else K.STEEL, function()
+					send(power, { target = target })
+				end })
+			end
+			grid(gifts, 150)
 		end
 		-- Offer only what the server would allow (the same rules).
 		local role: any = if isAdmin(id) then "admin" elseif row then row.role else nil
@@ -500,6 +538,9 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 				end
 			end
 			if row then
+				table.insert(items, { "KILL", K.STEEL, function()
+					send("kill", { target = target })
+				end })
 				table.insert(items, { "KICK", K.ORANGE, open("kick") })
 			end
 			table.insert(items, { "BAN", K.RED, open("ban") })
@@ -524,7 +565,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 				end)
 			end
 			y += BTN + GAP
-			note("Admins can kick, ban, mute, give things and run the match. They can't add admins, unban, or act against you or each other.")
+			note("Admins can kick, ban, mute, give things and run the server. They can't add admins, unban, announce to every server, or act against you or each other.")
 		end
 	end
 
@@ -695,7 +736,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 		tabs:ClearAllChildren()
 		content:ClearAllChildren()
 
-		local list = { { "players", "PLAYERS" }, { "match", "MATCH" } }
+		local list = { { "players", "PLAYERS" }, { "server", "SERVER" } }
 		if s.role == "owner" then
 			table.insert(list, { "log", "LOG" })
 		end
@@ -711,8 +752,8 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 			end)
 		end
 
-		if tab == "match" then
-			matchPage(s)
+		if tab == "server" then
+			serverPage(s)
 			paintMatch()
 		elseif tab == "log" then
 			logPage(s)
@@ -741,7 +782,7 @@ function AdminUi.mount(body: Frame, panel: Frame, button: Button)
 
 	-- News from the server. Not while a button is held down: replacing it would lose the click.
 	local waiting = false
-	local function refresh()
+	refresh = function()
 		waiting = false
 		if redraw ~= draw then
 			return
@@ -808,8 +849,14 @@ function AdminUi.start(changed: (boolean) -> ())
 		end
 		AdminUi.changed:Fire("state")
 	end)
-	Net.event("Admin_Result").OnClientEvent:Connect(function(ok: boolean, text: string, chat: boolean)
+	Net.event("Admin_Result").OnClientEvent:Connect(function(ok: boolean, text: string, chat: boolean, action: string)
 		result = { ok = ok, text = text, at = os.clock() }
+		if sent[action] and not chat then
+			if ok and typed[action] == sent[action] then
+				typed[action] = nil -- it has gone out: the new state, right behind this, draws the box empty
+			end
+			sent[action] = nil
+		end
 		AdminUi.changed:Fire("result")
 		if chat then
 			local channels = TextChatService:FindFirstChild("TextChannels")

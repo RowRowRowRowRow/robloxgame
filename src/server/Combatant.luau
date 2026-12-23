@@ -603,7 +603,12 @@ end
 -- Swings pass through the dead, the dashing and the spawn-protected.
 function Combatant.isInvulnerable(self: Combatant, now: number): boolean
 	return not self:isValid() or now < self.dashInvulnUntil or now < self.spawnProtectUntil
-		or now < self.shieldGraceUntil
+		or now < self.shieldGraceUntil or self:isGod()
+end
+
+-- An admin's god mode (server/Admin): nothing in the game knocks them out. Kept on the player, so it outlasts the body.
+function Combatant.isGod(self: Combatant): boolean
+	return self.player ~= nil and self.player:GetAttribute("BR_God") == true
 end
 
 -- The carrier's shield: the BR_Shield attribute on the body is what clients draw (client/ShieldFx).

@@ -1020,8 +1020,8 @@ function Match.eliminate(
 	distance: number?,
 	by: Combatant?
 )
-	if not c:isValid() then
-		return -- already down
+	if not c:isValid() or c:isGod() then
+		return -- already down, or can't be (even by the bomb going off in their hands)
 	end
 	local pos = c:position() :: Vector3
 	local delay = Config.Match.RespawnDelay

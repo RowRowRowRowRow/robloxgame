@@ -25,8 +25,9 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 ## Admin tools, 2026-12-22 (Claude; Codex reviewed twice)
 
-- **`/kick`, `/ban`, `/unban`, `/admin`, `/unadmin`** with a player ID, and an **ADMIN panel** (small button by the lobby menu, seen only by the owner and admins): players, gifts, mute, bots on/off, restart or end the match, announcements, and a log for the owner. Rules, limits and safety: `docs/systems/admin.md`.
-- Tested in Studio as the owner and as an ordinary player, on desktop and an emulated iPhone 13. **Not tested:** two real accounts in a live server (kicking or muting someone, a new admin's panel appearing, removal reaching another server) and giving coins or items through the panel (the server code behind it has tests).
+- **`/kick`, `/ban`, `/unban`, `/admin`, `/unadmin`** with a player ID, and an **ADMIN panel** (small button by the lobby menu, seen only by the owner and admins): players, gifts, mute, bots on/off, restart or end the match, announcements, and a log for the owner.
+- **`/god`, `/ungod`, `/kill`, `/lock`, `/unlock`** (admins), and announcements to **every server** (owner only), shown on a plate at the top middle. Rules, limits and safety: `docs/systems/admin.md`.
+- Tested in Studio as the owner and as an ordinary player, on desktop and an emulated iPhone 13. **Not tested:** two real accounts in a live server (kicking or muting someone, a new admin's panel appearing, removal or an announcement reaching another server, someone joining a locked one) and giving coins or items through the panel (the server code behind it has tests).
 
 ## Phones, tablets and consoles, 2026-12-22 (Claude; Codex reviewed)
 

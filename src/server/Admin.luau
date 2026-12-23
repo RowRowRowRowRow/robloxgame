@@ -10,6 +10,7 @@
 -- - If the list can't be read, nobody but the owner is an admin (after Config.Admin.StaleAfter, if it could before).
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local MessagingService = game:GetService("MessagingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,7 @@ local A = Config.Admin
 local StateRemote = Net.event("Admin_State")
 local ResultRemote = Net.event("Admin_Result")
 local NotifyRemote = Net.event("Notify")
+local AlertRemote = Net.event("Alert")
 
 type Target = { id: number, name: string, player: Player? }
 type Call = { actor: Player, role: AdminRules.Role, req: { [string]: any }, target: Target? }
@@ -45,6 +47,8 @@ local muted: { [number]: boolean } = {} -- user ids, until this server closes
 local silenced: { [TextSource]: boolean } = {} -- the chat sources a mute turned off (Roblox keeps some off itself)
 local budgets: { [string]: AdminRules.Window } = {} -- by user id, so rejoining doesn't refill it
 local announcedAt: { [number]: number } = {}
+local alertsSeen: { [string]: boolean } = {} -- a message can arrive twice, and this server's own comes back to it
+local locked = false -- only admins can join, until this server closes
 local warned: { [Player]: boolean } = {}
 local log: { AdminRules.Entry } = {} -- the saved log as last read
 local unsaved: { AdminRules.Entry } = {}
@@ -66,6 +70,7 @@ local function snapshot(role: AdminRules.Role): { [string]: any }
 			display = p.DisplayName,
 			role = roleOf(p.UserId),
 			muted = muted[p.UserId] == true,
+			god = p:GetAttribute("BR_God") == true,
 			where = if match:combatantFor(p) then "In the match" elseif practice:has(p) then "In practice" else "In the lobby",
 			level = info.level,
 			coins = info.coins,
@@ -76,6 +81,7 @@ local function snapshot(role: AdminRules.Role): { [string]: any }
 	return {
 		role = role,
 		bots = match.botsEnabled,
+		locked = locked,
 		players = rows,
 		admins = if owner then AdminRules.listed(list) else nil,
 		log = if owner then AdminRules.logged(log, unsaved, A.LogKeep) else nil,
@@ -90,11 +96,17 @@ local function push(player: Player)
 		StateRemote:FireClient(player, snapshot(role))
 	elseif shown[player] then
 		shown[player] = nil
+		player:SetAttribute("BR_God", nil) -- a removed admin doesn't keep it
 		StateRemote:FireClient(player, nil)
 	end
 end
 
 local function pushAll()
+	for p in shown do
+		if not roleOf(p.UserId) then
+			p:SetAttribute("BR_God", nil) -- before anyone is sent a list with it in
+		end
+	end
 	for _, p in Players:GetPlayers() do
 		push(p)
 	end
@@ -385,6 +397,39 @@ function DO.lobby(call)
 	return true, ("Sent %s (%d) to the lobby."):format(target.name, target.id)
 end
 
+-- As if they had pressed Reset: Match and Practice already handle that. God mode doesn't stop it.
+function DO.kill(call)
+	local target = call.target :: Target
+	local character = (target.player :: Player).Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false, ("%s is already down."):format(target.name)
+	end
+	humanoid.Health = 0
+	return true, ("Killed %s (%d)."):format(target.name, target.id)
+end
+
+local function setGod(call: Call, on: boolean): (boolean, string)
+	local target = call.target :: Target
+	local player = target.player :: Player
+	if (player:GetAttribute("BR_God") == true) == on then
+		return false, ("God mode is already %s for %s."):format(if on then "on" else "off", target.name)
+	end
+	player:SetAttribute("BR_God", if on then true else nil)
+	if player ~= call.actor then
+		NotifyRemote:FireClient(player, if on then "An admin gave you god mode." else "God mode is off.")
+	end
+	return true, ("Turned god mode %s for %s (%d)."):format(if on then "on" else "off", target.name, target.id)
+end
+
+function DO.god(call)
+	return setGod(call, true)
+end
+
+function DO.ungod(call)
+	return setGod(call, false)
+end
+
 function DO.coins(call)
 	local target, coins = call.target :: Target, call.req.coins
 	if not AdminRules.whole(coins, A.MaxCoins) then
@@ -439,16 +484,34 @@ function DO.finish(_call)
 	return true, "Ended the match."
 end
 
-function DO.announce(call)
+-- Roblox has no way to close a server to newcomers, so they are turned away as they arrive (Admin.start).
+function DO.lock(_call)
+	if locked then
+		return false, "This server is already locked."
+	end
+	locked = true
+	return true, "Locked this server. Only admins can join."
+end
+
+function DO.unlock(_call)
+	if not locked then
+		return false, "This server isn't locked."
+	end
+	locked = false
+	return true, "Unlocked this server."
+end
+
+-- The message in a request, checked and through Roblox's filter; or nil and why not. Yields.
+local function filtered(call: Call, action: string): (string?, string)
 	local text = call.req.text
 	local length = if type(text) == "string" then utf8.len(text) else nil
 	if not length or length > A.AnnounceMax or not text:find("%S") then
-		return false, ("Write a message of up to %d characters."):format(A.AnnounceMax)
+		return nil, ("Write a message of up to %d characters."):format(A.AnnounceMax)
 	end
 	local actor, now = call.actor, os.clock()
 	local wait = A.AnnounceEvery - (now - (announcedAt[actor.UserId] or -math.huge))
 	if wait > 0 then
-		return false, ("Wait %d seconds before the next announcement."):format(math.ceil(wait))
+		return nil, ("Wait %d seconds before the next announcement."):format(math.ceil(wait))
 	end
 	announcedAt[actor.UserId] = now -- before the filter yields, or two at once would both pass
 	local ok, clean = pcall(function()
@@ -456,12 +519,46 @@ function DO.announce(call)
 	end)
 	if not ok or type(clean) ~= "string" then
 		announcedAt[actor.UserId] = nil
-		return false, "Roblox's text filter didn't answer. Try again."
-	elseif not stillMay(call, "announce") then
-		return false, ""
+		return nil, "Roblox's text filter didn't answer. Try again."
+	elseif not stillMay(call, action) then
+		return nil, ""
 	end
-	NotifyRemote:FireAllClients("ADMIN: " .. clean, A.AnnounceHold)
-	return true, "Sent an announcement: " .. clean
+	return clean, ""
+end
+
+function DO.announce(call)
+	local text, why = filtered(call, "announce")
+	if not text then
+		return false, why
+	end
+	AlertRemote:FireAllClients(text, false)
+	return true, "Told this server: " .. text
+end
+
+-- Show an announcement for every server here, once.
+local function showAlert(id: string, text: string)
+	if not alertsSeen[id] then
+		alertsSeen[id] = true
+		AlertRemote:FireAllClients(text, true)
+	end
+end
+
+function DO.alert(call)
+	local text, why = filtered(call, "alert")
+	if not text then
+		return false, why
+	end
+	local id = HttpService:GenerateGUID(false)
+	local ok, err = pcall(function()
+		MessagingService:PublishAsync(A.AlertTopic, { id = id, text = text })
+	end)
+	if not ok then
+		warn("[Admin] couldn't send the alert: " .. tostring(err))
+		announcedAt[call.actor.UserId] = nil
+		return false, "Roblox couldn't send that to the other servers. Try again."
+	end
+	showAlert(id, text)
+	return true, "Told every server: " .. text
 end
 
 function DO.log(_call)
@@ -518,7 +615,7 @@ local function run(actor: Player, action: string, req: { [string]: any }, chat: 
 		-- Someone who lost their role during a slow request hears nothing more about it.
 		if actor.Parent and roleOf(actor.UserId) then
 			if text ~= "" then
-				ResultRemote:FireClient(actor, ok, text, chat)
+				ResultRemote:FireClient(actor, ok, text, chat, action)
 			end
 			push(actor)
 		end
@@ -528,7 +625,9 @@ local function run(actor: Player, action: string, req: { [string]: any }, chat: 
 		return
 	end
 	local target: Target? = nil
-	if rule.target then
+	if rule.own and req.target == nil then
+		target = { id = actor.UserId, name = actor.Name, player = actor }
+	elseif rule.target then
 		if rule.owner and roleOf(actor.UserId) ~= "owner" then
 			return reply(false, "Only the owner can do that.")
 		end
@@ -557,6 +656,18 @@ local function run(actor: Player, action: string, req: { [string]: any }, chat: 
 			end
 		end
 	end
+end
+
+-- Hear a MessagingService topic, trying again until Roblox accepts the subscription. Only this game's own
+-- servers can publish to it.
+local function listen(topic: string, heard: (any) -> ())
+	task.spawn(function()
+		while not pcall(function()
+			MessagingService:SubscribeAsync(topic, heard)
+		end) do
+			task.wait(A.Refresh)
+		end
+	end)
 end
 
 -- The panel's remote. init.server has checked the types and the rate.
@@ -598,6 +709,10 @@ function Admin.start(m: Match.Match, p: Practice.Practice, allowed: (Player) -> 
 	end)
 
 	Players.PlayerAdded:Connect(function(player)
+		if locked and not roleOf(player.UserId) then
+			player:Kick("This server is locked right now. Try again later.")
+			return
+		end
 		push(player)
 		for other in shown do
 			if other ~= player then
@@ -615,13 +730,15 @@ function Admin.start(m: Match.Match, p: Practice.Practice, allowed: (Player) -> 
 	end)
 	pushAll() -- the owner, before the list has been read
 
+	listen(A.Topic, reload)
+	listen(A.AlertTopic, function(message: any)
+		local data = message.Data
+		if type(data) == "table" and type(data.id) == "string" and type(data.text) == "string" and #data.text <= 4 * A.AnnounceMax then
+			showAlert(data.id, data.text)
+		end
+	end)
 	task.spawn(function()
 		reload()
-		pcall(function()
-			MessagingService:SubscribeAsync(A.Topic, function()
-				reload()
-			end)
-		end)
 		while true do -- in case a message is missed
 			task.wait(A.Refresh)
 			reload()

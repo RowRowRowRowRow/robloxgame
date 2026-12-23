@@ -190,6 +190,7 @@ src/client/            -> StarterPlayer.StarterPlayerScripts.Client
   SkidPose.luau        slide pose for skidding characters
   IntermissionUi.luau  lobby intermission plate and countdown (in place of the vote panel for now)
   AdminUi.luau         the admin panel (admins only)
+  AlertUi.luau         announcements from admins, at the top middle
   VoteUi.luau          lobby vote panel (not started while voting is off)
 tests/run.luau         Lune test runner
 ```

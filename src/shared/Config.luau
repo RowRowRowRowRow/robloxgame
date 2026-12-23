@@ -392,6 +392,7 @@ Config.Admin = {
 	Owners = { [202186284] = true }, -- user ids with every right. Admins are added in the game with /admin <player id>.
 	Store = "BR_Admin_v1", -- data store: keys "admins" and "log"
 	Topic = "BR_Admin", -- MessagingService: tells running servers to read the list again
+	AlertTopic = "BR_Alert", -- MessagingService: the owner's announcements to every server
 	Refresh = 60, -- seconds between checks of the list, in case a message is missed
 	StaleAfter = 600, -- seconds without a good read until only the owner counts as an admin
 	MaxAdmins = 50,
@@ -414,7 +415,7 @@ Config.Admin = {
 	CoinGifts = { 100, 500, 1000, 5000, 10000 }, -- the panel's quick amounts
 	AnnounceMax = 100, -- characters
 	AnnounceEvery = 60, -- seconds between one admin's announcements (Roblox's rule for player-written text)
-	AnnounceHold = 8, -- seconds on screen
+	AnnounceHold = 8, -- seconds on screen (client/AlertUi)
 	LogKeep = 100, -- actions kept
 	LogFlush = 10, -- seconds between saves of the log
 }

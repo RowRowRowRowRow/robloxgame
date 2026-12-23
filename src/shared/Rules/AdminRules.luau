@@ -8,7 +8,8 @@ export type Record = { v: number, admins: { [string]: { name: string, at: number
 export type Entry = { at: number, by: string, text: string }
 -- owner: the owner only. target: "here" someone in this server, "any" any account.
 -- against: done to someone, so the owner, fellow admins and yourself are off limits (AdminRules.refusal).
-export type Action = { owner: boolean?, target: string?, against: boolean? }
+-- own: fine on yourself, which is also who is meant when nobody is named.
+export type Action = { owner: boolean?, target: string?, against: boolean?, own: boolean? }
 
 local AdminRules = {}
 
@@ -18,12 +19,18 @@ local ACTIONS: { [string]: Action } = {
 	ban = { target = "any", against = true },
 	mute = { target = "here", against = true },
 	lobby = { target = "here", against = true },
+	kill = { target = "here", against = true },
+	god = { target = "here", own = true },
+	ungod = { target = "here", against = true, own = true },
 	coins = { target = "here" },
 	item = { target = "here" },
 	bots = {},
 	restart = {},
 	finish = {},
+	lock = {},
+	unlock = {},
 	announce = {},
+	alert = { owner = true },
 	log = { owner = true },
 	unban = { owner = true, target = "any" },
 	admin = { owner = true, target = "any" },
@@ -32,7 +39,7 @@ local ACTIONS: { [string]: Action } = {
 AdminRules.ACTIONS = ACTIONS
 
 -- The chat commands (server/Admin makes one TextChatCommand for each).
-AdminRules.COMMANDS = { "kick", "ban", "unban", "admin", "unadmin" }
+AdminRules.COMMANDS = { "kick", "ban", "unban", "kill", "god", "ungod", "lock", "unlock", "admin", "unadmin" }
 
 function AdminRules.role(owners: { [number]: boolean }, admins: { [string]: any }, userId: number): Role?
 	if owners[userId] then
@@ -52,7 +59,7 @@ function AdminRules.refusal(role: Role?, action: string, actorId: number, target
 		return "Pick a player."
 	elseif rule.against then
 		if targetId == actorId then
-			return "You can't do that to yourself."
+			return if rule.own then nil else "You can't do that to yourself."
 		elseif targetRole == "owner" then
 			return "You can't do that to the owner."
 		elseif targetRole and role ~= "owner" then
@@ -101,6 +108,9 @@ function AdminRules.command(text: any): (string?, { [string]: any })
 	end
 	if words[from] then
 		req.note = table.concat(words, " ", from)
+		if not AdminRules.userId(words[2]) then
+			req.target = table.concat(words, " ", 2) -- "Alex Smith" is someone's display name, not Alex and a note
+		end
 	end
 	return name, req
 end

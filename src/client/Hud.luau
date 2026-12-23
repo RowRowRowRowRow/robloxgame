@@ -883,7 +883,7 @@ function Hud.start()
 
 		-- Toast fade
 		local n = State.notifications[#State.notifications]
-		if n and os.clock() - n.at > n.hold then
+		if n and os.clock() - n.at > 2.5 then
 			toast.Text = ""
 		end
 		local callScale = if concept then math.min(1, screen.X / 740, screen.Y / 540)

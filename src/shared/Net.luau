@@ -32,7 +32,8 @@ Net.ServerToClient = {
 	"Cooldown", -- (action: string, readyAt: number) server time when the action is usable again
 	"Move_SkidEnd", -- () the server ended or refused your skid; stop the predicted one
 	"Move_WallKickRefused", -- () the server refused your wall kick; undo the predicted one
-	"Notify", -- (text: string, seconds: number?)
+	"Notify", -- (text: string)
+	"Alert", -- (text: string, global: boolean) an admin's announcement, already filtered (client/AlertUi)
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
 	"Practice_State", -- ({ active: boolean, carrying: boolean }) sent to one player when they join or leave practice or their carry changes
@@ -47,7 +48,7 @@ Net.ServerToClient = {
 	"Progress_Pop", -- ({ label, coins, xp }) a reward as it happens (K.O., goal, block, steal, Relay)
 	"Progress_Report", -- (ProgressRules.Report) the match payout, for the results screen
 	"Admin_State", -- (server/Admin snapshot, or nil once you aren't an admin) sent to admins only
-	"Admin_Result", -- (ok: boolean, text: string, chat: boolean) what an admin's request did; chat: it was a command
+	"Admin_Result", -- (ok: boolean, text: string, chat: boolean, action: string) what an admin's request did; chat: it was a command
 }
 
 -- Server -> Client, cosmetic only: may be dropped.
