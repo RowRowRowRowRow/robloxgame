@@ -48,7 +48,10 @@ return function(suite, test, eq, near)
 			for _, id in { "classic", "corebreaker", "skipper", "victorylap", "blink" } do
 				eq(seen[id], nil, id)
 			end
-			eq(seen.ember and seen.frost and seen.thunder and seen.hotdog, true)
+			eq(seen.hotdog and seen.coil and seen.kiln, true)
+			for _, id in { "ember", "frost", "thunder" } do -- taken out of the game 2026-12-23
+				eq(seen[id] or cfg.Items[id], nil, id)
+			end
 			eq(seen.rivet == nil, kind == "premium")
 			-- Every rarity in the odds is a real one (a typo would silently vanish from the sum above).
 			for title in cfg.Cases[kind].odds do

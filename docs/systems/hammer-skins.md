@@ -9,9 +9,6 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 | Skin | Head and seam | Downstroke and contact |
 | --- | --- | --- |
 | Classic | Gunmetal and warm white | Narrow silver fade and short falling sparks |
-| Ember | Burnished dark shell and orange seam | Wide flame-coloured ribbon and rising embers |
-| Frost | Ice blue and white | Blue fade and falling slivers |
-| Thunderclap | Violet steel and violet | Pulsed ribbon, fast streaks and a short zigzag beam on K.O. |
 | Legendary and Exclusive | Their own rigged models with baked colours; only team lights are tinted | See `docs/systems/exclusive-hammers.md` |
 
 ## Rarity and preview
@@ -21,8 +18,8 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 | Rank | Locker colour | Base skins (the rest of each tier is in the [cases](cases.md)) |
 | --- | --- | --- |
 | Common | Warm white | Classic, starter |
-| Rare | Mint | Ember and Frost |
-| Epic | Periwinkle | Thunderclap |
+| Rare | Mint | None |
+| Epic | Periwinkle | None |
 | Legendary | Core gold | None |
 | Exclusive | Orchid | Core Breaker, daily calendar day 7 only |
 
@@ -30,7 +27,7 @@ SwingAnim dresses the world hammer on first use, on attribute changes and when p
 
 Each tall card uses the same lighting and paint on a separate static `ViewportFrame`. The camera fits the posed part corners once, with the head at upper left. Stadium Frank and Crust Crusher tilt toward the camera to show the toppings. Repaints use the standard Hammer template. A custom card keeps its flat swatch until its own template, primary part and Head arrive. The panel retries missing art at `HammerSkins.RefreshSeconds` intervals and rebuilds a nearby card if another mesh arrives. Cards have no spin or individual render callbacks.
 
-The [catalogue](../proposals/hammer-catalogue.md) adds up to 18 case designs to the original five. Positive IDs in `Config.Art.HammerIds` enable them. Rink Captain and Victory Lap remain hidden and unobtainable even with IDs. See the [art report](../../art/reports/hammers.md) and [reference study](../references/hammer-rarity-reference.md).
+The [catalogue](../proposals/hammer-catalogue.md) adds up to 18 case designs to Classic and Core Breaker. Ember, Frost and Thunderclap were taken out on 2026-12-23: a saved profile that owned one loses it on its next load, and an equipped one becomes Classic (`ProgressRules.normalize`). Positive IDs in `Config.Art.HammerIds` enable them. Rink Captain and Victory Lap remain hidden and unobtainable even with IDs. See the [art report](../../art/reports/hammers.md) and [reference study](../references/hammer-rarity-reference.md).
 
 ## What triggers effects
 
@@ -53,12 +50,11 @@ Server-confirmed skin effects layer over the original red K.O. text, bursts and 
 | Contact particles per frame / rolling second | 60 / 240 | 24 / 96 |
 | Concurrent bursts | 8 | 4 |
 | Trails including one reserved for first person | 8 | 4 |
-| Thunderclap bolts | 1 | 0 |
 
-Contact effects stop beyond 120 studs. Terrain attachments expire after at most 0.32 seconds of particle life or 0.11 seconds for a bolt. Switching views, carrying, cancellation, elimination and disarming clear ribbon history. Holder removal disconnects the late-part listener. The hidden first-person model is cached for reuse.
+Contact effects stop beyond 120 studs. Terrain attachments expire after at most 0.32 seconds of particle life. Switching views, carrying, cancellation, elimination and disarming clear ribbon history. Holder removal disconnects the late-part listener. The hidden first-person model is cached for reuse.
 
 ## Verification
 
-Run `lune run tests/run`. The offline checks use Lune instances, simulated art names and stubbed engine callbacks. They cover the shop catalogue, both paint paths, ribbon reuse and clearing, burst limits, distance, bolt cleanup and low FPS.
+Run `lune run tests/run`. The offline checks use Lune instances, simulated art names and stubbed engine callbacks. They cover the shop catalogue, both paint paths, ribbon reuse and clearing, burst limits, distance, cleanup and low FPS.
 
 For Studio verification, compare two clients on opposite teams with art loaded and with fallback models. Equip each skin in practice and before a match. Check both cameras, whiffs, parries, a slam with and without victims, a trade and an explosion. Pick up the bomb mid-swing, drop it, respawn and leave. Check for lingering ribbons or extra attachments. Repeat on low quality and verify that warning edges, team strips and the reticle stay readable.

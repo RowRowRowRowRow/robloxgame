@@ -59,7 +59,9 @@ local realPlayers = TelemetryRules.newLevel(0, 0)
 local reporter: Player? = nil -- a real player of this match: Roblox files every event under one
 local map = ""
 local playing: { Player } = {} -- the real players in the match right now
-local reached: { [Player]: number } = {} -- how far down the onboarding funnel each new player is, since they joined
+-- How far down each funnel a new player is, since they joined.
+local reached: { [Player]: number } = {} -- onboarding
+local learned: { [Player]: number } = {} -- the tutorial
 
 local function newRec(c: Combatant): Rec
 	return {
@@ -398,7 +400,7 @@ end
 -- A new player did `name`, a step of the Creator Hub's onboarding funnel (TutorialRules.FUNNEL). Anything but their next
 -- step is ignored, so callers needn't check who is new or what was logged before.
 function Telemetry.onboarding(player: Player, name: string)
-	local number = TutorialRules.funnelStep(reached[player] or 0, name)
+	local number = TutorialRules.funnelStep(TutorialRules.FUNNEL, reached[player] or 0, name)
 	if not number or not player.Parent then
 		return
 	end
@@ -409,10 +411,29 @@ function Telemetry.onboarding(player: Player, name: string)
 	if not ok then
 		warn("[BombRush] onboarding funnel event failed: " .. tostring(err))
 	end
+	if name == TutorialRules.JOINED and table.find(playing, player) then
+		Telemetry.onboarding(player, TutorialRules.FIRST_MATCH) -- their profile was slow: they are in it already
+	end
+end
+
+-- The same for the tutorial's own funnel (TutorialRules.LESSON_FUNNEL). It is offered once per player, so their user id
+-- is the funnel's session.
+function Telemetry.tutorial(player: Player, name: string)
+	local number = TutorialRules.funnelStep(TutorialRules.LESSON_FUNNEL, learned[player] or 0, name)
+	if not number or not player.Parent then
+		return
+	end
+	learned[player] = number
+	local ok, err = pcall(function()
+		AnalyticsService:LogFunnelStepEvent(player, "Tutorial", tostring(player.UserId), number, name)
+	end)
+	if not ok then
+		warn("[BombRush] tutorial funnel event failed: " .. tostring(err))
+	end
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	reached[player] = nil
+	reached[player], learned[player] = nil, nil
 end)
 
 -- End of the match (completed = it ran to a result). Safe to call again: only the first counts.

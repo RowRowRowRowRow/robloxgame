@@ -16,6 +16,7 @@ Net.ClientToServer = {
 	"Lobby_Afk", -- (enabled: boolean) response via player attribute BR_Afk
 	"Lobby_Vote", -- (mode: "FFA" | "Team2" | "Team4")
 	"Lobby_Practice", -- (join: boolean) the menu's PRACTICE button: join (from the lobby) or leave practice
+	"Tutorial_Answer", -- ("shown" | "yes" | "no") the popup is up, then its answer; counts only while the server has it open
 	"Progress_Settings", -- (settings table, SettingsRules.validate)
 	"Progress_Claim", -- ("calendar" | "playtime", index: number, snapshotDay: number) or ("code", text: string)
 	"Case_Open", -- (kind: "hammer" | "premium", pay: "free" | "coins" | "credit", count: number) what the sign said it would use
@@ -37,7 +38,8 @@ Net.ServerToClient = {
 	"Vote_State", -- ({ active, endsAt, locked, winner, counts = { [mode]: n }, votes = { [userId]: mode } })
 	"Afk_Warning", -- (kickAt: number?) server time you'll be sent to the lobby; nil clears the warning
 	"Practice_State", -- ({ active: boolean, carrying: boolean }) sent to one player when they join or leave practice or their carry changes
-	-- ({ step, index, ready, frozen, praise?, enemy?, target? }?) sent to one player in the first-join tutorial; nil when it ends (server/Tutorial)
+	"Tutorial_Offer", -- (open: boolean) sent to one new player: show the "want the tutorial?" popup, or close it unanswered
+	-- ({ step, index, ready, frozen, praise?, enemy?, target?, coins? }?) sent to one player in the tutorial; nil when it ends (server/Tutorial). coins: what finishing it paid
 	"Tutorial_State",
 	-- (kind, position, extra) like Fx_Play, for cues players act on (wind-up telegraph, parry
 	-- guard/miss, eliminations), which must not be dropped. See Combat.fx / Match.fx.

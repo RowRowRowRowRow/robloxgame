@@ -1,5 +1,5 @@
 --!strict
--- What a new player sees in the first-join tutorial (server/Tutorial decides everything; this draws State.lesson).
+-- What a new player sees in the tutorial, once they said yes to it (client/TutorialOffer; server/Tutorial decides everything; this draws State.lesson).
 -- One big prompt at a time: a picture, a few words and the button to press, drawn as the real key, pad button or touch
 -- button and pressing itself. Stars across the top count the steps, every step ends in a cheer, and when an enemy
 -- swings the world stops and loses its colour until the right button is pressed.
@@ -174,8 +174,25 @@ local function robloxControl(name: string): Instance?
 	return touch and touch:FindFirstChild(name, true)
 end
 
+-- The last card: what finishing earned.
+local function drawCoins(coins: number)
+	local row = K.box(keyRow, "Coins")
+	row.AutomaticSize = Enum.AutomaticSize.X
+	row.Size = UDim2.fromOffset(0, 64)
+	Icons.image(row, "coin", 58, UDim2.fromOffset(0, 3))
+	local amount = K.text(row, "Amount", K.ROUND, 54, K.GOLD, 5)
+	amount.Text = "+" .. coins
+	amount.AutomaticSize = Enum.AutomaticSize.X
+	amount.Position, amount.Size = UDim2.fromOffset(68, 0), UDim2.fromOffset(0, 64)
+end
+
 local function drawKeys(say: Say)
 	clearKeys()
+	local coins = State.lesson and State.lesson.coins
+	if type(coins) == "number" and coins > 0 then
+		drawCoins(coins)
+		return
+	end
 	local action = say.keys
 	if not action then
 		return

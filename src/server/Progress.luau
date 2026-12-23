@@ -76,7 +76,7 @@ type Session = {
 	coinPass: boolean?, -- session only. nil while ownership is unknown
 	passChecks: { [Payout]: number }, -- deadlines for matches still checking ownership
 	pending: { Payout }, -- payouts waiting for the profile to load
-	lessonOver: boolean?, -- the tutorial isn't offered again until they rejoin, finished or not; never saved
+	learner: boolean?, -- to be offered the tutorial, being asked, or in it; never saved
 	trial: string?, -- an Exclusive being tried in practice (Progress.setTrial); never saved
 }
 local sessions: { [Player]: Session } = {}
@@ -128,14 +128,13 @@ local function advance(player: Player, s: Session): boolean
 	return changed
 end
 
--- Still to do the first-join tutorial (server/Tutorial).
-local function isNew(s: Session): boolean
-	return Config.Tutorial.Enabled and s.loaded and not s.profile.tutorial and not s.lessonOver
-end
-
 -- The profile is there to use. Without DataStores nobody can be told from a new player: no tutorial then.
 local function ready(s: Session, saved: boolean)
-	s.profile.tutorial = (s.profile.tutorial or not saved) and not Config.Tutorial.Force
+	local p = s.profile
+	if Config.Tutorial.Force then
+		p.tutorial, p.tutorialOffered = false, false
+	end
+	s.learner = Config.Tutorial.Enabled and (saved or Config.Tutorial.Force) and ProgressRules.offerTutorial(p)
 	s.loaded = true
 end
 
@@ -173,7 +172,7 @@ local function snapshot(s: Session): any
 		rerolled = p.daily.rerolled,
 		firstWinUsed = p.daily.firstWin,
 		loaded = s.loaded,
-		newcomer = isNew(s), -- the tutorial comes first: no pop-ups yet
+		newcomer = s.learner == true, -- the tutorial's popup comes first: no others yet
 		settings = s.profile.settings,
 		saving = s.saving and not s.saveFailed,
 		offline = noAccess,
@@ -868,25 +867,38 @@ function Progress.ability(player: Player?): string
 	return ProgressRules.activeAbility(C, s.profile)
 end
 
--- Has this player still to do the first-join tutorial? nil while their profile loads.
+-- Is this player to be offered the tutorial (or in it already)? nil while their profile loads.
 function Progress.isNew(player: Player): boolean?
 	local s = sessions[player]
-	return if s and s.loaded then isNew(s) else nil
+	return if s and s.loaded then s.learner == true else nil
 end
 
--- Their tutorial is over for now. finished: for good (saved); else they get it again when they next join.
-function Progress.tutorialOver(player: Player, finished: boolean)
+-- They are looking at the popup now. Saved at once: it never comes back, whatever they answer.
+function Progress.tutorialOffered(player: Player)
 	local s = sessions[player]
-	if not s or not s.loaded or s.gone or s.lessonOver then
-		return
+	if s and s.loaded and not s.gone then
+		s.profile.tutorialOffered = true
+		s.dirty = true
+		task.spawn(save, player, s)
 	end
-	s.lessonOver = true
+end
+
+-- Skipped, finished or out of time: the tutorial is behind them. Returns the coins finishing it paid (saved with the
+-- fact that they finished, so it can't pay twice).
+function Progress.tutorialOver(player: Player, finished: boolean): number
+	local s = sessions[player]
+	if not s or not s.loaded or s.gone or not s.learner then
+		return 0
+	end
+	s.learner = false
+	local coins = 0
 	if finished then
-		s.profile.tutorial = true
+		coins = ProgressRules.finishTutorial(C, s.profile)
 		s.dirty = true
 		task.spawn(save, player, s)
 	end
 	send(player)
+	return coins
 end
 
 -- The hammer skin a player shows: one being tried in practice, else the equipped one.

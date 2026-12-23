@@ -1,6 +1,6 @@
 --!strict
--- The first-join tutorial's order and what each step lets you press (server/Tutorial runs it, client/Tutorial draws
--- it). Pure: time comes in.
+-- The tutorial's order and what each step lets you press (server/Tutorial runs it, client/Tutorial draws it). Pure:
+-- time comes in.
 
 local TutorialRules = {}
 
@@ -17,24 +17,27 @@ TutorialRules.ACTION = { slide = "Skid", swing = "Swing", parry = "Parry", dash 
 -- These wait until they are sure to work: the enemy's hammer is held in the air, or the enemy is in reach.
 local WAITS: { [string]: boolean } = { parry = true, dash = true, bash = true }
 
--- The Creator Hub's onboarding funnel: a new player's first session, from joining to coming back for a second match.
--- Roblox files steps by number: a new one goes at the end, or the charts must start at the day it was published.
+-- Two Creator Hub funnels. Roblox files steps by number: a new one goes at the end, or the charts must start at the day
+-- it was published.
+-- Onboarding: a new player's first session, from joining to coming back for a second match, tutorial or not.
+TutorialRules.JOINED = "Joined"
 TutorialRules.FIRST_MATCH = "First match started"
 TutorialRules.MATCH_DONE = "First match finished"
 TutorialRules.SECOND_MATCH = "Second match started"
-TutorialRules.FUNNEL = { "Joined", "Tutorial: start" }
+TutorialRules.FUNNEL = { TutorialRules.JOINED, TutorialRules.FIRST_MATCH, TutorialRules.MATCH_DONE, TutorialRules.SECOND_MATCH }
+-- The tutorial: shown the popup, said yes, then every step.
+TutorialRules.OFFERED = "Popup shown"
+TutorialRules.ACCEPTED = "Said yes"
+TutorialRules.LESSON_FUNNEL = { TutorialRules.OFFERED, TutorialRules.ACCEPTED }
 for _, step in TutorialRules.STEPS do
-	table.insert(TutorialRules.FUNNEL, "Tutorial: " .. step)
+	table.insert(TutorialRules.LESSON_FUNNEL, step)
 end
-table.insert(TutorialRules.FUNNEL, TutorialRules.FIRST_MATCH)
-table.insert(TutorialRules.FUNNEL, TutorialRules.MATCH_DONE)
-table.insert(TutorialRules.FUNNEL, TutorialRules.SECOND_MATCH)
 
--- The number of funnel step `name` for someone who has reached number `reached` (0: none), or nil if it isn't their
--- next one. Roblox counts every step before a logged one as done, so none may be skipped: a match played without the
--- tutorial (a returning player, or out of time) must not count.
-function TutorialRules.funnelStep(reached: number, name: string): number?
-	return if TutorialRules.FUNNEL[reached + 1] == name then reached + 1 else nil
+-- The number of step `name` in `funnel` for someone who has reached number `reached` (0: none), or nil if it isn't
+-- their next one. Roblox counts every step before a logged one as done, so none may be skipped: a returning player's
+-- match must not count.
+function TutorialRules.funnelStep(funnel: { string }, reached: number, name: string): number?
+	return if funnel[reached + 1] == name then reached + 1 else nil
 end
 
 -- step: where to start (nil or unknown: at the beginning).

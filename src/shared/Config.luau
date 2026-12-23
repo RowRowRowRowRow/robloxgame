@@ -387,6 +387,7 @@ Config.RateLimit = {
 	Lobby_Vote = 4,
 	Lobby_Afk = 2,
 	Lobby_Practice = 2,
+	Tutorial_Answer = 4,
 	Shop_Try = 2,
 	Progress_Request = 4,
 	Case_Open = 3,
@@ -548,15 +549,17 @@ Config.Practice = {
 	JoinCooldown = 1, -- seconds a player can't re-enter right after joining or leaving
 }
 
--- The first-join tutorial (server/Tutorial, Rules/TutorialRules, client/Tutorial; docs/systems/tutorial.md): a private
--- lane for each new player, one thing to do at a time, with a locked door until it's done. Distances along the lane are
--- studs from the spawn.
+-- The optional tutorial (server/Tutorial, Rules/TutorialRules, client/Tutorial, client/TutorialOffer;
+-- docs/systems/tutorial.md). A new player is asked once, in the lobby. Yes: a private lane, one thing to do at a time,
+-- with a locked door until it's done, and Progress.TutorialCoins at the end. Distances along the lane are studs from
+-- the spawn.
 Config.Tutorial = {
 	Enabled = true,
-	Force = false, -- playtest switch: everyone gets it, every time they join
+	Force = false, -- playtest switch: everyone is asked (and can be paid), every time they join
+	OfferTime = 30, -- seconds the popup waits for an answer (and before that, to be shown), out of matches; then it closes, as if skipped
 	DecideWithin = 5, -- seconds a joining player is kept out of matches while their profile loads
 	BodyDelay = 0.5, -- seconds a new body needs before it can be moved to the lane
-	MaxTime = 170, -- seconds: then it's off to the lobby anyway (and the tutorial again on the next join)...
+	MaxTime = 170, -- seconds: then it's off to the lobby anyway, unpaid...
 	StuckTime = 20, -- ...unless they finished a step this recently
 	HelpAfter = 15, -- seconds at the hurdle or the slide before the lane lets them by
 	ClearAfter = 1, -- seconds before a blocked or bashed enemy vanishes
@@ -610,6 +613,7 @@ Config.TutorialGuide = {
 	ChevronStart = 4, -- studs ahead of you...
 	ChevronStop = 2.5, -- ...to this short of the target
 	CheerTime = 1.1,
+	OfferPop = 0.3, -- the popup's way in
 	DoneAfter = 1.3, -- seconds after the goal, once the GOAL! sweep is by, for the last words
 	Confetti = 14,
 	FreezeIn = 0.25,
@@ -1258,10 +1262,7 @@ Config.Sounds = {
 	Win = { id = "rbxassetid://86304716297549", volume = 0.75, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 2.1 }, -- your side won, after the buzzer
 	Loss = { id = "rbxassetid://113102890572375", volume = 0.6, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 1.7 }, -- your side lost, after the buzzer
 	Denied = { id = "rbxassetid://115749402050006", volume = 0.4, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.35 }, -- refused claim, or not enough coins
-	EmberHit = { id = "rbxassetid://98435406279787", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 }, -- skin layers on a K.O. (HammerSkins.HitSounds)
-	OrbitTick = { id = "rbxassetid://116363605903502", volume = 0.16, speed = 1.8, pitchJitter = 0, maxDuration = 0.075 }, -- clipped FrostHit
-	FrostHit = { id = "rbxassetid://116363605903502", volume = 0.4, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.45 },
-	ThunderHit = { id = "rbxassetid://112398881100093", volume = 0.35, speed = 1, pitchJitter = 0.05, volumeJitter = 0, maxDuration = 0.55 },
+	OrbitTick = { id = "rbxassetid://116363605903502", volume = 0.16, speed = 1.8, pitchJitter = 0, maxDuration = 0.075 }, -- a clipped ice chime (HammerSkins.HitSounds)
 	QuestNotice = { id = "rbxassetid://128911049869855", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.6 }, -- top-right pop-up: a quest is done
 	PlaytimeNotice = { id = "rbxassetid://87187257122669", volume = 0.55, speed = 1, pitchJitter = 0, volumeJitter = 0, maxDuration = 0.8 }, -- top-right pop-up: a playtime reward is ready
 	-- Case opening (ElevenLabs takes by Rowan; Config.Cases.Sounds picks them)
@@ -1484,7 +1485,6 @@ Config.HammerSkins = {
 	TrailEmission = 0.7,
 	TrailCap = 8,
 	LowTrailCap = 4,
-	PulseWidth = 0.04,
 	MaxDistance = 120,
 	ViewBurstCap = 40,
 	ViewFrameCap = 64,
@@ -1501,9 +1501,6 @@ Config.HammerSkins = {
 	Lifetime = NumberRange.new(0.15, 0.32),
 	ImpactSpread = 75,
 	KOSpread = 180,
-	BoltLife = 0.11,
-	BoltWidth = 0.13,
-	BoltPath = { Vector3.new(-1, 4, 0), Vector3.new(0.4, 2, 0), Vector3.new(-0.6, 2, 0), Vector3.zero },
 	-- Hammer tiles (client/RarityFx: locker, case reel and results). Common to Epic stay static; these two
 	-- get a sheen sweeping across (Sheen: its strongest opacity; one pass of Sweep seconds every Period)
 	-- and a light travelling round the border (Spin: degrees a second, Breathe: brightness pulses a second).
@@ -1657,7 +1654,7 @@ Config.HammerSkins = {
 		},
 	},
 	Models = { corebreaker = "HammerCoreBreaker" }, -- skins with their own ArtAssets template; the rest repaint "Hammer"
-	HitSounds = { binary = "OrbitTick", ember = "EmberHit", frost = "FrostHit", thunder = "ThunderHit" }, -- over the hit on a K.O.
+	HitSounds = { binary = "OrbitTick" }, -- over the hit on a K.O.
 	-- Exclusive hammers' own cues (Config.Sounds names). Ko: { seconds after the hit, sound }, timed to
 	-- Fx.<id>.Ko.Burst. Heard by everyone near the K.O.
 	ExclusiveSounds = {
@@ -1672,18 +1669,6 @@ Config.HammerSkins = {
 		classic = {
 			Head = paint.Gunmetal, Seam = paint.WarmWhite, Tail = paint.Gunmetal:Lerp(paint.WarmWhite, 0.55),
 			Speed = NumberRange.new(10, 18), Lift = -24, Size = 0.18, Squash = -1, Width = 0.65,
-		},
-		ember = {
-			Head = paint.Gunmetal:Lerp(paint.Orange, 0.18), Seam = paint.Orange, Tail = paint.Orange:Lerp(paint.WarmWhite, 0.5),
-			Speed = NumberRange.new(8, 16), Lift = 26, Size = 0.32, Squash = -0.6, Width = 0.9,
-		},
-		frost = {
-			Head = paint.Blue:Lerp(paint.WarmWhite, 0.48), Seam = paint.WarmWhite, Tail = paint.Blue,
-			Speed = NumberRange.new(12, 21), Lift = -42, Size = 0.24, Squash = -1.6, Width = 0.8,
-		},
-		thunder = {
-			Head = paint.Gunmetal:Lerp(paint.Violet, 0.38), Seam = paint.Violet, Tail = paint.Blue:Lerp(paint.WarmWhite, 0.7),
-			Speed = NumberRange.new(18, 28), Lift = 0, Size = 0.15, Squash = -2.5, Width = 0.55,
 		},
 		corebreaker = {
 			Head = paint.Gunmetal:Lerp(paint.CoreGold, 0.12), Seam = paint.CoreGold, Tail = paint.CoreGold:Lerp(paint.WarmWhite, 0.4),
@@ -1876,7 +1861,7 @@ Config.Progress = {
 	ShopPriceRetry = 2, -- seconds before the first retry
 	ReceiptLimit = 512, -- most recent developer product purchases per profile
 	AbilityOrder = { "dash", "blink", "grapple", "shockwave", "rewind", "barricade", "pad", "tether", "slick", "throw", "mine" },
-	SkinOrder = { "classic", "ember", "frost", "thunder", "corebreaker" },
+	SkinOrder = { "classic", "corebreaker" },
 	-- Daily quests: one per tier, picked per player per day; stat = what counts (ProgressRules.QUEST_COUNTS).
 	QuestTiers = { "easy", "medium", "hard" },
 	Quests = {
@@ -1962,13 +1947,11 @@ Config.Progress = {
 		mine = { kind = "ability", name = "Snare Mine", tile = "Mine", price = 1000, blurb = "Plant hidden mines that root enemies. 3 charges.",
 			role = "TRAP", detail = "Plant up to three mines that enemies can barely see. Each roots the first enemy to come close, then slows them. An enemy hammer hit destroys a mine." },
 		classic = { kind = "skin", name = "Classic", rarity = "Common", blurb = "The standard hammer." },
-		ember = { kind = "skin", name = "Ember", rarity = "Rare", case = true, blurb = "Molten seams and a fire trail." },
-		frost = { kind = "skin", name = "Frost", rarity = "Rare", case = true, blurb = "Ice-blue head and a frost trail." },
-		thunder = { kind = "skin", name = "Thunderclap", rarity = "Epic", case = true, blurb = "Lightning trail and a thunder K.O." },
 		-- source: how to get an item that is never sold.
 		corebreaker = { kind = "skin", name = "Core Breaker", rarity = "Exclusive", source = "DAY 7", blurb = "Daily reward. A captive bomb core." },
 	},
 	StarterItems = { "dash", "classic" },
+	TutorialCoins = 250, -- for finishing the tutorial, once per player
 	UnlockAll = { [202186284] = true }, -- user ids that own every item (the developer)
 	DefaultAbility = "dash",
 	DefaultSkin = "classic",

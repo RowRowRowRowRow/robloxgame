@@ -56,7 +56,9 @@ KnockbackClient  ─► Knockback, Net
 | `Move_Skid` | C→S | `active: boolean` | type check, rate limit 8/s; server gates state and cooldowns |
 | `Move_SkidEnd` | S→C | none | server ended or refused your skid |
 | `Practice_State` | S→C | `{ active, carrying }` | you joined or left the practice room, or your practice carry changed |
-| `Tutorial_State` | S→one | `{ step, index, ready, frozen, praise?, enemy?, target? }?` | the first-join tutorial's current step; nil when it ends ([tutorial.md](../systems/tutorial.md)) |
+| `Tutorial_Offer` | S→one | `open: boolean` | shows a new player the tutorial popup, once ever, or closes it unanswered |
+| `Tutorial_Answer` | C→S | `"shown" \| "yes" \| "no"` | the popup is on screen, then its answer; counts only while the server has it open |
+| `Tutorial_State` | S→one | `{ step, index, ready, frozen, praise?, enemy?, target?, coins? }?` | the tutorial's current step; nil when it ends ([tutorial.md](../systems/tutorial.md)) |
 | `Lobby_Vote` | C→S | `mode: string` | type check, rate limit 4/s, unknown modes ignored |
 | `Match_State` | S→C | snapshot (below) | - |
 | `Bomb_State` | S→C | `{ state, carrierName, fuseEndsAt, fuseRemaining }` | - |

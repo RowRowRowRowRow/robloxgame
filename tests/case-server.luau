@@ -195,15 +195,39 @@ return function(suite, test, eq)
 		eq(boot(false).state().cases.paid, true)
 	end)
 
+	test("the tutorial: offered once, paid once, and both are saved together", function()
+		local w = boot(false)
+		eq(w.progress.isNew(w.player), true)
+		eq(w.state().newcomer, true)
+		w.progress.tutorialOffered(w.player)
+		task.wait(0.1)
+		eq(w.saved().tutorialOffered, true)
+		eq(w.progress.isNew(w.player), true) -- the popup is still up
+		eq(w.progress.tutorialOver(w.player, true), 250)
+		eq(w.progress.tutorialOver(w.player, true), 0)
+		task.wait(0.1)
+		eq(w.saved().coins, 250)
+		eq(w.saved().tutorial, true)
+		eq(w.state().newcomer, false)
+
+		w = boot(false)
+		w.progress.tutorialOffered(w.player)
+		eq(w.progress.tutorialOver(w.player, false), 0) -- skipped
+		eq(w.progress.tutorialOver(w.player, true), 0) -- and it can't be finished after that
+		task.wait(0.1)
+		eq(w.saved().coins, 0)
+		eq(w.progress.isNew(w.player), false)
+	end)
+
 	test("an admin's gift is saved, and refused while nothing can be saved", function()
 		local w = boot(false)
 		local before = w.saved().coins
 		eq(w.progress.give(w.player, 500, nil), true)
-		eq(w.progress.give(w.player, nil, "ember"), true)
+		eq(w.progress.give(w.player, nil, "hotdog"), true)
 		task.wait(0.1)
 		eq(w.saved().coins, before + 500)
-		eq(w.saved().owned.ember, true)
-		eq(w.progress.give(w.player, nil, "ember"), false) -- already theirs
+		eq(w.saved().owned.hotdog, true)
+		eq(w.progress.give(w.player, nil, "hotdog"), false) -- already theirs
 		for _, bad in { 0, -5, 1.5, 0 / 0, math.huge, 1e12 } do
 			eq(w.progress.give(w.player, bad, nil), false, tostring(bad))
 		end
@@ -212,7 +236,7 @@ return function(suite, test, eq)
 		eq(w.progress.give(w.player, 1, nil), true) -- the write that finds out
 		task.wait(0.1)
 		eq(w.progress.give(w.player, 1000, nil), false)
-		eq(w.progress.give(w.player, nil, "frost"), false)
+		eq(w.progress.give(w.player, nil, "melon"), false)
 		eq(w.progress.info(w.player).coins, before + 501)
 		eq(w.progress.give({ UserId = 77 }, 5, nil), false) -- no session
 	end)

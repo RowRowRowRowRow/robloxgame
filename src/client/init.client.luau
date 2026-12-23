@@ -35,6 +35,7 @@ local ShieldFx = require(script.ShieldFx)
 local ExposedFx = require(script.ExposedFx)
 local Haptics = require(script.Haptics)
 local Tutorial = require(script.Tutorial)
+local TutorialOffer = require(script.TutorialOffer)
 
 Icons.preload() -- fetch the icon images before the HUD and menus need them
 
@@ -84,3 +85,4 @@ AlertUi.start()
 Input.start()
 Haptics.start()
 Tutorial.start()
+TutorialOffer.start() -- after MenuUi: it borrows its cursor mode

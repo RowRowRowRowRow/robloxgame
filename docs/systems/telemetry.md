@@ -34,18 +34,18 @@ A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau
 
 | Step | Name | Logged when | A drop here means they left |
 |---|---|---|---|
-| 1 | Joined | their profile loads and they still have the tutorial to do | |
-| 2 | Tutorial: start | the [tutorial](tutorial.md) starts | during loading or Roblox's ad |
-| 3 to 11 | Tutorial: walk ... score | that step is finished | during that step, or ran out of time |
-| 12 | First match started | a match they're in kicks off, or they join a running one | in the lobby |
-| 13 | First match finished | a match runs to a result with them still in it | mid-match |
-| 14 | Second match started | the next match they're in | after one match |
+| 1 | Joined | their profile loads and they haven't been offered the tutorial before | |
+| 2 | First match started | a match they're in kicks off, or they join a running one | while loading, in the lobby or in the tutorial |
+| 3 | First match finished | a match runs to a result with them still in it | mid-match |
+| 4 | Second match started | the next match they're in | after one match |
 
-- **Strictly in order:** only a player's next step is logged. Roblox counts every step before a logged one as done, so a match played by a returning player, or by someone who ran out of tutorial time, must not count.
-- **Leaving half way and coming back:** the tutorial starts again, and so do the steps; Roblox ignores the repeats and carries on from the furthest one. But someone who finishes the tutorial, leaves and plays their first match on another visit shows as leaving before step 12.
-- **A match cut short** (an admin stopped it) isn't finished: step 13 waits for the next one.
+`Telemetry.tutorial` logs the optional [tutorial](tutorial.md) as a funnel of its own, "Tutorial" (`TutorialRules.LESSON_FUNNEL`): Popup shown, Said yes, then walk ... score as each step is finished. The drop at "Said yes" is everyone who skipped.
+
+- **Strictly in order:** only a player's next step is logged. Roblox counts every step before a logged one as done, so a returning player's matches must not count. That goes for both funnels.
+- **One visit:** someone who joins, sees the popup, leaves and plays their first match on another visit shows as leaving before step 2.
+- **A match cut short** (an admin stopped it) isn't finished: step 3 waits for the next one.
 - **Leaving before the profile loads** (usually about a second) isn't seen at all.
-- **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding. Start the dates at the day these steps were published: Roblox files steps by number, and these moved up by one on 2026-12-23. New steps go at the end.
+- **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding, and Tutorial beside it. Start the dates at the day these steps were published: Roblox files steps by number, and the tutorial's nine steps left the onboarding funnel when it became optional. Older dates mix the two. New steps go at the end.
 
 ## Real players per match (Creator Hub)
 

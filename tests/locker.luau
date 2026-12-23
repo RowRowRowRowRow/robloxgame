@@ -103,35 +103,35 @@ return function(suite, test, eq)
 		local confirm, label = stage.Action.Face.Confirm, stage.Action.Face.Label
 		eq(label.Text, "LOADING")
 		eq(confirm.Selectable, false)
-		local state = { loaded = true, owned = { classic = true, frost = true }, equipped = { skin = "frost" } }
+		local state = { loaded = true, owned = { classic = true, melon = true }, equipped = { skin = "melon" } }
 		client.ProgressUi.state = state
 		progress.fire()
-		eq(stage:FindFirstChild("Name").Text, "Frost")
+		eq(stage:FindFirstChild("Name").Text, "Rind Rebound")
 		eq(label.Text, "EQUIPPED")
-		grid.ember.ember.SelectionGained.fire()
-		grid.ember.SelectedSkin.Activated.fire()
+		grid.hotdog.hotdog.SelectionGained.fire()
+		grid.hotdog.SelectedSkin.Activated.fire()
 		eq(gui.SelectedObject, confirm)
 		eq(#requests, 0)
 		confirm.Activated.fire()
 		eq(ui.cases, 1)
 		eq(label.Text, "OPEN CASES")
-		eq(grid.ember.Status.Text, "FROM CASES")
+		eq(grid.hotdog.Status.Text, "FROM CASES")
 		eq(#requests, 0)
 		local view = stage.Turntable.Model
 		eq(#stage.Turntable:GetChildren(), 1)
-		eq(view.Hammer.Head.Color, cfg.HammerSkins.Styles.ember.Head)
+		eq(view.Hammer.Head.Color, cfg.HammerSkins.Styles.hotdog.Head)
 		eq(view:FindFirstChildOfClass("Camera").CFrame.Position.Z > 0, true)
 		progress.fire()
 		eq(stage.Turntable.Model, view)
 		eq(gui.SelectedObject, confirm)
-		state.owned.ember = true
+		state.owned.hotdog = true
 		progress.fire()
 		eq(label.Text, "EQUIP")
 		confirm.Activated.fire()
-		eq(requests[1], "equip/ember")
-		state.equipped.skin = "ember"
+		eq(requests[1], "equip/hotdog")
+		state.equipped.skin = "hotdog"
 		progress.fire()
-		eq(gui.SelectedObject, grid.ember.SelectedSkin)
+		eq(gui.SelectedObject, grid.hotdog.SelectedSkin)
 		eq(label.Text, "EQUIPPED")
 		grid.corebreaker.corebreaker.Activated.fire()
 		eq(label.Text, "DAY 7")
@@ -159,11 +159,11 @@ return function(suite, test, eq)
 		panel:Destroy()
 	end)
 
-	test("25 cards build static views near the scroll window, refresh late art and release distant rows", function()
+	test("22 cards build static views near the scroll window, refresh late art and release distant rows", function()
 		local ui = mount()
 		local grid, panel, skins = ui.grid, ui.panel, ui.cfg.HammerSkins
 		local ids = ui.cfg.Progress.SkinOrder
-		eq(#ids, 25)
+		eq(#ids, 22)
 		local function count()
 			local n = 0
 			for _, obj in grid:GetDescendants() do
@@ -193,8 +193,8 @@ return function(suite, test, eq)
 		eq(count(), 1)
 		tickFrames(16)
 		eq(count(), 11)
-		eq(grid.ember.Model.Hammer.Head.Color, skins.Styles.ember.Head)
-		eq(standard.Head.Color == skins.Styles.ember.Head, false)
+		eq(grid.classic.Model.Hammer.Head.Color, skins.Styles.classic.Head)
+		eq(standard.Head.Color == skins.Styles.classic.Head, false)
 		eq(grid.corebreaker:FindFirstChild("Model"), nil)
 		eq(grid.hotdog.Finish.Visible, true)
 		eq(grid.hotdog:FindFirstChild("Model"), nil)

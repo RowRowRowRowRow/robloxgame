@@ -1,5 +1,5 @@
 --!strict
--- "Go there": the first-join tutorial's pointers. A big bouncing arrow over the target, chevrons running along the
+-- "Go there": the tutorial's pointers. A big bouncing arrow over the target, chevrons running along the
 -- floor to it, a glowing spot under it, a glow on the enemy to deal with, and an arrow at the edge of the screen when
 -- the target is out of view. All local, and nothing collides. client/Tutorial says what to point at.
 

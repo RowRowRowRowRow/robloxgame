@@ -83,7 +83,7 @@ match.isBusy = function(player)
 	return practice:has(player)
 end
 
--- New players learn the game first, in a lane of their own.
+-- New players may learn the game first, in a lane of their own: not in a match while they are asked, or in it.
 match.isLearning = Tutorial.busy
 Tutorial.start(lobby.spawn, function(player)
 	return match:combatantFor(player) ~= nil or practice:has(player)
@@ -266,6 +266,18 @@ Net.event("Lobby_Practice").OnServerEvent:Connect(function(player, join)
 		practice:join(player)
 	elseif not join and practice:has(player) then
 		practice:leave(player, true)
+	end
+end)
+
+-- The tutorial popup: it is on their screen, or one of its two buttons.
+Net.event("Tutorial_Answer").OnServerEvent:Connect(function(player, what)
+	if not allowed(player, "Tutorial_Answer") then
+		return
+	end
+	if what == "shown" then
+		Tutorial.shown(player)
+	elseif what == "yes" or what == "no" then
+		Tutorial.answer(player, what == "yes")
 	end
 end)
 

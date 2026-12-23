@@ -292,7 +292,7 @@ return function(suite, test, eq)
 	test("someone who isn't an admin gets nothing done and no answer, by remote or by chat", function()
 		local w = boot(LIST)
 		for action in Rules.ACTIONS do
-			w.ask(GUEST, action, { target = "3", coins = 5, item = "ember", on = false, text = "hi" })
+			w.ask(GUEST, action, { target = "3", coins = 5, item = "hotdog", on = false, text = "hi" })
 			eq(#w.sent, 0, action)
 		end
 		for command in w.commands do
@@ -513,8 +513,8 @@ return function(suite, test, eq)
 
 	test("gifts reach the player, and an admin's run out", function()
 		local w = boot(LIST)
-		w.ask(ADMIN, "item", { target = "4", item = "ember" })
-		eq(w.done[1][2], "ember")
+		w.ask(ADMIN, "item", { target = "4", item = "hotdog" })
+		eq(w.done[1][2], "hotdog")
 		for _ = 1, 3 do
 			w.ask(ADMIN, "coins", { target = "4", coins = 100000 })
 		end

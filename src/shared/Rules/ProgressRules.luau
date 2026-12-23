@@ -28,7 +28,8 @@ export type Profile = {
 	cases: { free: number, premium: number }, -- unopened: earned Hammer Cases, bought Premium Cases
 	receipts: { string }, -- confirmed PurchaseIds, oldest first
 	relays: number, -- lifetime Relay credits (as helper)
-	tutorial: boolean, -- finished the first-join tutorial, or was playing before there was one
+	tutorial: boolean, -- finished the tutorial, or was playing before there was one
+	tutorialOffered: boolean, -- has seen the popup that offers it: once is enough
 }
 
 -- What happened to one player in one match (server/Progress tallies it from Match's events).
@@ -162,6 +163,7 @@ function ProgressRules.new(cfg: any): Profile
 		receipts = {},
 		relays = 0,
 		tutorial = false,
+		tutorialOffered = false,
 	}
 end
 
@@ -303,6 +305,7 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 	end
 	p.xp, p.coins, p.relays = num(raw.xp), num(raw.coins), num(raw.relays)
 	p.tutorial = raw.tutorial ~= false -- missing: saved before the tutorial, so not a new player
+	p.tutorialOffered = raw.tutorialOffered == true
 	if type(raw.owned) == "table" then
 		for id, has in raw.owned do
 			if has == true and cfg.Items[id] then
@@ -381,6 +384,21 @@ function ProgressRules.normalize(cfg: any, raw: any): Profile
 		end
 	end
 	return p
+end
+
+-- Offer this player the tutorial? Only to someone new, and only once, whatever they answer.
+function ProgressRules.offerTutorial(p: Profile): boolean
+	return not p.tutorial and not p.tutorialOffered
+end
+
+-- They finished the tutorial. Returns the coins it paid: once per profile, then none.
+function ProgressRules.finishTutorial(cfg: any, p: Profile): number
+	if p.tutorial then
+		return 0
+	end
+	p.tutorial = true
+	p.coins += cfg.TutorialCoins
+	return cfg.TutorialCoins
 end
 
 -- Days ------------------------------------------------------------------------------------------------

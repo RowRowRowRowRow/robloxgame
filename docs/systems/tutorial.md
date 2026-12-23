@@ -1,8 +1,8 @@
-# First-join tutorial
+# Tutorial (optional)
 
-A new player's first minute, before their first match: one thing at a time, in a private lane where every door stays locked until that thing is done.
+A new player is asked once, by a popup in the lobby: **PLAY TUTORIAL** (250 coins for finishing) or **SKIP**. Yes takes them to a private lane, about a minute, one thing at a time, where every door stays locked until that thing is done. It was forced until 2026-12-23; people left when they saw it.
 
-**Files:** `Rules/TutorialRules` (order, what each step lets you press, timeout; tested), `server/Tutorial` (who gets it, the lessons), `server/TutorialRoom` (the lane), `client/Tutorial` (prompts, stars, cheers, the freeze), `client/TutorialGuide` (arrows and glows). **Config:** `Tutorial` (layout, distances, times), `TutorialGuide` (looks).
+**Files:** `Rules/TutorialRules` (order, what each step lets you press, timeout; tested), `server/Tutorial` (who gets it, the lessons), `server/TutorialRoom` (the lane), `client/TutorialOffer` (the popup), `client/Tutorial` (prompts, stars, cheers, the freeze), `client/TutorialGuide` (arrows and glows). **Config:** `Tutorial` (layout, distances, times), `TutorialGuide` (looks), `Progress.TutorialCoins` (the pay).
 
 ## The steps
 
@@ -16,9 +16,12 @@ Walk, jump a hurdle, slide, knock someone out, **parry**, **dash past someone**,
 
 ## Who gets it
 
-- A profile that has never been saved (`profile.tutorial = false`). Records from before the tutorial have no such field and count as done. Finishing saves `true`.
-- Out of time, or left half way: back to the lobby (or gone), and it starts again on the next join.
-- While it's being decided (`DecideWithin`, 5 s at most), waited for or played, `Tutorial.busy` keeps the player out of matches (`match.isLearning`, read by `Vote`). It starts once `Player.Presence` is Connected, so not under Roblox's ad.
+- **Who is asked:** a profile that hasn't finished the tutorial (`profile.tutorial = false`) and hasn't seen the popup (`profile.tutorialOffered = false`). Records from before the tutorial have no `tutorial` field and count as done.
+- **Once:** `tutorialOffered` is saved when the player's device says the popup is on screen (it waits for a panel they had open), so it never comes back: not after a skip, running out of time or leaving half way. There is no other way into the tutorial.
+- **The popup** comes up in the lobby once `Player.Presence` is Connected, so not under Roblox's ad, and waits `OfferTime` (30 s). No answer, the menu key and B all count as a skip. The daily rewards panel waits for the answer.
+- **A slow profile** (over `DecideWithin`): they play first and are asked when they're back in the lobby.
+- **The pay:** `ProgressRules.finishTutorial` adds the coins and sets `tutorial = true` in one step, so one save holds both and it can't pay twice. A goal counts only on the score step. The last card shows it.
+- While it's being decided (`DecideWithin`, 5 s at most), asked, waited for or played, `Tutorial.busy` keeps the player out of matches (`match.isLearning`, read by `Vote`). After a skip they join the running match like anyone else.
 - A lost body (Reset) starts again at the same step, or at the bomb if they were carrying it.
 - Without DataStores (Studio without API access) nobody gets it.
 
@@ -30,9 +33,13 @@ Lanes stand at `Config.Tutorial.Origin`, `Spacing` apart, over 200 studs from ev
 
 ## Testing
 
-- `Config.Tutorial.Force = true` gives it to everyone on every join. Never publish with it on: it also resets the saved flag.
-- Drop-off: Creator Hub, the live game, Analytics > Funnels > Onboarding. Joining, starting, one per step finished, then the first matches ([telemetry.md](telemetry.md)). Roblox ignores Studio.
+- `Config.Tutorial.Force = true` asks everyone on every join. Never publish with it on: it resets the saved flags, so it would pay every time.
+- Drop-off: Creator Hub, the live game, Analytics > Funnels > **Tutorial**: popup shown, said yes, one per step finished ([telemetry.md](telemetry.md)). Roblox ignores Studio.
 
 ## Checked (Studio, 2026-12-23)
+
+The popup: on desktop and an emulated iPhone 17 Pro; yes by mouse, then the whole lane from a script (250 coins, shown and paid once); skip (no coins, into a match 16 s later); no answer for 30 s; simulated controller buttons (PLAY is selected, B skips). Also a menu open as it arrives (the popup waits, then gets its full time) and a goal reached by teleport from the first step (ignored, no coins). Not checked: a real new account, a real phone or pad.
+
+The lane, from before the popup:
 
 Full runs on keyboard and mouse and on simulated controller buttons; on an emulated iPhone, everything up to the parry; the freeze left alone for 18 s and wrong keys pressed; a reset half way; running out of time during the freeze with a menu open; joining a match straight after; the practice room (carry, bash, K.O., goal) after the refactor; an existing saved profile, which doesn't get it. Not checked: a real new account (and that finishing is saved), two learners at once, a real phone, the last steps on touch. Codex's review didn't run (usage limit).

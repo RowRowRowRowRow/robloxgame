@@ -108,16 +108,7 @@ local function ribbon(head: BasePart, id: string): Trail
 	trail.LightEmission = C.TrailEmission
 	trail.Transparency = NumberSequence.new(C.TrailAlpha, 1)
 	trail.FaceCamera = true
-	if id == "thunder" then
-		-- Broken, bright pulses along the lightning ribbon.
-		local key = NumberSequenceKeypoint.new
-		trail.WidthScale = NumberSequence.new({
-			key(0, style.Width), key(0.22, C.PulseWidth), key(0.25, style.Width),
-			key(0.55, C.PulseWidth), key(0.58, style.Width), key(1, 0),
-		})
-	else
-		trail.WidthScale = NumberSequence.new(style.Width, 0)
-	end
+	trail.WidthScale = NumberSequence.new(style.Width, 0)
 	return trail
 end
 
@@ -146,32 +137,7 @@ function HammerFx.dress(hammer: Instance, id: string, teamParts: { BasePart }?, 
 	return trail
 end
 
--- A single short bolt at the victim, in the camera plane so it reads edge-on too.
-local function bolt(pos: Vector3, right: Vector3, style: Style)
-	local points: { Attachment } = {}
-	for i, offset in C.BoltPath do
-		local point = Instance.new("Attachment")
-		point.Parent = Workspace.Terrain
-		point.WorldPosition = pos + right * offset.X + Vector3.yAxis * offset.Y
-		points[i] = point
-		if i > 1 then
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = points[i - 1], point
-			beam.Width0, beam.Width1 = C.BoltWidth, C.BoltWidth
-			beam.Color = ColorSequence.new(style.Tail, style.Seam)
-			beam.FaceCamera, beam.LightEmission = true, 1
-			beam.Parent = point
-		end
-	end
-	task.delay(C.BoltLife, function()
-		for _, point in points do
-			point:Destroy()
-		end
-	end)
-end
-
 local active = 0
-local boltReady = 0
 function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: Model?)
 	local camera = Workspace.CurrentCamera
 	local low = Performance.low()
@@ -213,10 +179,6 @@ function HammerFx.contact(pos: Vector3, attacker: Model?, ko: boolean, victim: M
 		point:Destroy()
 		active -= 1
 	end)
-	if ko and id == "thunder" and not low and os.clock() >= boltReady then
-		boltReady = os.clock() + C.BoltLife
-		bolt(pos, camera.CFrame.RightVector, style)
-	end
 end
 
 return HammerFx

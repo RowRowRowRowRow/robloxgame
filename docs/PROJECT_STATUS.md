@@ -29,6 +29,13 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
 - **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
 
+## Optional tutorial, and three hammers gone, 2026-12-23 (Claude; Codex reviewed)
+
+- **What:** nobody is put in the tutorial any more: people left when they saw it. A new player gets one popup in the lobby, once ever: PLAY TUTORIAL (250 coins for finishing) or SKIP. Skipping, 30 s without an answer, or leaving half way all use it up. Details: `docs/systems/tutorial.md`.
+- **Funnels:** the onboarding funnel is now joined, first match started, finished, second match started, for everyone new. The tutorial has its own ("Tutorial"). Start both charts at the day this is published (`docs/systems/telemetry.md`).
+- **Ember, Frost and Thunderclap are out of the game.** Their case chances went to the other Rares and Epics. Owners lose them on their next join after this is published, without a refund.
+- Tested in Studio: `docs/systems/tutorial.md` ("Checked"). **Not published yet.**
+
 ## Leaderboard: five at a time, scroll to 100, 2026-12-23 (Claude; Codex reviewed)
 
 - **What:** each list on the lobby board (K.O.s, wins, level) shows five players and scrolls on its own to the top 100: mouse wheel, swipe, or look at a list and press D-pad up or down. Everyone scrolls their own copy. Details: `docs/systems/ui.md` ("Lobby leaderboard").
@@ -43,7 +50,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 ## First-join tutorial, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
 
 - **What:** a new player's first minute, in a private lane of locked doors: walk, jump, slide, K.O., parry, dash past, grab the bomb, bash, score. Big arrows, floor chevrons, a glow on the enemy, the real key or button drawn on screen, a star and a cheer per step. When an enemy swings, time stops until the right button is pressed, so the parry can't be missed. About a minute; 170 s at most. Details: `docs/systems/tutorial.md`.
-- **Who:** only profiles never saved before. `Config.Tutorial.Force = true` shows it to everyone, for testing. Keep it off when publishing.
+- **Who:** at first every profile never saved before; now only those who say yes to the popup (above). `Config.Tutorial.Force = true` shows it to everyone, for testing. Keep it off when publishing.
 - **Not tested:** two learners at once, a real phone, a real new account saving it.
 
 ## Standings, and bots that aren't announced, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)

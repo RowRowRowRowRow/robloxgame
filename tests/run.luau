@@ -3631,25 +3631,27 @@ do
 		eq(TutorialRules.expired(p, 185, 170, 20), true)
 		assert(T.MaxTime < 180, "it is meant to take under three minutes")
 	end)
-	test("the onboarding funnel runs from joining to a second match, and no step can be skipped", function()
-		local F = TutorialRules.FUNNEL
-		eq(#F, #TutorialRules.STEPS + 5)
-		eq(F[1], "Joined")
-		eq(F[3], "Tutorial: walk")
-		eq(F[11], "Tutorial: score")
-		eq(F[#F], TutorialRules.SECOND_MATCH)
-		for i, name in F do
-			eq(TutorialRules.funnelStep(i - 1, name), i)
-			eq(TutorialRules.funnelStep(i, name), nil, "again")
-			if i > 1 then
-				eq(TutorialRules.funnelStep(i - 2, name), nil, "too soon")
+	test("onboarding runs from joining to a second match, the tutorial has its own funnel, and no step can be skipped", function()
+		local F, L = TutorialRules.FUNNEL, TutorialRules.LESSON_FUNNEL
+		eq(table.concat(F, ", "), "Joined, First match started, First match finished, Second match started")
+		eq(#L, #TutorialRules.STEPS + 2)
+		eq(table.concat(L, ", ", 1, 3), "Popup shown, Said yes, walk")
+		eq(L[#L], "score")
+		for _, funnel in { F, L } do
+			for i, name in funnel do
+				eq(TutorialRules.funnelStep(funnel, i - 1, name), i)
+				eq(TutorialRules.funnelStep(funnel, i, name), nil, "again")
+				if i > 1 then
+					eq(TutorialRules.funnelStep(funnel, i - 2, name), nil, "too soon")
+				end
 			end
+			eq(TutorialRules.funnelStep(funnel, #funnel, funnel[1]), nil)
 		end
-		eq(TutorialRules.funnelStep(#F, "Joined"), nil)
 	end)
-	test("matches count in the funnel only for a new player who finished the tutorial, and only if they stay to the end", function()
+	test("a new player's matches count in the onboarding funnel, tutorial or not, but only if they stay to the end", function()
 		local function noop() end
 		local logged: { [any]: { string } } = {}
+		local lessons: { [any]: number } = {}
 		local removing
 		local services = {
 			AnalyticsService = {
@@ -3657,6 +3659,12 @@ do
 					eq(TutorialRules.FUNNEL[number], name)
 					logged[player] = logged[player] or {}
 					table.insert(logged[player], name)
+				end,
+				LogFunnelStepEvent = function(_, player, funnel, session, number, name)
+					eq(funnel, "Tutorial")
+					eq(session, tostring(player.UserId))
+					eq(TutorialRules.LESSON_FUNNEL[number], name)
+					lessons[player] = number
 				end,
 				LogCustomEvent = noop,
 			},
@@ -3676,9 +3684,10 @@ do
 			print = noop,
 		}
 		local Telemetry = require("@lune/luau").load(require("@lune/fs").readFile("src/server/Telemetry.luau"), { environment = env })()
-		local function learn(player, steps: number)
+		local function arrive(player, steps: number) -- steps: how far down the tutorial's funnel
+			Telemetry.onboarding(player, TutorialRules.JOINED)
 			for i = 1, steps do
-				Telemetry.onboarding(player, TutorialRules.FUNNEL[i])
+				Telemetry.tutorial(player, TutorialRules.LESSON_FUNNEL[i])
 			end
 		end
 		local function play(players, completed: boolean, leaver: any?)
@@ -3702,23 +3711,37 @@ do
 			local names = logged[player]
 			return names and names[#names]
 		end
-		local new, old, slow, quits = { name = "new", Parent = 1 }, { name = "old", Parent = 1 }, { name = "slow", Parent = 1 }, { name = "quits", Parent = 1 }
-		local taught = #TutorialRules.STEPS + 2
-		learn(new, taught)
-		learn(slow, 6) -- ran out of time
-		learn(quits, taught)
+		local function person(name: string, id: number): any
+			return { name = name, Parent = 1, UserId = id }
+		end
+		local new, old, skips, quits = person("new", 1), person("old", 2), person("skips", 3), person("quits", 4)
+		local taught = #TutorialRules.LESSON_FUNNEL
+		arrive(new, taught)
+		arrive(skips, 1) -- saw the popup and skipped it
+		arrive(quits, taught)
+		eq(lessons[new], taught)
+		eq(lessons[skips], 1)
 
-		play({ new, old, slow, quits }, false) -- cut short: started, not finished
+		play({ new, old, skips, quits }, false) -- cut short: started, not finished
 		eq(last(new), TutorialRules.FIRST_MATCH)
-		play({ new, old, slow, quits }, true, quits) -- still their first to be finished
+		eq(last(skips), TutorialRules.FIRST_MATCH)
+		play({ new, old, skips, quits }, true, quits) -- still their first to be finished
 		eq(last(new), TutorialRules.MATCH_DONE)
 		eq(last(quits), TutorialRules.FIRST_MATCH)
-		play({ new, old, slow }, true)
+		play({ new, old, skips }, true)
 		eq(last(new), TutorialRules.SECOND_MATCH)
-		play({ new, old, slow }, true)
+		play({ new, old, skips }, true)
 		eq(#logged[new], #TutorialRules.FUNNEL)
+		eq(#logged[skips], #TutorialRules.FUNNEL)
 		eq(logged[old], nil)
-		eq(#logged[slow], 6)
+		eq(lessons[old], nil)
+
+		local late = person("late", 5)
+		Telemetry.begin("Team2", "Rect", 0, { { id = "late", player = late } })
+		Telemetry.onboarding(late, TutorialRules.JOINED) -- their profile loaded with the match already on
+		eq(last(late), TutorialRules.FIRST_MATCH)
+		Telemetry.finish(10, true, nil)
+		eq(last(late), TutorialRules.MATCH_DONE)
 
 		removing(quits)
 		play({ quits }, true) -- back in this server, nothing new to learn
@@ -3747,6 +3770,27 @@ do
 		eq(ProgressRules.normalize(C, { xp = 5 }).tutorial, true) -- saved before the tutorial
 		eq(ProgressRules.normalize(C, ProgressRules.new(C)).tutorial, false) -- left half way through it
 		eq(ProgressRules.normalize(C, { tutorial = true }).tutorial, true)
+	end)
+	test("the popup is for new players and comes once, whatever they answer", function()
+		local C = cfg.Progress
+		local p = ProgressRules.new(C)
+		eq(ProgressRules.offerTutorial(p), true)
+		eq(ProgressRules.offerTutorial(ProgressRules.normalize(C, p)), true) -- left before it came up
+		p.tutorialOffered = true
+		eq(ProgressRules.offerTutorial(ProgressRules.normalize(C, p)), false)
+		eq(ProgressRules.offerTutorial(ProgressRules.normalize(C, { xp = 5 })), false) -- played before there was a tutorial
+		eq(ProgressRules.offerTutorial(ProgressRules.normalize(C, { tutorial = true })), false)
+	end)
+	test("finishing the tutorial pays its coins once", function()
+		local C = cfg.Progress
+		eq(C.TutorialCoins, 250)
+		local p = ProgressRules.new(C)
+		p.coins = 40
+		eq(ProgressRules.finishTutorial(C, p), 250)
+		eq(p.coins, 290)
+		p = ProgressRules.normalize(C, p) -- saved and loaded again
+		eq(ProgressRules.finishTutorial(C, p), 0)
+		eq(p.coins, 290)
 	end)
 end
 

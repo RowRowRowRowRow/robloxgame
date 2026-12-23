@@ -1,5 +1,6 @@
 --!strict
--- The first-join tutorial: a new player's first minute, in a private lane (TutorialRoom), before their first match.
+-- The optional tutorial: a new player is asked once, by a popup in the lobby (client/TutorialOffer), and only a yes
+-- brings them here: about a minute in a private lane (TutorialRoom), paid once with Config.Progress.TutorialCoins.
 -- Walk, jump, slide, knock someone out, parry, dash past someone, grab the bomb, bash someone, score
 -- (Rules/TutorialRules). Every hit is the real Combat code. The lane only makes sure it can't go wrong: an enemy's
 -- hammer is held in the air until the right button is pressed, aim is helped, and nobody can knock the player out.
@@ -30,6 +31,7 @@ type Combatant = Combatant.Combatant
 local T = Config.Tutorial
 local CC = Config.Combat
 local StateRemote = Net.event("Tutorial_State")
+local OfferRemote = Net.event("Tutorial_Offer")
 local SkidEndRemote = Net.event("Move_SkidEnd")
 local FxRemote = Net.unreliable("Fx_Play")
 local CueRemote = Net.event("Fx_Cue")
@@ -77,6 +79,7 @@ function Lesson.new(player: Player, character: Model, origin: Vector3, lobbySpaw
 		frozenAt = 0,
 		answeredAt = nil :: number?,
 		doneAt = 0,
+		coins = nil :: number?, -- what finishing paid
 		over = false, -- finished (or out of time): the manager sends them to the lobby
 		closed = false,
 	}, Lesson)
@@ -124,6 +127,7 @@ function Lesson._send(self: any, praise: string?)
 		ready = self.ready,
 		frozen = self.frozen,
 		praise = praise,
+		coins = self.coins,
 		enemy = enemy and enemy.model,
 		target = if step == "walk" then at(T.Walk)
 			elseif step == "jump" then at(T.Hurdle + 5)
@@ -150,10 +154,10 @@ function Lesson._next(self: any, t: number)
 	self.room.open(finished)
 	self.ready, self.frozen, self.answeredAt = false, false, nil
 	self:_moveSpawn()
-	Telemetry.onboarding(self.player, "Tutorial: " .. finished)
+	Telemetry.tutorial(self.player, finished)
 	if TutorialRules.step(self.progress) == TutorialRules.DONE then
 		self.doneAt = t + T.DoneTime
-		Progress.tutorialOver(self.player, true)
+		self.coins = Progress.tutorialOver(self.player, true)
 	end
 	self:_staff()
 	self:_send(finished)
@@ -265,11 +269,12 @@ function Lesson.eliminate(self: any, c: Combatant, t: number, cause: string, dis
 end
 
 function Lesson._score(self: any, carrier: Combatant, t: number)
+	if TutorialRules.step(self.progress) ~= "score" then
+		return -- past a locked door: a cheat, and finishing pays
+	end
 	Practice._score(self, carrier, t)
 	self.returnAt = math.huge -- the bomb doesn't come back
-	while TutorialRules.step(self.progress) ~= TutorialRules.DONE do
-		self:_next(t) -- once: there is no way to the goal but through every door
-	end
+	self:_next(t)
 end
 
 function Lesson.leave(self: any, player: Player, toLobby: boolean)
@@ -540,8 +545,10 @@ local Tutorial = {}
 
 local lessons: { [Player]: any } = {}
 local slots: { [number]: Player } = {} -- which lane is whose
-local due: { [Player]: string } = {} -- still to do it, from this step on
 local deciding: { [Player]: boolean } = {} -- their profile is still loading
+local toAsk: { [Player]: boolean } = {} -- new: gets the popup as soon as they stand in the lobby
+local asked: { [Player]: { closesAt: number, shown: boolean } } = {} -- the popup is theirs until then (os.clock()); shown: they see it
+local due: { [Player]: string } = {} -- said yes: still to do it, from this step on
 local bodySeen: { [Player]: { body: Model, at: number } } = {}
 local lobbyAt = Vector3.zero
 local isPlaying: (Player) -> boolean -- Tutorial.start
@@ -551,9 +558,9 @@ function Tutorial.lesson(player: Player?): any
 	return player and lessons[player]
 end
 
--- In a lesson, waiting for one, or we don't know yet whether they need one: not to be put in a match.
+-- In a lesson, waiting for one, being asked, or we don't know yet whether to ask: not to be put in a match.
 function Tutorial.busy(player: Player): boolean
-	return lessons[player] ~= nil or due[player] ~= nil or deciding[player] == true
+	return lessons[player] ~= nil or due[player] ~= nil or asked[player] ~= nil or toAsk[player] == true or deciding[player] == true
 end
 
 local function finish(player: Player, toLobby: boolean)
@@ -569,11 +576,45 @@ local function finish(player: Player, toLobby: boolean)
 	end
 end
 
--- Whatever happens to them next (a match) comes first: out of the lane, and it isn't started again this time.
+-- Whatever happens to them next (a match) comes first: no popup, out of the lane, and it isn't started again this time.
+-- Someone still to be asked (a slow profile) is asked when they're back in the lobby.
 function Tutorial.cancel(player: Player)
-	if due[player] then
-		due[player] = nil
+	if asked[player] or due[player] then
+		if asked[player] then
+			OfferRemote:FireClient(player, false)
+		end
+		asked[player], due[player] = nil, nil
 		finish(player, false)
+		Progress.tutorialOver(player, false)
+	end
+end
+
+local function ask(player: Player)
+	toAsk[player], asked[player] = nil, { closesAt = os.clock() + T.OfferTime, shown = false }
+	OfferRemote:FireClient(player, true)
+end
+
+-- Their device shows the popup (it waits for a panel they had open). Only now is their one offer used up.
+function Tutorial.shown(player: Player)
+	local offer = asked[player]
+	if offer and not offer.shown then
+		offer.shown, offer.closesAt = true, os.clock() + T.OfferTime
+		Progress.tutorialOffered(player)
+		Telemetry.tutorial(player, TutorialRules.OFFERED)
+	end
+end
+
+-- What they said to the popup. Counts once, and only while it is up.
+function Tutorial.answer(player: Player, yes: boolean)
+	local offer = asked[player]
+	if not offer or not offer.shown then
+		return
+	end
+	asked[player] = nil
+	if yes then
+		due[player] = TutorialRules.STEPS[1]
+		Telemetry.tutorial(player, TutorialRules.ACCEPTED)
+	else
 		Progress.tutorialOver(player, false)
 	end
 end
@@ -584,9 +625,6 @@ local function begin(player: Player, character: Model, step: string)
 		slot += 1
 	end
 	slots[slot] = player
-	if step == TutorialRules.STEPS[1] then
-		Telemetry.onboarding(player, "Tutorial: start")
-	end
 	lessons[player] = Lesson.new(player, character, T.Origin + Vector3.new((slot - 1) * T.Spacing, 0, 0), lobbyAt, step)
 end
 
@@ -595,15 +633,32 @@ local function joined(player: Player)
 	local t0 = os.clock()
 	while player.Parent and Progress.isNew(player) == nil do
 		if os.clock() - t0 >= T.DecideWithin then
-			deciding[player] = nil -- slow to load: don't keep them from playing. If they are new, it waits for the lobby
+			deciding[player] = nil -- slow to load: don't keep them from playing. If they are new, the popup waits for the lobby
 		end
 		task.wait(0.1)
 	end
 	if player.Parent and Progress.isNew(player) then
-		Telemetry.onboarding(player, "Joined") -- before any ad and the loading: leaving there shows in the funnel
-		due[player] = TutorialRules.STEPS[1]
+		Telemetry.onboarding(player, TutorialRules.JOINED) -- before any ad and the loading: leaving there shows in the funnel
+		toAsk[player] = true
 	end
 	deciding[player] = nil
+end
+
+-- In the lobby, with a body to move and the game in front of them. Roblox still places a new body on its spawn just
+-- after it appears: wait that out. And only once their device has loaded the game and shown any ad before it.
+local function settled(player: Player): boolean
+	local character = player.Character
+	if not character or isPlaying(player) then
+		return false
+	end
+	local seen = bodySeen[player]
+	if not seen or seen.body ~= character then
+		seen = { body = character, at = os.clock() }
+		bodySeen[player] = seen
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	return player.Presence == Enum.PlayerPresence.Connected and os.clock() - seen.at >= T.BodyDelay
+		and humanoid ~= nil and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart") ~= nil
 end
 
 function Tutorial.update(dt: number)
@@ -623,23 +678,19 @@ function Tutorial.update(dt: number)
 			Progress.tutorialOver(player, false) -- out of time; does nothing if they finished
 		end
 	end
+	for player in toAsk do
+		if settled(player) then
+			ask(player)
+		end
+	end
+	for player, offer in asked do
+		if os.clock() >= offer.closesAt then
+			Tutorial.cancel(player) -- never shown: they are asked on their next visit
+		end
+	end
 	for player, step in due do
-		local character = player.Character
-		if lessons[player] or not character or isPlaying(player) then
-			continue
-		end
-		-- Roblox still places a new body on its spawn just after it appears: wait that out. And start only once their
-		-- device has loaded the game and shown any ad before it.
-		local seen = bodySeen[player]
-		if not seen or seen.body ~= character then
-			seen = { body = character, at = os.clock() }
-			bodySeen[player] = seen
-		end
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if player.Presence == Enum.PlayerPresence.Connected and os.clock() - seen.at >= T.BodyDelay
-			and humanoid and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart")
-		then
-			begin(player, character, step)
+		if not lessons[player] and settled(player) then
+			begin(player, player.Character :: Model, step)
 		end
 	end
 end
@@ -656,7 +707,7 @@ function Tutorial.start(lobbySpawn: Vector3, playing: (Player) -> boolean)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		Tutorial.cancel(player)
-		deciding[player], bodySeen[player] = nil, nil
+		deciding[player], toAsk[player], bodySeen[player] = nil, nil, nil
 	end)
 end
 

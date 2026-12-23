@@ -242,7 +242,7 @@ return function(suite, test, eq, near)
 				eq(rules.equip(shop, p, id), live, id)
 			end
 			eq(count, 20)
-			eq(#shop.SkinOrder, if mode == "all" then 25 elseif mode == "none" then 7 else 8)
+			eq(#shop.SkinOrder, if mode == "all" then 22 elseif mode == "none" then 4 else 5)
 			local rank = 0
 			for _, id in shop.SkinOrder do
 				local nextRank = locker.rank(skins.Rarities, shop.Items[id].rarity)
@@ -314,7 +314,7 @@ return function(suite, test, eq, near)
 		state.owned, state.equipped = { classic = true }, { skin = "classic" }
 		eq(action("classic"), "equipped")
 		eq(action("corebreaker"), "source")
-		eq(action("ember"), "case")
+		eq(action("hotdog"), "case")
 		state.owned.corebreaker = true
 		eq(action("corebreaker"), "equip")
 		state.equipped.skin = "corebreaker"
@@ -451,11 +451,11 @@ return function(suite, test, eq, near)
 		local accent = r.Instance.new("MeshPart")
 		accent.Name, accent.Material, accent.Parent = "PanelL", r.Enum.Material.Neon, model
 		local team = {}
-		fx.dress(model, "frost", team)
+		fx.dress(model, "kiln", team)
 		eq(table.find(team, accent), nil)
 		for _, part in team do part.Color = cfg.Palette.Orange end
-		eq(model.Head.Color, c.Styles.frost.Head)
-		eq(model.BR_Hammer_FaceGlow_01.Color, c.Styles.frost.Seam)
+		eq(model.Head.Color, c.Styles.kiln.Head)
+		eq(model.BR_Hammer_FaceGlow_01.Color, c.Styles.kiln.Seam)
 		eq(model.BR_Hammer_HeadGlow.Color, cfg.Palette.Orange)
 		eq(model.BR_Hammer_PommelGlow.Color, cfg.Palette.Orange)
 	end)
@@ -493,10 +493,10 @@ return function(suite, test, eq, near)
 		eq(particles, 104)
 	end)
 
-	test("Thunderclap bolt only on K.O., distance cull and complete cleanup", function()
+	test("contact sparks stop beyond the distance limit and clean up after themselves", function()
 		local attacker = r.Instance.new("Model")
 		local built = hammer.build(7, 1, cfg.Palette.Blue)
-		built.model:SetAttribute("BR_HammerSkin", "thunder")
+		built.model:SetAttribute("BR_HammerSkin", "hotdog")
 		built.model.Parent = attacker
 		nextFrame()
 		particles = 0
@@ -506,7 +506,7 @@ return function(suite, test, eq, near)
 		eq(#world.Terrain:GetChildren(), 1)
 		fx.contact(r.Vector3.zero, attacker, true)
 		eq(particles, c.ImpactCount + c.KOCount)
-		eq(#world.Terrain:GetChildren(), 2 + #c.BoltPath)
+		eq(#world.Terrain:GetChildren(), 2)
 		for _, callback in pending do callback() end
 		table.clear(pending)
 		eq(#world.Terrain:GetDescendants(), 0)
