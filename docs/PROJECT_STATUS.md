@@ -33,6 +33,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 - **What:** the Creator Hub's onboarding funnel now runs from joining, through the tutorial, to the first match started, the first match finished and a second match started, 14 steps in all. Only new players are in it. Details: `docs/systems/telemetry.md`.
 - Tested in Studio by stepping through the real tutorial and matches from a script: a full first session (with a reset mid-tutorial and a match stopped early) and one that ran out of tutorial time. **Not tested:** the Creator Hub itself (Studio's events aren't recorded).
+- **Published to the live game on 2026-12-23 at 9:18 AM Pacific** (commit acd7bf7, with the tutorial and standings below): start the funnel's dates there.
 
 ## First-join tutorial, 2026-12-23 (Claude; Codex was out of usage, so not reviewed by it)
 
