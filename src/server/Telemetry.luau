@@ -10,7 +10,6 @@
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -58,10 +57,14 @@ local holdStart = 0
 local realPlayers = TelemetryRules.newLevel(0, 0)
 local reporter: Player? = nil -- a real player of this match: Roblox files every event under one
 local map = ""
-local playing: { Player } = {} -- the real players in the match right now
+local playing: { [Player]: string } = {} -- the real players in the match right now, and their side
+local goals: { [string]: number } = {} -- by side, this match
 -- How far down each funnel a new player is, since they joined.
 local reached: { [Player]: number } = {} -- onboarding
 local learned: { [Player]: number } = {} -- the tutorial
+-- How it has gone for each real player since the kick-off of the match they haven't finished yet. Kept for everyone: a
+-- slow profile says only later that they are new.
+local unfinished: { [Player]: { since: number, kos: number, deaths: number } } = {}
 
 local function newRec(c: Combatant): Rec
 	return {
@@ -93,7 +96,7 @@ function Telemetry.begin(matchMode: string, mapName: string, t: number, roster: 
 	mode = matchMode
 	map = mapName
 	reporter = nil
-	playing = {}
+	playing, goals = {}, {}
 	realPlayers = TelemetryRules.newLevel(0, t)
 	startedAt = t
 	tally = TelemetryRules.new()
@@ -112,13 +115,22 @@ function Telemetry.roster(roster: { Combatant }, t: number)
 		return
 	end
 	playing = {}
+	local count = 0
 	for _, c in roster do
 		if c.player then
-			table.insert(playing, c.player)
+			playing[c.player] = c.side
+			count += 1
 			reporter = c.player
 		end
 	end
-	TelemetryRules.setLevel(realPlayers, #playing, t)
+	TelemetryRules.setLevel(realPlayers, count, t)
+	if mode == "FFA" then -- a side goes when its player does (MatchRules.removeSide), its goals too
+		local kept = {}
+		for _, c in roster do
+			kept[c.side] = goals[c.side]
+		end
+		goals = kept
+	end
 end
 
 -- A combatant joined the match (backfilled bot, or a player who took a bot's place).
@@ -128,6 +140,7 @@ function Telemetry.register(c: Combatant)
 		recs[c] = r
 		table.insert(order, r)
 		if c.player then
+			unfinished[c.player] = unfinished[c.player] or { since = os.clock(), kos = 0, deaths = 0 }
 			Telemetry.onboarding(c.player, TutorialRules.FIRST_MATCH)
 			Telemetry.onboarding(c.player, TutorialRules.SECOND_MATCH) -- only once they have finished the first
 		end
@@ -254,6 +267,7 @@ function Telemetry.goal(c: Combatant, t: number)
 	local r = recs[c]
 	if r then
 		TelemetryRules.add(tally, r.isBot, "goals")
+		goals[c.side] = (goals[c.side] or 0) + 1
 	end
 	Telemetry.holdEnd("goal", t)
 end
@@ -266,6 +280,10 @@ function Telemetry.eliminate(c: Combatant, by: Combatant?, cause: string, t: num
 	end
 	r.deaths += 1
 	TelemetryRules.add(tally, r.isBot, "deaths")
+	local mine = if c.player then unfinished[c.player] else nil
+	if mine then
+		mine.deaths += 1
+	end
 	if cause == "hammer" then
 		local class = TelemetryRules.classifyVictim({
 			windingUp = c:isWindingUp(),
@@ -287,6 +305,10 @@ function Telemetry.eliminate(c: Combatant, by: Combatant?, cause: string, t: num
 		if by and br then
 			br.kills += 1
 			TelemetryRules.add(tally, br.isBot, "kills")
+			local theirs = if by.player then unfinished[by.player] else nil
+			if theirs then
+				theirs.kos += 1
+			end
 			if TelemetryRules.takeBlock(br.blocks, c.id, t, TC.CounterKillWindow) then
 				TelemetryRules.add(tally, br.isBot, "counterKills")
 			end
@@ -411,7 +433,7 @@ function Telemetry.onboarding(player: Player, name: string)
 	if not ok then
 		warn("[BombRush] onboarding funnel event failed: " .. tostring(err))
 	end
-	if name == TutorialRules.JOINED and table.find(playing, player) then
+	if name == TutorialRules.JOINED and playing[player] then
 		Telemetry.onboarding(player, TutorialRules.FIRST_MATCH) -- their profile was slow: they are in it already
 	end
 end
@@ -432,9 +454,33 @@ function Telemetry.tutorial(player: Player, name: string)
 	end
 end
 
-Players.PlayerRemoving:Connect(function(player)
-	reached[player], learned[player] = nil, nil
-end)
+-- `player` is leaving the server. Call it before the match lets go of them: it wants their side and the score. A new
+-- player whose first match isn't over goes into the "First match quit" funnel (TelemetryRules.QUIT_STEPS). It's a funnel
+-- and not a custom event because on 2026-12-23 the live game's funnel events arrived and its custom ones hadn't.
+function Telemetry.left(player: Player)
+	local first = unfinished[player]
+	local step = TutorialRules.FUNNEL[reached[player] or 0]
+	reached[player], learned[player], unfinished[player] = nil, nil, nil
+	if not first or step ~= TutorialRules.FIRST_MATCH then
+		return
+	end
+	local side = playing[player]
+	local lead = if side then TelemetryRules.lead(goals, side) else nil
+	local Field = Enum.AnalyticsCustomFieldKeys
+	local fields = {}
+	fields[Field.CustomField01.Name], fields[Field.CustomField02.Name], fields[Field.CustomField03.Name] =
+		TelemetryRules.quitFields(first.kos, first.deaths, lead)
+	local ok, err = pcall(function()
+		-- Every step up to the last, not just that one: each brings its name to the chart.
+		for i = 1, TelemetryRules.quitStep(os.clock() - first.since) do
+			AnalyticsService:LogFunnelStepEvent(player, TelemetryRules.QUIT_FUNNEL, tostring(player.UserId), i,
+				TelemetryRules.QUIT_STEPS[i].name, fields)
+		end
+	end)
+	if not ok then
+		warn("[BombRush] first match quit event failed: " .. tostring(err))
+	end
+end
 
 -- End of the match (completed = it ran to a result). Safe to call again: only the first counts.
 function Telemetry.finish(t: number, completed: boolean, winner: string?)
@@ -451,8 +497,9 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 	report(average, completed)
 	reporter = nil
 	if completed then
-		for _, player in playing do
+		for player in playing do
 			Telemetry.onboarding(player, TutorialRules.MATCH_DONE)
+			unfinished[player] = nil
 		end
 	end
 	playing = {}

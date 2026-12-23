@@ -47,7 +47,22 @@ A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau
 - **Leaving before the profile loads** (usually about a second) isn't seen at all.
 - **Where:** Creator Hub, the live game, Analytics > Funnels > Onboarding, and Tutorial beside it. Start the dates at the day these steps were published (2026-12-23, 11:46 AM Pacific): Roblox files steps by number, and the tutorial's nine steps left the onboarding funnel when it became optional. Older dates mix the two. New steps go at the end.
 
+### Why they quit the first match
+
+`Telemetry.left` logs every new player who leaves the server between steps 2 and 3 above, once, as a funnel of its own: **First match quit** (`TelemetryRules.QUIT_STEPS`). Together they are the drop at "First match finished".
+
+- **Steps, how long they lasted** from their first kick-off: Quit (everyone), Lasted 20 s, 1 min, 2 min, 3 min. The drop at "Lasted 20 s" is those who left within 20 s, and so on.
+- **Custom fields, how it was going** (use Filter by): `K.O.s - 0 / 1 or 2 / 3 or more`, `Deaths - 0 / 1 or 2 / 3 to 5 / 6 or more`, `Score - winning / level / losing by 1 or 2 / losing by 3 or more / not in the match`. The last one: they had been sent to the lobby (standing still, or an admin), or the match was stopped.
+- **One player at a time:** View events, Funnel Events, search for "First match quit". Each row has the user ID and the three fields.
+- **Reading it:** gone within 20 s suggests a bug, lag or a bad first look; many deaths and no K.O.s, too hard; late and level or winning, too long.
+- **Not quits:** a server restart at a publish throws everyone out, and they can count. Leave out the minutes around one.
+- **A match cut short** and the next one count as one: time, K.O.s and deaths add up. The score is the current match's.
+- **Why a funnel, not a custom event:** see the note on `MatchRealPlayers` below.
+- **Checked** (Studio, 2026-12-23): a player kicked 28 s into a real match, while still in the server's player list: two steps sent, fields matching the match's own record. **Not checked:** that it arrives in the Creator Hub from a live server, above all when the last player leaves and the server closes.
+
 ## Real players per match (Creator Hub)
+
+**Not seen yet:** at 12:50 PM on 2026-12-23 neither View Events nor Explore had any `MatchRealPlayers`, though matches had finished live since the 9:18 AM publish and the Error report shows no failed call. Charts can take a day, so look again on 2026-12-24 before looking for a bug.
 
 Each match sends one custom event, `MatchRealPlayers`, from `Telemetry.finish`. It's the number that says when bots can go: total players online doesn't show how many share a match.
 

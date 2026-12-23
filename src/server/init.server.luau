@@ -23,6 +23,7 @@ local Vote = require(script.Vote)
 local Practice = require(script.Practice)
 local Tutorial = require(script.Tutorial)
 local Admin = require(script.Admin)
+local Telemetry = require(script.Telemetry)
 
 -- Install the one developer product callback before the yielding asset loads.
 MarketplaceService.ProcessReceipt = Progress.processReceipt
@@ -335,6 +336,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	Telemetry.left(player) -- first: it reads the match they're leaving
 	match:removePlayer(player)
 	practice:removePlayer(player)
 	Vote.removePlayer(player)

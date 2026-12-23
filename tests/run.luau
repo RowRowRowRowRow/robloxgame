@@ -3089,6 +3089,34 @@ test("the bot that makes way is down, or else furthest from the bomb, and never 
 	eq(LateJoinRules.bot({}), nil)
 end)
 
+suite("New players who quit their first match")
+test("how long they lasted picks the step", function()
+	for _, case in { { 0, 1 }, { 19.9, 1 }, { 20, 2 }, { 59, 2 }, { 60, 3 }, { 120, 4 }, { 179, 4 }, { 180, 5 }, { 900, 5 } } do
+		eq(TelemetryRules.quitStep(case[1]), case[2])
+	end
+	for i = 2, #TelemetryRules.QUIT_STEPS do
+		assert(TelemetryRules.QUIT_STEPS[i].at > TelemetryRules.QUIT_STEPS[i - 1].at)
+	end
+end)
+
+test("the lead is over the best other side, scored or not", function()
+	eq(TelemetryRules.lead({}, "Orange"), 0)
+	eq(TelemetryRules.lead({ Orange = 2 }, "Orange"), 2)
+	eq(TelemetryRules.lead({ Orange = 2 }, "Blue"), -2)
+	eq(TelemetryRules.lead({ Orange = 1, Blue = 3, Green = 4 }, "Orange"), -3)
+end)
+
+test("the fields say how it was going", function()
+	local function fields(kos, deaths, lead)
+		return table.concat({ TelemetryRules.quitFields(kos, deaths, lead) }, ", ")
+	end
+	eq(fields(0, 0, nil), "K.O.s - 0, Deaths - 0, Score - not in the match")
+	eq(fields(1, 2, 0), "K.O.s - 1 or 2, Deaths - 1 or 2, Score - level")
+	eq(fields(2, 3, 1), "K.O.s - 1 or 2, Deaths - 3 to 5, Score - winning")
+	eq(fields(3, 5, -2), "K.O.s - 3 or more, Deaths - 3 to 5, Score - losing by 1 or 2")
+	eq(fields(9, 6, -3), "K.O.s - 3 or more, Deaths - 6 or more, Score - losing by 3 or more")
+end)
+
 suite("Real players in a match")
 test("the average weighs each count by how long it lasted", function()
 	local level = TelemetryRules.newLevel(1, 100)
@@ -3652,7 +3680,8 @@ do
 		local function noop() end
 		local logged: { [any]: { string } } = {}
 		local lessons: { [any]: number } = {}
-		local removing
+		local quit: { [any]: { string } } = {}
+		local clock = 0
 		local services = {
 			AnalyticsService = {
 				LogOnboardingFunnelStepEvent = function(_, player, number, name)
@@ -3660,27 +3689,35 @@ do
 					logged[player] = logged[player] or {}
 					table.insert(logged[player], name)
 				end,
-				LogFunnelStepEvent = function(_, player, funnel, session, number, name)
-					eq(funnel, "Tutorial")
+				LogFunnelStepEvent = function(_, player, funnel, session, number, name, fields)
 					eq(session, tostring(player.UserId))
+					if funnel == TelemetryRules.QUIT_FUNNEL then
+						eq(TelemetryRules.QUIT_STEPS[number].name, name)
+						quit[player] = quit[player] or {}
+						table.insert(quit[player], ("%d %s, %s, %s"):format(number, fields.CustomField01, fields.CustomField02, fields.CustomField03))
+						return
+					end
+					eq(funnel, "Tutorial")
 					eq(TutorialRules.LESSON_FUNNEL[number], name)
 					lessons[player] = number
 				end,
 				LogCustomEvent = noop,
 			},
 			HttpService = { JSONEncode = function() return "" end, JSONDecode = noop },
-			Players = { PlayerRemoving = { Connect = function(_, fn) removing = fn end } },
 			ReplicatedStorage = { WaitForChild = function()
 				return { Config = cfg, Rules = { TelemetryRules = TelemetryRules, TutorialRules = TutorialRules } }
 			end },
 		}
-		local field = { Name = "" }
+		local function field(n: number)
+			return { Name = "CustomField0" .. n }
+		end
 		local env = {
 			game = { GetService = function(_, name) return services[name] end },
 			workspace = { SetAttribute = noop, GetAttribute = noop },
 			script = { Parent = {} },
 			require = function(module) return module end,
-			Enum = { AnalyticsCustomFieldKeys = { CustomField01 = field, CustomField02 = field, CustomField03 = field } },
+			Enum = { AnalyticsCustomFieldKeys = { CustomField01 = field(1), CustomField02 = field(2), CustomField03 = field(3) } },
+			os = { clock = function() return clock end },
 			print = noop,
 		}
 		local Telemetry = require("@lune/luau").load(require("@lune/fs").readFile("src/server/Telemetry.luau"), { environment = env })()
@@ -3693,7 +3730,7 @@ do
 		local function play(players, completed: boolean, leaver: any?)
 			local roster = { { id = "bot" } :: any }
 			for _, player in players do
-				table.insert(roster, { id = player.name, player = player })
+				table.insert(roster, { id = player.name, player = player, side = "Orange" })
 			end
 			Telemetry.begin("Team2", "Rect", 0, roster)
 			if leaver then
@@ -3737,15 +3774,94 @@ do
 		eq(lessons[old], nil)
 
 		local late = person("late", 5)
-		Telemetry.begin("Team2", "Rect", 0, { { id = "late", player = late } })
+		Telemetry.begin("Team2", "Rect", 0, { { id = "late", player = late, side = "Orange" } })
 		Telemetry.onboarding(late, TutorialRules.JOINED) -- their profile loaded with the match already on
 		eq(last(late), TutorialRules.FIRST_MATCH)
 		Telemetry.finish(10, true, nil)
 		eq(last(late), TutorialRules.MATCH_DONE)
 
-		removing(quits)
+		-- Leaving: only someone whose first match isn't over is a quit, and once.
+		clock = 30
+		for _, player in { new, old, skips, late } do
+			Telemetry.left(player)
+			eq(quit[player], nil)
+		end
+		Telemetry.left(quits) -- was taken out of the match earlier, and leaves from the lobby
+		eq(table.concat(quit[quits], "; "), "1 K.O.s - 0, Deaths - 0, Score - not in the match; 2 K.O.s - 0, Deaths - 0, Score - not in the match")
 		play({ quits }, true) -- back in this server, nothing new to learn
 		eq(last(quits), TutorialRules.FIRST_MATCH)
+		Telemetry.left(quits)
+		eq(#quit[quits], 2)
+
+		-- Mid-match: what happened to them, not to anyone else, and the score from their side.
+		local function fighter(id: string, side: string, player: any?): any
+			local c: any = { id = id, side = side, player = player, recoveryUntil = 0, stunnedUntil = 0, parryLockUntil = 0,
+				parrySlowUntil = 0, spawnProtectUntil = 0, cooldowns = { ready = function() return true end } }
+			function c.isWindingUp()
+				return false
+			end
+			return c
+		end
+		local rage = person("rage", 6)
+		arrive(rage, 1)
+		clock = 100
+		local me, mate, foe = fighter("P6", "Orange", rage), fighter("B1", "Orange"), fighter("B2", "Blue")
+		Telemetry.begin("Team2", "Rect", 0, { me, mate, foe })
+		Telemetry.eliminate(foe, me, "hammer", 1)
+		Telemetry.eliminate(foe, mate, "hammer", 2)
+		for t = 3, 5 do
+			Telemetry.eliminate(me, foe, "hammer", t)
+		end
+		Telemetry.eliminate(me, nil, "explosion", 6)
+		Telemetry.goal(mate, 7)
+		Telemetry.goal(foe, 8)
+		Telemetry.goal(foe, 9)
+		clock = 119.9
+		Telemetry.left(rage)
+		eq(table.concat(quit[rage], "; "), "1 K.O.s - 1 or 2, Deaths - 3 to 5, Score - losing by 1 or 2")
+		Telemetry.roster({ mate, foe }, 10)
+		Telemetry.finish(10, false, nil)
+
+		-- A first match that was cut short counts on into the next one, but its score doesn't.
+		local stays = person("stays", 7)
+		arrive(stays, 1)
+		me = fighter("P7", "Blue", stays)
+		Telemetry.begin("Team2", "Rect", 0, { me, mate })
+		Telemetry.eliminate(me, mate, "hammer", 1)
+		Telemetry.goal(mate, 2)
+		Telemetry.finish(3, false, nil)
+		clock += 200
+		Telemetry.begin("Team2", "Rect", 0, { me, mate })
+		Telemetry.left(stays)
+		eq(#quit[stays], #TelemetryRules.QUIT_STEPS)
+		eq(quit[stays][5], "5 K.O.s - 0, Deaths - 1 or 2, Score - level")
+		Telemetry.roster({ mate }, 4)
+		Telemetry.finish(4, false, nil)
+
+		-- A profile that loads mid-match: the time and the K.O.s before it count.
+		local slow = person("slow", 8)
+		me = fighter("P8", "Orange", slow)
+		Telemetry.begin("Team2", "Rect", 0, { me, foe })
+		Telemetry.eliminate(foe, me, "hammer", 1)
+		Telemetry.eliminate(me, foe, "hammer", 2)
+		clock += 10
+		arrive(slow, 0)
+		eq(last(slow), TutorialRules.FIRST_MATCH)
+		clock += 15
+		Telemetry.left(slow)
+		eq(quit[slow][2], "2 K.O.s - 1 or 2, Deaths - 1 or 2, Score - level")
+		Telemetry.finish(30, false, nil)
+
+		-- Free-for-all: a scorer who left is out of the standings.
+		local solo = person("solo", 9)
+		arrive(solo, 0)
+		me = fighter("P9", "P9", solo)
+		local rival = fighter("B3", "B3")
+		Telemetry.begin("FFA", "Rect", 0, { me, rival, mate })
+		Telemetry.goal(rival, 1)
+		Telemetry.roster({ me, mate }, 2)
+		Telemetry.left(solo)
+		eq(quit[solo][1], "1 K.O.s - 0, Deaths - 0, Score - level")
 	end)
 	test("the lane is laid out in order, and every button lights up only in real reach", function()
 		local E, D = T.Enemies, T.Doors

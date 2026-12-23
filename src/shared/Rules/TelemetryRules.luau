@@ -167,6 +167,53 @@ function TelemetryRules.rates(c: Counters): { [string]: number }
 	return out :: any
 end
 
+-- New players who leave before their first match is over (the "First match quit" funnel): step i is reached by those
+-- who lasted `at` seconds from its kick-off, so the drop after a step is everyone who left in that stretch. Changing the
+-- times or the wording below splits the charts: old and new events can't be compared.
+TelemetryRules.QUIT_FUNNEL = "First match quit"
+TelemetryRules.QUIT_STEPS = {
+	{ at = 0, name = "Quit" },
+	{ at = 20, name = "Lasted 20 s" },
+	{ at = 60, name = "Lasted 1 min" },
+	{ at = 120, name = "Lasted 2 min" },
+	{ at = 180, name = "Lasted 3 min" },
+}
+
+-- The last of QUIT_STEPS someone who left after `seconds` had reached.
+function TelemetryRules.quitStep(seconds: number): number
+	local step = 1
+	for i, s in TelemetryRules.QUIT_STEPS do
+		if seconds >= s.at then
+			step = i
+		end
+	end
+	return step
+end
+
+-- How far `side` is ahead of the best other side (negative: behind). A side that hasn't scored may be missing.
+function TelemetryRules.lead(goals: { [string]: number }, side: string): number
+	local best = 0
+	for other, n in goals do
+		if other ~= side then
+			best = math.max(best, n)
+		end
+	end
+	return (goals[side] or 0) - best
+end
+
+-- How their match was going, as the event's three custom fields. lead: nil if they weren't in a match any more (sent to
+-- the lobby for standing still or by an admin, or it was stopped).
+function TelemetryRules.quitFields(kos: number, deaths: number, lead: number?): (string, string, string)
+	local score = if not lead then "not in the match"
+		elseif lead > 0 then "winning"
+		elseif lead == 0 then "level"
+		elseif lead > -3 then "losing by 1 or 2"
+		else "losing by 3 or more"
+	return "K.O.s - " .. (if kos == 0 then "0" elseif kos < 3 then "1 or 2" else "3 or more"),
+		"Deaths - " .. (if deaths == 0 then "0" elseif deaths < 3 then "1 or 2" elseif deaths < 6 then "3 to 5" else "6 or more"),
+		"Score - " .. score
+end
+
 local function copy(c: Counters): Counters
 	return table.clone(c)
 end

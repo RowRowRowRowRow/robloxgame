@@ -16,7 +16,7 @@ Lune covers the pure rules and selected wiring with Roblox datatypes and stubbed
 ## Module dependencies
 
 ```
-server/init.server ─► World, Match, Vote, Net, Config, CombatRules (RateLimiter)
+server/init.server ─► World, Match, Vote, Telemetry, Net, Config, CombatRules (RateLimiter)
 Vote    ─► Match, VoteRules, Net, Config
 Tutorial ─► Practice (inherits it), TutorialRoom, Combat, Combatant, Bots, Match, Progress, Telemetry, TutorialRules, Net, Config
 Match   ─► World, Combatant, Combat, Bots, MatchRules, MapRules, PressRules, BombRules, CombatRules, Net, Config
