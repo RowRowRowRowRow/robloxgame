@@ -6,7 +6,7 @@
 
 ## 2x Coins
 
-Pass `2126142438` and the four [coin packs](../PROGRESSION_COMPARISON.md#coin-packs) are configured for universe `10783721585`. The pass is a one-time permanent purchase. The [shop](../systems/ui.md#left-rail-and-coin-shop) displays the player's Roblox price and only opens a purchase prompt on an explicit selection.
+Pass `2131447683` and the four [coin packs](../PROGRESSION_COMPARISON.md#coin-packs) are configured for universe `3990521596`. The pass is a one-time permanent purchase. The [shop](../systems/ui.md#left-rail-and-coin-shop) displays the player's Roblox price and only opens a purchase prompt on an explicit selection.
 
 ## Match payouts
 

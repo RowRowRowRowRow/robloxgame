@@ -4,7 +4,7 @@ Hammers come from cases, not direct sale (Rowan, 2026-12-16). Abilities are stil
 
 | | Hammer Case | Premium Case |
 |---|---|---|
-| Cost | 250 coins, or a free case | Robux (developer product 3746871620, "Premium Hammer Case") |
+| Cost | 250 coins, or a free case | Robux (developer product 3750461499, "Premium Hammer Case") |
 | Common / Rare / Epic / Legendary | 50 / 32 / 14 / 4 % | 0 / 50 / 35 / 15 % |
 | Duplicate pays | 50 / 75 / 125 / 200 coins | - / 200 / 400 / 800 coins |
 

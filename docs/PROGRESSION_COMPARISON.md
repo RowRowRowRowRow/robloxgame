@@ -42,7 +42,7 @@ Edit only `src/server/PromoCodes.luau`. Give each entry a unique uppercase ASCII
 
 ### Coin packs
 
-`Config.Progress.CoinPacks` maps the four [developer products](https://create.roblox.com/docs/production/monetization/developer-products) in universe `10783721585` to 1,000, 2,750, 7,000 and 16,000 coins. The shop reads sale status and price from Roblox. All are on sale since 2026-12-15. An ID of zero disables a listing.
+`Config.Progress.CoinPacks` maps the four [developer products](https://create.roblox.com/docs/production/monetization/developer-products) in universe `3990521596` to 1,000, 2,750, 7,000 and 16,000 coins. The shop reads sale status and price from Roblox. All are on sale since 2026-12-15. An ID of zero disables a listing.
 
 Only `Progress.processReceipt` grants purchased coins. It stages the balance and purchase ID together in the existing locked profile save, alongside any pending reward claim. A failed write leaves the reservation for retry, autosave or finalization. The server acknowledges only confirmed purchases. The profile keeps the newest 512 distinct purchase IDs across sessions. The coins grant no XP, quest progress or match bonuses.
 

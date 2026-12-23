@@ -27,7 +27,7 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 - **Live:** "[RELEASE] Bomb Rush", owned by the group "Bomb Rush!" (universe 3990521596, place 11159473474). Server size 8 since 2026-12-22 (it was 6).
 - **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
-- **Known issue:** the coin packs, passes and case and hammer products in `Config` belong to the working place's universe. On 2026-12-22 the live game had no developer products and no passes of its own, and Roblox stopped cross-game sales on 2026-05-30, so nothing priced in Robux can be bought there until its own products exist and their ids are in `Config`.
+- **Products and passes** (made in the live game on 2026-12-22, ids in `Config`): 1,000 Coins 99 Robux, 2,750 Coins 249, 7,000 Coins 599, 16,000 Coins 1299, Premium Hammer Case 89, Rink Captain 499; passes 2x Coins 249 and Instant Spin 109. Roblox only sells a game's own products, so buying doesn't work in the working place, where the old set still exists. **Not tested:** a real purchase in the live game. The six products have Roblox's default icon.
 
 ## Joining mid-match and real players per match, 2026-12-22 (Claude; Codex reviewed)
 

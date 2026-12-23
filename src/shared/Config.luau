@@ -1724,16 +1724,17 @@ Config.Progress = {
 	GiftNoticeSounds = { quests = "QuestNotice", playtime = "PlaytimeNotice" }, -- Config.Sounds, as each notice appears
 	CodeMaxBytes = 32,
 	ClaimTimeout = 12, -- UI may retry after this long. The server still serializes requests.
-	-- Universe 10783721585. Keep product ids tied to their grants. Zero disables a listing.
+	-- All product and pass ids are the live game's (the group's Bomb Rush, universe 3990521596): Roblox only sells a
+	-- game's own, so buying fails in the working place. Keep product ids tied to their grants. Zero disables a listing.
 	-- Roblox supplies the current price and sale status separately for each player.
 	CoinPacks = {
-		{ id = "pouch", coins = 1000, productId = 3746449822, label = "Coin Pouch" },
-		{ id = "case", coins = 2750, productId = 3746449834, label = "Coin Chest" },
-		{ id = "crate", coins = 7000, productId = 3746449840, label = "Coin Crate" },
-		{ id = "vault", coins = 16000, productId = 3746449845, label = "Coin Vault" },
+		{ id = "pouch", coins = 1000, productId = 3750461000, label = "Coin Pouch" },
+		{ id = "case", coins = 2750, productId = 3750461150, label = "Coin Chest" },
+		{ id = "crate", coins = 7000, productId = 3750461262, label = "Coin Crate" },
+		{ id = "vault", coins = 16000, productId = 3750461420, label = "Coin Vault" },
 	},
 	CoinPass = {
-		passId = 2126142438,
+		passId = 2131447683,
 		retrySeconds = 1, -- ownership lookup backoff starts here
 		maxRetrySeconds = 60,
 		resultWait = 3, -- shorter than round stats. Only the pass decision waits.
@@ -1741,7 +1742,7 @@ Config.Progress = {
 	-- Exclusive hammers sold for Robux, one developer product each (owned for good once bought).
 	-- productId 0: not on sale yet; the lobby stand says COMING SOON.
 	ItemProducts = {
-		{ item = "skipper", productId = 3747690414 }, -- "Rink Captain", 499 Robux, on sale since 2026-12-18
+		{ item = "skipper", productId = 3750461554 }, -- "Rink Captain", 499 Robux
 	},
 	-- The featured Exclusive in the lobby: the player's own avatar holding it, a BUY pedestal, and an E prompt
 	-- that opens its page (a closer look, buy, or TRY IT in practice). Two builds to compare:
@@ -1819,14 +1820,14 @@ Config.Progress = {
 			refund = { Common = 50, Rare = 75, Epic = 125, Legendary = 200 },
 		},
 		premium = {
-			name = "Premium Case", productId = 3746871620, -- 0: coming soon. Off sale until published.
+			name = "Premium Case", productId = 3750461499, -- 89 Robux. 0: coming soon
 			odds = { Rare = 50, Epic = 35, Legendary = 15 },
 			refund = { Rare = 200, Epic = 400, Legendary = 800 },
 		},
 		-- The reel: Cards long, stopping on card Stop. Seconds.
 		Reel = { Cards = 44, Stop = 40, Time = 7, CardW = 118, Hold = 0.6 },
 		-- Game pass "Instant Spin" (109 Robux): the reel stops at once (cosmetic only: the server has already rolled).
-		InstantPass = { passId = 2123899609 },
+		InstantPass = { passId = 2129669218 },
 		-- Config.Sounds names. Reveal: by the best rarity rolled; both cases share Open.
 		Sounds = {
 			Open = "CaseOpen", Tick = "CaseTick", Skip = "CaseSkip",
