@@ -87,6 +87,7 @@ export type Combatant = typeof(setmetatable(
 		skidUntil: number, -- a skid is active until this server time (0 = not skidding); Match enforces expiry
 		spawnProtectUntil: number,
 		knockedOut: boolean, -- since kill(); cleared when a new body is attached
+		limbWatch: RBXScriptConnection?, -- a player's body: dresses it again if a limb is swapped (_dressPlayer)
 		shieldHits: number, -- hammer hits the carrier's shield still takes (Config.Bomb.ShieldHits)
 		shieldGraceUntil: number, -- safe for a moment after the shield breaks
 		shieldSlowUntil: number, -- staggered (slower) after the shield breaks
@@ -156,6 +157,7 @@ function Combatant.new(id: string, name: string, player: Player?, side: string, 
 		motion = {},
 		spawnProtectUntil = 0,
 		knockedOut = false,
+		limbWatch = nil :: RBXScriptConnection?,
 		shieldHits = 0,
 		shieldGraceUntil = 0,
 		shieldSlowUntil = 0,
@@ -225,10 +227,10 @@ local function mountHammer(model: Model, sideColor: Color3, skin: string): Model
 	w.Parent = handle
 	hammer:SetAttribute("BR_HammerSkin", skin)
 	hammer:AddTag("Hammer") -- clients pose every hammer holder (SwingAnim)
-	if model:HasTag("BombCarrier") then
+	if model:HasTag("BombCarrier") or model:GetAttribute("BR_HammerThrown") then
 		for _, p in hammer:GetDescendants() do
 			if p:IsA("BasePart") then
-				p.Transparency = 1 -- as _styleHammer: the carrier's is hidden
+				p.Transparency = 1 -- as _styleHammer: the carrier's is hidden, and one that's thrown
 			end
 		end
 	end
@@ -269,6 +271,60 @@ local function buildHammer(model: Model, sideColor: Color3, player: Player?)
 	end)
 end
 
+-- The hammer and the armour, fitted to and welded on the limbs `model` has right now, replacing any it wore.
+local function dress(self: Combatant, model: Model)
+	for _, child in model:GetChildren() do
+		if child.Name == "Hammer" then
+			if child:HasTag("Hammer") then
+				child:Destroy()
+			else
+				child.Name = "HammerItem" -- an avatar item by that name: everything that looks for "Hammer" means ours
+			end
+		end
+	end
+	buildHammer(model, self.color, self.player)
+	Gear.dress(model, self.color) -- the armour, in the side colour (players and bots alike)
+end
+
+function Combatant._unwatchLimbs(self: Combatant)
+	if self.limbWatch then
+		self.limbWatch:Disconnect()
+		self.limbWatch = nil
+	end
+end
+
+-- A player's new body arrives with stand-in limbs. Right after CharacterAdded, Roblox swaps in the avatar's own (all
+-- of them for a bundle body, the head for a custom one), scales them and puts the body in the world. What was welded
+-- to the stand-ins fell through the floor and was gone some 3 seconds later: no hammer, no armour. So a body that
+-- isn't in the world yet is dressed once it is, and any body again if a limb is swapped later.
+function Combatant._dressPlayer(self: Combatant, model: Model)
+	local queued = false
+	local watch: RBXScriptConnection
+	local function queue()
+		if queued then
+			return
+		end
+		queued = true
+		task.defer(function() -- all the limbs are swapped in one go: once, after the last
+			queued = false
+			if self.limbWatch == watch and model.Parent and not self.knockedOut then
+				dress(self, model)
+			end
+		end)
+	end
+	watch = model.ChildAdded:Connect(function(child)
+		if child:IsA("BasePart") then
+			queue()
+		end
+	end)
+	self.limbWatch = watch
+	if model.Parent then
+		dress(self, model)
+	else
+		model.AncestryChanged:Once(queue)
+	end
+end
+
 -- Bind (or re-bind after respawn) the physical character.
 function Combatant.attach(self: Combatant, model: Model)
 	table.clear(self.motion) -- a new body or a teleport isn't movement (recentSpeed, the slam radius)
@@ -300,8 +356,12 @@ function Combatant.attach(self: Combatant, model: Model)
 			part.CollisionGroup = CHARACTERS
 		end
 	end)
-	buildHammer(model, self.color, self.player)
-	Gear.dress(model, self.color) -- the armour, in the side colour (players and bots alike)
+	self:_unwatchLimbs()
+	if self.player then
+		self:_dressPlayer(model)
+	else
+		dress(self, model) -- a bot's body is finished, and dressed before it enters the world (Bots.giveBody)
+	end
 
 	if not model:FindFirstChild("SideHighlight") then
 		local h = Instance.new("Highlight")
@@ -396,6 +456,7 @@ end
 -- the highlight, hammer, armour, carry tag, and the BR_Combatant tag and BR_Side/BR_Color/BR_Name that
 -- clients read for nameplates and targeting (left behind, a lobby player kept a stale side tag).
 function Combatant.detachVisuals(self: Combatant)
+	self:_unwatchLimbs()
 	local model = self.model
 	if model then
 		local hl = model:FindFirstChild("SideHighlight")
@@ -408,6 +469,7 @@ function Combatant.detachVisuals(self: Combatant)
 		end
 		Gear.strip(model)
 		model:RemoveTag("BombCarrier")
+		model:SetAttribute("BR_HammerThrown", nil) -- still out: left on, it hid the hammer in the next match too
 		CollectionService:RemoveTag(model, "BR_Combatant")
 		model:SetAttribute("BR_Side", nil)
 		model:SetAttribute("BR_Color", nil)

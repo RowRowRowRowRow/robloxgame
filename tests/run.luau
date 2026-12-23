@@ -3364,6 +3364,7 @@ do
 end
 
 require("./locker")(suite, test, eq)
+require("./respawn-dress")(suite, test, eq)
 require("./cases")(suite, test, eq, near)
 require("./case-server")(suite, test, eq)
 require("./admin")(suite, test, eq)
