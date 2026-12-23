@@ -17,3 +17,6 @@ prototypes/**/*.mp4
 # Raw ElevenLabs takes (trimmed .ogg copies are tracked)
 assets/sfx/exclusive/
 assets/sfx/generated/
+
+# Roblox catalogue meshes used for thumbnails (theirs, not ours to redistribute)
+art/refs/roblox_avatar/
