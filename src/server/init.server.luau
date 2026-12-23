@@ -76,6 +76,11 @@ match.beforeStart = function(players)
 	end
 end
 
+-- Someone training keeps training until the next match; anyone else in the lobby joins the running one (Vote).
+match.isBusy = function(player)
+	return practice:has(player)
+end
+
 Vote.start(match)
 
 RunService.Heartbeat:Connect(function(dt)

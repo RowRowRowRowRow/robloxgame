@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local LateJoinRules = require(Shared.Rules.LateJoinRules)
 local Net = require(Shared.Net)
 local Palette = Config.Palette
 local ChatClear = require(script.Parent.ChatClear)
@@ -674,7 +675,12 @@ function Hud.start()
 				hint.Text = "Free-for-all: grab the bomb, score in EITHER goal"
 			end
 		elseif m and m.state ~= "Idle" and not practicing then -- practice shows no top text
-			hint.Text = "Match in progress - you'll be in the next one"
+			local timeLeft = if m.state == "Live" and m.liveEndsAt then m.liveEndsAt - nowServer else m.timeLeft or 0
+			hint.Text = if player:GetAttribute("BR_Afk") then "Match in progress - turn AFK off to play"
+				elseif Config.LateJoin.Enabled and m.mode ~= "FFA" and not player:GetAttribute("BR_SitOut")
+					and LateJoinRules.open(m.state, timeLeft, m.suddenDeath == true, false, Config.LateJoin.MinTimeLeft)
+				then "Match in progress - getting you in"
+				else "Match in progress - you'll be in the next one"
 		else
 			hint.Text = ""
 		end
@@ -792,7 +798,7 @@ function Hud.start()
 				local fuse: HudView.Fuse? = nil
 				local possession = "none"
 				local carrierName: string? = nil
-				if b and active then
+				if b and active and mySide then -- waiting in the lobby: the hint has that place
 					local duration = b.fuseDuration or Config.Bomb.FuseDuration
 					if b.state == "Carried" then
 						local c = matchCarrier()

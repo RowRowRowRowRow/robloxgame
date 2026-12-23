@@ -648,6 +648,12 @@ function Progress.joined(c: any)
 	end
 end
 
+-- A player left a running match: what they did in it so far pays nothing. They may join it again (Match.joinLate),
+-- and until then practice must not count towards it.
+function Progress.left(player: Player)
+	tallies[player] = nil
+end
+
 -- The player did something real, in a match or practice: their playtime runs for ActiveWindow more.
 function Progress.active(player: Player?)
 	local s = player and sessions[player]

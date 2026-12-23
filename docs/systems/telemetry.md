@@ -27,3 +27,11 @@ Only combatants in the match roster are recorded, so the practice room adds noth
 ## Verified (Studio, 2026-12-02)
 
 A bot-only 2 Teams match, checked against `tools/playtest/combat_log.client.luau`. They agree on swings (23), whiffs (8), parry presses (5), blocks (2), misses (3), hammer kills (14) and misses punished (2). The victim classes sum to the kills. The carry end causes sum to the carries (12). Counter-kills differ by design: the logger counts a kill by anyone within 1 s of a parry, while telemetry counts only the parrier's own kill. No errors in the output.
+
+## Real players per match (Creator Hub)
+
+Each match sends one custom event, `MatchRealPlayers`, from `Telemetry.finish`. It's the number that says when bots can go: total players online doesn't show how many share a match.
+
+- **Value:** the average number of real players during the match, weighted by time (one player for half of it and three for the rest is 2).
+- **Fields:** `Real players - N` (that average as a whole number, for the spread), `Map - Rect` or `Presses`, `Ended - finished` or `cut short` (the last player left, or an admin stopped it).
+- **Where:** Creator Hub, the live game, Analytics > Custom events. Roblox ignores events from Studio, and charts can take a day; View Events there is close to live.

@@ -144,7 +144,8 @@ function MenuUi.start()
 		activate(key)
 	end)
 	-- Daily Rewards opens by itself once per join, if there was a day to claim on joining: as soon as the
-	-- player is in the lobby with no other panel up. nil until the first snapshot says.
+	-- player is in the lobby with no other panel up. Not while a match runs: they're about to join it, which would
+	-- shut the panel, so it waits until they're back. nil until the first snapshot says.
 	local offerDaily: boolean? = nil
 	local started = false
 	local rewards = RewardUi.start(bar.badge, function(ready)
@@ -154,7 +155,8 @@ function MenuUi.start()
 		if offerDaily and not ready then
 			offerDaily = false
 		end
-		if started and offerDaily and not State.menuOpen and not State.inMatch() and not State.inPractice() then
+		local joining = State.match ~= nil and State.match.state ~= "Idle" and player:GetAttribute("BR_Afk") ~= true
+		if started and offerDaily and not State.menuOpen and not joining and not State.inPractice() then
 			activate("calendar")
 		end
 	end)

@@ -77,6 +77,8 @@ These are the defaults. Open the top-right cog to change keyboard and mouse cont
 
 **Practice:** walk through the violet PRACTICE portal in the lobby to train with a bomb, a goal and a training dummy. When the next match starts you're taken into it, as from the lobby. To keep practising, turn AFK on.
 
+**Joining mid-match:** arrive while a match is running and you take a bot's place in it after about 3 seconds, on the team with fewer players. In the last 20 seconds you wait for the next match instead.
+
 
 ### Not in M0 (by design)
 

@@ -16,6 +16,9 @@ export type VictimState = {
 
 export type Counters = { [string]: number }
 
+-- A count that changes now and then (the real players in a match), averaged over time.
+export type Level = { value: number, since: number, startedAt: number, area: number }
+
 -- `all` counts every event; `humans` only those whose subject is a human player (the subject is
 -- the actor for swings/parries/dashes/kills, the victim for deaths and victim classes).
 export type Tally = {
@@ -79,6 +82,24 @@ function TelemetryRules.median(list: { number }): number?
 		return sorted[(n + 1) // 2]
 	end
 	return (sorted[n // 2] + sorted[n // 2 + 1]) / 2
+end
+
+function TelemetryRules.newLevel(value: number, t: number): Level
+	return { value = value, since = t, startedAt = t, area = 0 }
+end
+
+function TelemetryRules.setLevel(level: Level, value: number, t: number)
+	level.area += level.value * math.max(0, t - level.since)
+	level.value, level.since = value, t
+end
+
+-- The average from the start until `t` (the value itself if no time has passed).
+function TelemetryRules.averageLevel(level: Level, t: number): number
+	local span = t - level.startedAt
+	if span <= 0 then
+		return level.value
+	end
+	return (level.area + level.value * math.max(0, t - level.since)) / span
 end
 
 function TelemetryRules.new(): Tally

@@ -391,7 +391,7 @@ function DO.lobby(call)
 		if practice:has(player) then
 			practice:leave(player, false) -- in both while a match is being set up (Match.start)
 		end
-		match:sendToLobby(player, "An admin sent you to the lobby.")
+		match:sendToLobby(player, "An admin sent you to the lobby.", true)
 	elseif practice:has(player) then
 		practice:leave(player, true)
 		NotifyRemote:FireClient(player, "An admin sent you to the lobby.")

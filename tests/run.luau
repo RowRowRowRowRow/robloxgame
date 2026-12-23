@@ -15,6 +15,7 @@ local StatsRules = require("../src/shared/Rules/StatsRules")
 local LifetimeRules = require("../src/shared/Rules/LifetimeRules")
 local ProgressRules = require("../src/shared/Rules/ProgressRules")
 local RelayRules = require("../src/shared/Rules/RelayRules")
+local LateJoinRules = require("../src/shared/Rules/LateJoinRules")
 
 local passed, failed = 0, 0
 local currentSuite = ""
@@ -196,6 +197,7 @@ do
 		local services = {
 			ReplicatedStorage = { WaitForChild = function() return shared end },
 			Teams = { FindFirstChild = function(_, name) return name end },
+			Players = { GetPlayers = function() return {} end },
 		}
 		env.game = { GetService = function(_, k) return services[k] end }
 		env.workspace = { GetServerTimeNow = function() return 100 end }
@@ -2893,6 +2895,74 @@ test("a drop clears the carry's helpers", function()
 	RelayRules.reset(s)
 	RelayRules.pickup(RCFG, s, "b1", "Blue", 2)
 	eq(#RelayRules.goal(RCFG, s, "b1", 3), 0)
+end)
+
+suite("LateJoinRules")
+test("a running match can be joined until its closing seconds", function()
+	for _, state in { "Countdown", "Live", "GoalPause" } do
+		eq(LateJoinRules.open(state, 180, false, false, 20), true, state)
+	end
+	for _, state in { "Idle", "Results" } do
+		eq(LateJoinRules.open(state, 180, false, false, 20), false, state)
+	end
+	eq(LateJoinRules.open("Live", 20, false, false, 20), true)
+	eq(LateJoinRules.open("Live", 19.9, false, false, 20), false)
+end)
+
+test("nobody joins sudden death or the pause after the winning goal", function()
+	eq(LateJoinRules.open("Live", 0, true, false, 0), false)
+	eq(LateJoinRules.open("GoalPause", 100, false, true, 20), false)
+end)
+
+test("a newcomer goes to the side with fewer players, then the one behind", function()
+	local function side(orange, blue, orangeScore, blueScore, previous)
+		return LateJoinRules.side({
+			{ side = "Orange", humans = orange, score = orangeScore or 0 },
+			{ side = "Blue", humans = blue, score = blueScore or 0 },
+		}, 4, previous)
+	end
+	eq(side(2, 1), "Blue")
+	eq(side(1, 2), "Orange")
+	eq(side(1, 2, 4, 0), "Orange", "even teams come before the score")
+	eq(side(1, 1, 3, 1), "Blue")
+	eq(side(1, 1, 2, 2), "Orange")
+	eq(side(4, 3), "Blue")
+	eq(side(4, 4), nil)
+end)
+
+test("someone who left and came back stays on their side while it has room", function()
+	local sides = { { side = "Orange", humans = 1, score = 0 }, { side = "Blue", humans = 3, score = 4 } }
+	eq(LateJoinRules.side(sides, 4, "Blue"), "Blue")
+	sides[2].humans = 4
+	eq(LateJoinRules.side(sides, 4, "Blue"), "Orange")
+end)
+
+test("the bot that makes way is down, or else furthest from the bomb, and never the carrier", function()
+	local function bot(carrying, down, distance)
+		return { carrying = carrying, down = down, distance = distance }
+	end
+	eq(LateJoinRules.bot({ bot(false, false, 10), bot(false, false, 60), bot(false, false, 30) }), 2)
+	eq(LateJoinRules.bot({ bot(false, false, 90), bot(false, true, 0) }), 2)
+	eq(LateJoinRules.bot({ bot(false, true, 5), bot(false, false, 90) }), 1)
+	eq(LateJoinRules.bot({ bot(true, false, 90), bot(false, false, 10) }), 2)
+	eq(LateJoinRules.bot({ bot(true, false, 0) }), nil)
+	eq(LateJoinRules.bot({}), nil)
+end)
+
+suite("Real players in a match")
+test("the average weighs each count by how long it lasted", function()
+	local level = TelemetryRules.newLevel(1, 100)
+	near(TelemetryRules.averageLevel(level, 100), 1)
+	TelemetryRules.setLevel(level, 3, 150)
+	near(TelemetryRules.averageLevel(level, 200), 2)
+	TelemetryRules.setLevel(level, 0, 200) -- the last one left as the match closed
+	near(TelemetryRules.averageLevel(level, 200), 2)
+end)
+
+test("counts set before any time passes don't weigh in", function()
+	local level = TelemetryRules.newLevel(0, 10)
+	TelemetryRules.setLevel(level, 5, 10)
+	near(TelemetryRules.averageLevel(level, 20), 5)
 end)
 
 suite("Manual AFK")

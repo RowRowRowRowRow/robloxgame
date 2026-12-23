@@ -61,6 +61,15 @@ Config.Vote = {
 	PollInterval = 0.25,
 }
 
+-- Joining a running team match from the lobby, in place of a bot (2026-12-22; before that a newcomer waited for
+-- the next match, over 3 minutes at worst). MinTimeLeft: with less of the match left than this, they wait for
+-- the next one. Delay: seconds in the lobby first, to see where they are.
+Config.LateJoin = {
+	Enabled = true,
+	MinTimeLeft = 20,
+	Delay = 3,
+}
+
 -- Idle players in a live match: warned after WarnAfter seconds without moving or acting, sent back
 -- to the lobby at KickAfter. Only live play counts (not countdowns, goal pauses, being dead or
 -- stunned), and being knocked around doesn't count as moving. MoveSpeed: studs/s that counts as moving.

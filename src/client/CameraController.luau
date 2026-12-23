@@ -104,7 +104,7 @@ end
 
 -- The server stands you on a spawn facing the middle of the arena, but the camera kept looking wherever it did
 -- before, and on mouse and gamepad it then turned your body to match: rounds opened facing a wall. So for a moment
--- after a kick-off, a goal reset or a new body, a jump in position (or the first sight of a body) turns the camera
+-- after a kick-off, a goal reset, joining a running match or a new body, a jump in position (or the first sight of a body) turns the camera
 -- to face the way the body was put down.
 local seenRoot: BasePart? = nil
 local seenAt: Vector3? = nil
@@ -369,13 +369,15 @@ end
 
 function CameraController.start()
 	local lastState: string? = nil
+	local wasIn = false
 	State.changed.Event:Connect(function(kind: string)
 		if kind == "match" then
 			local state = State.match and State.match.state
-			if state ~= lastState and (state == "Countdown" or state == "GoalPause") then
+			local inMatch = State.inMatch()
+			if (state ~= lastState and (state == "Countdown" or state == "GoalPause")) or (inMatch and not wasIn) then
 				faceUntil = os.clock() + Config.Camera.FaceWindow
 			end
-			lastState = state
+			lastState, wasIn = state, inMatch
 		elseif kind == "practice" then
 			faceUntil = os.clock() + Config.Camera.FaceWindow
 		end

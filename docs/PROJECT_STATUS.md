@@ -23,6 +23,19 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial, abilities, sound list.
 
+## Live game and working place
+
+- **Live:** "[RELEASE] Bomb Rush", owned by the group "Bomb Rush!" (universe 3990521596, place 11159473474). Server size 8 since 2026-12-22 (it was 6).
+- **Working place, usually open in Studio:** "Untitled Experience" on Rowan's account (universe 10783721585, place 101565483274008). Changes there reach players only when published to the live game.
+- **Known issue:** the coin packs, passes and case and hammer products in `Config` belong to the working place's universe. On 2026-12-22 the live game had no developer products and no passes of its own, and Roblox stopped cross-game sales on 2026-05-30, so nothing priced in Robux can be bought there until its own products exist and their ids are in `Config`.
+
+## Joining mid-match and real players per match, 2026-12-22 (Claude; Codex reviewed)
+
+- **A player who arrives mid-match takes a bot's place** after about 3 seconds instead of waiting for the next match (`docs/systems/lobby-vote-and-afk.md`).
+- **Each match reports its average number of real players** to the Creator Hub (`docs/systems/telemetry.md`), to decide when bots can go. Next step for that, not built: a minimum team size that can be lowered live, 4 to 3 to 2.
+- Tested in Studio with one player and a match kept running: 40 joins in a row on Four Presses and both rules (closing seconds, sent out by an admin) on The Foundry, no script errors, never more than 4 a side. **Not tested:** two real accounts, a real phone, the ad before the game, and the Creator Hub event (Studio's aren't recorded).
+- Codex ran out of usage before its final report. Its findings so far are fixed (match pay for practice parries, dodging an admin's send-out by rejoining, arriving on a teammate), except one kept on purpose: someone who comes back to a side now full of players joins the other.
+
 ## Admin tools, 2026-12-22 (Claude; Codex reviewed twice)
 
 - **`/kick`, `/ban`, `/unban`, `/admin`, `/unadmin`** with a player ID, and an **ADMIN panel** (small button by the lobby menu, seen only by the owner and admins): players, gifts, mute, bots on/off, restart or end the match, announcements, and a log for the owner.

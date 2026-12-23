@@ -15,6 +15,19 @@ Player-facing rules: README "Lobby vote" and "AFK". This file covers the impleme
 - `Match:start(mode, players)` takes up to the mode's `maxPlayers`; bots fill empty slots.
 - Practice room: players in it play the next match like anyone in the lobby (Rowan, 2026-12-22; before that they sat out unless they had voted, so with voting off they never played). `Match.beforeStart` takes them out of practice just before they're placed. To keep practising through matches, turn AFK on. The vote panel shows in practice too, and holding Vote cursor (default Left Alt) frees the mouse. Clicks on vote buttons take priority over the practice action bound to left click. Once a vote locks, manual withdrawal is the only exception to a fixed winner (leavers' votes stay), and casting closes exactly at the deadline on both server and client (`VoteRules.canCast`). A rejected vote doesn't clear the AFK flag; walking does.
 
+## Joining a running match
+
+Anyone who could play the next match but reaches the lobby while one is running joins it, in place of a bot (2026-12-22; before that a newcomer waited over 3 minutes at worst). `Config.LateJoin`, `Rules/LateJoinRules.luau` (pure, tested), `Match.joinLate`, `Vote.joinRunning`.
+
+- **When:** `Delay` seconds after the server first sees them ready in the lobby, during the countdown, live play or a goal pause. Not with less than `MinTimeLeft` on the clock, in sudden death, or after the winning goal: they get the next match. Team modes only.
+- **Who:** not players with AFK on, sent back as idle (until they move), in the practice room, or sent out by an admin (until the next match starts, even if they rejoin the server; `Match.sitOut`, and `BR_SitOut` for the HUD).
+- **Side:** the one with fewer players, then the one behind. Someone who left the server and came back gets their old side while it has room, so leaving isn't a way to swap teams.
+- **Bot:** one that's knocked out, else the furthest from the bomb. Never the carrier: if that's the side's only bot, the player waits for it to lose the bomb. Its line leaves the round stats. An empty slot (bots off) is filled without removing anyone.
+- They arrive at their side's spawn with the most room, with spawn protection and fresh cooldowns, the camera facing the arena.
+- **Rewards:** leaving a match drops what they earned in it (`Progress.left`), so coming back starts from zero and practice in between doesn't count.
+- **Loading players** (`Player.Presence`, which also covers Roblox's ad before the game) aren't put in a match, late or at the start, until they can see it.
+- Daily Rewards, which opens by itself on joining, waits until they're back in the lobby.
+
 ## Manual AFK
 
 The gunmetal button shows red OFF or green ON text. While manual AFK is on in the lobby, the camera stays in third person with a free mouse even when the ballot disappears. This leaves the saved View unchanged for practice, matches and returning from AFK.

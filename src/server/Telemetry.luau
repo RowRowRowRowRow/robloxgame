@@ -4,8 +4,11 @@
 -- gameplay. Only combatants registered at match start (or backfilled into it) are recorded, so
 -- practice-room combat (a different roster) is ignored. At match end it prints one
 -- `[Telemetry] <json>` line, sets workspace attribute Telemetry_Last and appends to
--- Telemetry_History (a JSON array of the last Config.Telemetry.HistorySize matches).
+-- Telemetry_History (a JSON array of the last Config.Telemetry.HistorySize matches). It also sends the match's
+-- average number of real players to the Creator Hub (custom event MatchRealPlayers), the number that says when
+-- bots can go; Roblox ignores events from Studio.
 
+local AnalyticsService = game:GetService("AnalyticsService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -50,6 +53,9 @@ local recs: { [Combatant]: Rec } = {}
 local order: { Rec } = {}
 local holder: Combatant? = nil
 local holdStart = 0
+local realPlayers = TelemetryRules.newLevel(0, 0)
+local reporter: Player? = nil -- a real player of this match: Roblox files every event under one
+local map = ""
 
 local function newRec(c: Combatant): Rec
 	return {
@@ -73,12 +79,15 @@ local function newRec(c: Combatant): Rec
 end
 
 -- Start recording a match with this roster.
-function Telemetry.begin(matchMode: string, t: number, roster: { Combatant })
+function Telemetry.begin(matchMode: string, mapName: string, t: number, roster: { Combatant })
 	if not TC.Enabled then
 		return
 	end
 	active = true
 	mode = matchMode
+	map = mapName
+	reporter = nil
+	realPlayers = TelemetryRules.newLevel(0, t)
 	startedAt = t
 	tally = TelemetryRules.new()
 	recs = {}
@@ -87,9 +96,25 @@ function Telemetry.begin(matchMode: string, t: number, roster: { Combatant })
 	for _, c in roster do
 		Telemetry.register(c)
 	end
+	Telemetry.roster(roster, t)
 end
 
--- A combatant joined the match (backfilled bot).
+-- Someone joined or left the match: how many of `roster` are real players from now on.
+function Telemetry.roster(roster: { Combatant }, t: number)
+	if not active then
+		return
+	end
+	local n = 0
+	for _, c in roster do
+		if c.player then
+			n += 1
+			reporter = c.player
+		end
+	end
+	TelemetryRules.setLevel(realPlayers, n, t)
+end
+
+-- A combatant joined the match (backfilled bot, or a player who took a bot's place).
 function Telemetry.register(c: Combatant)
 	if active and not recs[c] then
 		local r = newRec(c)
@@ -341,6 +366,26 @@ local function publish(summary: any)
 	workspace:SetAttribute("Telemetry_History", encoded)
 end
 
+-- One event per match. Its value is the average; the first field, that average as a whole number, gives the
+-- spread ("what does a typical match have?"), which an average over all matches hides.
+local function report(average: number, completed: boolean)
+	local player = reporter
+	if not player then
+		return
+	end
+	local Field = Enum.AnalyticsCustomFieldKeys
+	local ok, err = pcall(function()
+		AnalyticsService:LogCustomEvent(player, "MatchRealPlayers", average, {
+			[Field.CustomField01.Name] = ("Real players - %d"):format(math.max(1, round(average, 0))),
+			[Field.CustomField02.Name] = "Map - " .. map,
+			[Field.CustomField03.Name] = if completed then "Ended - finished" else "Ended - cut short",
+		})
+	end)
+	if not ok then
+		warn("[BombRush] MatchRealPlayers event failed: " .. tostring(err))
+	end
+end
+
 -- End of the match (completed = it ran to a result). Safe to call again: only the first counts.
 function Telemetry.finish(t: number, completed: boolean, winner: string?)
 	if not active then
@@ -352,6 +397,9 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 		Telemetry.skidEnd(c)
 	end
 	active = false
+	local average = round(TelemetryRules.averageLevel(realPlayers, t), 1)
+	report(average, completed)
+	reporter = nil
 
 	local players, bots = 0, 0
 	local perCombatant = {}
@@ -387,8 +435,9 @@ function Telemetry.finish(t: number, completed: boolean, winner: string?)
 		completed = completed,
 		winner = winner,
 		duration = round(t - startedAt, 1),
-		players = players,
+		players = players, -- everyone who played any of it...
 		bots = bots,
+		realPlayers = average, -- ...and the average number of real players at once
 		-- counts: events by the actor (swings, kills...) or victim (deaths, victim_*); humanCounts: the human subset.
 		counts = rounded(s.counts, 1),
 		humanCounts = rounded(s.humanCounts, 1),

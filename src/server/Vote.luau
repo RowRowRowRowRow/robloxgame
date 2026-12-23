@@ -4,6 +4,7 @@
 -- change their vote until it locks. It locks early as soon as no remaining voter could change the
 -- result, then starts Config.Vote.LockedDelay later. Everyone in the lobby or the practice room, up to the
 -- mode's cap, plays; bots fill the rest. Players sent back for being AFK sit out until they move or vote.
+-- Anyone who reaches the lobby while a match runs joins it in place of a bot (Match.joinLate).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,11 +39,15 @@ local function rootPosition(player: Player): Vector3?
 	return if root then root.Position else nil
 end
 
--- Who'll play the next match: anyone (practising too) not in a match and not sitting out as AFK.
+-- Who'll play the next match: anyone (practising too) not in a match and not sitting out as AFK. Nor anyone whose
+-- device is still loading or showing them Roblox's ad before the game: they join once they can see it.
 local function eligiblePlayers(): ({ Player }, boolean)
 	local audience = false
 	local list = {}
 	for _, player in Players:GetPlayers() do
+		if player.Presence ~= Enum.PlayerPresence.Connected then
+			continue
+		end
 		local present, eligible = VoteRules.participation(match == nil or match:combatantFor(player) ~= nil,
 			player:GetAttribute("BR_Afk") == true, afk[player] ~= nil)
 		audience = audience or present
@@ -162,6 +167,28 @@ local function updateAfk()
 	end
 end
 
+-- While a match runs: everyone who could play it joins, Config.LateJoin.Delay seconds after we first see them.
+local waiting: { [Player]: number } = {} -- since when
+local function joinRunning(m: Match.Match, t: number)
+	local eligible = eligiblePlayers()
+	for player in waiting do
+		if not table.find(eligible, player) then
+			waiting[player] = nil
+		end
+	end
+	for _, player in eligible do
+		if m.isBusy and m.isBusy(player) then
+			waiting[player] = nil
+			continue
+		end
+		local since = waiting[player] or t
+		waiting[player] = since
+		if t - since >= Config.LateJoin.Delay then
+			m:joinLate(player) -- refused for now? asked again on the next poll
+		end
+	end
+end
+
 function Vote.start(m: Match.Match)
 	match = m
 	m.onAfk = Vote.markAfk
@@ -171,8 +198,10 @@ function Vote.start(m: Match.Match)
 			updateAfk()
 			if not m:isIdle() then
 				stop()
+				joinRunning(m, workspace:GetServerTimeNow())
 				continue
 			end
+			table.clear(waiting)
 			local eligible, audience = eligiblePlayers()
 			if not audience then
 				stop()

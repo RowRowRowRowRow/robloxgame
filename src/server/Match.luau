@@ -3,6 +3,7 @@
 -- AFK checks and state broadcasts.
 -- Pure timing/scoring logic lives in Shared.Rules (MatchRules, BombRules); this file wires it to the world.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Teams = game:GetService("Teams")
 
@@ -13,6 +14,7 @@ local MapRules = require(Shared.Rules.MapRules)
 local PressRules = require(Shared.Rules.PressRules)
 local MatchRules = require(Shared.Rules.MatchRules)
 local BombRules = require(Shared.Rules.BombRules)
+local LateJoinRules = require(Shared.Rules.LateJoinRules)
 local CombatRules = require(Shared.Rules.CombatRules)
 local AntiCheatRules = require(Shared.Rules.AntiCheatRules)
 local StatsRules = require(Shared.Rules.StatsRules)
@@ -77,6 +79,8 @@ export type Match = typeof(setmetatable(
 		onFinished: (() -> ())?,
 		onAfk: ((Player) -> ())?, -- a player was sent to the lobby for being AFK
 		beforeStart: (({ Player }) -> ())?, -- called with the players just before they're placed (Practice lets them go)
+		sitOut: { [number]: boolean }, -- user ids an admin sent to the lobby: not back in this match, even by rejoining the server
+		isBusy: ((Player) -> boolean)?, -- in the practice room: left there until the next match, not pulled into this one
 		connections: { RBXScriptConnection },
 		stats: StatsRules.Stats?, -- this match's (or the last one's) round stats
 		finisherId: string?, -- who scored the match-winning goal
@@ -256,6 +260,8 @@ function Match.new(pitches: { [string]: World.Pitch }, lobby: World.Lobby): Matc
 		onFinished = nil :: (() -> ())?,
 		onAfk = nil :: ((Player) -> ())?,
 		beforeStart = nil :: (({ Player }) -> ())?,
+		sitOut = {},
+		isBusy = nil :: ((Player) -> boolean)?,
 		connections = {},
 	}, Match)
 	self:_placeBombAtCentre()
@@ -386,6 +392,7 @@ function Match._addCombatant(self: Match, c: Combatant)
 	if c.player then
 		self.byPlayer[c.player] = c
 	end
+	Telemetry.roster(self.roster, now())
 end
 
 function Match._spawnPoint(self: Match, c: Combatant, index: number): (Vector3, Vector3)
@@ -523,6 +530,10 @@ function Match.start(self: Match, mode: Mode, players: { Player })
 	self.acLast = {}
 	self.sideInfo = {}
 	self.message = nil
+	self.sitOut = {} -- an admin's "send to lobby" lasted for that match only
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("BR_SitOut", nil)
+	end
 
 	local sides: { string } = {}
 	if isTeamMode(mode) then
@@ -628,7 +639,7 @@ function Match._kickOff(self: Match, sides: { string }, t: number)
 	self:_placeBombAtCentre()
 	self.rules:start(sides, t)
 	self:_respawnAll(t)
-	Telemetry.begin(self.mode, t, self.roster)
+	Telemetry.begin(self.mode, self.pitch.name, t, self.roster)
 	self.stats = StatsRules.new()
 	self.winnerSide = nil
 	self.finisherId = nil
@@ -693,12 +704,7 @@ function Match.setBots(self: Match, on: boolean)
 		for i = #self.roster, 1, -1 do
 			local c = self.roster[i]
 			if not c.player then
-				self:_takeOut(c, t)
-				self.botRespawnSeq[c], self.botRespawnPending[c] = nil, nil
-				if self.stats then
-					StatsRules.remove(self.stats, c.id)
-				end
-				Bots.despawn(c)
+				self:_removeBot(c, t)
 			end
 		end
 		if state ~= "Idle" then
@@ -715,6 +721,19 @@ function Match.setBots(self: Match, on: boolean)
 			end
 		end
 	end
+end
+
+-- Take a bot out of the match for good, its line in the round stats included.
+function Match._removeBot(self: Match, c: Combatant, t: number)
+	if c:isValid() then
+		Combat.cancelWindup(c, t) -- clients drop its telegraph and any slam warning
+	end
+	self:_takeOut(c, t)
+	self.botRespawnSeq[c], self.botRespawnPending[c] = nil, nil
+	if self.stats then
+		StatsRules.remove(self.stats, c.id)
+	end
+	Bots.despawn(c)
 end
 
 function Match._sideCount(self: Match, side: string): number
@@ -783,12 +802,14 @@ function Match._takeOut(self: Match, c: Combatant, t: number)
 	c:detachVisuals()
 	if c.player then
 		self.byPlayer[c.player] = nil
+		Progress.left(c.player)
 	end
 	local idx = table.find(self.roster, c)
 	if idx then
 		table.remove(self.roster, idx)
 	end
 	self.acLast[c] = nil
+	Telemetry.roster(self.roster, t)
 	local state = self.rules.state
 	if not isTeamMode(self.mode) and state ~= "Idle" and state ~= "Results" then
 		self.rules:removeSide(c.side)
@@ -845,10 +866,112 @@ function Match._backfill(self: Match, side: string)
 	end)
 end
 
--- Send a player who's still in the server back to the lobby mid-match.
-function Match.sendToLobby(self: Match, player: Player, message: string?)
+-- The bot on `side` that makes way for a player.
+function Match._spareBot(self: Match, side: string): Combatant?
+	local bots, list = {}, {}
+	local bombPos = self.bombPart.Position
+	for _, c in self.roster do
+		if c.side == side and not c.player then
+			local pos = c:position()
+			table.insert(bots, c)
+			table.insert(list, {
+				carrying = self:carrier() == c,
+				down = not c:isValid(),
+				distance = if pos then (pos - bombPos).Magnitude else 0,
+			})
+		end
+	end
+	local i = LateJoinRules.bot(list)
+	return if i then bots[i] else nil
+end
+
+-- Which of the side's spawns has the most room: between goals everyone stands on theirs.
+function Match._roomiestSpawn(self: Match, side: string): number
+	local best, bestRoom = 1, -1
+	for i, spawn in self.pitch.teamSpawns[side] do
+		local room = math.huge
+		for _, c in self.roster do
+			local pos = if c:isValid() then c:position() else nil
+			if pos then
+				room = math.min(room, (pos - spawn).Magnitude)
+			end
+		end
+		if room > bestRoom then
+			best, bestRoom = i, room
+		end
+	end
+	return best
+end
+
+-- Put a player from the lobby into the running team match, in place of a bot (or in an empty slot). False if
+-- it's too late, there's no room, or they have no body yet: Vote asks again on its next poll.
+function Match.joinLate(self: Match, player: Player): boolean
+	local rules = self.rules
+	local t = now()
+	if self.sitOut[player.UserId] then
+		player:SetAttribute("BR_SitOut", true) -- for the HUD, if they left the server and came back
+		return false
+	end
+	if not Config.LateJoin.Enabled or not isTeamMode(self.mode) or self.byPlayer[player]
+		or not LateJoinRules.open(rules.state, rules:timeLeft(t), rules.suddenDeath, rules.pendingWinner ~= nil, Config.LateJoin.MinTimeLeft)
+	then
+		return false
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 or not character:FindFirstChild("HumanoidRootPart") then
+		return false
+	end
+
+	local humans: { [string]: number } = {}
+	for _, c in self.roster do
+		if c.player then
+			humans[c.side] = (humans[c.side] or 0) + 1
+		end
+	end
+	local options = {}
+	for _, side in rules.sides do
+		table.insert(options, { side = side, humans = humans[side] or 0, score = rules.scores[side] or 0 })
+	end
+	local id = "P" .. player.UserId
+	local row = self.stats and self.stats.rows[id]
+	local teamSize = (Config.Modes :: any)[self.mode].teamSize
+	local side = LateJoinRules.side(options, teamSize, if row then row.side else nil)
+	if not side then
+		return false
+	end
+	if self:_sideCount(side) >= teamSize then
+		local bot = self:_spareBot(side)
+		if not bot then
+			return false -- its only bot is carrying the bomb
+		end
+		self:_removeBot(bot, t)
+	end
+	local place = self:_roomiestSpawn(side)
+
+	local c = Combatant.new(id, player.DisplayName, player, side, (Config.Teams :: any)[side].color)
+	self:_addCombatant(c)
+	player.Team = getTeam(side)
+	player.Neutral = false
+	c:attach(character)
+	local pos, look = self:_spawnPoint(c, place)
+	self:_teleport(c, t, pos, look)
+	c:resetCombatState()
+	c:protect(t, Config.Combat.SpawnProtection)
+	NotifyRemote:FireClient(player, ("You're in! You took a bot's place on %s."):format(string.upper(self:_sideLabel(side))))
+	self:_broadcast(t)
+	return true
+end
+
+-- Send a player who's still in the server back to the lobby mid-match. sitOut: they stay there until the next
+-- match (an admin sent them), instead of joining this one again.
+function Match.sendToLobby(self: Match, player: Player, message: string?, sitOut: boolean?)
 	if not self.byPlayer[player] then
 		return
+	end
+	if sitOut then
+		self.sitOut[player.UserId] = true
+		player:SetAttribute("BR_SitOut", true)
 	end
 	self:removePlayer(player)
 	if player.Parent then

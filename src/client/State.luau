@@ -64,9 +64,10 @@ end
 
 Net.event("Match_State").OnClientEvent:Connect(function(snapshot)
 	local before = State.match
-	-- A new match gives us a fresh combatant: the last one's cooldowns don't apply.
+	local wasIn = State.inMatch()
+	-- A new match, or joining one that's running, gives us a fresh combatant: the last one's cooldowns don't apply.
 	local inIt = snapshot and snapshot.sidesByPlayer and snapshot.sidesByPlayer[tostring(Players.LocalPlayer.UserId)] ~= nil
-	if inIt and snapshot.state == "Countdown" and not (before and before.state == "Countdown") then
+	if inIt and (not wasIn or (snapshot.state == "Countdown" and not (before and before.state == "Countdown"))) then
 		table.clear(State.cooldownReadyAt)
 		State.changed:Fire("cooldown")
 	end

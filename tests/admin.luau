@@ -643,26 +643,40 @@ return function(suite, test, eq)
 		end
 		local function noop() end
 		local cfg = load("shared/Config")
-		local w = { log = {}, spawned = 0, despawned = 0 }
+		local w = { log = {}, told = {}, humans = nil, spawned = 0, despawned = 0 }
 		local function note(name)
 			return function() table.insert(w.log, name) end
 		end
 		local shared = { Config = cfg, Net = { event = noop, unreliable = noop }, Rules = {
 			MatchRules = require("../src/shared/Rules/MatchRules"), MapRules = {}, PressRules = {},
-			StatsRules = require("../src/shared/Rules/StatsRules"),
+			StatsRules = require("../src/shared/Rules/StatsRules"), LateJoinRules = require("../src/shared/Rules/LateJoinRules"),
 		} }
-		local services = { ReplicatedStorage = { WaitForChild = function() return shared end }, Teams = {} }
+		shared.Net.event = function(name)
+			return { FireClient = function(_, player, text) table.insert(w.told, { name, player, text }) end }
+		end
+		local services = { ReplicatedStorage = { WaitForChild = function() return shared end },
+			Teams = { FindFirstChild = function(_, name) return name end }, Players = { GetPlayers = function() return {} end } }
 		env.game = { GetService = function(_, k) return services[k] end }
 		env.workspace = { GetServerTimeNow = function() return 100 end }
 		env.task = { spawn = function(fn, ...) fn(...) end, delay = function(_, fn, ...) fn(...) end, wait = noop, defer = noop }
 		env.script = { Parent = {
-			Combat = { clearAbilities = noop, cancelWindup = noop }, Combatant = {},
-			Telemetry = { begin = note("begin"), finish = note("finish"), register = noop },
-			Progress = { matchStart = note("start"), matchEnd = note("end"), joined = noop },
+			Combat = { clearAbilities = noop, cancelWindup = noop },
+			Combatant = { new = function(id, name, player, side)
+				return { id = id, name = name, player = player, side = side, detachVisuals = noop, resetCombatState = noop,
+					isValid = function() return true end, position = noop, attach = function(c, model) c.model = model end,
+					protect = function(c) c.protected = true end }
+			end },
+			Telemetry = { begin = note("begin"), finish = note("finish"), register = noop, roster = function(roster)
+				w.humans = 0
+				for _, c in roster do
+					w.humans += if c.player then 1 else 0
+				end
+			end },
+			Progress = { matchStart = note("start"), matchEnd = note("end"), joined = noop, left = function(player) w.left = player end },
 			Bots = {
 				spawn = function(_, side)
 					w.spawned += 1
-					return { id = "B" .. w.spawned, name = "Bot", side = side, resetCombatState = noop, protect = noop, detachVisuals = noop }
+					return { id = "B" .. w.spawned, name = "Bot", side = side, position = noop, isValid = function() return true end, resetCombatState = noop, protect = noop, detachVisuals = noop }
 				end,
 				despawn = function() w.despawned += 1 end,
 			},
@@ -671,7 +685,11 @@ return function(suite, test, eq)
 		local Match = load("server/Match")
 		local m = setmetatable({
 			mode = mode, botsEnabled = true, generation = 1, roster = {}, byPlayer = {}, acLast = {}, sideInfo = {},
-			pitch = {}, bomb = { reset = noop }, rules = shared.Rules.MatchRules.new(cfg.Match),
+			pitch = { teamSpawns = {
+				Orange = { r.Vector3.new(-50, 0, -40), r.Vector3.new(-50, 0, 0), r.Vector3.new(-50, 0, 40) },
+				Blue = { r.Vector3.new(50, 0, -40), r.Vector3.new(50, 0, 0), r.Vector3.new(50, 0, 40) },
+			} },
+			sitOut = {}, bomb = { reset = noop }, bombPart = { Position = r.Vector3.new(0, 0, 0) }, rules = shared.Rules.MatchRules.new(cfg.Match),
 			botRespawnSeq = {}, botRespawnPending = {},
 			carrier = noop, endSkid = function(_, c) c.skidEnded = true end, _respawnAll = noop, _placeBombAtCentre = noop, _broadcast = noop,
 			_broadcastBomb = noop, _teleport = noop, _returnPlayerToLobby = noop,
@@ -680,7 +698,7 @@ return function(suite, test, eq)
 		for i, side in roster do
 			local human = side:sub(1, 1) ~= "-"
 			side = side:gsub("^-", "")
-			local c = { id = "C" .. i, name = "C" .. i, side = side, detachVisuals = noop, isValid = function() return true end, resetCombatState = noop, player = if human then { UserId = i, Parent = true } else nil }
+			local c = { id = "C" .. i, name = "C" .. i, side = side, position = function() return r.Vector3.new(i, 0, 0) end, detachVisuals = noop, isValid = function() return true end, resetCombatState = noop, player = if human then { UserId = i, Parent = true } else nil }
 			table.insert(m.roster, c)
 			if c.player then
 				m.byPlayer[c.player] = c
@@ -724,6 +742,106 @@ return function(suite, test, eq)
 		eq(m:_sideCount("Orange"), 4) eq(m:_sideCount("Blue"), 4)
 		m:_backfill("Blue") -- one too many is thrown away
 		eq(m:_sideCount("Blue"), 4)
+	end)
+
+	-- A player standing in the lobby.
+	local function newcomer(id, body)
+		local attributes = {}
+		local root = {}
+		local character = {
+			FindFirstChildOfClass = function() return { Health = 100 } end,
+			FindFirstChild = function() return root end,
+		}
+		return {
+			UserId = id, DisplayName = "New" .. id, Parent = true, Character = if body == false then nil else character,
+			GetAttribute = function(_, k) return attributes[k] end,
+			SetAttribute = function(_, k, v) attributes[k] = v end,
+		}
+	end
+	local FULL = { "Orange", "-Orange", "-Orange", "-Orange", "-Blue", "-Blue", "-Blue", "-Blue" }
+
+	test("joining late: a player takes a bot's place on the side with fewer players", function()
+		local m, w = matchWith("Team2", { "Orange", "Blue" }, FULL)
+		m:restart() -- so there are stats
+		m.rules:update(1000)
+		local gone = m.roster[8] -- Blue's furthest from the bomb
+		local player = newcomer(50)
+		eq(m:joinLate(player), true)
+		local c = m.byPlayer[player]
+		eq(c.side, "Blue") eq(player.Team, "Blue") eq(c.model, player.Character) eq(c.protected, true)
+		eq(#m.roster, 8) eq(m:_sideCount("Blue"), 4) eq(table.find(m.roster, gone), nil)
+		eq(w.despawned, 1) eq(w.humans, 2)
+		eq(m.stats.rows[gone.id], nil) eq(m.stats.rows.P50.side, "Blue") eq(#m.stats.order, 8)
+		eq(w.told[#w.told][2], player)
+		eq(m:joinLate(player), false) -- already in
+		eq(#m.roster, 8)
+	end)
+
+	test("joining late: the carrier is never the bot that goes", function()
+		local m, w = matchWith("Team2", { "Orange", "Blue" }, FULL)
+		local carrier = m.roster[8]
+		m.carrier = function() return carrier end
+		m.dropBomb = function() error("dropped the bomb") end
+		eq(m:joinLate(newcomer(50)), true)
+		eq(table.find(m.roster, carrier) ~= nil, true) eq(w.despawned, 1)
+		local alone, w2 = matchWith("Team2", { "Orange", "Blue" }, { "Orange", "Orange", "Orange", "Orange", "Blue", "Blue", "Blue", "-Blue" })
+		alone.carrier = function() return alone.roster[8] end
+		eq(alone:joinLate(newcomer(50)), false) -- Blue's last bot has it: ask again in a moment
+		eq(w2.despawned, 0) eq(#alone.roster, 8)
+	end)
+
+	test("joining late: eight players are never more than eight", function()
+		local m = matchWith("Team2", { "Orange", "Blue" }, FULL)
+		for id = 50, 56 do
+			eq(m:joinLate(newcomer(id)), true, tostring(id))
+		end
+		eq(m:_sideCount("Orange"), 4) eq(m:_sideCount("Blue"), 4) eq(m:_humanCount(), 8)
+		eq(m:joinLate(newcomer(57)), false)
+		eq(#m.roster, 8)
+	end)
+
+	test("joining late: they arrive where nobody is standing", function()
+		local m = matchWith("Team2", { "Orange", "Blue" }, FULL)
+		for i, z in { -40, 0 } do -- two of Blue on their spawns, everyone else far off
+			m.roster[4 + i].position = function() return r.Vector3.new(50, 0, z) end
+		end
+		m.roster[8].position = function() return r.Vector3.new(0, 0, 900) end -- the bot that goes
+		local placed
+		m._spawnPoint = function(_, _, index) placed = index end
+		eq(m:joinLate(newcomer(50)), true)
+		eq(placed, 3)
+	end)
+
+	test("joining late: with bots off they fill an empty slot", function()
+		local m, w = matchWith("Team2", { "Orange", "Blue" }, { "Orange" })
+		eq(m:joinLate(newcomer(50)), true)
+		eq(m:_sideCount("Blue"), 1) eq(w.despawned, 0)
+	end)
+
+	test("joining late: not at the end, without a body, or after an admin sent them out", function()
+		local m, w = matchWith("Team2", { "Orange", "Blue" }, FULL)
+		eq(m:joinLate(newcomer(50, false)), false)
+		local sent = newcomer(51)
+		eq(m:joinLate(sent), true)
+		m.sendToLobby(m, sent, nil, true)
+		eq(m.byPlayer[sent], nil) eq(#m.roster, 8) -- a bot is back in the slot
+		eq(w.left, sent) -- their rewards from this match are dropped
+		eq(m:joinLate(sent), false)
+		local again = newcomer(51) -- they left the server and came back
+		eq(m:joinLate(again), false) eq(again:GetAttribute("BR_SitOut"), true)
+		local afk = newcomer(52)
+		eq(m:joinLate(afk), true)
+		m:sendToLobby(afk) -- AFK: back once they move (Vote)
+		eq(m:joinLate(afk), true)
+		m.rules.pendingWinner = "Orange"
+		eq(m:joinLate(newcomer(53)), false)
+		m.rules.pendingWinner = nil
+		m.rules.suddenDeath = true
+		eq(m:joinLate(newcomer(53)), false)
+		m.rules.suddenDeath = false
+		m.rules.state = "Results"
+		eq(m:joinLate(newcomer(53)), false)
+		eq(#m.roster, 8)
 	end)
 
 	test("bots off in a free-for-all removes their sides", function()
