@@ -1,7 +1,8 @@
 --!strict
 -- The stand's avatar: a copy of yours, only on your screen, that shows off the featured hammer. It keeps its joints,
 -- so hats and hair stay on the head whatever it does. SwingAnim poses it like any hammer holder: the hammer's own
--- swing, moving parts and trail. Between swings it dances, hammer in hand (Config.Progress.Featured.Codex.Show).
+-- swing, moving parts and trail. Between swings it shows off with emotes, hammer in hand
+-- (Config.Progress.Featured.Codex.Show).
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -136,9 +137,27 @@ local function face(copy: Model, root: BasePart, home: CFrame, degrees: number)
 	until x >= 1 or not copy.Parent
 end
 
--- Swings and dances in turn until the copy is destroyed. With reduced motion it only stands there.
+-- Slide the right hand `studs` up the shaft from where it grips, over `seconds`: a long hammer is twirled from its
+-- middle, or its head goes through the floor.
+local function choke(copy: Model, studs: number, seconds: number)
+	local hammer = copy:FindFirstChild("Hammer")
+	local handle = if hammer and hammer:IsA("Model") then hammer.PrimaryPart else nil
+	local weld = handle and handle:FindFirstChild("BR_GripWeld")
+	if not handle or not weld or not weld:IsA("Weld") then
+		return
+	end
+	local from, to = weld.C1.Position, handle.PivotOffset.UpVector * studs
+	local started = os.clock()
+	repeat
+		task.wait()
+		local x = math.clamp((os.clock() - started) / seconds, 0, 1)
+		weld.C1 = CFrame.new(from:Lerp(to, x * x * (3 - 2 * x)))
+	until x >= 1 or not copy.Parent
+end
+
+-- Swings and emotes in turn until the copy is destroyed. With reduced motion it only stands there.
 local function perform(copy: Model, humanoid: Humanoid, root: BasePart, home: CFrame, deck: number)
-	SwingAnim.rest(copy, true)
+	SwingAnim.arms(copy, "rest")
 	local animator = Instance.new("Animator")
 	animator.Parent = humanoid
 	local tracks: { [string]: AnimationTrack } = {}
@@ -164,6 +183,11 @@ local function perform(copy: Model, humanoid: Humanoid, root: BasePart, home: CF
 		task.wait(over - strike)
 	end
 	track(S.Idle, Enum.AnimationPriority.Idle):Play()
+	for _, act in S.Acts do
+		if act.Emote then
+			track(act.Emote, Enum.AnimationPriority.Action) -- starts loading it
+		end
+	end
 	local n = 0
 	while true do
 		task.wait(S.Rest)
@@ -178,16 +202,25 @@ local function perform(copy: Model, humanoid: Humanoid, root: BasePart, home: CF
 		local act = S.Acts[n]
 		if act.Emote then
 			local emote = track(act.Emote, Enum.AnimationPriority.Action)
+			if emote.Length <= 0 then
+				continue -- not loaded, or taken down by its creator: on to the next act
+			end
+			task.spawn(face, copy, root, home, act.Turn or 0)
+			task.spawn(choke, copy, act.Choke or 0, S.TurnTime)
+			SwingAnim.arms(copy, "free")
 			emote:Play(S.Fade)
-			task.wait(act.Time or 3)
+			task.wait(act.Time or emote.Length)
 			emote:Stop(S.Fade)
+			SwingAnim.arms(copy, "rest")
+			task.spawn(choke, copy, 0, S.TurnTime)
+			face(copy, root, home, 0)
 		else
-			SwingAnim.rest(copy, false)
+			SwingAnim.arms(copy, nil)
 			face(copy, root, home, act.Turn or 0)
 			for _ = 1, act.Swings or 1 do
 				swing(act.Slam == true)
 			end
-			SwingAnim.rest(copy, true)
+			SwingAnim.arms(copy, "rest")
 			face(copy, root, home, 0)
 		end
 	end

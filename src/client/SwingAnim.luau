@@ -173,8 +173,8 @@ type Holder = {
 	swingStartedAt: number?, -- os.clock() of the current swing
 	slam: boolean, -- the current swing is a slam (its own, longer timeline)
 	heldAt: number?, -- os.clock() at which it was stopped mid-swing (SwingAnim.hold)
-	resting: boolean?, -- one-handed, hammer out to the side (SwingAnim.rest)
-	restWeight: number?, -- 0..1 blend of that hold
+	arms: string?, -- "rest" or "free" instead of the two-handed stance (SwingAnim.arms)
+	restWeight: number?, -- 0..1 blend of the "rest" hold
 }
 
 local holders: { [Model]: Holder } = {}
@@ -301,12 +301,13 @@ function SwingAnim.startedRecently(model: Model, window: number, slam: boolean?)
 	return at ~= nil and os.clock() - at < window and holder.slam == (slam == true)
 end
 
--- Hold the hammer out to the side in the right hand (Config.Swing.Rest) and leave the rest of the body to the
--- Animator, or take the two-handed stance again. For the lobby stand's avatar, which dances between its swings.
-function SwingAnim.rest(model: Model, on: boolean)
+-- For the lobby stand's avatar, between its swings. "rest": the hammer out to the side in the right hand
+-- (Config.Swing.Rest), the rest of the body left to the Animator. "free": the arms too, hammer still in hand, for an
+-- emote. nil: the two-handed stance again.
+function SwingAnim.arms(model: Model, how: string?)
 	local holder = holderOf(model)
 	if holder then
-		holder.resting = on
+		holder.arms = how
 	end
 end
 
@@ -402,7 +403,8 @@ local function stepHolders(dt: number)
 			end
 		end
 		-- The carrier hugs the bomb instead (carry pose below); blend the stance out and back in.
-		local target = if model:HasTag("BombCarrier") then 0 else 1
+		local free = holder.arms == "free"
+		local target = if free or model:HasTag("BombCarrier") then 0 else 1
 		if target == 0 and holder.swingStartedAt then
 			SwingAnim.cancel(model)
 		end
@@ -422,8 +424,9 @@ local function stepHolders(dt: number)
 			end
 		end
 		local rest = holder.restWeight or 0
-		if holder.resting or rest > 0 then
-			rest = if holder.resting then math.min(1, rest + step) else math.max(0, rest - step)
+		if holder.arms or rest > 0 then
+			-- Also while the arms are free, so the one-handed hold fades straight into the emote and back.
+			rest = if holder.arms then math.min(1, rest + step) else math.max(0, rest - step)
 			holder.restWeight = rest
 			rest = easeInOutCubic(rest)
 			pose = mix(pose, REST, rest)
@@ -439,7 +442,7 @@ local function stepHolders(dt: number)
 
 		-- The hammer's own swing style and moving parts (cosmetic; the strike times are the same for all).
 		local flair = HammerMotion.NONE
-		if holder.mover and not hidden and target > 0 then
+		if holder.mover and not hidden and (target > 0 or free) then
 			local still = ShieldFx.reducedMotion()
 			if not still then
 				flair = HammerMotion.flair(skin, holder.slam, swingT)

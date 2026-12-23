@@ -1851,10 +1851,12 @@ Config.Progress = {
 		Codex = {
 			Range = 74, CheckSeconds = 0.35,
 			Deck = 1.05, BoardX = -5, TitleHeight = 8.35,
-			-- The avatar's show (client/FeaturedCodexAvatar), in turn: the hammer's own swing and slam, and Roblox's own
-			-- emotes (those play in any game, an uploaded one only in its owner's). Offset: studs from the deck's
-			-- avatar mark, -Z toward the viewer. Rest: seconds between acts. Turn: degrees he turns first (negative:
-			-- to his right); swung facing the viewer, the hammer goes through the goal behind him. Time: seconds.
+			-- The avatar's show (client/FeaturedCodexAvatar), in turn: the hammer's own swing and slam, and emotes made
+			-- by creators on the avatar Marketplace, which any game may play. Emote: the emote's animation id (not its
+			-- Marketplace id, which is in the comment). One that doesn't load is skipped.
+			-- Offset: studs from the deck's avatar mark, -Z toward the viewer. Rest: seconds between acts. Turn: degrees
+			-- he turns for an act (negative: to his right), and Choke: studs his hand slides up the shaft for it; both
+			-- measured so the hammer clears the goal behind him and the ice. Time: seconds, whole loops.
 			Show = {
 				Offset = Vector3.new(0, 0, -1.9),
 				Rest = 1, TurnTime = 0.3, Fade = 0.25,
@@ -1862,14 +1864,16 @@ Config.Progress = {
 				Idle = "rbxassetid://507766388",
 				Acts = {
 					{ Swings = 2, Turn = -70 },
-					{ Emote = "rbxassetid://507771019", Time = 5 }, -- dance
+					{ Emote = "rbxassetid://82601534427729", Time = 4.7, Turn = 20, Choke = 2.2 }, -- Ice Skating, by Hawk's UGCs (113586833944303)
 					{ Slam = true, Turn = -90 },
-					{ Emote = "rbxassetid://507770677", Time = 2.6 }, -- cheer
-					{ Emote = "rbxassetid://507776043", Time = 5 }, -- another dance
+					{ Emote = "rbxassetid://106474571689299", Time = 6.1, Turn = 40, Choke = 3 }, -- Spin Item! [IDLE], by Prime Time UGC (83009955303961)
 					{ Swings = 1, Turn = -70 },
+					{ Emote = "rbxassetid://120500147347751", Time = 5.3, Turn = 15, Choke = 1.8 }, -- Air Guitar, by Metal Attire Emporium (120500675462989)
 					{ Slam = true, Turn = -90 },
-					{ Emote = "rbxassetid://507777268", Time = 5 }, -- and another
-				} :: { { Swings: number?, Slam: boolean?, Turn: number?, Emote: string?, Time: number? } },
+					{ Emote = "rbxassetid://81906153130028", Time = 5, Turn = 30, Choke = 2.4 }, -- Hype the Crowd, by MocapAnimations (81724470803146)
+					{ Swings = 2, Turn = -70 },
+					{ Emote = "rbxassetid://95192414913040", Time = 3.9, Turn = 30, Choke = 3 }, -- Dramatic Bow, by AnimDawgs (124663831035973)
+				} :: { { Swings: number?, Slam: boolean?, Turn: number?, Emote: string?, Time: number?, Choke: number? } },
 			},
 			-- The scoreboard banner on the crossbar's face (studs; Pixels per stud; Out: in front of the face).
 			Banner = { Size = Vector2.new(11.2, 2.05), Lift = 0, Out = 0.06, Pixels = 80, Brightness = 1.4, Range = 140 },

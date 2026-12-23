@@ -40,8 +40,8 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 
 - **Price sign:** shows the Robux icon and 499, inside its pill. Every other message it can show (OWNED, COMING SOON, PRICE UNAVAILABLE...) fits too.
 - **Your avatar on it:** hair and hats sit on the head again. Roblox now holds accessories on with a `RigidConstraint` instead of an `AccessoryWeld`, so the old frozen copy left them where the head was when it was copied.
-- **It moves:** two slapshots, a dance, a slam with the hammer's ice burst, a cheer, more dances, on repeat (about 35 s), hammer held out to the side in between so the sign stays readable. No sound. With reduced motion (or shakes off) it only stands there. How: `docs/systems/exclusive-hammers.md` ("The lobby stand").
-- Tested in Studio on a PC with four bodies (blocky with layered clothing, two bundle ones, R6, which only stands there), copied while running, and through respawns and leaving its range mid-move. **Not tested:** a real phone; the live price (the scratch place showed OWNED, so the text was put in by a script). **Not published yet.**
+- **It moves:** swings and slams (with the hammer's ice burst) in turn with five creator-made Marketplace emotes, hammer in hand: ice skating, spinning it, air guitar, hyping the crowd, a bow. About 45 s, then again; in between it holds the hammer out to the side so the sign stays readable. No sound. With reduced motion (or shakes off) it only stands there. How: `docs/systems/exclusive-hammers.md` ("The lobby stand").
+- Tested in Studio on a PC with four bodies (blocky with layered clothing, two bundle ones, R6, which only stands there), copied while running, and through respawns and leaving its range mid-move. **Not tested:** a real phone; the emotes in the live game (Studio plays them and refuses a stranger's private animation; one that fails is skipped); the live price (the scratch place showed OWNED, so the text was put in by a script). **Not published yet.**
 
 ## Flickering corners, and cases to open, 2026-12-23 (Claude; Codex reviewed)
 
