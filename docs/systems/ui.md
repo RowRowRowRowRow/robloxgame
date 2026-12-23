@@ -41,7 +41,7 @@ Gamepad navigation of the vote buttons; phone-sized screens (chat and top UI tog
 - **Data:** the server (`PlayerStats`) puts each list on the `LegendsBoard` part as an attribute, `BR_Rows_<field>` (JSON of `{ name, value }`, about 2 KB when full), and `BR_Global` is false when the lists hold this server's players only. Names are display names, looked up 200 at a time (Roblox refuses more per request), best ranks first; the rest show as "Player" for a minute.
 - **Why the client draws it:** a `SurfaceGui` gets input only from inside `PlayerGui`, on a part with `CanQuery` on.
 - **Rows** are recycled: six per list, whatever its length.
-- **Touch:** Roblox's thumbstick takes touches on the left of the screen before a `SurfaceGui` sees them, so swiping K.O.s walked the character. `BR_BoardSwipe` (ContextActionService, one step above the thumbstick) takes a touch that starts on a list and scrolls it, with a flick. Buttons and panels in front still win.
+- **Touch:** Roblox's thumbstick takes touches on the left of the screen before a `SurfaceGui` sees them, so swiping K.O.s walked the character. `BR_BoardSwipe` (ContextActionService, one step above the thumbstick) takes a touch that starts on a list long enough to scroll, and moves it, with a flick. Buttons and panels in front still win.
 - **Gamepad:** D-pad up and down move the list the middle of the screen points at by one screen of rows, unless a menu, a vote or a highlight is using the D-pad.
 
 ## Match screens (2026-12-06)
