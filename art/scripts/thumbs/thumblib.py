@@ -121,16 +121,16 @@ GRIP = {n: V((s*1.5, .02, 1.98)) for s, n in ((-1, "L"), (1, "R"))}
 HOST = dict(Helmet="neck", Chest="waist", Pack="waist", Torso="waist", Belt="hip")
 for n in "LR": HOST.update({"Pad"+n: "arm"+n, "Sleeve"+n: "arm"+n, "Forearm"+n: "fore"+n, "Glove"+n: "hand"+n, "Thigh"+n: "leg"+n, "Shorts"+n: "leg"+n, "Shin"+n: "shin"+n, "Knee"+n: "shin"+n, "Boot"+n: "foot"+n})
 
-def s_shoe(hero, tc): return flat("shoe", "#FFFFFF" if tc is None else "#F4F0EA", 0, .4, .3, hero=hero)
 class Avatar:
-    def __init__(s, team="orange", face="grin", skin_col="#F2B98A", hero=1, solid=None, hair="#6E3B1E", kit="armor"):
+    def __init__(s, team="orange", face="grin", skin_col="#F2B98A", hero=1, solid=None, kit="armor", look="swept"):
         s.team, s.hero, s.solid = team, hero, solid; tc = ORANGE if team == "orange" else CYAN; s.color = tc
         cloth = "#20242F" if not solid else solid
         M = dict(Team=flat("team", tc, 0, .26, .7, hero=hero), White=flat("white", WHITE, 0, .3, .5, hero=hero), dark=flat("dark", "#1B2030", .35, .38, .25, hero=hero),
                  steel=flat("steel", "#6B7892", .85, .28, hero=hero), rubber=flat("rubber", "#0E1118", 0, .6, hero=hero))
         if solid: M = {k: flat("solid", solid, 0, .3, .5, emit=.18, hero=hero) for k in M}
         s.parts = []                                                            # (joint, object, rest matrix)
-        if kit == "casual": s.casual(skin_col, face, hair); return
+        if kit == "casual":
+            import cast; cast.dress(s, skin_col, face, look); s.X = {}; s.root = Matrix(); s.head = 1.0; return
         with bpy.data.libraries.load(os.path.join(ART, "blender", "characters", "BR_Armor_orange.blend")) as (src, dst):
             dst.objects = [n for n in src.objects if n.startswith("BR_Armor_") and "_Fit_" not in n]
         for o in dst.objects:
@@ -151,50 +151,6 @@ class Avatar:
             part("arm"+n, rbox((.98, .98, 1.3), .16), cl, (q*1.5, 0, 3.36)); part("fore"+n, rbox((.96, .96, 1.12), .16), cl, (q*1.5, 0, 2.78))
             part("hand"+n, rbox((.95, .95, .5), .14), sk if not solid else M["Team"], (q*1.5, 0, 2.1))
             part("leg"+n, rbox((.98, .96, 1.36), .14), cl, (q*.5, 0, 1.59)); part("shin"+n, rbox((.97, .95, 1.3), .14), cl, (q*.5, 0, .81)); part("foot"+n, rbox((.98, .98, .3), .08), cl, (q*.5, 0, .16))
-        s.X = {}; s.root = Matrix(); s.head = 1.0
-    def casual(s, skin_col, face, hair):
-        """An everyday player, our own design: swept-up messy hair, team-colour hoodie, joggers, trainers."""
-        H = s.hero; tc = s.color; hood = flat("hoodie", tc, 0, .62, .08, hero=H); hd = flat("hoodie", "#D9480F" if s.team == "orange" else "#1184D0", 0, .65, hero=H); wh = flat("white", WHITE, 0, .4, .3, hero=H)
-        jog = flat("jog", "#2B3768", 0, .7, hero=H); ink = flat("ink", "#171C33", 0, .5, .2, hero=H); sk = skin(skin_col, face, H); hr = flat("hair", hair, 0, .5, .1, hero=H); hl = flat("hair", "#8F5228", 0, .5, .1, hero=H)
-        def part(j, bm, m, c, angle=60): s.parts.append((j, obj("C_"+j, bm, m, angle=angle), Matrix.Translation(c)))
-        def tube(P, w, t, up, n=10, tip=True):                                  # chunky tapered lock or cord along P
-            P = [V(p) for p in P]; Q = []
-            for i in range(len(P)-1):
-                a, b, c, d = P[max(i-1, 0)], P[i], P[i+1], P[min(i+2, len(P)-1)]
-                for k in range(7): u = k/7; Q.append(.5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u**3))
-            Q.append(P[-1]); bm = bmesh.new(); prev = None; m = len(Q)-1
-            for i, q in enumerate(Q):
-                f = i/m; k = (.72+.28*sin(min(f/.35, 1)*pi/2))*((1-max(0, (f-.4)/.6)**1.9)**.8 if tip else 1) if f < 1 else (.02 if tip else 1); d = (Q[min(i+1, m)]-Q[max(i-1, 0)]).normalized(); o = (V(up)-d*V(up).dot(d)).normalized(); x = d.cross(o)
-                ring = [bm.verts.new(q+x*(w*k*cos(2*pi*j/n))+o*(t*k*(sin(2*pi*j/n) if sin(2*pi*j/n) > 0 else .5*sin(2*pi*j/n)))) for j in range(n)]
-                if prev:
-                    for j in range(n): bm.faces.new((prev[j], prev[(j+1) % n], ring[(j+1) % n], ring[j]))
-                else: bm.faces.new(ring[::-1])
-                prev = ring
-            bm.faces.new(prev); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return bm
-        C = (0, 0, 4.60); part("neck", lathe([(.30, -.6), (.46, -.592), (.535, -.56), (.58, -.50), (.598, -.42), (.6, -.3), (.6, .3), (.598, .42), (.58, .50), (.535, .56), (.46, .592), (.30, .6)]), sk, C)
-        cap = lathe([(.625, -.3), (.64, -.1), (.65, .2), (.645, .42), (.60, .58), (.48, .68), (.25, .73), (.02, .74)], 48)   # scalp, cut high over the face
-        for v in cap.verts:
-            r = math.hypot(v.co.x, v.co.y); lo = .40 if v.co.y > .22 else .02 if v.co.y > -.12 else -.3
-            if r > .5 and v.co.z < lo: v.co.z = lo
-        part("neck", cap, hr, C)
-        L = [((-.34, .30, .62), (-.30, .60, .58), (-.12, .74, .46), (.12, .76, .40), (.22, .78, .44)), ((-.10, .30, .66), (-.02, .62, .62), (.18, .75, .50), (.40, .70, .42), (.50, .68, .47)), ((-.48, .16, .56), (-.52, .46, .54), (-.42, .62, .42), (-.26, .70, .33), (-.17, .73, .34)), ((.16, .28, .64), (.30, .54, .60), (.48, .58, .46), (.62, .44, .34), (.72, .38, .38)),
-             ((-.30, .20, .62), (-.22, .42, .88), (.02, .52, 1.02), (.28, .50, 1.00), (.42, .46, .92)), ((-.05, .10, .66), (.06, .22, .96), (.30, .26, 1.08), (.54, .22, 1.02), (.64, .20, .92)), ((-.36, -.02, .62), (-.36, .10, .92), (-.18, .16, 1.10), (.06, .14, 1.16), (.20, .12, 1.10)), ((.14, -.16, .62), (.30, -.12, .88), (.52, -.12, .92), (.74, -.10, .80), (.82, -.08, .70)), ((-.20, -.26, .60), (-.16, -.30, .86), (.04, -.34, .98), (.30, -.36, .92), (.42, -.36, .82)),
-             ((.52, .10, .50), (.68, .14, .34), (.70, .18, .10), (.66, .24, -.10), (.68, .30, -.16)), ((-.52, .10, .50), (-.68, .14, .34), (-.71, .18, .12), (-.67, .24, -.06), (-.70, .30, -.12)), ((.50, -.12, .50), (.70, -.14, .28), (.70, -.12, -.02), (.66, -.08, -.26), (.74, -.04, -.34)), ((-.50, -.12, .50), (-.71, -.14, .28), (-.71, -.12, -.02), (-.67, -.08, -.24), (-.76, -.04, -.32)),
-             ((-.40, -.30, .52), (-.50, -.54, .30), (-.46, -.60, -.02), (-.40, -.58, -.34), (-.44, -.66, -.44)), ((0, -.38, .56), (.02, -.68, .30), (.02, -.70, -.04), (0, -.64, -.38), (.04, -.74, -.48)), ((.40, -.30, .52), (.50, -.54, .30), (.46, -.60, -.02), (.40, -.58, -.34), (.46, -.66, -.44))]
-        for i, P in enumerate(L):
-            if 4 <= i <= 8: P = [(x, y, z if z < .66 else .66+(z-.66)*.52) for x, y, z in P]      # keep the quiff sitting on the scalp
-            m = sum((V(p) for p in P), V())/len(P); part("neck", tube(P, .25 if 4 <= i <= 8 else .20, .20 if 4 <= i <= 8 else .13, m-V((0, 0, .1)) if i > 3 else (0, .75, .65)), hl if i in (1, 4, 7) else hr, C, 180)
-        part("waist", rbox((1.96, 1.0, 1.62), .16), hood, (0, 0, 3.22)); part("hip", rbox((1.94, .985, .74), .12), jog, (0, 0, 2.10)); part("waist", rbox((1.99, 1.03, .22), .07), hd, (0, 0, 2.52))
-        part("waist", rbox((1.16, .12, .50), .05), hd, (0, .50, 2.88)); part("waist", tube([(-.62, .30, 4.02), (-.72, -.10, 4.12), (-.45, -.55, 4.06), (0, -.68, 4.0), (.45, -.55, 4.06), (.72, -.10, 4.12), (.62, .30, 4.02)], .20, .20, (0, 0, 1), tip=False), hood, (0, 0, 0), 180); part("waist", tube([(-.62, .30, 4.0), (-.34, .54, 3.90), (0, .60, 3.82), (.34, .54, 3.90), (.62, .30, 4.0)], .11, .11, (0, 0, 1), tip=False), hd, (0, 0, 0), 180)
-        for q in (-1, 1): part("waist", tube([(q*.24, .60, 3.84), (q*.27, .60, 3.62), (q*.25, .57, 3.40)], .035, .035, (0, 1, 0), 8, False), wh, (0, 0, 0), 180)
-        em = lathe([(.02, 0), (.21, 0), (.23, .02), (.21, .06), (.02, .06)], 28); bmesh.ops.rotate(em, matrix=Matrix.Rotation(radians(-90), 3, "X"), verts=em.verts); part("waist", em, ink, (-.58, .49, 3.42))
-        for dz, w in ((.07, .30), (-.06, .32)): part("waist", rbox((w, .04, .065), .018), flat("badge", GOLD, 0, .4, emit=.4, hero=H), (-.58, .56, 3.42+dz))
-        part("waist", tube([(-.58, .53, 3.62), (-.60, .53, 3.72), (-.68, .53, 3.76)], .028, .028, (0, 1, 0), 8, False), wh, (0, 0, 0), 180)
-        for q, n in ((-1, "L"), (1, "R")):
-            part("arm"+n, rbox((.99, .99, 1.32), .18), hood, (q*1.5, 0, 3.36)); part("fore"+n, rbox((.98, .98, 1.0), .18), hood, (q*1.5, 0, 2.86)); part("fore"+n, rbox((1.01, 1.01, .20), .07), hd, (q*1.5, 0, 2.42)); part("fore"+n, rbox((1.0, 1.0, .10), .03), wh, (q*1.5, 0, 2.70))
-            part("hand"+n, rbox((.90, .92, .62), .17), sk if False else flat("hand", skin_col, 0, .42, .15, hero=H), (q*1.5, 0, 2.06))
-            part("leg"+n, rbox((.98, .96, 1.36), .14), jog, (q*.5, 0, 1.59)); part("shin"+n, rbox((.96, .94, 1.1), .14), jog, (q*.5, 0, .90)); part("shin"+n, rbox((.04, .34, 1.0), .015), wh, (q*.985, 0, .92)); part("leg"+n, rbox((.04, .34, 1.2), .015), wh, (q*.995, 0, 1.6))
-            part("foot"+n, rbox((1.04, 1.34, .44), .15), s_shoe(H, tc), (q*.5, .14, .30)); part("foot"+n, rbox((1.08, 1.42, .18), .07), wh, (q*.5, .14, .10)); part("foot"+n, rbox((.56, .10, .10), .03), wh, (q*.5, .62, .50))
         s.X = {}; s.root = Matrix(); s.head = 1.0
     # ---- posing. All angles in degrees, XYZ about the joint's rest axes (+X right, +Y forward, +Z up).
     def pose(s, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0, hip=(0, 0, 0), waist=(0, 0, 0), neck=(0, 0, 0), legL=(0, 0, 0), legR=(0, 0, 0), kneeL=0, kneeR=0, footL=0, footR=0,
@@ -262,6 +218,14 @@ def hammer(kind="kiln", team=ORANGE, hero=1):
         for o in O:
             link(o); o.parent = None; n = o.data.materials[0].name.split(".")[0]; o.data.materials[0] = look.get(n) or glow(team, 5, hero)
             bv = o.modifiers.new("b", "BEVEL"); bv.width = .02; bv.segments = 2; bv.limit_method = "ANGLE"; bv.angle_limit = radians(28)
+        bpy.context.view_layer.update(); return Prop(O, [o.matrix_world.copy() for o in O])
+    if not os.path.exists(os.path.join(ART, "hammer_v2", "preview", "models", kind+".glb")):      # the older skins: flat materials, one .blend each
+        with bpy.data.libraries.load(os.path.join(ART, "blender", f"hammer_{kind}.blend")) as (src, dst): dst.objects = [n for n in src.objects if n.startswith("BR_HammerCB") and "ollision" not in n]
+        O = [o for o in dst.objects if o and o.type == "MESH"]
+        for o in O:
+            link(o); o.parent = None; m = o.data.materials[0]; n = m.name.split(".")[0]; p = m.node_tree.nodes.get("Principled BSDF"); c = tuple(p.inputs["Base Color"].default_value)[:3]
+            o.data.materials[0] = glow(team, 4, hero) if "Emissive" in n else flat("rub", c, 0, .6, hero=hero) if "Rubber" in n else flat("met", tuple(min(1, x*2.2+.02) for x in c), .8, .28, hero=hero) if any(w in n for w in ("Steel", "Brushed", "Dark")) else flat("skin", c, 0, .28, .6, hero=hero)
+            bv = o.modifiers.new("b", "BEVEL"); bv.width = .02; bv.segments = 2; bv.limit_method = "ANGLE"; bv.angle_limit = radians(30)
         bpy.context.view_layer.update(); return Prop(O, [o.matrix_world.copy() for o in O])
     O = _glb(os.path.join(ART, "hammer_v2", "preview", "models", kind+".glb"))
     for o in O: k = o.data.materials[0].name.split(".")[0]; o.data.materials[0] = vcol(k, team, hero)

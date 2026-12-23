@@ -132,9 +132,22 @@ def gulp(iris=BROWN):                                   # clenched, looking side
           [(-.4, 4.275), (0, 4.27), (.4, 4.275)], [(-.4, 4.262), (0, 4.257), (.4, 4.262)], gaps=8)
     drop(f, .49, 4.77, .055, -.25); return f
 
-ALL = dict(grin=grin, shout=shout, panic=panic, smug=smug, dizzy=dizzy, gulp=gulp)
+def cheer():                                            # we scored
+    f = Face()
+    for s in (-1, 1):
+        f.line([(s*.345, 4.605), (s*.30, 4.70), (s*.215, 4.74), (s*.13, 4.70), (s*.085, 4.605)], .048); brow(f, s, (.12, 4.885), (.36, 4.86), .055, .03)
+        f.ell(s*.40, 4.47, .075, .045, (255, 120, 120, 120))
+    mouth(f, [(-.27, 4.49), (-.13, 4.47), (0, 4.465), (.13, 4.47), (.27, 4.49), (.245, 4.28), (.14, 4.13), (0, 4.085), (-.14, 4.13), (-.245, 4.28)], [(-.4, 4.385), (0, 4.365), (.4, 4.385)], None, (0, 4.12, .15, .11)); return f
+
+def sneak(iris=BROWN):                                  # shh, looking back over a shoulder
+    f = Face()
+    for s in (-1, 1):
+        eye(f, s*.22, 4.655, .15, .155, iris, (-.085, .02), .42); brow(f, s, (.10, 4.875 if s > 0 else 4.90), (.37, 4.855 if s > 0 else 4.835), .06, .025)
+    mouth(f, [(-.13, 4.315), (-.05, 4.33), (.04, 4.315), (.13, 4.335), (.14, 4.265), (.05, 4.235), (-.05, 4.25), (-.13, 4.235)], [(-.4, 4.284), (0, 4.28), (.4, 4.288)], [(-.4, 4.274), (0, 4.27), (.4, 4.278)], gaps=5); drop(f, .47, 4.80, .055, -.25); return f
+
+ALL = dict(grin=grin, shout=shout, panic=panic, smug=smug, dizzy=dizzy, gulp=gulp, cheer=cheer, sneak=sneak)
 if __name__ == "__main__":
-    sheet = Image.new("RGB", (6*420, 420), (238, 190, 140))
+    sheet = Image.new("RGB", (len(ALL)*420, 420), (238, 190, 140))
     for i, (k, fn) in enumerate(ALL.items()):
         f = fn(); f.save(k); im = f.im.resize((420, 420), Image.LANCZOS); sheet.paste(im, (i*420, 0), im)
     sheet.save(os.path.join(os.environ.get("TEMP", "."), "faces.png"))

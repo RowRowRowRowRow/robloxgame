@@ -1,13 +1,13 @@
 # Ad thumbnails
 
-Ten 1920 x 1080 thumbnails, rendered in Blender (Cycles) from the game's own models: the Relay armour kit, the v2 hammers, the v3 bomb, the Four Presses court, the goal and the hammer effect textures. Made for these images only: the avatars' faces and plain body blocks, and the explosion, sparks, lightning, confetti and backdrops.
+Thirty 1920 x 1080 thumbnails (ten armoured scenes, their ten everyday versions, ten more with a mixed cast), rendered in Blender (Cycles) from the game's own models: the Relay armour kit, the v2 hammers, the v3 bomb, the Four Presses court, the goal and the hammer effect textures. Made for these images only: the avatars' faces and plain body blocks, and the explosion, sparks, lightning, confetti and backdrops.
 
 | File | Idea | Why it should get clicks |
 |---|---|---|
 | `01-last-second` | First person: you hold the lit bomb, an enemy swings | Puts the viewer in the game. Several bomb games on Roblox use the same first-person view |
 | `02-dunk` | Leaping at the enemy goal with the bomb | Shows the goal of the game in one picture |
 | `03-big-hammer` | Giant hammer over a panicking carrier | Size contrast, and you want to see what happens next |
-| `04-parry` | Hammer meets hammer, orange against blue | Rivalry and the team colours; the only one with a word on it |
+| `04-parry` | Hammer meets hammer, orange against blue | Rivalry and the team colours; one of two scenes with a word on it (with `11`) |
 | `05-seal-hammer` | Smug player with the Rink Captain | Odd and funny: "why is there a seal on it?" |
 | `06-explosion` | Walks away from the blast | Joke pose, strongest light |
 | `07-chase` | Everyone wants the bomb | The game in one picture: you run, they chase |
@@ -15,9 +15,24 @@ Ten 1920 x 1080 thumbnails, rendered in Blender (Cycles) from the game's own mod
 | `09-thunder-slam` | Cloud Nine swung at the lens | Big prop near the camera, as in the top volleyball and sword games |
 | `10-one-second-left` | Close-up, sweating beside the bomb | One face, one feeling, easy to read when tiny |
 
-### Everyday-player versions
+### Everyday versions, and the cast
 
-`03b`, `05b`, `07b`, `08b` and `10b` are the same scenes with an original everyday player in place of the armoured one: swept brown hair, a team-orange hoodie with a bomb badge, joggers. The hair and clothes are our own models, not a Roblox catalogue avatar. In a match players wear the armour and the helmet hides their hair, so the armoured versions are closer to what a match looks like.
+`01b` to `10b` are the same ten scenes with everyday players in place of armour. The cast is ours (`cast.py`), not Roblox catalogue avatars: swept brown hair, black spikes, two puffs, a pink ponytail, ginger curls and a bobble hat, in team-colour hoodies and tees with a bomb badge. In a match players wear the armour and the helmet hides their hair, so the armoured versions are closer to what a match looks like.
+
+### Ten more scenes
+
+| File | Idea | Why it should get clicks |
+|---|---|---|
+| `11-goal` | Three teammates celebrating | Joy, friends, colour; the word is the game's own GOAL! call |
+| `12-one-against-four` | You, from behind, facing four hitters | Underdog; the viewer stands with the hero |
+| `13-loose-bomb` | Two rivals grabbing the same bomb | A tie you want settled |
+| `14-frozen` | Opponent frozen in ice, smug winner | The Rink Captain's K.O., and it's funny |
+| `15-look-up` | You're about to land a slam on someone | Unusual angle, big scared face, the game's red slam circle |
+| `16-hot-dog-hammer` | A hammer that's a hot dog | Silly and instantly readable |
+| `17-too-big-a-bomb` | Struggling under a huge bomb | Size contrast. The bomb is bigger than in the game |
+| `18-food-fight` | Watermelon, cherry pie and lollipop hammers | Shows the odd hammers players can get |
+| `19-shh` | Hiding behind a barricade with the bomb | A story in one look |
+| `20-launch-pad` | Launched over the arena with the bomb | Height, and the real court from above |
 
 ## What the research says (2026-12-22)
 
@@ -31,14 +46,14 @@ Roblox's rules used here: 16:9, under 3 MB, nothing important along the bottom e
 
 ## Running the test
 
-1. Put all ten in one campaign (the [Ads Manager docs](https://create.roblox.com/docs/production/promotion/ads-manager.md) allow 25 and say they are shown evenly).
+1. Start with 10 to 15 that differ from each other (the [Ads Manager docs](https://create.roblox.com/docs/production/promotion/ads-manager.md) allow 25 per campaign and say they are shown evenly, so more images means slower answers).
 2. Judge by **plays per impression** and cost per play, not clicks alone. Plays can take 48 hours to show up.
 3. Switch off the weakest, then make variations of the best two.
 4. Use the best two to five as the game's Home thumbnails, where Roblox picks per player.
 
 ## Rebuilding
 
-Scripts are in `art/scripts/thumbs/`: `faces.py` (faces), `thumblib.py` (loading, posing, effects, render), `scenes.py` (the ten scenes), `finish_all.py` (grading and type), `card_test.py` (real card sizes).
+Scripts are in `art/scripts/thumbs/`: `faces.py` (faces), `thumblib.py` (loading, posing, effects, render), `cast.py` (the everyday players), `scenes.py` (the scenes), `finish_all.py` (grading and type), `card_test.py` (real card sizes).
 
 Set `THUMB_WORK` to a folder for the render passes (about 83 MB per image) and `THUMB_FONTS` to a folder holding `LuckiestGuy-Regular.ttf` (Roblox Studio has it in `content/fonts`). From `art/scripts/thumbs`:
 
@@ -48,7 +63,7 @@ blender -b --factory-startup -P scenes.py -- 05 --pct 25 --spp 6     # quick pre
 blender -b --factory-startup -P scenes.py -- 05 --spp 48             # final; add --save to keep a .blend
 python finish_all.py 05
 
-# everyday-player version (03 05 07 08 10)
+# everyday version (01 to 10)
 blender -b --factory-startup -P scenes.py -- 05 --casual --spp 48
 python finish_all.py 05b
 ```
