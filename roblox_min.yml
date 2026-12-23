@@ -39,3 +39,5 @@ globals:
   utf8.len: {args: [{type: string}]}
   utf8.offset: {args: [{type: string}, {type: number}]}
   math.sign: {args: [{type: number}]}
+  math.round: {args: [{type: number}]}
+  table.create: {args: [{type: number}, {required: false, type: any}]}

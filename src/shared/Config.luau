@@ -1042,20 +1042,29 @@ Config.Lifetime = {
 	KeepOps = 10, -- recent save IDs kept in each record, so a retried save never counts twice
 	SaveInterval = 60, -- seconds between autosaves (also on leave and at shutdown)
 	RefreshInterval = 300, -- seconds between reads of the global top lists (this server's own stats show live)
-	DrawDelay = 0.25, -- seconds; stat changes this close together share one redraw of the board
-	BoardRows = 3,
+	NameLimit = 200, -- display names per request (Roblox refuses more, and 250 a minute); the rest wait NameRetry
+	NameRetry = 60, -- seconds until the next read when some names are still missing
+	DrawDelay = 2, -- seconds; stat changes this close together share one redraw (each sends the lists that changed)
+	BoardTop = 100, -- players listed per column (100 is the most one ordered data store read returns)
+	BoardRows = 5, -- of those, rows on the screen at once: each column scrolls (client/LegendsBoard)
 	-- On the leaderboard's screen (Config.Art.Lobby; world positions: lobby origin 0,0,250; it faces the spawn):
-	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board).
+	-- three columns, the note across the bottom (Zones: x, y, width, height as fractions of the board). Title: the
+	-- column title's share of its zone. ScrollRange: how near (studs) the camera must be for a swipe or the D-pad.
 	Board = {
 		Centre = Vector3.new(34, 12.155, 265),
 		Size = Vector2.new(26.35, 7.65),
 		Facing = Vector3.new(-34, 0, -37).Unit,
 		Zones = {
-			kos = { 0.03, 0.05, 0.3, 0.74 },
-			wins = { 0.35, 0.05, 0.3, 0.74 },
-			level = { 0.67, 0.05, 0.3, 0.74 },
-			note = { 0.03, 0.83, 0.94, 0.13 },
+			kos = { 0.03, 0.03, 0.3, 0.84 },
+			wins = { 0.35, 0.03, 0.3, 0.84 },
+			level = { 0.67, 0.03, 0.3, 0.84 },
+			note = { 0.03, 0.885, 0.94, 0.085 },
 		},
+		Title = 0.19,
+		ScrollRange = 60,
+		PageTime = 0.18, -- seconds a D-pad press takes to move one screen of rows
+		FlickTime = 0.9, -- seconds a list runs on after a swipe...
+		FlickRest = 0.1, -- ...unless the finger was still for this long before it lifted
 	},
 	-- The top three by Field stand on the leaderboard's podiums as their own avatars (server/PlayerStats),
 	-- facing the lobby. Spots: the tops of podiums 1, 2 and 3 (world positions: lobby origin 0,0,250 added).

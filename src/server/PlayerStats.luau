@@ -6,14 +6,16 @@
 -- with UpdateAsync, so a player in two servers, or a save racing a new K.O., never loses a count.
 -- Saves retry with back-off and run every SaveInterval, when the player leaves, and at shutdown.
 -- After each save the totals go into one OrderedDataStore per stat, and every RefreshInterval the
--- board reads the top names (not IDs) of each. In between, this server's own players are laid over that
--- page as their stats change, so a goal shows at once. Without DataStore access (Studio without API access,
--- an outage) everything keeps working on this server's session numbers, and the board says so.
+-- board reads the top BoardTop players of each. In between, this server's own players are laid over that
+-- page as their stats change, so a win shows within seconds. Each client draws and scrolls the lists itself
+-- (client/LegendsBoard), from attributes on the board's part. Without DataStore access (Studio without API
+-- access, an outage) everything keeps working on this server's session numbers, and the board says so.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserService = game:GetService("UserService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -175,7 +177,7 @@ local function save(player: Player)
 		-- Into the page in hand too, so the row stays when the player leaves before the next page read.
 		for field, page in pages do
 			local row = { id = player.UserId, name = player.DisplayName, value = if field == "level" then e.level else (e.saved :: any)[field] }
-			pages[field] = LifetimeRules.board(page, { row }, L.BoardRows)
+			pages[field] = LifetimeRules.board(page, { row }, L.BoardTop)
 		end
 		drawBoard()
 		publish(player, e.saved)
@@ -214,25 +216,44 @@ end
 
 -- The board ----------------------------------------------------------------------------------------
 
-local COLUMNS = { { field = "kos", title = "K.O.s" }, { field = "wins", title = "WINS" }, { field = "level", title = "LEVEL" } }
-type BoardRow = { name: TextLabel, value: TextLabel }
-local columnLabels: { [string]: { BoardRow } } = {}
-local footer: TextLabel? = nil
-local names: { [number]: string } = {}
+local COLUMNS = { "kos", "wins", "level" }
+local boardPart: Part? = nil
+local NO_NAME = "Player"
+local names: { [number]: string } = {} -- display names, as live rows show them
 
-local function nameOf(userId: number): string
-	if names[userId] then
-		return names[userId]
+-- Look up the display names of `ids` that aren't known yet, in one request, the first NameLimit of them. False if
+-- some are still missing (more than that, or the request failed): they are tried again next time. Yields.
+local function learnNames(ids: { number }): boolean
+	local missing: { number } = {}
+	local asked: { [number]: boolean } = {}
+	local all = true
+	for _, id in ids do
+		if not names[id] and not asked[id] then
+			if #missing >= L.NameLimit then
+				all = false
+				break
+			end
+			asked[id] = true
+			table.insert(missing, id)
+		end
 	end
-	local p = Players:GetPlayerByUserId(userId)
-	local ok, n = pcall(function()
-		return if p then p.DisplayName else Players:GetNameFromUserIdAsync(userId)
+	if #missing == 0 then
+		return true
+	end
+	local ok, infos = pcall(function()
+		return UserService:GetUserInfosByUserIdsAsync(missing)
 	end)
-	if ok and type(n) == "string" then
-		names[userId] = n -- only successful lookups are kept; a failed one is tried again next time
-		return n
+	if not ok then
+		warn("[BombRush] lifetime board names: " .. tostring(infos))
+		return false
 	end
-	return "Player"
+	for _, info in infos do
+		names[info.Id] = info.DisplayName
+	end
+	for _, id in missing do
+		names[id] = names[id] or NO_NAME -- answered without this one: the account is gone
+	end
+	return all
 end
 
 local function label(parent: Instance, text: string, pos: UDim2, size: UDim2, color: Color3, font: Enum.Font, align: Enum.TextXAlignment?): TextLabel
@@ -360,90 +381,50 @@ local function showPodiums(rows: { Row })
 	end
 end
 
--- Build the live board on the lobby leaderboard's screen in `lobby` (Config.Lifetime.Board).
+-- The board's part on the lobby leaderboard's screen in `lobby` (Config.Lifetime.Board). It only carries the
+-- lists (`share`); each client draws them on it.
 function PlayerStats.buildBoard(lobby: Model)
 	local b = L.Board
 	local part = Instance.new("Part")
 	part.Name = "LegendsBoard"
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Anchored, part.CanCollide, part.CanTouch, part.CastShadow = true, false, false, false
+	part.CanQuery = true -- or the lists on it would get no input
 	part.Transparency = 1
 	part.Size = Vector3.new(b.Size.X, b.Size.Y, 0.1)
 	part.CFrame = CFrame.lookAt(b.Centre, b.Centre + b.Facing)
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Front
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 40 -- (the row text size below assumes 40)
-	sg.LightInfluence = 0
-	sg.Brightness = 1.4
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = P.Gunmetal:Lerp(Color3.new(0, 0, 0), 0.35)
-	bg.BorderSizePixel = 0
-	bg.Parent = sg
-	for _, col in COLUMNS do
-		local z = b.Zones[col.field]
-		local column = Instance.new("Frame")
-		column.BackgroundTransparency = 1
-		column.Position = UDim2.fromScale(z[1], z[2])
-		column.Size = UDim2.fromScale(z[3], z[4])
-		column.Parent = bg
-		label(column, col.title, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), P.CoreGold, Enum.Font.FredokaOne)
-		-- Each row: rank and name on the left (cut short if too long), the count on the right, all at
-		-- one text size so a long name doesn't shrink its row.
-		local rows: { BoardRow } = {}
-		local h = 0.78 / L.BoardRows * 0.86
-		local px = math.floor(h * z[4] * b.Size.Y * 40 * 0.72)
-		for r = 1, L.BoardRows do
-			local y = 0.22 + (r - 1) * (0.78 / L.BoardRows)
-			local name = label(column, "", UDim2.fromScale(0, y), UDim2.fromScale(0.68, h), P.WarmWhite, Enum.Font.GothamBold, Enum.TextXAlignment.Left)
-			local value = label(column, "", UDim2.fromScale(0.68, y), UDim2.fromScale(0.32, h), P.CoreGold, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
-			for _, l in { name, value } do
-				l.TextScaled = false
-				l.TextSize = px
-				l.TextTruncate = Enum.TextTruncate.AtEnd
-			end
-			table.insert(rows, { name = name, value = value })
-		end
-		columnLabels[col.field] = rows
-	end
-	local nz = b.Zones.note
-	local note = label(bg, "", UDim2.fromScale(nz[1], nz[2]), UDim2.fromScale(nz[3], nz[4]), P.WarmWhite, Enum.Font.Gotham)
-	note.TextWrapped = true
-	footer = note
-	sg.Parent = part
+	boardPart = part
 	part.Parent = lobby
 	buildPodiums(lobby)
 end
 
-local function show(field: string, rows: { Row })
-	local labels = columnLabels[field]
-	if not labels then
-		return
-	end
-	for r, l in labels do
-		local row = rows[r]
-		l.name.Text = if row then ("%d. %s"):format(r, row.name) else ""
-		l.value.Text = if row then tostring(row.value) else ""
+-- Give the clients one column, best first: BR_Rows_<field>, a JSON list of { name, value }.
+local function share(field: string, rows: { Row })
+	if boardPart then
+		local list = table.create(#rows)
+		for i, row in rows do
+			list[i] = { row.name, row.value } :: { any }
+		end
+		boardPart:SetAttribute("BR_Rows_" .. field, HttpService:JSONEncode(list))
 	end
 end
 
 -- Show the last global pages with this server's players' current totals over them.
 local function draw()
 	local everyGlobal = true
-	for _, col in COLUMNS do
+	for _, field in COLUMNS do
 		local live: { Row } = {}
 		for _, p in Players:GetPlayers() do
-			table.insert(live, { id = p.UserId, name = p.DisplayName, value = valueOf(p, col.field) })
+			table.insert(live, { id = p.UserId, name = p.DisplayName, value = valueOf(p, field) })
 		end
-		everyGlobal = everyGlobal and pages[col.field] ~= nil
-		local rows = LifetimeRules.board(pages[col.field] or {}, live, L.BoardRows)
-		show(col.field, rows)
-		if col.field == L.Podiums.Field then
+		everyGlobal = everyGlobal and pages[field] ~= nil
+		local rows = LifetimeRules.board(pages[field] or {}, live, L.BoardTop)
+		share(field, rows)
+		if field == L.Podiums.Field then
 			showPodiums(rows)
 		end
 	end
-	if footer then
-		footer.Text = if everyGlobal then "All-time leaders" else "This server only  ·  lifetime stats offline"
+	if boardPart then
+		boardPart:SetAttribute("BR_Global", everyGlobal) -- false: this server's players only
 	end
 end
 
@@ -458,13 +439,15 @@ drawBoard = function()
 	end
 end
 
--- Read the global pages again, then redraw. A failed read keeps the last page. Yields.
-local function refresh()
-	for _, col in COLUMNS do
-		local board = boards[col.field]
+-- Read the global pages again, then redraw. A failed read keeps the last page. False if some names are
+-- still missing. Yields.
+local function refresh(): boolean
+	local read: { [string]: { Row } } = {}
+	for _, field in COLUMNS do
+		local board = boards[field]
 		if online and board then
 			local ok, page = pcall(function()
-				return (board :: OrderedDataStore):GetSortedAsync(false, L.BoardRows):GetCurrentPage()
+				return (board :: OrderedDataStore):GetSortedAsync(false, L.BoardTop):GetCurrentPage()
 			end)
 			if not ok and noAccess(page) then
 				online = false
@@ -473,15 +456,37 @@ local function refresh()
 				for _, item in page do
 					local id = tonumber(item.key)
 					if id and item.value > 0 then
-						table.insert(rows, { id = id, name = nameOf(id), value = item.value })
+						table.insert(rows, { id = id, name = NO_NAME, value = item.value })
 					end
 				end
-				-- Over the page in hand, not instead of it: a save may have finished while this one was read.
-				pages[col.field] = LifetimeRules.board(pages[col.field] or {}, rows, L.BoardRows)
+				read[field] = rows
 			end
 		end
 	end
+	-- Names for the best ranks of every column first: any that must wait are far down a list. A column that couldn't
+	-- be read keeps its page, which may still be missing some.
+	local ids: { number } = {}
+	for rank = 1, L.BoardTop do
+		for _, field in COLUMNS do
+			local rows = read[field] or pages[field]
+			if rows and rows[rank] then
+				table.insert(ids, rows[rank].id)
+			end
+		end
+	end
+	local named = learnNames(ids)
+	for _, field in COLUMNS do
+		local rows = read[field] or pages[field]
+		if rows then
+			for _, row in rows do
+				row.name = names[row.id] or row.name
+			end
+			-- Over the page in hand, not instead of it: a save may have finished while this one was read.
+			pages[field] = LifetimeRules.board(pages[field] or {}, rows, L.BoardTop)
+		end
+	end
 	draw()
+	return named
 end
 
 function PlayerStats.start()
@@ -553,8 +558,7 @@ function PlayerStats.start()
 	end)
 	task.spawn(function()
 		while true do
-			refresh()
-			task.wait(L.RefreshInterval)
+			task.wait(if refresh() then L.RefreshInterval else L.NameRetry)
 		end
 	end)
 end
