@@ -1,6 +1,6 @@
 --!strict
--- Static case-card thumbnails and one shared turntable for the calendar and case results.
--- The locker shows flat pictures instead (Icons.skins).
+-- Hammer models for the lobby stands and one turntable for the calendar. The locker and the cases show flat
+-- pictures instead (Icons.skin).
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)
@@ -79,34 +79,6 @@ end
 function Preview.cardTemplate(skin: string): Model?
 	local source = ArtTemplates.get(models[skin] or "Hammer")
 	return if source and source:FindFirstChild("Head", true) then source else nil
-end
-
--- A fixed pose needs only its actual frustum, leaving more pixels for the head.
--- Measure each corner against the four sloped sides, including perspective.
-function Preview.thumbnail(skin: string, source: Model, width: number, height: number): ViewportFrame
-	local view, cam = viewport(UDim2.new(0.5, 0, 0, 27 + height / 2), UDim2.fromOffset(width, height))
-	local model = Preview.model(skin, source)
-	local aspect = width / height
-	local topDown = skin == "hotdog" or skin == "piepress"
-	local pitch = if topDown then S.Tilt + S.NarrowTilt else S.NarrowTilt
-	-- Reserve a third of the diagonal's rise for the head above the shaft.
-	local tilt = math.atan(aspect * 1.5)
-	local pose = CFrame.Angles(0, 0, tilt) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, S.StartYaw, 0)
-	local ty = math.tan(math.rad(S.FieldOfView) / 2)
-	local tx = ty * aspect
-	local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
-	corners(model, function(point)
-		local p = pose * point
-		left = math.min(left, p.X - p.Z * tx)
-		right = math.max(right, p.X + p.Z * tx)
-		bottom = math.min(bottom, p.Y - p.Z * ty)
-		top = math.max(top, p.Y + p.Z * ty)
-	end)
-	local distance = math.max((right - left) / (2 * tx), (top - bottom) / (2 * ty))
-	cam.CFrame = CFrame.new((left + right) / 2, (bottom + top) / 2, distance)
-	model:PivotTo(pose)
-	model.Parent = view
-	return view
 end
 
 function Preview.turntable(cell: Frame, skin: string, at: UDim2, size: UDim2, closeUp: boolean): (number) -> ()

@@ -1,5 +1,5 @@
 --!strict
--- Shared locker and case card finish. Only TileFx tiers enter the animation loop.
+-- The flat hammer tile of the locker and the cases. Only TileFx tiers enter the animation loop.
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -10,26 +10,6 @@ local RarityFx = {}
 local tiles: { [string]: any } = Config.HammerSkins.TileFx
 local fill = Config.HammerSkins.TileFill
 local key = NumberSequenceKeypoint.new
-local point = ColorSequenceKeypoint.new
-
--- Vertical light behind the thumbnail, shaded across the sides by a second gradient.
-local faces: { [string]: ColorSequence } = {}
-for rarity, tier in fill.Tiers do
-	local function tint(amount: number): Color3
-		return fill.Base:Lerp(tier.Color, tier.Strength * amount)
-	end
-	faces[rarity] = ColorSequence.new({
-		point(0, tint(fill.Header)), point(0.19, tint(fill.Header)),
-		point(0.34, tint(0.82)), point(0.46, tint(1)), point(0.59, tint(0.68)),
-		point(0.66, tint(fill.Foot)), point(1, fill.Base),
-	})
-end
-local shade = NumberSequence.new({
-	key(0, 1 - fill.EdgeShade), key(0.42, 1), key(0.58, 1), key(1, 1 - fill.EdgeShade),
-})
-local halo = NumberSequence.new({
-	key(0, 1), key(0.2, 1), key(0.39, 0.12), key(0.46, 0), key(0.65, 1), key(1, 1),
-})
 
 local streaks = NumberSequence.new({
 	key(0, 1), key(0.3, 1), key(0.301, 0.86), key(0.46, 0.86), key(0.461, 1),
@@ -54,9 +34,8 @@ type Entry = {
 	tile: GuiObject,
 	sweep: UIGradient,
 	glint: Frame,
-	glow: Frame?,
-	stroke: UIStroke?,
-	ring: UIGradient?,
+	stroke: UIStroke,
+	ring: UIGradient,
 	spec: any,
 	phase: number,
 }
@@ -66,8 +45,17 @@ function RarityFx.animated(rarity: string?): boolean
 	return rarity ~= nil and tiles[rarity] ~= nil
 end
 
--- The sheen across the face and the light round the border (Legendary and Exclusive).
-local function animate(tile: GuiObject, stroke: UIStroke?, spec: any, radius: number, glow: Frame?)
+-- Two pale diagonal stripes over the tile's rarity colour (TileFill.Flat); Legendary and Exclusive also get a
+-- sheen across the face and a light round the border. Apply before the content, so the sheen passes beneath it.
+function RarityFx.flat(tile: GuiObject, stroke: UIStroke, rarity: string, radius: number)
+	local stripes = Instance.new("UIGradient")
+	stripes.Rotation = -45
+	stripes.Transparency = streaks
+	stripes.Parent = layer(tile, radius, "Stripes", fill.Selected)
+	local spec = tiles[rarity]
+	if not spec then
+		return
+	end
 	local glint = layer(tile, radius, "RaritySheen", fill.Selected)
 	local sweep = Instance.new("UIGradient")
 	sweep.Rotation = 25
@@ -83,61 +71,18 @@ local function animate(tile: GuiObject, stroke: UIStroke?, spec: any, radius: nu
 	sweep.Transparency = NumberSequence.new(band)
 	sweep.Offset = Vector2.new(-1.5, 0)
 	sweep.Parent = glint
-	local ring: UIGradient? = nil
-	if stroke then
-		local colours: { ColorSequenceKeypoint } = {}
-		for i, c in spec.Colors do
-			colours[i] = ColorSequenceKeypoint.new((i - 1) / (#spec.Colors - 1), c)
-		end
-		local g = Instance.new("UIGradient")
-		g.Color = ColorSequence.new(colours)
-		g.Parent = stroke
-		stroke.Color = fill.Selected -- the gradient colours it
-		ring = g
+	local colours: { ColorSequenceKeypoint } = {}
+	for i, c in spec.Colors do
+		colours[i] = ColorSequenceKeypoint.new((i - 1) / (#spec.Colors - 1), c)
 	end
+	local ring = Instance.new("UIGradient")
+	ring.Color = ColorSequence.new(colours)
+	ring.Parent = stroke
+	stroke.Color = fill.Selected -- the gradient colours it
 	table.insert(entries, {
-		tile = tile, sweep = sweep, glint = glint, glow = glow, ring = ring, stroke = stroke,
+		tile = tile, sweep = sweep, glint = glint, ring = ring, stroke = stroke,
 		spec = spec, phase = math.random() * spec.Period,
 	})
-end
-
--- The locker's flat tile: two pale diagonal stripes over its rarity colour (TileFill.Flat). Apply before the content.
-function RarityFx.flat(tile: GuiObject, stroke: UIStroke?, rarity: string, radius: number)
-	local stripes = Instance.new("UIGradient")
-	stripes.Rotation = -45
-	stripes.Transparency = streaks
-	stripes.Parent = layer(tile, radius, "Stripes", fill.Selected)
-	if tiles[rarity] then
-		animate(tile, stroke, tiles[rarity], radius, nil)
-	end
-end
-
--- Apply before the content so the sheen passes beneath the captions.
-function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, radius: number)
-	if not rarity or not faces[rarity] then
-		return
-	end
-	local face = Instance.new("UIGradient")
-	face.Rotation = 90
-	face.Color = faces[rarity]
-	face.Parent = tile
-	local spec = tiles[rarity]
-	local glow: Frame? = nil
-	if spec then
-		glow = layer(tile, radius, "RarityGlow", spec.Glow)
-		glow.BackgroundTransparency = 1
-		local light = Instance.new("UIGradient")
-		light.Rotation = 90
-		light.Transparency = halo
-		light.Parent = glow
-	end
-	local vignette = Instance.new("UIGradient")
-	vignette.Transparency = shade
-	vignette.Parent = layer(tile, radius, "EdgeShade", fill.Base)
-	if not glow then
-		return
-	end
-	animate(tile, stroke, spec, radius, glow)
 end
 
 -- On screen: every ancestor shown, up to an enabled ScreenGui.
@@ -173,20 +118,12 @@ RunService.RenderStepped:Connect(function()
 		end
 		local spec = e.spec
 		e.glint.Visible = not still
-		local pulse = if still then fill.StillGlow else 0.5 + 0.5 * math.sin((now + e.phase) * math.pi * 2 * spec.GlowRate)
-		if e.glow then
-			e.glow.BackgroundTransparency = 1 - spec.GlowPeak * pulse
-		end
 		if not still then
 			local t = (now + e.phase) % spec.Period
 			e.sweep.Offset = Vector2.new(math.min(t / spec.Sweep, 1) * 3 - 1.5, 0) -- one pass, then a rest
 		end
-		local ring, stroke = e.ring, e.stroke
-		if ring and stroke then
-			ring.Rotation = if still then 45 else (now * spec.Spin) % 360
-			local dim = if still then 0 else spec.Dim * (0.5 + 0.5 * math.sin(now * math.pi * 2 * spec.Breathe + e.phase))
-			stroke.Transparency = dim
-		end
+		e.ring.Rotation = if still then 45 else (now * spec.Spin) % 360
+		e.stroke.Transparency = if still then 0 else spec.Dim * (0.5 + 0.5 * math.sin(now * math.pi * 2 * spec.Breathe + e.phase))
 	end
 end)
 

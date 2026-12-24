@@ -14,7 +14,7 @@ local CaseRules = require(Shared.Rules.CaseRules)
 local LockerRules = require(Shared.Rules.LockerRules)
 local Controls = require(script.Parent.Controls)
 local Fx = require(script.Parent.Fx)
-local HammerPreview = require(script.Parent.HammerPreview)
+local Icons = require(script.Parent.Icons)
 local RarityFx = require(script.Parent.RarityFx)
 local K = require(script.Parent.CoreKit)
 local ProgressUi = require(script.Parent.ProgressUi)
@@ -293,6 +293,7 @@ end
 
 -- The odds panel: every hammer with its own chance, as Roblox requires before a paid roll.
 function CaseUi.show(kind: string, note: string?)
+	Icons.preloadSkins()
 	local p = newPage()
 	for i, key in { "hammer", "premium" } do
 		local on = key == kind
@@ -361,28 +362,20 @@ function CaseUi.show(kind: string, note: string?)
 	focus(if pay then go else x)
 end
 
--- A still picture of a hammer (nothing until its art has loaded; the name is always there).
-local function picture(parent: Instance, id: string, w: number, h: number, y: number)
-	local source = HammerPreview.cardTemplate(id)
-	if source then
-		local view = HammerPreview.thumbnail(id, source, w, h)
-		view.Position = UDim2.new(0.5, 0, 0, y + h / 2)
-		view.Parent = parent
-	end
-end
-
-local function hammerCard(parent: Instance, id: string, w: number, h: number): Frame
-	local color = colors[items[id].rarity]
-	local card = K.box(parent, id, Config.HammerSkins.TileFill.Selected)
+-- The locker's tile: a flat picture `y` px down on its rarity colour, with the name over the foot.
+local function hammerCard(parent: Instance, id: string, w: number, h: number, y: number): Frame
+	local rarity = items[id].rarity
+	local card = K.box(parent, id, Config.HammerSkins.TileFill.Flat[rarity])
 	card.Size = UDim2.fromOffset(w, h)
-	K.corner(card, 8)
-	RarityFx.apply(card, K.stroke(card, color, 2), items[id].rarity, 8)
-	local name = K.text(card, "Text", K.ROUND, 21, K.WHITE, Config.HammerSkins.TileFill.Outline)
+	K.corner(card, 6)
+	RarityFx.flat(card, K.stroke(card, K.NAVY, 2), rarity, 6)
+	K.at(Icons.skin(card, id), 3, y, w - 6, w - 6)
+	local name = K.text(card, "Text", K.ROUND, 20, colors[rarity], 2.5)
 	K.at(name, 4, h - 28, w - 8, 23)
-	name.Text = items[id].name
+	name.Text, name.ZIndex = items[id].name, 4
 	name.TextScaled = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 21
+	limit.MaxTextSize = 20
 	limit.Parent = name
 	name.TextWrapped = false
 	return card
@@ -403,24 +396,28 @@ local function finish(kind: string, results: { CaseRules.Result })
 	title.AnchorPoint = Vector2.new(0.5, 0.5)
 	K.at(title, W / 2, 34, 340, 40)
 	title.Text = string.upper(top.rarity) .. "!"
-	local scale = Instance.new("UIScale")
-	scale.Parent = title
-	local spin: ((number) -> ())? = nil
+	local pops = { Instance.new("UIScale") }
+	pops[1].Parent = title
 	if #results == 1 then
 		label(p, item.name, K.ROUND, 35, K.WHITE, 40, 55, W - 80, 36)
-		local mount = K.box(p, "Turntable")
-		K.at(mount, 120, 92, W - 240, 236)
-		spin = HammerPreview.turntable(mount, top.id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), false)
+		local disc = K.box(p, "Disc", Config.HammerSkins.TileFill.Flat[top.rarity])
+		K.corner(disc)
+		local picture = Icons.skin(p, top.id)
+		for part, size in { [disc] = 196, [picture] = 232 } do
+			part.AnchorPoint = Vector2.new(0.5, 0.5)
+			K.at(part, W / 2, 211, size, size)
+		end
+		pops[2] = Instance.new("UIScale")
+		pops[2].Parent = picture
 		label(p, if top.new then item.blurb else ("You already have it: +%d coins"):format(top.coins), K.BOLD, 16,
 			if top.new then K.WHITE else K.GOLD, 40, 336, W - 80, 24)
 	else
 		local w = 112
 		local gap = (W - 36 - w * #results) / (#results - 1)
 		for i, r in results do
-			local card = hammerCard(p, r.id, w, 190)
+			local card = hammerCard(p, r.id, w, 190, 28)
 			card.Position = UDim2.fromOffset(18 + (i - 1) * (w + gap), 92)
 			label(card, string.upper(r.rarity), K.HEAVY, 13, colors[r.rarity], 4, 8, w - 8, 18)
-			picture(card, r.id, w - 10, 100, 30)
 			label(card, if r.new then "NEW!" else ("+%d coins"):format(r.coins), K.HEAVY, 13, if r.new then K.GREEN else K.GOLD, 4, 138, w - 8, 18)
 		end
 		label(p, if coins > 0 then ("Duplicates: +%s coins"):format(ProgressUi.format(coins)) else "All new!", K.BOLD, 16, K.GOLD, 40, 302, W - 80, 24)
@@ -448,10 +445,9 @@ local function finish(kind: string, results: { CaseRules.Result })
 	end)
 	focus(first)
 	frameFn = function(now: number)
-		local still = ShieldFx.reducedMotion()
-		scale.Scale = if still then 1 else LockerRules.pop(Config.HammerSkins.Showcase, now - started)
-		if spin then
-			spin(if still then 0 else now - started)
+		local k = if ShieldFx.reducedMotion() then 1 else LockerRules.pop(Config.HammerSkins.Showcase, now - started)
+		for _, scale in pops do
+			scale.Scale = k
 		end
 	end
 end
@@ -478,15 +474,12 @@ local function play(kind: string, results: { CaseRules.Result })
 	local strip = K.box(window, "Strip")
 	strip.Size = UDim2.fromScale(1, 1)
 	local pitch = reel.CardW
-	local cards: { { id: string, frame: Frame } } = {}
 	for i = 1, reel.Cards do
 		local id = won
 		if i ~= reel.Stop then
 			id = CaseRules.roll(contents, rng:NextNumber(), rng:NextNumber())
 		end
-		local card = hammerCard(strip, id, pitch - 10, 150)
-		card.Position = UDim2.fromOffset((i - 1) * pitch + 5, 10)
-		cards[i] = { id = id, frame = card }
+		hammerCard(strip, id, pitch - 10, 150, 14).Position = UDim2.fromOffset((i - 1) * pitch + 5, 10)
 	end
 	local mark = K.box(p, "Mark", K.GOLD)
 	mark.ZIndex = 5
@@ -511,15 +504,8 @@ local function play(kind: string, results: { CaseRules.Result })
 		end)
 		focus(offer)
 	end
-	local started, lastCard, built = os.clock(), 0, 0
+	local started, lastCard = os.clock(), 0
 	frameFn = function(now: number)
-		for _ = 1, 2 do -- two pictures a frame, in the order they pass
-			built += 1
-			local card = cards[built]
-			if card then
-				picture(card.frame, card.id, pitch - 18, 108, 10)
-			end
-		end
 		local t = math.clamp((now - started) / reel.Time, 0, 1)
 		local at = from + (to - from) * (1 - (1 - t) ^ 4)
 		strip.Position = UDim2.fromOffset(at, 0)

@@ -26,14 +26,6 @@ local function caption(parent: Instance, name: string, font: Font, maxSize: numb
 	return label
 end
 
--- A flat picture of a hammer (art/scripts/skin_icons.py): no live 3D on this page.
-local function picture(parent: Instance, id: string): ImageLabel
-	local image = Icons.image(parent, id, 0)
-	image.Image = Icons.skins[id] or ""
-	image.ZIndex = 3
-	return image
-end
-
 local function card(list: ScrollingFrame, id: string, rank: number)
 	local item, tier = C.Items[id], tiers[rank]
 	local tile = K.box(list, id)
@@ -45,7 +37,7 @@ local function card(list: ScrollingFrame, id: string, rank: number)
 	K.corner(face, 6)
 	local border = K.stroke(face, K.NAVY, 2)
 	RarityFx.flat(face, border, item.rarity, 6)
-	local icon = picture(tile, id)
+	local icon = Icons.skin(tile, id)
 	local name = caption(tile, "Name", K.ROUND, 20, tier.color, 2.5)
 	name.Text, name.ZIndex = item.name, 4
 	local lock = K.icon(tile, "lock", 20, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0))
@@ -94,7 +86,7 @@ function Locker.mount(body: Frame, panel: Frame, close: TextButton, list: Scroll
 	local disc = K.box(stage, "Disc", K.WHITE)
 	disc.AnchorPoint = Vector2.new(0.5, 0.5)
 	K.corner(disc)
-	local hero = picture(stage, ids[1])
+	local hero = Icons.skin(stage, ids[1])
 	hero.Name, hero.AnchorPoint = "Picture", Vector2.new(0.5, 0.5)
 	local heroScale = Instance.new("UIScale")
 	heroScale.Parent = hero

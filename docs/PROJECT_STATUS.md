@@ -23,10 +23,11 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial (built 2026-12-23, differently), abilities, sound list.
 
-## Flat skins page (2026-12-24)
+## Flat hammer pictures (2026-12-24)
 
 - **The locker shows pictures, not live 3D** (Rowan's request, after Blade Ball's inventory): 22 flat, outlined hammer pictures (`art/scripts/skin_icons.py`, `art/exports/skins/`, ids in `Icons.skins`), near-square tiles in a solid rarity colour, a lock on skins you don't own, and a big picture in the right pane. See `docs/systems/ui.md`.
-- **Checked in Studio** on desktop and a simulated iPhone 7: all pictures load, no `ViewportFrame` on the page, selecting, the locks and OPEN CASES work, no script errors. **Not checked:** a gamepad, and the case reel after its shared tile effect was split in two (`RarityFx`; the code was only moved).
+- **The case reel and results use the same pictures and tiles.** The calendar, the lobby's case stands and the featured stand keep live models.
+- **Checked in Studio** on desktop and a simulated iPhone 7: the locker, the reel and the results show no `ViewportFrame` and no script errors. The case results were faked from the server, because a local copy can't save. **Not checked:** a gamepad and a real case opening.
 - **Not live yet:** it needs a publish.
 
 ## Text font (2026-12-24)

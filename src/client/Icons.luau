@@ -60,7 +60,7 @@ Icons.ids = {
 	kaboom = "rbxassetid://77115097062708",
 } :: { [string]: string }
 
--- Flat hammer pictures for the locker, by skin id (384 px; art/scripts/skin_icons.py, art/exports/skins/;
+-- Flat hammer pictures for the locker and the cases, by skin id (384 px; art/scripts/skin_icons.py, art/exports/skins/;
 -- uploaded 2026-12-24 to the place owner's account).
 Icons.skins = {
 	classic = "rbxassetid://134844462769887",
@@ -112,11 +112,17 @@ function Icons.image(parent: Instance, name: string, size: number, pos: UDim2?, 
 	return im
 end
 
--- Preload every icon so the HUD doesn't pop in mid-match.
-function Icons.preload()
-	local ContentProvider = game:GetService("ContentProvider")
+-- A hammer's flat picture (no live 3D), above its tile and below its name.
+function Icons.skin(parent: Instance, id: string): ImageLabel
+	local im = Icons.image(parent, id, 0)
+	im.Image = Icons.skins[id] or ""
+	im.ZIndex = 3
+	return im
+end
+
+local function load(ids: { [string]: string })
 	local list = {}
-	for _, id in Icons.ids do
+	for _, id in ids do
 		if id == "" then
 			continue
 		end
@@ -126,9 +132,23 @@ function Icons.preload()
 	end
 	task.spawn(function()
 		pcall(function()
-			ContentProvider:PreloadAsync(list)
+			game:GetService("ContentProvider"):PreloadAsync(list)
 		end)
 	end)
+end
+
+-- Preload every icon so the HUD doesn't pop in mid-match.
+function Icons.preload()
+	load(Icons.ids)
+end
+
+-- The hammer pictures (2 MB) wait until you walk up to a case or open its odds: the reel passes too fast to load them.
+local asked = false
+function Icons.preloadSkins()
+	if not asked then
+		asked = true
+		load(Icons.skins)
+	end
 end
 
 return Icons

@@ -11,6 +11,7 @@ local CaseRules = require(Shared.Rules.CaseRules)
 local CaseUi = require(script.Parent.CaseUi)
 local Controls = require(script.Parent.Controls)
 local HammerPreview = require(script.Parent.HammerPreview)
+local Icons = require(script.Parent.Icons)
 local K = require(script.Parent.CoreKit)
 local ShieldFx = require(script.Parent.ShieldFx)
 local State = require(script.Parent.State)
@@ -192,6 +193,9 @@ function Stands.start()
 		for _, s in stands do
 			local far = if here then (here - s.at).Magnitude else math.huge
 			local near = not away and s == nearest and far < S.Sign
+			if near then
+				Icons.preloadSkins() -- ready before the reel, however the case is paid for
+			end
 			s.title.Enabled = not away and not near and s.shown == 0 and far < S.Title
 			s.shown = if still then (if near then 1 else 0) else math.clamp(s.shown + (if near then dt else -dt) / S.PopTime, 0, 1)
 			s.sign.Enabled = s.shown > 0

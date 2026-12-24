@@ -1332,7 +1332,7 @@ Config.Palette = {
 	Mint = Color3.fromRGB(79, 236, 203),
 	Periwinkle = Color3.fromRGB(161, 161, 255),
 	Orchid = Color3.fromRGB(255, 120, 205),
-	-- The locker's tiles: a deep version of each rarity's accent, so its name and a white-outlined picture read.
+	-- Hammer tiles (locker and cases): a deep version of each rarity's accent, so its name and a white-outlined picture read.
 	TileCommon = Color3.fromRGB(124, 132, 150),
 	TileRare = Color3.fromRGB(14, 130, 114),
 	TileEpic = Color3.fromRGB(70, 68, 196),
@@ -1514,35 +1514,22 @@ Config.HammerSkins = {
 	Lifetime = NumberRange.new(0.15, 0.32),
 	ImpactSpread = 75,
 	KOSpread = 180,
-	-- Hammer tiles (client/RarityFx: locker, case reel and results). Common to Epic stay static; these two
+	-- Hammer tiles (client/RarityFx: locker, case reel and results). Common to Epic stay static; TileFx's two
 	-- get a sheen sweeping across (Sheen: its strongest opacity; one pass of Sweep seconds every Period)
 	-- and a light travelling round the border (Spin: degrees a second, Breathe: brightness pulses a second).
-	-- Shared card face. Strength mixes the centre towards its paint, with dark caption bands.
 	TileFill = {
-		Base = paint.Gunmetal, Selected = paint.PlateLight,
-		Header = 0.13, Foot = 0.18, EdgeShade = 0.42, Outline = 1.5, StillGlow = 0.3,
-		Tiers = {
-			Common = { Color = paint.WarmWhite, Strength = 0.38 },
-			Rare = { Color = paint.Mint, Strength = 0.66 },
-			Epic = { Color = paint.Periwinkle, Strength = 0.81 },
-			Legendary = { Color = paint.CoreGold, Strength = 0.91 },
-			Exclusive = { Color = paint.Orchid, Strength = 1 },
-		},
-		-- The locker's flat tiles.
+		Selected = paint.PlateLight,
 		Flat = {
 			Common = paint.TileCommon, Rare = paint.TileRare, Epic = paint.TileEpic,
 			Legendary = paint.TileLegendary, Exclusive = paint.TileExclusive,
 		},
 	},
-	-- Only these tiers animate. GlowRate is cycles per second, GlowPeak is the overlay opacity.
 	TileFx = {
 		Legendary = {
-			Glow = paint.WarmWhite, GlowPeak = 0.36, GlowRate = 0.34,
 			Sheen = 0.5, Period = 3.2, Sweep = 0.9, Bands = 1, Spin = 80, Breathe = 0.7, Dim = 0.45,
 			Colors = { paint.CoreGold, paint.WarmWhite, paint.CoreGold, paint.CoreGold },
 		},
 		Exclusive = {
-			Glow = paint.CoreGold, GlowPeak = 0.76, GlowRate = 0.23,
 			Sheen = 0.36, Period = 2.2, Sweep = 0.8, Bands = 2, Spin = 140, Breathe = 1.1, Dim = 0.3,
 			Colors = { paint.Orchid, paint.WarmWhite, paint.CoreGold, paint.Orchid },
 		},
