@@ -354,26 +354,6 @@ return function(suite, test, eq, near)
 		near(locker.pop(s, 100), 1)
 	end)
 
-	test("thumbnail window covers partial rows, stays bounded and skips compact layouts", function()
-		for _, size in { { 700, 444 }, { 544, 390 }, { 450, 364 }, { 390, 444 }, { 700, 300 } } do
-			local d = locker.layout(size[1], size[2], 23)
-			for y = -10, d.canvasH - d.listH + 10, 7 do
-				local first, last = locker.thumbnailRange(d, y, 23)
-				if d.pitch < 124 then
-					eq(last < first, true)
-				else
-					eq(first >= 1 and last <= 23 and last - first + 1 <= 5 * d.columns, true)
-					for i = 1, 23 do
-						local top = ((i - 1) // d.columns) * d.pitch
-						if top + d.pitch > y and top < y + d.listH then
-							eq(i >= first and i <= last, true)
-						end
-					end
-				end
-			end
-		end
-	end)
-
 	test("showcase paints the fallback and cloned art without touching the template", function()
 		local template = r.Instance.new("Model")
 		for _, name in { "Head", "BR_Hammer_FaceGlow", "BR_Hammer_HeadGlow" } do

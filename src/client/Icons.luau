@@ -60,6 +60,33 @@ Icons.ids = {
 	kaboom = "rbxassetid://77115097062708",
 } :: { [string]: string }
 
+-- Flat hammer pictures for the locker, by skin id (384 px; art/scripts/skin_icons.py, art/exports/skins/;
+-- uploaded 2026-12-24 to the place owner's account).
+Icons.skins = {
+	classic = "rbxassetid://134844462769887",
+	rivet = "rbxassetid://80434875140490",
+	dogbone = "rbxassetid://133389547992357",
+	ladle = "rbxassetid://120651342179704",
+	stopper = "rbxassetid://137046744050624",
+	hotdog = "rbxassetid://125562700419099",
+	melon = "rbxassetid://138142221945345",
+	sucker = "rbxassetid://74658621988052",
+	topiary = "rbxassetid://122162302814059",
+	floodlight = "rbxassetid://85824851099852",
+	piepress = "rbxassetid://93305983214767",
+	coil = "rbxassetid://116969300942953",
+	sundial = "rbxassetid://99839419450492",
+	sprout = "rbxassetid://99253318451802",
+	sonar = "rbxassetid://130296792832579",
+	binary = "rbxassetid://131894541127779",
+	kiln = "rbxassetid://140702125737375",
+	prism = "rbxassetid://79008489536615",
+	tempest = "rbxassetid://99041328764638",
+	skipper = "rbxassetid://114834999258180",
+	victorylap = "rbxassetid://128204880451186",
+	corebreaker = "rbxassetid://115760635732047",
+} :: { [string]: string }
+
 -- Award titles (StatsRules.awards) -> icon.
 Icons.award = {
 	MVP = "mvp",

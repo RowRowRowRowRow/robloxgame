@@ -1,5 +1,6 @@
 --!strict
--- Static locker thumbnails and one shared turntable for the calendar and showcase.
+-- Static case-card thumbnails and one shared turntable for the calendar and case results.
+-- The locker shows flat pictures instead (Icons.skins).
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local HammerModel = require(Shared.HammerModel)

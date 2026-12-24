@@ -31,6 +31,11 @@ local halo = NumberSequence.new({
 	key(0, 1), key(0.2, 1), key(0.39, 0.12), key(0.46, 0), key(0.65, 1), key(1, 1),
 })
 
+local streaks = NumberSequence.new({
+	key(0, 1), key(0.3, 1), key(0.301, 0.86), key(0.46, 0.86), key(0.461, 1),
+	key(0.52, 1), key(0.521, 0.86), key(0.58, 0.86), key(0.581, 1), key(1, 1),
+})
+
 local function layer(tile: GuiObject, radius: number, name: string, color: Color3): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
@@ -49,7 +54,7 @@ type Entry = {
 	tile: GuiObject,
 	sweep: UIGradient,
 	glint: Frame,
-	glow: Frame,
+	glow: Frame?,
 	stroke: UIStroke?,
 	ring: UIGradient?,
 	spec: any,
@@ -61,31 +66,8 @@ function RarityFx.animated(rarity: string?): boolean
 	return rarity ~= nil and tiles[rarity] ~= nil
 end
 
--- Apply before the content so the sheen passes beneath the captions.
-function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, radius: number)
-	if not rarity or not faces[rarity] then
-		return
-	end
-	local face = Instance.new("UIGradient")
-	face.Rotation = 90
-	face.Color = faces[rarity]
-	face.Parent = tile
-	local spec = tiles[rarity]
-	local glow: Frame? = nil
-	if spec then
-		glow = layer(tile, radius, "RarityGlow", spec.Glow)
-		glow.BackgroundTransparency = 1
-		local light = Instance.new("UIGradient")
-		light.Rotation = 90
-		light.Transparency = halo
-		light.Parent = glow
-	end
-	local vignette = Instance.new("UIGradient")
-	vignette.Transparency = shade
-	vignette.Parent = layer(tile, radius, "EdgeShade", fill.Base)
-	if not glow then
-		return
-	end
+-- The sheen across the face and the light round the border (Legendary and Exclusive).
+local function animate(tile: GuiObject, stroke: UIStroke?, spec: any, radius: number, glow: Frame?)
 	local glint = layer(tile, radius, "RaritySheen", fill.Selected)
 	local sweep = Instance.new("UIGradient")
 	sweep.Rotation = 25
@@ -117,6 +99,45 @@ function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, rad
 		tile = tile, sweep = sweep, glint = glint, glow = glow, ring = ring, stroke = stroke,
 		spec = spec, phase = math.random() * spec.Period,
 	})
+end
+
+-- The locker's flat tile: two pale diagonal stripes over its rarity colour (TileFill.Flat). Apply before the content.
+function RarityFx.flat(tile: GuiObject, stroke: UIStroke?, rarity: string, radius: number)
+	local stripes = Instance.new("UIGradient")
+	stripes.Rotation = -45
+	stripes.Transparency = streaks
+	stripes.Parent = layer(tile, radius, "Stripes", fill.Selected)
+	if tiles[rarity] then
+		animate(tile, stroke, tiles[rarity], radius, nil)
+	end
+end
+
+-- Apply before the content so the sheen passes beneath the captions.
+function RarityFx.apply(tile: GuiObject, stroke: UIStroke?, rarity: string?, radius: number)
+	if not rarity or not faces[rarity] then
+		return
+	end
+	local face = Instance.new("UIGradient")
+	face.Rotation = 90
+	face.Color = faces[rarity]
+	face.Parent = tile
+	local spec = tiles[rarity]
+	local glow: Frame? = nil
+	if spec then
+		glow = layer(tile, radius, "RarityGlow", spec.Glow)
+		glow.BackgroundTransparency = 1
+		local light = Instance.new("UIGradient")
+		light.Rotation = 90
+		light.Transparency = halo
+		light.Parent = glow
+	end
+	local vignette = Instance.new("UIGradient")
+	vignette.Transparency = shade
+	vignette.Parent = layer(tile, radius, "EdgeShade", fill.Base)
+	if not glow then
+		return
+	end
+	animate(tile, stroke, spec, radius, glow)
 end
 
 -- On screen: every ancestor shown, up to an enabled ScreenGui.
@@ -153,7 +174,9 @@ RunService.RenderStepped:Connect(function()
 		local spec = e.spec
 		e.glint.Visible = not still
 		local pulse = if still then fill.StillGlow else 0.5 + 0.5 * math.sin((now + e.phase) * math.pi * 2 * spec.GlowRate)
-		e.glow.BackgroundTransparency = 1 - spec.GlowPeak * pulse
+		if e.glow then
+			e.glow.BackgroundTransparency = 1 - spec.GlowPeak * pulse
+		end
 		if not still then
 			local t = (now + e.phase) % spec.Period
 			e.sweep.Offset = Vector2.new(math.min(t / spec.Sweep, 1) * 3 - 1.5, 0) -- one pass, then a rest

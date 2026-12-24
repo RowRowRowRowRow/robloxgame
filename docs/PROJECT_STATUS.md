@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-23._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
+_Last updated: 2026-12-24._ Update this when a feature lands, a priority changes or a known issue is found or fixed.
 
 ## Milestone
 
@@ -22,6 +22,12 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **UI:** smaller vote panel, REWARDS can be clicked away, ROUND STATS in letters (E, G, S, A, P, D, PTS; A = a Bomb Bash that set up a teammate's K.O.), only the red call while knocked out, one goal marker per real goal, PlayStation button names.
 - **Progression:** friend boost (+10% match coins per Roblox friend in the server, up to +30%). Equipped hammer skins now show on the hammer, with their own trails and impacts (`docs/systems/hammer-skins.md`).
 - **Proposals, nothing built** (`docs/proposals/`): PS5 and mobile, gamepasses, tutorial (built 2026-12-23, differently), abilities, sound list.
+
+## Flat skins page (2026-12-24)
+
+- **The locker shows pictures, not live 3D** (Rowan's request, after Blade Ball's inventory): 22 flat, outlined hammer pictures (`art/scripts/skin_icons.py`, `art/exports/skins/`, ids in `Icons.skins`), near-square tiles in a solid rarity colour, a lock on skins you don't own, and a big picture in the right pane. See `docs/systems/ui.md`.
+- **Checked in Studio** on desktop and a simulated iPhone 7: all pictures load, no `ViewportFrame` on the page, selecting, the locks and OPEN CASES work, no script errors. **Not checked:** a gamepad, and the case reel after its shared tile effect was split in two (`RarityFx`; the code was only moved).
+- **Not live yet:** it needs a publish.
 
 ## Live game and working place
 

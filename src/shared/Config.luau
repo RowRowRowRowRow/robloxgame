@@ -1328,6 +1328,12 @@ Config.Palette = {
 	Mint = Color3.fromRGB(79, 236, 203),
 	Periwinkle = Color3.fromRGB(161, 161, 255),
 	Orchid = Color3.fromRGB(255, 120, 205),
+	-- The locker's tiles: a deep version of each rarity's accent, so its name and a white-outlined picture read.
+	TileCommon = Color3.fromRGB(124, 132, 150),
+	TileRare = Color3.fromRGB(14, 130, 114),
+	TileEpic = Color3.fromRGB(70, 68, 196),
+	TileLegendary = Color3.fromRGB(184, 115, 10),
+	TileExclusive = Color3.fromRGB(176, 44, 134),
 	IvoryPaint = Color3.fromRGB(168, 162, 150), -- hammer ivory: WarmWhite washes out under the arena lights and bloom
 }
 
@@ -1509,7 +1515,7 @@ Config.HammerSkins = {
 	-- and a light travelling round the border (Spin: degrees a second, Breathe: brightness pulses a second).
 	-- Shared card face. Strength mixes the centre towards its paint, with dark caption bands.
 	TileFill = {
-		Base = paint.Gunmetal, Normal = paint.PlateShade, Selected = paint.PlateLight,
+		Base = paint.Gunmetal, Selected = paint.PlateLight,
 		Header = 0.13, Foot = 0.18, EdgeShade = 0.42, Outline = 1.5, StillGlow = 0.3,
 		Tiers = {
 			Common = { Color = paint.WarmWhite, Strength = 0.38 },
@@ -1517,6 +1523,11 @@ Config.HammerSkins = {
 			Epic = { Color = paint.Periwinkle, Strength = 0.81 },
 			Legendary = { Color = paint.CoreGold, Strength = 0.91 },
 			Exclusive = { Color = paint.Orchid, Strength = 1 },
+		},
+		-- The locker's flat tiles.
+		Flat = {
+			Common = paint.TileCommon, Rare = paint.TileRare, Epic = paint.TileEpic,
+			Legendary = paint.TileLegendary, Exclusive = paint.TileExclusive,
 		},
 	},
 	-- Only these tiers animate. GlowRate is cycles per second, GlowPeak is the overlay opacity.
