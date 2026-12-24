@@ -377,12 +377,12 @@ local function hammerCard(parent: Instance, id: string, w: number, h: number): F
 	card.Size = UDim2.fromOffset(w, h)
 	K.corner(card, 8)
 	RarityFx.apply(card, K.stroke(card, color, 2), items[id].rarity, 8)
-	local name = K.text(card, "Text", K.ROUND, 15, K.WHITE, Config.HammerSkins.TileFill.Outline)
-	K.at(name, 4, h - 26, w - 8, 20)
+	local name = K.text(card, "Text", K.ROUND, 21, K.WHITE, Config.HammerSkins.TileFill.Outline)
+	K.at(name, 4, h - 28, w - 8, 23)
 	name.Text = items[id].name
 	name.TextScaled = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 15
+	limit.MaxTextSize = 21
 	limit.Parent = name
 	name.TextWrapped = false
 	return card
@@ -407,7 +407,7 @@ local function finish(kind: string, results: { CaseRules.Result })
 	scale.Parent = title
 	local spin: ((number) -> ())? = nil
 	if #results == 1 then
-		label(p, item.name, K.ROUND, 30, K.WHITE, 40, 56, W - 80, 34)
+		label(p, item.name, K.ROUND, 35, K.WHITE, 40, 55, W - 80, 36)
 		local mount = K.box(p, "Turntable")
 		K.at(mount, 120, 92, W - 240, 236)
 		spin = HammerPreview.turntable(mount, top.id, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), false)

@@ -96,7 +96,7 @@ local function open()
 	K.at(prize, W / 2 - 105, 112, 210, 66)
 	K.corner(prize, 12)
 	K.icon(prize, "coin", 52, UDim2.fromOffset(20, 7))
-	local amount = K.text(prize, "Amount", K.ROUND, 44, K.GOLD)
+	local amount = K.text(prize, "Amount", K.ROUND, 50, K.GOLD)
 	amount.Text = "+" .. Config.Progress.TutorialCoins
 	K.at(amount, 76, 0, 122, 66)
 	local yes = button(panel.face, "Yes", "PLAY TUTORIAL", K.GREEN, 20, true)

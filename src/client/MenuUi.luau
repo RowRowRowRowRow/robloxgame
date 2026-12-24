@@ -623,7 +623,7 @@ function MenuUi.start()
 			local x, y = 22 + col * 206, 62 + line * 34
 			local l = text(b, row[1], UDim2.fromOffset(110, 30), UDim2.fromOffset(x, y), Enum.Font.GothamBlack, nil, 15)
 			l.TextXAlignment = Enum.TextXAlignment.Left
-			local n = text(b, ProgressUi.format(row[2]), UDim2.fromOffset(86, 30), UDim2.fromOffset(x + 104, y), Enum.Font.FredokaOne, Palette.CoreGold, 22)
+			local n = text(b, ProgressUi.format(row[2]), UDim2.fromOffset(86, 30), UDim2.fromOffset(x + 104, y), Config.DisplayFont, Palette.CoreGold, 26)
 			n.TextXAlignment = Enum.TextXAlignment.Right
 		end
 		local note = text(b, "All time. A steal is a K.O. on the carrier; a block is a swing you parried.", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 62 + 6 * 34 + 6), Enum.Font.GothamBold, nil, 11)
@@ -990,7 +990,7 @@ function MenuUi.start()
 			name.TextScaled = true
 			name.TextWrapped = false
 			name.Text = string.upper(pack.label)
-			local amount = CoreKit.text(card, "Coins", CoreKit.ROUND, 24, CoreKit.GOLD)
+			local amount = CoreKit.text(card, "Coins", CoreKit.ROUND, 28, CoreKit.GOLD)
 			amount.Position = UDim2.fromOffset(46, 25)
 			amount.Size = UDim2.new(1, -52, 0, 30)
 			amount.TextScaled = true

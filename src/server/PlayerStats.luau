@@ -334,7 +334,7 @@ local function buildPodiums(lobby: Model)
 		sg.Enabled = false
 		local name = label(sg, "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.6), P.WarmWhite, Enum.Font.GothamBold)
 		name.TextStrokeTransparency = 0.5
-		local value = label(sg, "", UDim2.fromScale(0, 0.6), UDim2.fromScale(1, 0.4), P.CoreGold, Enum.Font.FredokaOne)
+		local value = label(sg, "", UDim2.fromScale(0, 0.6), UDim2.fromScale(1, 0.4), P.CoreGold, Config.DisplayFont)
 		value.TextStrokeTransparency = 0.5
 		sg.Parent = plaque
 		plaque.Parent = folder

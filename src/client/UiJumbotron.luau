@@ -1,7 +1,7 @@
 --!strict
 -- Claude's UI version B, "Jumbotron": the HUD as the stadium's own screens, matching the lobby's
 -- leaderboard board. Dark glass panels set in bolted gunmetal frames, neon trim in team colours,
--- glowing FredokaOne numbers (the score-beside-clock hierarchy of car-football broadcasts), and a
+-- glowing display-font numbers (the score-beside-clock hierarchy of car-football broadcasts), and a
 -- vote board with live bar graphs (the tally feel of Overwatch's map vote and TDS's ready count).
 -- Draw-only: Hud.luau feeds `hud.update` a HudView.View, VoteUi feeds `vote` a VoteView.
 
@@ -50,9 +50,9 @@ local function screen(parent: Instance, name: string, x: number, y: number, w: n
 	return { frame = frame, glass = glass, stroke = s }
 end
 
--- Neon text: coloured FredokaOne with a soft same-colour glow.
+-- Neon text: coloured display font with a soft same-colour glow.
 local function neon(parent: Instance, name: string, size: number, color: Color3): (TextLabel, UIStroke)
-	local t = K.text(parent, name, Enum.Font.FredokaOne, size, color)
+	local t = K.text(parent, name, Config.DisplayFont, size, color)
 	local glow = Instance.new("UIStroke")
 	glow.Color = color
 	glow.Thickness = 2
@@ -518,7 +518,7 @@ local function mountVote(gui: ScreenGui, modes: { string })
 		for j, c in colors do
 			K.dot(row, 16 + (j - 1) * 14, 16, 11, c)
 		end
-		local name = K.text(row, "Mode", Enum.Font.FredokaOne, 20, WHITE)
+		local name = K.text(row, "Mode", Config.DisplayFont, 20, WHITE)
 		K.at(name, 10, 22, 150, 30)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = K.modeLabel(mode)

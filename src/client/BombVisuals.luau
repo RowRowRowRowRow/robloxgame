@@ -78,7 +78,7 @@ local function emblemGui(parent: Instance, face: Enum.NormalId): SurfaceGui
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
-		text.Font = Enum.Font.FredokaOne
+		text.Font = Config.DisplayFont
 		text.Text = C.EmblemText
 		text.TextScaled = true
 		text.TextColor3 = C.EmblemColor
@@ -317,7 +317,7 @@ local function track(bomb: BasePart)
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.FredokaOne
+	text.Font = Config.DisplayFont
 	text.TextScaled = true
 	text.Text = "PICK UP"
 	text.TextColor3 = Palette.CoreGold

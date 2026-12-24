@@ -1,7 +1,7 @@
 --!strict
 -- Claude's UI version A, "Toybox": the game's own menu language made chunky. Rounded gunmetal
 -- pieces with coloured outlines sit on a darker "lip" so they read like big physical buttons (the
--- tappable-pad feel of Roblox lobbies such as Murder Mystery 2 and Piggy), FredokaOne numbers, a
+-- tappable-pad feel of Roblox lobbies such as Murder Mystery 2 and Piggy), big display-font numbers, a
 -- gold core timer, and a mode vote made of big cards with live vote bubbles.
 -- Draw-only: Hud.luau feeds `hud.update` a HudView.View, VoteUi feeds `vote` a VoteView.
 
@@ -78,7 +78,7 @@ local function pill(parent: Instance, x: number, w: number, right: boolean, name
 	local r = raised(parent, "Team", x, 0, w, PILL_H, 14, WHITE)
 	local name = K.text(r.face, "Name", Enum.Font.GothamBlack, nameSize, WHITE)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	local score = K.text(r.face, "Score", Enum.Font.FredokaOne, 40, WHITE)
+	local score = K.text(r.face, "Score", Config.DisplayFont, 40, WHITE)
 	K.outline(score)
 	local scoreW = 44
 	if right then
@@ -152,7 +152,7 @@ local function makeHud()
 		four[3] = pill(top, x0 + 108 * 2 + 110, 100, true, 12)
 		four[4] = pill(top, x0 + 108 * 3 + 110, 100, true, 12)
 		clock = raised(top, "Clock", 175, 0, 110, PILL_H, 14, GOLD)
-		clockText = K.text(clock.face, "Time", Enum.Font.FredokaOne, 32, WHITE)
+		clockText = K.text(clock.face, "Time", Config.DisplayFont, 32, WHITE)
 		K.outline(clockText)
 		-- Who has the core, under the clock.
 		chip = K.box(top, "Possession", GUN)
@@ -164,7 +164,7 @@ local function makeHud()
 		K.at(chipText, 34, 0, 196, 32)
 		chipText.TextXAlignment = Enum.TextXAlignment.Left
 		chipText.TextTruncate = Enum.TextTruncate.AtEnd
-		chipTime = K.text(chip, "Secs", Enum.Font.FredokaOne, 20, GOLD)
+		chipTime = K.text(chip, "Secs", Config.DisplayFont, 20, GOLD)
 		K.at(chipTime, 226, 0, 64, 32)
 		chipTime.TextXAlignment = Enum.TextXAlignment.Right
 		hint = K.text(top, "Hint", Enum.Font.GothamBold, 15, WHITE)
@@ -259,15 +259,15 @@ local function makeHud()
 			local a = math.rad((i - 0.5) * 30)
 			table.insert(pips, K.dot(disc.face, 60 + 47 * math.sin(a), 60 - 47 * math.cos(a), 11, GOLD))
 		end
-		fuseNum = K.text(disc.face, "Secs", Enum.Font.FredokaOne, 38, WHITE)
+		fuseNum = K.text(disc.face, "Secs", Config.DisplayFont, 38, WHITE)
 		fuseNum.RichText = true
 		K.outline(fuseNum)
 		warn = K.dot(disc.root, 112, 10, 30, RED)
-		local bang = K.text(warn, "Bang", Enum.Font.FredokaOne, 22, WHITE)
+		local bang = K.text(warn, "Bang", Config.DisplayFont, 22, WHITE)
 		bang.Text = "!"
 		local banner = raised(fuse, "Banner", 0, 136, 220, 34, 17, GOLD, 0)
 		banner.face.BackgroundColor3 = GOLD
-		local bt = K.text(banner.face, "Text", Enum.Font.FredokaOne, 20, GUN)
+		local bt = K.text(banner.face, "Text", Config.DisplayFont, 20, GUN)
 		bt.Text = "YOU HAVE THE BOMB!"
 	end
 
@@ -330,7 +330,7 @@ local function makeHud()
 			local shade = K.box(r.face, "Shade", DEEP, 0.15)
 			K.corner(shade, 18)
 			shade.ZIndex = 2
-			local secs = K.text(r.face, "Secs", Enum.Font.FredokaOne, 30, WHITE)
+			local secs = K.text(r.face, "Secs", Config.DisplayFont, 30, WHITE)
 			K.at(secs, 0, 12, TILE, 44)
 			secs.ZIndex = 3
 			K.outline(secs)
@@ -422,7 +422,7 @@ local function makeHud()
 			K.at(tagFace, 0, 0, 90, 30)
 			K.corner(tagFace, 15)
 			K.stroke(tagFace, GUN, 2)
-			local t = K.text(tagFace, "Text", Enum.Font.FredokaOne, 19, GUN)
+			local t = K.text(tagFace, "Text", Config.DisplayFont, 19, GUN)
 			t.Text = "SCORE"
 			local tip = K.bar(m, 45, 33, 14, 14, 45, GOLD)
 			tip.ZIndex = 0
@@ -492,7 +492,7 @@ local function mountVote(gui: ScreenGui, modes: { string })
 	scale.Parent = root
 	local panel = raised(root, "Panel", 0, 0, width, height, 18, GOLD)
 	panel.face.BackgroundTransparency = 0.04
-	local title = K.text(panel.face, "Title", Enum.Font.FredokaOne, 28, GOLD)
+	local title = K.text(panel.face, "Title", Config.DisplayFont, 28, GOLD)
 	K.at(title, 20, 8, 260, 44)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	K.outline(title)
@@ -504,7 +504,7 @@ local function mountVote(gui: ScreenGui, modes: { string })
 	K.at(bubble, width - 62, 6, 46, 46)
 	K.corner(bubble)
 	K.stroke(bubble, GUN, 3)
-	local count = K.text(bubble, "Secs", Enum.Font.FredokaOne, 26, GUN)
+	local count = K.text(bubble, "Secs", Config.DisplayFont, 26, GUN)
 
 	local clicks: { [string]: TextButton } = {}
 	local cards: { { r: Raised, votes: TextLabel, pickTag: Frame, pickText: TextLabel, pad: TextLabel, x: number, edge: UIGradient } } = {}
@@ -520,7 +520,7 @@ local function mountVote(gui: ScreenGui, modes: { string })
 		for j, c in colors do
 			K.dot(r.face, 20 + (j - 1) * 18, 22, 14, c)
 		end
-		local name = K.text(r.face, "Mode", Enum.Font.FredokaOne, 24, WHITE)
+		local name = K.text(r.face, "Mode", Config.DisplayFont, 24, WHITE)
 		K.at(name, 12, 34, cardW - 24, 34)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = K.modeLabel(mode)
@@ -533,7 +533,7 @@ local function mountVote(gui: ScreenGui, modes: { string })
 		local vb = K.box(r.face, "Votes", GOLD)
 		K.at(vb, cardW - 46, 8, 36, 36)
 		K.corner(vb)
-		local votes = K.text(vb, "Count", Enum.Font.FredokaOne, 20, GUN)
+		local votes = K.text(vb, "Count", Config.DisplayFont, 20, GUN)
 		local pickTag = K.box(r.face, "Pick", GOLD)
 		K.at(pickTag, 12, CARD_H - 32, cardW - 24, 24)
 		K.corner(pickTag, 12)

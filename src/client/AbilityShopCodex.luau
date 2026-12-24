@@ -92,7 +92,7 @@ local function tile(content: ScrollingFrame, card: Shop.Card, open: (string) -> 
 		local lock = math.floor(size * 0.46)
 		K.icon(face, "lock", lock, UDim2.fromOffset((w + size) / 2 - lock * 0.8, top + size - lock))
 	end
-	label(face, card.short, K.ROUND, 19, K.WHITE, 4, h - ACTION - 21, w - 8, 22)
+	label(face, card.short, K.ROUND, 22, K.WHITE, 4, h - ACTION - 21, w - 8, 22)
 
 	local tint, ink = colors(card.status)
 	local ticket = K.plate(face, "Ticket", 0, h - ACTION + 7, w, 26, tint)

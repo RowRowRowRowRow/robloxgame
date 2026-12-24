@@ -29,6 +29,10 @@ Bomb carry/fuse/explode/score, lethal committed combat (wind-up swings that elim
 - **Checked in Studio** on desktop and a simulated iPhone 7: all pictures load, no `ViewportFrame` on the page, selecting, the locks and OPEN CASES work, no script errors. **Not checked:** a gamepad, and the case reel after its shared tile effect was split in two (`RarityFx`; the code was only moved).
 - **Not live yet:** it needs a publish.
 
+## Text font (2026-12-24)
+
+The big display text is Bangers instead of FredokaOne, set once in `Config.DisplayFont`, with sizes raised about 15% to suit its thin strokes and a dark outline on the centre and knocked-out messages. The LIT FUSE badge moved to DenkOne, so it doesn't match SPARK's Bangers. Checked in Studio on desktop and an iPhone 17 Pro.
+
 ## Live game and working place
 
 - **Live:** "[RELEASE] Bomb Rush", owned by the group "Bomb Rush!" (universe 3990521596, place 11159473474). Server size 8 since 2026-12-22 (it was 6).

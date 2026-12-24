@@ -46,7 +46,7 @@ local function card(list: ScrollingFrame, id: string, rank: number)
 	local border = K.stroke(face, K.NAVY, 2)
 	RarityFx.flat(face, border, item.rarity, 6)
 	local icon = picture(tile, id)
-	local name = caption(tile, "Name", K.ROUND, 21, tier.color, 2.5)
+	local name = caption(tile, "Name", K.ROUND, 20, tier.color, 2.5)
 	name.Text, name.ZIndex = item.name, 4
 	local lock = K.icon(tile, "lock", 20, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0))
 	lock.Name, lock.ZIndex = "Lock", 5

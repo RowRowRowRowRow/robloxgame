@@ -259,7 +259,7 @@ local function makeBar(parent: GuiObject)
 	local word = caption(get.plate.face, "Word", K.HEAVY, 19, K.NAVY)
 	word.Text = "GET COINS"
 	local lead = K.text(face, "Word", K.HEAVY, 26, K.NAVY)
-	local price = K.text(face, "Price", K.ROUND, 30, K.NAVY)
+	local price = K.text(face, "Price", K.ROUND, 34, K.NAVY)
 	for _, t in { lead, price } do
 		t.TextXAlignment, t.TextWrapped, t.ZIndex = Enum.TextXAlignment.Left, false, 3
 	end
@@ -271,7 +271,7 @@ local function makeBar(parent: GuiObject)
 		coin = K.icon(face, "coin", 30, nil, Vector2.new(0.5, 0.5)),
 		check = tick(face, 22, K.NAVY),
 		locked = locked, lock = K.icon(locked.plate.face, "lock", 30),
-		cost = caption(locked.plate.face, "Price", K.ROUND, 21, K.WHITE),
+		cost = caption(locked.plate.face, "Price", K.ROUND, 22, K.WHITE),
 		costCoin = K.icon(locked.plate.face, "coin", 18),
 		need = caption(locked.plate.face, "Need", K.BOLD, 12, K.WHITE),
 		get = get, getCoin = K.icon(get.plate.face, "coin", 26), word = word,
@@ -393,7 +393,7 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 		local mark = K.box(chip, "Mark", K.BLUE)
 		K.at(mark, 8, 9, 4, 24)
 		mark.Rotation = LEAN
-		local value = caption(chip, "Value", K.ROUND, 18, K.WHITE)
+		local value = caption(chip, "Value", K.ROUND, 21, K.WHITE)
 		local label = caption(chip, "Label", K.BOLD, 11, K.DIM)
 		value.Position, value.Size = UDim2.fromOffset(20, 4), UDim2.new(1, -24, 0, 20)
 		label.Position, label.Size = UDim2.fromOffset(20, 25), UDim2.new(1, -24, 0, 12)
@@ -541,12 +541,12 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 			local coin = b.costCoin.Size.X.Offset
 			local room = b.locked.w - x - 18
 			b.costCoin.Position = UDim2.fromOffset(x, 4)
-			K.at(cost, x + coin + 4, 2, room - coin - 4, 22)
+			K.at(cost, x + coin + 4, 3, room - coin - 4, 22)
 			K.at(need, x, 25, room, 14)
 			cost.TextXAlignment, need.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
 			cost.Text = Progress.format(card.price)
 			need.Text = ("You need %s more"):format(Progress.format(card.coinsShort))
-			squeeze(cost, Enum.Font.FredokaOne, 21, room - coin - 4)
+			squeeze(cost, Config.DisplayFont, 22, room - coin - 4)
 			squeeze(need, Enum.Font.GothamBold, 12, room)
 			local wordW = math.min(b.get.w - 66, 124)
 			local at = (b.get.w - wordW - 30) / 2
@@ -566,10 +566,10 @@ function Detail.mount(body: Frame, panel: Frame, close: TextButton, first: strin
 			-- One centred row: [tick] word [coin price].
 			local priced, ticked = mode == "buy", mode == "equipped"
 			local coin, check = 30, b.check.Size.X.Offset
-			local size, priceSize = 25, 29
+			local size, priceSize = 25, 33
 			local function widths(): (number, number)
 				return math.ceil(measure(lead, Enum.Font.GothamBlack, size).X * 1.06),
-					if priced then math.ceil(measure(card.label, Enum.Font.FredokaOne, priceSize).X * 1.04) else 0
+					if priced then math.ceil(measure(card.label, Config.DisplayFont, priceSize).X * 1.04) else 0
 			end
 			local leadW, priceW = widths()
 			local gaps = if priced then 24 elseif ticked then check + 12 else 0

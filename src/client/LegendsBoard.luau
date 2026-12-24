@@ -80,7 +80,7 @@ local function buildList(gui: SurfaceGui, field: string, title: string): List
 	column.BackgroundTransparency = 1
 	column.Position, column.Size = UDim2.fromOffset(z[1] * W, z[2] * H), UDim2.fromOffset(w, h)
 	column.Parent = gui
-	local head = text(column, Enum.Font.FredokaOne, P.CoreGold, Enum.TextXAlignment.Center)
+	local head = text(column, Config.DisplayFont, P.CoreGold, Enum.TextXAlignment.Center)
 	head.TextScaled = true
 	head.Size = UDim2.fromScale(1, B.Title * 0.94)
 	head.Text = title

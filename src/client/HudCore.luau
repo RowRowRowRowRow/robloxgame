@@ -62,7 +62,7 @@ local clock4: TextLabel
 local function wing(parent: Instance, x: number, w: number, nameLeft: boolean, small: boolean): Wing
 	local p = K.plate(parent, "Wing", x, K.PAD, w, RIB_H, BLUE)
 	local name = K.text(p.face, "Name", K.HEAVY, if small then 17 else 24, NAVY)
-	local score = K.text(p.face, "Score", K.ROUND, if small then 28 else 34, WHITE, 2.5)
+	local score = K.text(p.face, "Score", K.ROUND, if small then 32 else 39, WHITE, 2.5)
 	local nameW = w - (if small then 54 else 70)
 	if nameLeft then
 		K.at(name, 22, 0, nameW - 14, RIB_H)
@@ -101,7 +101,7 @@ end
 local function clockPlate(parent: Instance, x: number): TextLabel
 	local p = K.plate(parent, "Clock", x, K.PAD, CLOCK_W, RIB_H, NAVY)
 	K.paint(p, NAVY, 0.94)
-	local t = K.text(p.face, "Clock", K.ROUND, 32, WHITE)
+	local t = K.text(p.face, "Clock", K.ROUND, 37, WHITE)
 	return t
 end
 
@@ -183,7 +183,7 @@ local function updateRibbon(view: HudView.View)
 	four.Visible = isFour
 	local clock = if isFour then clock4 else clock2
 	clock.Text = clockText(view.clock)
-	clock.TextSize = if #clock.Text > 6 then 17 else 32
+	clock.TextSize = if #clock.Text > 6 then 17 else 37
 	clock.FontFace = if #clock.Text > 6 then K.HEAVY else K.ROUND
 	clock.TextColor3 = if view.suddenDeath then GOLD else WHITE
 	if isFour then
@@ -250,7 +250,7 @@ local function buildChip(parent: Instance)
 	K.at(chipText, 58, 0, CHIP_W - 58 - 78, CHIP_H)
 	chipText.TextXAlignment = Enum.TextXAlignment.Left
 	chipText.TextTruncate = Enum.TextTruncate.AtEnd
-	chipTime = K.text(chipPlate.face, "Secs", K.ROUND, 21, GOLD)
+	chipTime = K.text(chipPlate.face, "Secs", K.ROUND, 26, GOLD)
 	K.at(chipTime, CHIP_W - 84, 0, 64, CHIP_H)
 	chipTime.TextXAlignment = Enum.TextXAlignment.Right
 	chipTime.RichText = true
@@ -272,13 +272,13 @@ local function updateChip(view: HudView.View, top: number)
 		if p == "loose" then
 			chipText.Text = "BOMB LOOSE - GRAB IT"
 			chipText.TextColor3 = WHITE
-			chipTime.Text = ("❚❚ %s<font size=\"14\">s</font>"):format(fmtFuse(f.left))
+			chipTime.Text = ("❚❚ %s<font size=\"18\">s</font>"):format(fmtFuse(f.left))
 			chipTime.TextColor3 = K.DIM
 		else
 			local who = if view.carrierName then string.upper(view.carrierName) else "?"
 			chipText.Text = (if p == "team" then "ESCORT " else "STOP ") .. who
 			chipText.TextColor3 = if p == "enemy" then K.ORANGE:Lerp(RED, 0.3) else BLUE
-			chipTime.Text = ("%s<font size=\"14\">s</font>"):format(fmtFuse(f.left))
+			chipTime.Text = ("%s<font size=\"18\">s</font>"):format(fmtFuse(f.left))
 			chipTime.TextColor3 = fuseColor(f.left, f.duration)
 		end
 		chipCore.ImageTransparency = if p == "loose" then 0.35 else 0
@@ -336,7 +336,7 @@ local function buildFuse(parent: Instance)
 		fill.Size = UDim2.fromScale(1, 1)
 		table.insert(segs, { back = back, fill = fill })
 	end
-	fuseNum = K.text(fuseBox, "Secs", K.ROUND, 36, WHITE)
+	fuseNum = K.text(fuseBox, "Secs", K.ROUND, 43, WHITE)
 	K.at(fuseNum, 0, 0, RING_D, RING_D)
 	fuseNum.RichText = true
 	-- Under two seconds: a red "!" badge (a symbol, not colour alone).
@@ -346,7 +346,7 @@ local function buildFuse(parent: Instance)
 	fuseWarn.Size = UDim2.fromOffset(28, 28)
 	K.corner(fuseWarn)
 	K.stroke(fuseWarn, NAVY, 3)
-	local bang = K.text(fuseWarn, "Bang", K.ROUND, 20, WHITE)
+	local bang = K.text(fuseWarn, "Bang", K.ROUND, 24, WHITE)
 	bang.Text = "!"
 	local tagW = 196
 	local tag, tagText = K.tag(fuseBox, "Banner", (RING_D - tagW) / 2, RING_D + 8, tagW, "YOU HAVE THE BOMB", NAVY, GOLD)
@@ -382,7 +382,7 @@ local function updateFuse(view: HudView.View)
 		segment.fill.Size = UDim2.fromScale(k, 1)
 		segment.fill.BackgroundColor3 = color
 	end
-	fuseNum.Text = ("%s<font size=\"18\">s</font>"):format(fmtFuse(f.left))
+	fuseNum.Text = ("%s<font size=\"24\">s</font>"):format(fmtFuse(f.left))
 	fuseNum.TextColor3 = color
 	local critical = f.left <= 2 * f.duration / 12
 	fuseWarn.Visible = critical
@@ -431,7 +431,7 @@ local function buildTile(parent: Instance, id: string, x: number): Tile
 	end
 	local verb = K.text(p.face, "Verb", K.HEAVY, 16, WHITE)
 	K.at(verb, 0, TILE_H - 30, TILE_W - 8, 22)
-	local secs = K.text(p.face, "Secs", K.ROUND, 34, WHITE, 2.5)
+	local secs = K.text(p.face, "Secs", K.ROUND, 39, WHITE, 2.5)
 	K.at(secs, 6, 12, TILE_W - 8, 40)
 	local lock = K.icon(p.face, "lock", 30, UDim2.new(1, -22, 0, 8), Vector2.new(1, 0))
 	lock.ZIndex = 4
@@ -582,7 +582,7 @@ local function buildMarker(parent: Instance): Marker
 		b.Rotation = -side * 50
 		K.stroke(b, NAVY, 1.5)
 	end
-	local dist = K.text(m, "Dist", K.ROUND, 13, WHITE, 2)
+	local dist = K.text(m, "Dist", K.ROUND, 17, WHITE, 2)
 	K.at(dist, 0, 48, 120, 16)
 	m.Visible = false
 	return { root = m, scale = scale, dist = dist }

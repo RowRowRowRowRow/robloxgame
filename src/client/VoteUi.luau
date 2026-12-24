@@ -209,8 +209,8 @@ function VoteUi.start()
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0, 40)
-	title.Font = Enum.Font.FredokaOne
-	title.TextSize = 30
+	title.Font = Config.DisplayFont
+	title.TextSize = 34
 	title.TextColor3 = Palette.WarmWhite
 	title.Parent = root
 	textStroke(title, 3)

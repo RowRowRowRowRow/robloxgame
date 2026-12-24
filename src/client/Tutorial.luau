@@ -109,7 +109,7 @@ local function cap(parent: Instance, text: string, w: number, hold: boolean, del
 	K.at(face, 0, 0, w, 50)
 	K.corner(face, 12)
 	K.stroke(face, K.NAVY, 4)
-	local t = K.text(face, "Text", K.ROUND, if #text > 2 then 24 else 34, K.NAVY)
+	local t = K.text(face, "Text", K.ROUND, if #text > 2 then 28 else 38, K.NAVY)
 	t.Text = string.upper(text)
 	table.insert(caps, { face = face, hold = hold, delay = delay or 0 })
 	return holder
@@ -180,7 +180,7 @@ local function drawCoins(coins: number)
 	row.AutomaticSize = Enum.AutomaticSize.X
 	row.Size = UDim2.fromOffset(0, 64)
 	Icons.image(row, "coin", 58, UDim2.fromOffset(0, 3))
-	local amount = K.text(row, "Amount", K.ROUND, 54, K.GOLD, 5)
+	local amount = K.text(row, "Amount", K.ROUND, 60, K.GOLD, 5)
 	amount.Text = "+" .. coins
 	amount.AutomaticSize = Enum.AutomaticSize.X
 	amount.Position, amount.Size = UDim2.fromOffset(68, 0), UDim2.fromOffset(0, 64)
@@ -260,7 +260,7 @@ local function refresh()
 	local able = lesson.ready or say.far == nil
 	words.Text = if able then say.text else say.far :: string
 	words.TextColor3 = if lesson.frozen then P.DangerRed else P.WarmWhite
-	words.TextSize = if lesson.frozen or lesson.step == TutorialRules.DONE then 64 else 46
+	words.TextSize = if lesson.frozen or lesson.step == TutorialRules.DONE then 70 else 52
 	icon.Image = if say.icon then Icons.ids[say.icon] or "" else ""
 	icon.Visible = say.icon ~= nil
 	-- Rebuilt only when what it shows changes.
@@ -433,7 +433,7 @@ local function build()
 	row.Parent = top
 	icon = Icons.image(top, "swing", 68)
 	icon.LayoutOrder = 1
-	words = K.text(top, "Words", K.ROUND, 46, P.WarmWhite, 5)
+	words = K.text(top, "Words", K.ROUND, 52, P.WarmWhite, 5)
 	words.LayoutOrder = 2
 	words.AutomaticSize = Enum.AutomaticSize.X
 	words.Size = UDim2.fromOffset(0, 72)
@@ -441,7 +441,7 @@ local function build()
 	keyRow.LayoutOrder = 2
 	keyRow.AutomaticSize = Enum.AutomaticSize.XY
 
-	cheer = K.text(gui, "Cheer", K.ROUND, 68, P.Green, 6)
+	cheer = K.text(gui, "Cheer", K.ROUND, 78, P.Green, 6)
 	cheer.AnchorPoint = Vector2.new(0.5, 0.5)
 	cheer.Position = UDim2.fromScale(0.5, 0.3)
 	cheer.Size = UDim2.fromOffset(600, 90)

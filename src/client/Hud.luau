@@ -79,6 +79,17 @@ local function label(parent: Instance, name: string, size: UDim2, pos: UDim2, te
 	return t
 end
 
+-- A dark outline for big words over the world (the display font's strokes are thin).
+local function outlined(t: TextLabel)
+	t.TextStrokeTransparency = 1
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	s.Color = Palette.Gunmetal
+	s.Thickness = 3
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	s.Parent = t
+end
+
 local MIN_BLOCK_W = 200 -- the top block is as wide as its chip row or hint, at least this
 local CHIP_H, CHIP_GAP = 34, 6
 local CHIP_NAME_SIZE = 16
@@ -123,7 +134,7 @@ local function scoreChip(parent: Instance, order: number, width: number, name: s
 	nameLabel.TextColor3 = Palette.WarmWhite
 	nameLabel.Text = string.upper(name)
 	local scoreLabel = label(box, "Points", UDim2.fromScale(1, 1), UDim2.new(), 22)
-	scoreLabel.Font = Enum.Font.FredokaOne
+	scoreLabel.Font = Config.DisplayFont
 	scoreLabel.TextColor3 = color:Lerp(Palette.WarmWhite, 0.35)
 	scoreLabel.Text = tostring(score)
 	return chip
@@ -204,11 +215,12 @@ function Hud.start()
 	pillStroke.Transparency = 0.75
 	pillStroke.Parent = timerPill
 	local timer = label(timerPill, "Timer", UDim2.fromScale(1, 1), UDim2.new(), 22)
-	timer.Font = Enum.Font.FredokaOne
+	timer.Font = Config.DisplayFont
 	local hint = label(topBlock, "Hint", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 6 + CHIP_H + 6 + 30 + 8), 17)
 	hint.Font = Enum.Font.GothamBold
 	local centre = label(gui, "Centre", UDim2.fromOffset(700, 70), UDim2.new(0.5, -350, 0.3, 0))
-	centre.Font = Enum.Font.FredokaOne
+	centre.Font = Config.DisplayFont
+	outlined(centre)
 	local toast = label(gui, "Toast", UDim2.fromOffset(500, 28), UDim2.new(0.5, -250, 0.3, 80))
 	toast.Font = Enum.Font.GothamBold
 
@@ -218,8 +230,9 @@ function Hud.start()
 
 	-- Respawn countdown while you're dead. The server sets Players.RespawnTime from the same Config value.
 	local respawn = label(gui, "Respawn", UDim2.fromOffset(520, 96), UDim2.new(0.5, -260, 0.45, 0))
-	respawn.Font = Enum.Font.FredokaOne
+	respawn.Font = Config.DisplayFont
 	respawn.TextColor3 = Palette.DangerRed
+	outlined(respawn)
 	local calls = { centre, toast, afkLabel, respawn }
 	local callSizes = {}
 	for i, call in calls do

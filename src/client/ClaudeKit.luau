@@ -1,6 +1,6 @@
 --!strict
 -- Shared pieces for Claude's two UI versions (UiToybox, UiJumbotron). Both follow the game's own UI
--- language (MenuUi, ProgressUi, RoundStats): rounded gunmetal panels, coloured outlines, FredokaOne
+-- language (MenuUi, ProgressUi, RoundStats): rounded gunmetal panels, coloured outlines, the display font
 -- for big text and numbers, GothamBlack/GothamBold for small text, Config.Palette colours.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -87,7 +87,7 @@ function Kit.text(parent: Instance, name: string, font: Enum.Font, size: number,
 	return t
 end
 
--- A dark outline on text, like the game's big FredokaOne callouts.
+-- A dark outline on text, like the game's big callouts.
 function Kit.outline(t: TextLabel, color: Color3?, thickness: number?)
 	local s = Instance.new("UIStroke")
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual

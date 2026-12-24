@@ -92,7 +92,7 @@ function Practice.new(room: World.PracticeRoom): Practice
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Config.DisplayFont
 	label.TextColor3 = Config.Palette.DangerRed
 	label.Text = "SPARRING"
 	label.Parent = billboard

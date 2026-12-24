@@ -69,7 +69,7 @@ function VoteCore.mount(gui: ScreenGui, modes: { string })
 	local title = K.text(panel.face, "Title", K.HEAVY, 17, K.WHITE)
 	K.at(title, 14, 3, width - 96, 30)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	local timer = K.text(panel.face, "Timer", K.ROUND, 24, K.GOLD)
+	local timer = K.text(panel.face, "Timer", K.ROUND, 28, K.GOLD)
 	K.at(timer, width - 78, 3, 64, 30)
 	timer.TextXAlignment = Enum.TextXAlignment.Right
 

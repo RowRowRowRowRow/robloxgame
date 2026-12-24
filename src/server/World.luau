@@ -709,7 +709,7 @@ local function portal(model: Model, name: string, at: Vector3, facing: Vector3, 
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.TextColor3 = WARM
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Config.DisplayFont
 	label.Text = "PRACTICE"
 	label.Parent = sg
 	sg.Parent = board
@@ -760,7 +760,7 @@ function World.buildPractice(lobby: Lobby): PracticeRoom
 	title.BackgroundTransparency = 1
 	title.TextScaled = true
 	title.TextColor3 = WARM
-	title.Font = Enum.Font.FredokaOne
+	title.Font = Config.DisplayFont
 	title.Text = "PRACTICE"
 	title.Parent = sg
 	sg.Parent = board

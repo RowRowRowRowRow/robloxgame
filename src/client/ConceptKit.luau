@@ -9,7 +9,7 @@ Kit.muted = P.Gunmetal:Lerp(P.WarmWhite, 0.68)
 Kit.italic = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 Kit.bold = Font.fromEnum(Enum.Font.GothamBold)
 Kit.black = Font.fromEnum(Enum.Font.GothamBlack)
-Kit.round = Font.fromEnum(Enum.Font.FredokaOne)
+Kit.round = Font.fromEnum(Config.DisplayFont)
 
 function Kit.box(parent: Instance, name: string, x: number, y: number, w: number, h: number, color: Color3?): Frame
 	local f = Instance.new("Frame")

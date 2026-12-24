@@ -141,7 +141,7 @@ local function floatingText(position: Vector3, text: string, color: Color3)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Config.DisplayFont
 	t.TextScaled = true
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0
@@ -467,7 +467,7 @@ local function startTint(kind: string, model: Model, _color: Color3, duration: n
 		local l = Instance.new("TextLabel")
 		l.Size = UDim2.fromScale(1, 1)
 		l.BackgroundTransparency = 1
-		l.Font = Enum.Font.FredokaOne
+		l.Font = Config.DisplayFont
 		l.TextScaled = true
 		l.Text = "* * *"
 		l.TextColor3 = Palette.CoreGold
@@ -603,7 +603,7 @@ local function goalSweep(color: Color3)
 	word.Position = UDim2.fromScale(0.5, 0.38)
 	word.Size = UDim2.fromScale(0.5, 0.2)
 	word.BackgroundTransparency = 1
-	word.Font = Enum.Font.FredokaOne
+	word.Font = Config.DisplayFont
 	word.Text = "GOAL!"
 	word.TextScaled = true
 	word.TextColor3 = Palette.CoreGold
@@ -1409,7 +1409,7 @@ local function ensureBombGui(bomb: BasePart)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Config.DisplayFont
 	label.TextScaled = true
 	label.TextColor3 = Palette.WarmWhite
 	label.TextStrokeTransparency = 0

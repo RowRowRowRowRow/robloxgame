@@ -235,7 +235,7 @@ local function pop(info: any)
 	f.Position = UDim2.new(0.5, 0, 0.78, 0)
 	f.BackgroundTransparency = 1
 	f.Parent = gui
-	local t = text(f, ("+%d  %s   +%d XP"):format(info.coins, info.label, info.xp or 0), UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Enum.Font.FredokaOne, Palette.CoreGold, 26)
+	local t = text(f, ("+%d  %s   +%d XP"):format(info.coins, info.label, info.xp or 0), UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Config.DisplayFont, Palette.CoreGold, 30)
 	t.TextStrokeTransparency = 0.25
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1.5
@@ -316,10 +316,10 @@ local function showReport(report: any)
 		panel.Position = UDim2.fromOffset(math.max(s.X / 2, left + W * scale.Scale / 2), s.Y - 12)
 	end
 	Icons.image(panel, if report.firstWin then "win" else "reward", 38, UDim2.fromOffset(14, 6))
-	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -180, 0, 26), UDim2.fromOffset(58, 10), Enum.Font.FredokaOne, if report.firstWin then Palette.Orange else Palette.CoreGold)
+	local title = text(panel, if report.firstWin then "FIRST WIN OF THE DAY!" else "REWARDS", UDim2.new(1, -180, 0, 26), UDim2.fromOffset(58, 10), Config.DisplayFont, if report.firstWin then Palette.Orange else Palette.CoreGold)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	Icons.image(panel, "coin", 28, UDim2.new(1, -16, 0, 11), Vector2.new(1, 0))
-	local totalCoins = text(panel, "+0", UDim2.fromOffset(74, 30), UDim2.new(1, -124, 0, 10), Enum.Font.FredokaOne, Palette.CoreGold, 26)
+	local totalCoins = text(panel, "+0", UDim2.fromOffset(74, 30), UDim2.new(1, -124, 0, 10), Config.DisplayFont, Palette.CoreGold, 30)
 	totalCoins.TextXAlignment = Enum.TextXAlignment.Right
 
 	-- Lines appear one by one; the total counts up with them.
@@ -339,7 +339,7 @@ local function showReport(report: any)
 		y += ROW
 	end
 	y += 8
-	local lvLabel = text(panel, "LVL " .. report.levelBefore, UDim2.fromOffset(78, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.CoreGold, 20)
+	local lvLabel = text(panel, "LVL " .. report.levelBefore, UDim2.fromOffset(78, 24), UDim2.fromOffset(20, y), Config.DisplayFont, Palette.CoreGold, 20)
 	lvLabel.TextXAlignment = Enum.TextXAlignment.Left
 	LevelBadge.letter(lvLabel, report.levelBefore)
 	local _, fill = bar(panel, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(100, y + 5))
@@ -362,7 +362,7 @@ local function showReport(report: any)
 		end
 		local words = if #report.rewards == 0 then won
 			else ("LEVEL UP! LVL %d  +%d coins%s"):format(report.levelAfter, coins, if won ~= "" then "  " .. won else "")
-		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.Orange)
+		levelUp = text(panel, words, UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, y), Config.DisplayFont, Palette.Orange)
 		levelUp.Visible = false
 	end
 

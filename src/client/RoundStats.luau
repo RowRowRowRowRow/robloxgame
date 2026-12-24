@@ -147,13 +147,13 @@ function RoundStats.start()
 				panel.Parent = body
 				corner(panel, 14)
 				stroke(panel, s.color, 3)
-				text(panel, string.upper(s.label), UDim2.new(1, -24, 0.7, 0), UDim2.new(0, 12, 0.15, 0), Enum.Font.FredokaOne, s.color)
+				text(panel, string.upper(s.label), UDim2.new(1, -24, 0.7, 0), UDim2.new(0, 12, 0.15, 0), Config.DisplayFont, s.color)
 				local names = text(body, namesOf(s.side), UDim2.fromOffset(300, 110), UDim2.new(if left then 0.27 else 0.73, -150, 0.56, 0), Enum.Font.GothamBold)
 				names.TextScaled = false
 				names.TextSize = 22
 				names.TextYAlignment = Enum.TextYAlignment.Top
 			end
-			local vs = text(body, "VS", UDim2.fromOffset(150, 110), UDim2.new(0.5, -75, 0.36, -55), Enum.Font.FredokaOne, Palette.CoreGold)
+			local vs = text(body, "VS", UDim2.fromOffset(150, 110), UDim2.new(0.5, -75, 0.36, -55), Config.DisplayFont, Palette.CoreGold)
 			local vsStroke = Instance.new("UIStroke")
 			vsStroke.Color = Palette.Gunmetal
 			vsStroke.Thickness = 4
@@ -161,7 +161,7 @@ function RoundStats.start()
 		else
 			-- Free-for-all or four teams: a title and everyone's name in their colour.
 			local title = if m.mode == "FFA" then "FREE-FOR-ALL" else "4 TEAMS"
-			text(body, title, UDim2.fromOffset(600, 90), UDim2.new(0.5, -300, 0.1, 0), Enum.Font.FredokaOne, Palette.CoreGold)
+			text(body, title, UDim2.fromOffset(600, 90), UDim2.new(0.5, -300, 0.1, 0), Config.DisplayFont, Palette.CoreGold)
 			local list = Instance.new("Frame")
 			list.BackgroundTransparency = 1
 			list.Size = UDim2.fromOffset(860, 150)
@@ -258,7 +258,7 @@ function RoundStats.start()
 			local v = r[col.key]
 			local cell = text(f, tostring(if typeof(v) == "number" then math.floor(v) else 0), UDim2.fromOffset(COL_W, ROW_H - 10), UDim2.fromOffset(NAME_W + (i - 1) * COL_W, 5), Enum.Font.GothamBlack)
 			if col.key == "score" then
-				cell.Font = Enum.Font.FredokaOne
+				cell.Font = Config.DisplayFont
 				cell.TextColor3 = Palette.CoreGold
 			end
 		end
@@ -290,7 +290,7 @@ function RoundStats.start()
 		local myId = "P" .. player.UserId
 
 		local y = 14
-		text(body, "ROUND STATS", UDim2.fromOffset(PANEL_W - 40, 40), UDim2.fromOffset(20, y), Enum.Font.FredokaOne, Palette.CoreGold)
+		text(body, "ROUND STATS", UDim2.fromOffset(PANEL_W - 40, 40), UDim2.fromOffset(20, y), Config.DisplayFont, Palette.CoreGold)
 		y += 44
 		if typeof(m.message) == "string" then
 			text(body, m.message, UDim2.fromOffset(PANEL_W - 40, 28), UDim2.fromOffset(20, y), Enum.Font.GothamBlack)
@@ -351,7 +351,7 @@ function RoundStats.start()
 				if iconName then
 					Icons.image(card, iconName, 44, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0))
 				end
-				text(card, a.title, UDim2.new(1, if iconName then -56 else -16, 0, 28), UDim2.fromOffset(8, 6), Enum.Font.FredokaOne, Palette.CoreGold)
+				text(card, a.title, UDim2.new(1, if iconName then -56 else -16, 0, 28), UDim2.fromOffset(8, 6), Config.DisplayFont, Palette.CoreGold)
 				text(card, who, UDim2.new(1, if iconName then -56 else -16, 0, 24), UDim2.fromOffset(8, 34), Enum.Font.GothamBlack, whoColor:Lerp(Palette.WarmWhite, 0.2))
 				local d = text(card, a.detail, UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 60), Enum.Font.GothamBold)
 				d.TextTransparency = 0.25

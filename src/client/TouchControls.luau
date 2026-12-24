@@ -119,7 +119,7 @@ local function build(parent: Instance, id: string, size: number): Button
 	verb.Position = UDim2.fromScale(0, 0.7)
 	verb.Size = UDim2.fromScale(1, 0.2)
 	verb.ZIndex = 4
-	local secs = K.text(face, "Secs", K.ROUND, 22, K.WHITE, 2.5)
+	local secs = K.text(face, "Secs", K.ROUND, 25, K.WHITE, 2.5)
 	secs.Position = UDim2.fromScale(0, 0.2)
 	secs.Size = UDim2.fromScale(1, 0.46)
 	secs.ZIndex = 5
@@ -210,7 +210,7 @@ local function place(g: ScreenGui)
 		local size1 = spec.size * k
 		local half = size1 / 2 + C.Margin
 		b.holder.Size = UDim2.fromOffset(size1, size1)
-		b.verb.TextSize, b.secs.TextSize = math.floor(size1 * 0.18), math.floor(size1 * 0.36)
+		b.verb.TextSize, b.secs.TextSize = math.floor(size1 * 0.18), math.floor(size1 * 0.41)
 		b.holder.Position = UDim2.fromOffset(
 			math.clamp(x + p.X, half, size.X - half),
 			math.clamp(y + p.Y, half, size.Y - half)

@@ -136,7 +136,7 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 		local name = label(cell, "DAY " .. i, 0, top, w, 18, if prize then 14 else 12, K.WHITE)
 		name.FontFace = K.HEAVY
 		name.ZIndex = 3
-		local amount = label(cell, "+" .. pay.coins, 0, 54, w, 23, 18, K.GOLD)
+		local amount = label(cell, "+" .. pay.coins, 0, 54, w, 23, 22, K.GOLD)
 		amount.FontFace = K.ROUND
 		local xp = label(cell, "+" .. pay.xp .. " XP", 0, if prize then 108 else 78, w, 14, 11, K.GREEN)
 		local state = label(cell, "", 0, if prize then 121 else 99, w, 13, 10, K.WHITE)
@@ -158,8 +158,8 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 				end
 			end)
 			K.at(amount, 0, 79, w, 15)
-			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(item.name), if #item.name > 8 then 12 else 16, K.WHITE
-			local line = label(cell, "", 0, 94, w, 14, 12, K.GOLD)
+			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(item.name), if #item.name > 8 then 15 else 20, K.WHITE
+			local line = label(cell, "", 0, 94, w, 14, 14, K.GOLD)
 			line.FontFace = K.ROUND
 			extra = line
 			for _, l in { amount, line, xp, state } do
@@ -172,7 +172,7 @@ local function calendar(b: Frame, claim: (number, number) -> ())
 				glow(t, live)
 			end)
 			K.at(amount, 0, 80, w, 27)
-			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(case.name), 13, K.GOLD
+			amount.Text, amount.TextSize, amount.TextColor3 = string.upper(case.name), 17, K.GOLD
 			amount.TextWrapped = true
 			for _, l in { amount, xp, state } do
 				l.ZIndex = 3
@@ -264,7 +264,7 @@ local function playtime(b: Frame, claim: (number, number) -> ())
 		local title = label(row, ("%d MIN"):format(pay.seconds / 60), 12, 3, 82, 30, 17, K.WHITE)
 		title.FontFace = K.HEAVY
 		K.icon(row, "coin", 24, UDim2.fromOffset(106, 7))
-		label(row, "+" .. pay.coins, 133, 4, 44, 30, 19, K.GOLD).FontFace = K.ROUND
+		label(row, "+" .. pay.coins, 133, 4, 48, 30, 23, K.GOLD).FontFace = K.ROUND
 		label(row, "+" .. pay.xp .. " XP", 202, 4, 84, 30, 15, K.GREEN)
 		local track = K.box(row, "Track", K.STEEL)
 		K.at(track, 18, 40, 268, 8)

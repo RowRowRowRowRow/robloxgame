@@ -35,7 +35,7 @@ K.VIOLET = P.Violet
 
 K.HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 K.BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-K.ROUND = Font.fromEnum(Enum.Font.FredokaOne)
+K.ROUND = Font.fromEnum(Config.DisplayFont)
 
 K.INK = 3 -- outline
 K.LIP = 5 -- navy lip under every plate

@@ -46,4 +46,4 @@ Mild bloom (0.55) so neon glows. The practice room gets soft overhead fill light
 
 ## Type
 
-Big display text (GOAL!, PARRY!, titles, K.O.) uses a chunky rounded font (`FredokaOne`). Small UI text uses `GothamBold`/`GothamBlack`. Text is warm white on gunmetal panels.
+Big display text (GOAL!, titles, scores, timers, coins, prices, item names) uses Bangers, set in one place: `Config.DisplayFont` (`CoreKit.ROUND` in the client kit). Rowan picked it over FredokaOne on 2026-12-24. Its strokes are thin and it has no lower case, so keep it at about 14 px or more in design size and give it a dark outline over the world. Small UI text uses `GothamBold`/`GothamBlack` (Roblox draws both as Montserrat). Each level badge has its own font (`Config.LevelStyles`). Text is warm white on gunmetal panels.

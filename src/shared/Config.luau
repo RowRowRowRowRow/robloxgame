@@ -1309,6 +1309,10 @@ Config.Highlight = {
 	PulseSpeed = 7, -- rim flicker (radians/s)
 }
 
+-- The display font: big words and numbers (GOAL!, titles, scores, timers, coins, prices). Every one of them reads
+-- it from here. Bangers is tall and narrow, with thin strokes: keep it at about 14 px or more.
+Config.DisplayFont = Enum.Font.Bangers
+
 -- Art direction palette (docs/art-direction.md).
 Config.Palette = {
 	Orange = Color3.fromRGB(255, 113, 56), -- #FF7138
@@ -1729,7 +1733,7 @@ local function badgeStyle(at: number, name: string, font: Enum.Font, size: numbe
 end
 Config.LevelStyles = {
 	badgeStyle(1, "ROOKIE", Enum.Font.GothamBold, 15, "F2EBDD", "C9C2B4", "252C38", { plain = true }),
-	badgeStyle(10, "LIT FUSE", Enum.Font.FredokaOne, 17, "D8FFF4", "4FECCB", "17443F"),
+	badgeStyle(10, "LIT FUSE", Enum.Font.DenkOne, 19, "D8FFF4", "4FECCB", "17443F"),
 	badgeStyle(25, "SPARK", Enum.Font.Bangers, 20, "FFF3B0", "FFC21F", "4A3208", { sheen = true }),
 	badgeStyle(50, "LIVE WIRE", Enum.Font.Michroma, 15, "E6FBFF", "4DB8FF", "10305C", { sheen = true, pulse = true }),
 	badgeStyle(100, "BLAST", Enum.Font.LuckiestGuy, 18, "FFE25A", "FF6A1F", "5A1808", { sheen = true, pulse = true, fins = 1 }),
